@@ -114,14 +114,13 @@ function StartPage() {
 
       <section className="mt-8">
         <h2 className="text-xl">Roster</h2>
-        <div className="mt-3 border-2 border-line bg-line">
-          <div className="grid grid-cols-2 gap-[2px] sm:grid-cols-3 lg:grid-cols-6">
-            {roster.map((entry) => (
+        <div className="mt-3 grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-6">
+          {roster.map((entry) => (
               <Link
                 key={entry.tempId}
                 to="/temps/$id"
                 params={{ id: String(entry.tempId) }}
-                className="bg-paper p-2"
+                className="border-2 border-line bg-paper p-2 hard-sm"
               >
                 <TempPortrait tokenId={entry.tempId} />
                 <div className="mt-2 font-mono text-xs">{padTokenId(entry.tempId)}</div>
@@ -129,8 +128,7 @@ function StartPage() {
                   {entry.seeded ? "seeded record" : "hired this session"}
                 </div>
               </Link>
-            ))}
-          </div>
+          ))}
         </div>
       </section>
     </main>
