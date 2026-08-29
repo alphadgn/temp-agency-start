@@ -48,10 +48,10 @@ export const DEMO_QUESTIONS: readonly Question[] = [
     expiryMs: DEMO_NOW + 17 * DAY,
   },
   {
-    id: "Q-ETH-3200",
-    text: "Will ETH be above $3,200 on Friday?",
+    id: "Q-ETH-2900",
+    text: "Will ETH be above $2,900 on Friday?",
     symbol: "ETH",
-    strike: 3_200,
+    strike: 2_900,
     direction: "above",
     expiryMs: DEMO_NOW + 3 * DAY,
   },
@@ -86,11 +86,11 @@ function bars(seed: number, start: number, drift: number, shock: number): number
 const BARS_PER_YEAR = 48 * 365;
 
 export const DEMO_QUOTES: readonly MarketQuote[] = [
-  { questionId: "Q-BTC-80K", venueYesCents: 77, spot: 0, closes: bars(101, 84_200, 0.00004, 0.0075), barsPerYear: BARS_PER_YEAR },
-  { questionId: "Q-BTC-92K5", venueYesCents: 34, spot: 0, closes: bars(102, 84_200, 0.00004, 0.0075), barsPerYear: BARS_PER_YEAR },
-  { questionId: "Q-ETH-2600", venueYesCents: 41, spot: 0, closes: bars(103, 2_780, -0.00002, 0.0098), barsPerYear: BARS_PER_YEAR },
-  { questionId: "Q-ETH-3200", venueYesCents: 22, spot: 0, closes: bars(104, 2_780, -0.00002, 0.0098), barsPerYear: BARS_PER_YEAR },
-  { questionId: "Q-SOL-180", venueYesCents: 58, spot: 0, closes: bars(105, 176.4, 0.00003, 0.0121), barsPerYear: BARS_PER_YEAR },
+  { questionId: "Q-BTC-80K", venueYesCents: 86, spot: 0, closes: bars(101, 84_200, 0.00004, 0.0075), barsPerYear: BARS_PER_YEAR },
+  { questionId: "Q-BTC-92K5", venueYesCents: 18, spot: 0, closes: bars(102, 84_200, 0.00004, 0.0075), barsPerYear: BARS_PER_YEAR },
+  { questionId: "Q-ETH-2600", venueYesCents: 42, spot: 0, closes: bars(103, 2_780, -0.00002, 0.0098), barsPerYear: BARS_PER_YEAR },
+  { questionId: "Q-ETH-2900", venueYesCents: 22, spot: 0, closes: bars(104, 2_780, -0.00002, 0.0098), barsPerYear: BARS_PER_YEAR },
+  { questionId: "Q-SOL-180", venueYesCents: 22, spot: 0, closes: bars(105, 176.4, 0.00003, 0.0121), barsPerYear: BARS_PER_YEAR },
 ].map((q) => ({ ...q, spot: q.closes[q.closes.length - 1]! }));
 
 export function quoteFor(questionId: string): MarketQuote | undefined {
@@ -185,7 +185,7 @@ export function contextFor(
     mandate: { drawdownBps: 400, turnoverTurns: 3 },
     usedDrawdownBps: Math.round(400 * (career.drawdownVsMandate ?? 0)),
     usedTurnoverTurns: Math.round(30 * (career.turnoverVsMandate ?? 0)) / 10,
-    bookSizeUsd: 2_500,
+    bookSizeUsd: 25_000,
     holdings,
     marketSettled: false,
     marketExpiryMs: question?.expiryMs ?? nowMs + DAY,
