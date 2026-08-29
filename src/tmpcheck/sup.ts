@@ -1,5 +1,5 @@
 import { adjudicate, parseIntent, type SupervisorContext } from "../domain/supervisor";
-const ctx: SupervisorContext = { tempId: 11, rank: "trader", desk: "floor", edgeFloorPoints: 6,
+const ctx: SupervisorContext = { tempId: 11, rank: "trader", desk: "copilot", edgeFloorPoints: 6,
   mandate: { drawdownBps: 500, turnoverTurns: 3 }, usedDrawdownBps: 0, usedTurnoverTurns: 0,
   bookSizeUsd: 25000, holdings: { "q1:yes": 10 }, marketSettled: false, marketExpiryMs: 2_000_000_000_000 };
 const base = { tempId: 11, market: "BTC above $80,000 on Friday", questionId: "q1", outcome: "yes" as const, rationale: "test" };
