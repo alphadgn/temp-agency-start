@@ -10,33 +10,141 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as CollectionRouteImport } from './routes/collection'
+import { Route as EmploymentRecordRouteImport } from './routes/employment-record'
+import { Route as FloorRouteImport } from './routes/floor'
+import { Route as HowItWorksRouteImport } from './routes/how-it-works'
+import { Route as JobsRouteImport } from './routes/jobs'
+import { Route as PerformanceRouteImport } from './routes/performance'
+import { Route as ProfileRouteImport } from './routes/profile'
+import { Route as RiskRouteImport } from './routes/risk'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
   getParentRoute: () => rootRouteImport,
 } as any)
+const CollectionRoute = CollectionRouteImport.update({
+  id: '/collection',
+  path: '/collection',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const EmploymentRecordRoute = EmploymentRecordRouteImport.update({
+  id: '/employment-record',
+  path: '/employment-record',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const FloorRoute = FloorRouteImport.update({
+  id: '/floor',
+  path: '/floor',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const HowItWorksRoute = HowItWorksRouteImport.update({
+  id: '/how-it-works',
+  path: '/how-it-works',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const JobsRoute = JobsRouteImport.update({
+  id: '/jobs',
+  path: '/jobs',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const PerformanceRoute = PerformanceRouteImport.update({
+  id: '/performance',
+  path: '/performance',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ProfileRoute = ProfileRouteImport.update({
+  id: '/profile',
+  path: '/profile',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const RiskRoute = RiskRouteImport.update({
+  id: '/risk',
+  path: '/risk',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/collection': typeof CollectionRoute
+  '/employment-record': typeof EmploymentRecordRoute
+  '/floor': typeof FloorRoute
+  '/how-it-works': typeof HowItWorksRoute
+  '/jobs': typeof JobsRoute
+  '/performance': typeof PerformanceRoute
+  '/profile': typeof ProfileRoute
+  '/risk': typeof RiskRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/collection': typeof CollectionRoute
+  '/employment-record': typeof EmploymentRecordRoute
+  '/floor': typeof FloorRoute
+  '/how-it-works': typeof HowItWorksRoute
+  '/jobs': typeof JobsRoute
+  '/performance': typeof PerformanceRoute
+  '/profile': typeof ProfileRoute
+  '/risk': typeof RiskRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/collection': typeof CollectionRoute
+  '/employment-record': typeof EmploymentRecordRoute
+  '/floor': typeof FloorRoute
+  '/how-it-works': typeof HowItWorksRoute
+  '/jobs': typeof JobsRoute
+  '/performance': typeof PerformanceRoute
+  '/profile': typeof ProfileRoute
+  '/risk': typeof RiskRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/'
+  fullPaths:
+    | '/'
+    | '/collection'
+    | '/employment-record'
+    | '/floor'
+    | '/how-it-works'
+    | '/jobs'
+    | '/performance'
+    | '/profile'
+    | '/risk'
   fileRoutesByTo: FileRoutesByTo
-  to: '/'
-  id: '__root__' | '/'
+  to:
+    | '/'
+    | '/collection'
+    | '/employment-record'
+    | '/floor'
+    | '/how-it-works'
+    | '/jobs'
+    | '/performance'
+    | '/profile'
+    | '/risk'
+  id:
+    | '__root__'
+    | '/'
+    | '/collection'
+    | '/employment-record'
+    | '/floor'
+    | '/how-it-works'
+    | '/jobs'
+    | '/performance'
+    | '/profile'
+    | '/risk'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  CollectionRoute: typeof CollectionRoute
+  EmploymentRecordRoute: typeof EmploymentRecordRoute
+  FloorRoute: typeof FloorRoute
+  HowItWorksRoute: typeof HowItWorksRoute
+  JobsRoute: typeof JobsRoute
+  PerformanceRoute: typeof PerformanceRoute
+  ProfileRoute: typeof ProfileRoute
+  RiskRoute: typeof RiskRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -48,11 +156,75 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof IndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/collection': {
+      id: '/collection'
+      path: '/collection'
+      fullPath: '/collection'
+      preLoaderRoute: typeof CollectionRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/employment-record': {
+      id: '/employment-record'
+      path: '/employment-record'
+      fullPath: '/employment-record'
+      preLoaderRoute: typeof EmploymentRecordRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/floor': {
+      id: '/floor'
+      path: '/floor'
+      fullPath: '/floor'
+      preLoaderRoute: typeof FloorRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/how-it-works': {
+      id: '/how-it-works'
+      path: '/how-it-works'
+      fullPath: '/how-it-works'
+      preLoaderRoute: typeof HowItWorksRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/jobs': {
+      id: '/jobs'
+      path: '/jobs'
+      fullPath: '/jobs'
+      preLoaderRoute: typeof JobsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/performance': {
+      id: '/performance'
+      path: '/performance'
+      fullPath: '/performance'
+      preLoaderRoute: typeof PerformanceRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/profile': {
+      id: '/profile'
+      path: '/profile'
+      fullPath: '/profile'
+      preLoaderRoute: typeof ProfileRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/risk': {
+      id: '/risk'
+      path: '/risk'
+      fullPath: '/risk'
+      preLoaderRoute: typeof RiskRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  CollectionRoute: CollectionRoute,
+  EmploymentRecordRoute: EmploymentRecordRoute,
+  FloorRoute: FloorRoute,
+  HowItWorksRoute: HowItWorksRoute,
+  JobsRoute: JobsRoute,
+  PerformanceRoute: PerformanceRoute,
+  ProfileRoute: ProfileRoute,
+  RiskRoute: RiskRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

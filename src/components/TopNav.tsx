@@ -1,0 +1,111 @@
+import { useState } from "react";
+import { Link } from "@tanstack/react-router";
+import { useBookMode } from "@/lib/mode";
+import { cn } from "@/lib/utils";
+
+const MENU: { label: string; to: string }[] = [
+  { label: "How it works", to: "/how-it-works" },
+  { label: "The Floor", to: "/floor" },
+  { label: "Jobs", to: "/jobs" },
+  { label: "Collection", to: "/collection" },
+  { label: "Risk", to: "/risk" },
+  { label: "Performance", to: "/performance" },
+  { label: "Employment record", to: "/employment-record" },
+  { label: "Profile", to: "/profile" },
+];
+
+export function TopNav() {
+  const { mode, setMode } = useBookMode();
+  const [wallet, setWallet] = useState(false);
+  const [menu, setMenu] = useState(false);
+
+  return (
+    <header className="sticky top-0 z-40 border-b-2 border-line bg-paper">
+      <div className="mx-auto flex h-14 max-w-6xl items-center justify-between gap-3 px-4">
+        <Link
+          to="/"
+          className="font-display text-lg font-extrabold uppercase tracking-tight [word-spacing:0.2em]"
+        >
+          TEMP Agency
+        </Link>
+
+        <div className="flex items-center gap-2">
+          <div className="flex border-2 border-line">
+            {(["demo", "live"] as const).map((m) => (
+              <button
+                key={m}
+                type="button"
+                onClick={() => setMode(m)}
+                className={cn(
+                  "stencil px-3 py-2",
+                  mode === m ? "bg-lime text-ink" : "bg-paper text-ink-muted",
+                  m === "live" && "border-l-2 border-line",
+                )}
+              >
+                {m}
+              </button>
+            ))}
+          </div>
+
+          <button
+            type="button"
+            onClick={() => setWallet((v) => !v)}
+            className="stencil border-2 border-line bg-paper px-3 py-2 hard-sm"
+          >
+            Wallet
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setMenu(true)}
+            className="stencil border-2 border-line bg-ink px-3 py-2 text-background"
+          >
+            Menu
+          </button>
+        </div>
+      </div>
+
+      {wallet && (
+        <div className="mx-auto max-w-6xl px-4 pb-3">
+          <div className="panel p-4">
+            <div className="stencil text-ink-muted">Wallet</div>
+            <p className="mt-2 font-mono text-sm">No wallet is connected.</p>
+            <p className="mt-1 text-sm text-ink-muted">
+              Nothing in this app can move funds. Orders are signed one at a time by your own
+              wallet.
+            </p>
+          </div>
+        </div>
+      )}
+
+      {menu && (
+        <div className="fixed inset-0 z-50 flex justify-end bg-ink/40" onClick={() => setMenu(false)}>
+          <nav
+            className="h-full w-72 border-l-2 border-line bg-paper p-4"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between border-b-2 border-line pb-3">
+              <span className="stencil text-ink-muted">Menu</span>
+              <button type="button" onClick={() => setMenu(false)} className="stencil">
+                Close
+              </button>
+            </div>
+            <ul>
+              {MENU.map((item) => (
+                <li key={item.to} className="border-b-2 border-line-soft">
+                  <Link
+                    to={item.to}
+                    onClick={() => setMenu(false)}
+                    className="block py-3 font-display text-base font-bold uppercase tracking-tight"
+                  >
+                    {item.label}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </nav>
+        </div>
+      )}
+    </header>
+  );
+}
