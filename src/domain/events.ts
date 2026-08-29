@@ -1,0 +1,156 @@
+/**
+ * Employment events. Append-only. Never mutated, never deleted.
+ *
+ * Persisted ids `clock_in` / `clock_out` are frozen. User-facing copy says
+ * "punch in" / "punch out".
+ */
+
+export type Rank =
+  | "intern"
+  | "analyst"
+  | "junior_trader"
+  | "trader"
+  | "senior_trader"
+  | "floor_trader";
+
+export const RANK_ORDER: readonly Rank[] = [
+  "intern",
+  "analyst",
+  "junior_trader",
+  "trader",
+  "senior_trader",
+  "floor_trader",
+];
+
+export const RANK_TITLE: Record<Rank, string> = {
+  intern: "Intern",
+  analyst: "Analyst",
+  junior_trader: "Junior Trader",
+  trader: "Trader",
+  senior_trader: "Senior Trader",
+  floor_trader: "Floor Trader",
+};
+
+export type Desk = "research" | "paper" | "copilot" | "floor" | "training";
+
+export const DESK_TITLE: Record<Desk, string> = {
+  research: "Research",
+  paper: "Paper",
+  copilot: "Copilot",
+  floor: "The Floor",
+  training: "Training",
+};
+
+export type Skill = "pricing" | "risk" | "execution" | "research";
+
+/** Every XP award carries its reason. There is no setXp anywhere. */
+export interface XpAward {
+  readonly amount: number;
+  readonly reason: string;
+  readonly skill: Skill;
+}
+
+interface EventBase {
+  readonly id: string;
+  /** Epoch milliseconds. No clock is read inside the kernel. */
+  readonly at: number;
+  readonly tempId: number;
+}
+
+export interface ClockInEvent extends EventBase {
+  readonly type: "clock_in";
+  readonly desk: Desk;
+  readonly shiftId: string;
+}
+
+export interface ClockOutEvent extends EventBase {
+  readonly type: "clock_out";
+  readonly desk: Desk;
+  readonly shiftId: string;
+}
+
+export interface WorkUnitEvent extends EventBase {
+  readonly type: "work_unit";
+  readonly desk: Desk;
+  readonly summary: string;
+  readonly xp: XpAward;
+}
+
+export type DecisionStance = "buy_yes" | "buy_no" | "stand_aside";
+
+export interface DecisionEvent extends EventBase {
+  readonly type: "decision";
+  readonly desk: Desk;
+  readonly market: string;
+  readonly stance: DecisionStance;
+  /** Venue price in cents (0-100). */
+  readonly venueCents: number;
+  /** The agent's own price in cents (0-100). */
+  readonly modelCents: number;
+  /** Signed edge in points. Positive means the model is above the venue. */
+  readonly edgePoints: number;
+  readonly edgeFloorPoints: number;
+  readonly rationale: string;
+  readonly xp: XpAward;
+}
+
+export interface AssignmentSealedEvent extends EventBase {
+  readonly type: "assignment_sealed";
+  readonly assignmentId: string;
+  readonly desk: Desk;
+  readonly title: string;
+  /** Decisions the assignment required, and how many were recorded. */
+  readonly decisionsRequired: number;
+  readonly decisionsRecorded: number;
+  /** Worst peak drawdown observed, in basis points, and the mandate ceiling. */
+  readonly peakDrawdownBps: number;
+  readonly mandateDrawdownBps: number;
+  /** Turnover actually used and the mandate ceiling, both in book turns. */
+  readonly turnoverTurns: number;
+  readonly mandateTurnoverTurns: number;
+  readonly xp: XpAward;
+}
+
+export interface PromotionGrantedEvent extends EventBase {
+  readonly type: "promotion_granted";
+  readonly from: Rank;
+  readonly to: Rank;
+  /** Assignment ids that formed the sealed evidence. */
+  readonly evidence: readonly string[];
+}
+
+/**
+ * Money. Kept entirely separate from career. foldCareer must never match on
+ * this variant.
+ */
+export interface FinancialResultEvent extends EventBase {
+  readonly type: "financial_result";
+  readonly positionId: string;
+  readonly market: string;
+  readonly outcome: "yes" | "no";
+  readonly shares: number;
+  /** Cents paid per share. */
+  readonly costCents: number;
+  /** Last usable venue mark in cents, or null when no price is usable. */
+  readonly markCents: number | null;
+  readonly settled: boolean;
+}
+
+export type EmploymentEvent =
+  | ClockInEvent
+  | ClockOutEvent
+  | WorkUnitEvent
+  | DecisionEvent
+  | AssignmentSealedEvent
+  | PromotionGrantedEvent
+  | FinancialResultEvent;
+
+/** A per-TEMP ledger. Append with appendEvent; never splice, never patch. */
+export interface Ledger {
+  readonly tempId: number;
+  readonly events: readonly EmploymentEvent[];
+}
+
+export function appendEvent(ledger: Ledger, event: EmploymentEvent): Ledger {
+  return { tempId: ledger.tempId, events: [...ledger.events, event] };
+}
