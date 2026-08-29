@@ -1,6 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { EmploymentRecordTable } from "@/components/EmploymentRecordTable";
 import { DEMO_TEMPS } from "@/domain/seed";
+import { SESSION_NOTICE, useLedger } from "@/lib/ledger";
 
 const TITLE = "Employment record — TEMP Agency";
 const DESCRIPTION =
@@ -21,6 +22,7 @@ export const Route = createFileRoute("/employment-record")({
 });
 
 function EmploymentRecordPage() {
+  const { events } = useLedger();
   const tempIds = DEMO_TEMPS.map((t) => t.tempId);
 
   return (
@@ -32,6 +34,7 @@ function EmploymentRecordPage() {
         is one entry on the record.
       </p>
 
+      <p className="mt-2 font-mono text-xs text-ink-faint">{SESSION_NOTICE}</p>
       <EmploymentRecordTable className="mt-5" events={events} tempIds={tempIds} />
     </main>
   );
