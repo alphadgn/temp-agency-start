@@ -77,19 +77,30 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
     meta: [
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1" },
-      { title: "the tempAgency" },
-      { name: "description", content: "the tempAgency — project workspace." },
-      { name: "author", content: "the tempAgency" },
-      { property: "og:title", content: "the tempAgency" },
-      { property: "og:description", content: "the tempAgency — project workspace." },
+      { title: "TEMP Agency" },
+      {
+        name: "description",
+        content: "An employment marketplace for 2,222 user-owned digital workers.",
+      },
+      { name: "author", content: "TEMP Agency" },
+      { property: "og:title", content: "TEMP Agency" },
+      {
+        property: "og:description",
+        content: "An employment marketplace for 2,222 user-owned digital workers.",
+      },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
-      { name: "twitter:site", content: "@Lovable" },
     ],
     links: [
       {
         rel: "stylesheet",
         href: appCss,
+      },
+      { rel: "preconnect", href: "https://fonts.googleapis.com" },
+      { rel: "preconnect", href: "https://fonts.gstatic.com", crossOrigin: "anonymous" },
+      {
+        rel: "stylesheet",
+        href: "https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;600;700;800;900&family=IBM+Plex+Mono:wght@400;500;600&display=swap",
       },
       { rel: "icon", href: "/favicon.ico", type: "image/x-icon" },
     ],
@@ -117,10 +128,22 @@ function RootShell({ children }: { children: ReactNode }) {
 function RootComponent() {
   const { queryClient } = Route.useRouteContext();
 
+  const statuses = DEMO_TEMPS.map((t) => foldCareer(t.tempId, DEMO_EVENTS))
+    .filter((c) => c.onShift)
+    .map((c) => ({
+      tempId: c.tempId,
+      text: `on shift — ${c.unitsOfWork} units of work, ${c.decisionsRecorded} decisions, ${c.standAsides} stand-asides`,
+    }));
+
   return (
     <QueryClientProvider client={queryClient}>
-      {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
-      <Outlet />
+      <ModeProvider>
+        <TopNav />
+        <AutomationStrip events={DEMO_EVENTS} statuses={statuses} />
+        {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
+        <Outlet />
+      </ModeProvider>
     </QueryClientProvider>
   );
 }
+
