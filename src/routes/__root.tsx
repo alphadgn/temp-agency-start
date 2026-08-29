@@ -14,8 +14,9 @@ import { reportLovableError } from "../lib/lovable-error-reporting";
 import { TopNav } from "@/components/TopNav";
 import { AutomationStrip } from "@/components/AutomationStrip";
 import { ModeProvider } from "@/lib/mode";
+import { LedgerProvider, useLedger } from "@/lib/ledger";
 import { foldCareer } from "@/domain/career";
-import { DEMO_EVENTS, DEMO_TEMPS } from "@/domain/seed";
+import { DEMO_TEMPS } from "@/domain/seed";
 
 function NotFoundComponent() {
   return (
