@@ -192,6 +192,7 @@ function TheFloor() {
                   </div>
                 );
               })}
+              {short.length % 2 === 1 && <div className="hidden bg-paper md:block" aria-hidden="true" />}
             </div>
           </div>
         </section>
