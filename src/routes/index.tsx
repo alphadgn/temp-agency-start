@@ -133,6 +133,9 @@ function Home() {
           Every line below was folded from the append-only record. Stand-asides are logged
           decisions, not idleness.
         </p>
+        <p className="mt-1 font-mono text-xs text-ink-faint">
+          {appendedCount} event{appendedCount === 1 ? "" : "s"} appended this session. {SESSION_NOTICE}
+        </p>
         <WorkLogTerminal className="mt-3" events={events} statuses={statuses} />
       </section>
 
