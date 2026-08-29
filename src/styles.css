@@ -143,3 +143,10 @@
   border: 2px solid var(--line);
   box-shadow: 4px 4px 0 0 var(--line);
 }
+
+/* Focus ring: lime on ink, visible in both themes, square like everything else. */
+:where(a, button, input, select, textarea, [tabindex]):focus-visible {
+  outline: 3px solid var(--color-lime);
+  outline-offset: 2px;
+  border-radius: 0;
+}
