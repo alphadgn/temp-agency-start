@@ -13,6 +13,8 @@ const TYPE_LABEL: Record<EmploymentEvent["type"], string> = {
   assignment_given: "assignment given",
   assignment_sealed: "assignment sealed",
   promotion_granted: "promotion",
+  adjudication: "adjudication",
+  signature: "signature",
   financial_result: "financial result",
 };
 
@@ -23,6 +25,8 @@ const TYPE_ORDER: readonly EmploymentEvent["type"][] = [
   "decision",
   "assignment_sealed",
   "promotion_granted",
+  "adjudication",
+  "signature",
   "financial_result",
 ];
 
@@ -65,6 +69,16 @@ function describe(event: EmploymentEvent): { what: string; reason: string | null
     case "promotion_granted":
       return {
         what: `${RANK_TITLE[event.from]} to ${RANK_TITLE[event.to]}, evidence ${event.evidence.join(", ")}`,
+        reason: null,
+      };
+    case "adjudication":
+      return {
+        what: `${event.market} — supervisor ${event.outcome.replace("_", " ")}: ${event.detail}${event.maxLossCents === null ? "" : `, most it can lose ${formatCents(event.maxLossCents / 100 * 100)}`.replace("most it can lose", "worst case exactly $" + (event.maxLossCents / 100).toFixed(2) + " —")}`,
+        reason: event.outcome === "refused" ? `refused: ${event.reason}` : null,
+      };
+    case "signature":
+      return {
+        what: `${event.market} — holder ${event.state} the order, digest ${event.digest.slice(0, 18)}…${event.demo ? " (demo signature, not a real authorisation)" : ""}`,
         reason: null,
       };
     case "financial_result":

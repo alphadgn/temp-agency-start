@@ -10,7 +10,7 @@ function stamp(at: number): string {
   return `${p(d.getUTCMonth() + 1)}-${p(d.getUTCDate())} ${p(d.getUTCHours())}:${p(d.getUTCMinutes())}:${p(d.getUTCSeconds())}`;
 }
 
-function line(event: EmploymentEvent): { text: string; tone: "normal" | "aside" | "seal" | "money" } {
+function line(event: EmploymentEvent): { text: string; tone: "normal" | "aside" | "seal" | "money" | "refusal" } {
   switch (event.type) {
     case "clock_in":
       return { text: `punch in — ${DESK_TITLE[event.desk]} desk, shift ${event.shiftId}`, tone: "normal" };
@@ -41,6 +41,19 @@ function line(event: EmploymentEvent): { text: string; tone: "normal" | "aside" 
     case "promotion_granted":
       return {
         text: `promotion — ${event.from} to ${event.to}, evidence ${event.evidence.join(", ")}`,
+        tone: "seal",
+      };
+    case "adjudication":
+      return {
+        text:
+          event.outcome === "refused"
+            ? `supervisor REFUSED — ${event.market}: ${event.reason} — ${event.detail}`
+            : `supervisor ${event.outcome.replace("_", " ")} — ${event.market}: ${event.detail}`,
+        tone: event.outcome === "refused" ? "refusal" : "seal",
+      };
+    case "signature":
+      return {
+        text: `signature ${event.state} — ${event.market}: digest ${event.digest.slice(0, 18)}…${event.demo ? " (demo signature, not a real authorisation)" : ""}`,
         tone: "seal",
       };
     case "financial_result":
@@ -105,6 +118,7 @@ export function WorkLogTerminal({
                 l.tone === "aside" && "text-white/55",
                 l.tone === "seal" && "text-white",
                 l.tone === "money" && "text-white/70",
+                l.tone === "refusal" && "text-tie",
               )}
             >
               <span className="text-white/40">{stamp(event.at)}</span>{" "}
