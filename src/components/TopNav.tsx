@@ -22,7 +22,10 @@ export function TopNav() {
   return (
     <header className="sticky top-0 z-40 border-b-2 border-line bg-paper">
       <div className="mx-auto flex h-14 max-w-6xl items-center justify-between gap-3 px-4">
-        <Link to="/" className="font-display text-lg font-extrabold uppercase tracking-tight">
+        <Link
+          to="/"
+          className="font-display text-lg font-extrabold uppercase tracking-tight [word-spacing:0.2em]"
+        >
           TEMP Agency
         </Link>
 
