@@ -61,7 +61,7 @@ export async function fetchMetadata(
   let lastError: unknown = null;
   for (const url of metadataUrls(tokenId)) {
     try {
-      const response = await fetch(url, { signal });
+      const response = await fetch(url, { signal: signal ?? null });
       if (!response.ok) {
         lastError = new Error(`${response.status} from ${url}`);
         continue;
