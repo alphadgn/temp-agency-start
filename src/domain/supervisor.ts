@@ -135,8 +135,17 @@ export const REFUSAL_LABEL: Record<RefusalReason, string> = {
   insufficient_holding: "sells more than is held",
 };
 
+/**
+ * Seals. These two symbols are module-private, so no object literal written
+ * outside this file can satisfy the verdict types: an unadjudicated fill does
+ * not compile. The types stay exported to be read; only construction is shut.
+ */
+const ADJUDICATED: unique symbol = Symbol("supervisor.adjudicated");
+const PROPOSED: unique symbol = Symbol("supervisor.proposed");
+
 /** Approved. Only `adjudicate` constructs this, and only `fill` consumes it. */
 export interface ApprovedVerdict {
+  readonly [ADJUDICATED]: true;
   readonly kind: "approved";
   readonly intent: BuyIntent | SellIntent;
   readonly desk: Desk;
@@ -149,6 +158,7 @@ export interface ApprovedVerdict {
 
 /** Copilot. It proposes and waits; only the holder's signature completes it. */
 export interface ProposalOnlyVerdict {
+  readonly [PROPOSED]: true;
   readonly kind: "proposal_only";
   readonly intent: BuyIntent | SellIntent;
   readonly desk: Desk;
