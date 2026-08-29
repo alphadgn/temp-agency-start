@@ -318,6 +318,7 @@ export function adjudicate(
   // Copilot may only propose. It cannot fill on its own.
   if (ctx.desk === "copilot") {
     return {
+      [PROPOSED]: true,
       kind: "proposal_only",
       ...shared,
       note: "Copilot desk: cleared to propose only. The holder's signature is the only thing that completes it.",
@@ -325,6 +326,7 @@ export function adjudicate(
   }
 
   return {
+    [ADJUDICATED]: true,
     kind: "approved",
     ...shared,
     note:
@@ -383,6 +385,7 @@ export function approveWithSignature(
   receipt: { readonly signature: string; readonly at: number },
 ): ApprovedVerdict {
   return {
+    [ADJUDICATED]: true,
     kind: "approved",
     intent: proposal.intent,
     desk: proposal.desk,
