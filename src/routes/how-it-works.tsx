@@ -92,7 +92,10 @@ function HowItWorksPage() {
         <p>Six rungs, in order:</p>
         <ol className="border-2 border-line bg-paper">
           {RANK_ORDER.map((rank, i) => (
-            <li key={rank} className="flex gap-3 border-b-2 border-line-soft px-3 py-2 last:border-b-0">
+            <li
+              key={rank}
+              className="flex gap-3 border-b-2 border-line-soft px-3 py-2 last:border-b-0"
+            >
               <span className="font-mono text-xs text-ink-faint">L{i + 1}</span>
               <span className="font-mono text-sm">{RANK_TITLE[rank]}</span>
             </li>
@@ -137,8 +140,7 @@ function HowItWorksPage() {
           Profit contributes nothing. A TEMP that made money by breaching its mandate is a worse
           employee than one that stood aside all week, and the ladder says so. Career state and
           financial state are separate types folded by separate functions; the career fold does not
-          match the financial event at all, so a profit figure cannot reach a rank even by
-          accident.
+          match the financial event at all, so a profit figure cannot reach a rank even by accident.
         </p>
       </Section>
 
@@ -172,24 +174,24 @@ function HowItWorksPage() {
           cents: 62c, not 62%.
         </p>
         <p>
-          The model price minus the venue price is the edge. Below roughly{" "}
-          {BASE_EDGE_FLOOR_POINTS} points of edge the TEMP stands aside. That floor is calibrated
-          from its own closed positions: a losing book demands a bigger edge before acting, a
-          winning one accepts a smaller one, never the other way round.
+          The model price minus the venue price is the edge. Below roughly {BASE_EDGE_FLOOR_POINTS}{" "}
+          points of edge the TEMP stands aside. That floor is calibrated from its own closed
+          positions: a losing book demands a bigger edge before acting, a winning one accepts a
+          smaller one, never the other way round.
         </p>
       </Section>
 
       <Section id="supervisor" title="The Risk Supervisor and the order flow">
         <p>Every order takes the same path, and there is no route around it:</p>
         <pre className="overflow-x-auto border-2 border-line bg-sunk p-3 font-mono text-xs">
-{`assessment -> typed intent -> schema parse -> adjudicate -> fill | proposal`}
+          {`assessment -> typed intent -> schema parse -> adjudicate -> fill | proposal`}
         </pre>
         <p>
-          An intent can only be buy, sell or stand aside; the type has no withdrawal and no
-          transfer in it. Adjudication checks rank and desk, the mandate turnover ceiling, the
-          mandate drawdown ceiling, the calibrated edge floor, price sanity between 1c and 99c, and
-          that a sell is covered by shares actually held. Every verdict is appended to the record,
-          refusals included — a refusal is evidence the supervisor is working.
+          An intent can only be buy, sell or stand aside; the type has no withdrawal and no transfer
+          in it. Adjudication checks rank and desk, the mandate turnover ceiling, the mandate
+          drawdown ceiling, the calibrated edge floor, price sanity between 1c and 99c, and that a
+          sell is covered by shares actually held. Every verdict is appended to the record, refusals
+          included — a refusal is evidence the supervisor is working.
         </p>
         <p>
           At the Copilot desk the supervisor can only clear a proposal. The proposal waits for your

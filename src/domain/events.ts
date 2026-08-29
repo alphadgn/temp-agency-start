@@ -6,12 +6,7 @@
  */
 
 export type Rank =
-  | "intern"
-  | "analyst"
-  | "junior_trader"
-  | "trader"
-  | "senior_trader"
-  | "floor_trader";
+  "intern" | "analyst" | "junior_trader" | "trader" | "senior_trader" | "floor_trader";
 
 export const RANK_ORDER: readonly Rank[] = [
   "intern",
@@ -113,7 +108,6 @@ export interface AssignmentGivenEvent extends EventBase {
 }
 
 export interface AssignmentSealedEvent extends EventBase {
-
   readonly type: "assignment_sealed";
   readonly assignmentId: string;
   readonly desk: Desk;
@@ -211,7 +205,6 @@ export type EmploymentEvent =
   | DecisionEvent
   | AssignmentGivenEvent
   | AssignmentSealedEvent
-
   | PromotionGrantedEvent
   | AdjudicationEvent
   | SignatureEvent

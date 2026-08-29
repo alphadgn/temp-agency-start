@@ -103,10 +103,7 @@ function CollectionPage() {
   const [page, setPage] = useState(0);
   const [selected, setSelected] = useState<number | null>(null);
 
-  const rosterIds = useMemo(
-    () => new Set(foldRoster(events).map((r) => r.tempId)),
-    [events],
-  );
+  const rosterIds = useMemo(() => new Set(foldRoster(events).map((r) => r.tempId)), [events]);
 
   const ids = useMemo(() => {
     const start = page * PAGE_SIZE + 1;
@@ -178,20 +175,12 @@ function CollectionPage() {
                 type="button"
                 onClick={() => setSelected(id)}
                 aria-pressed={selected === id}
-                className={cn(
-                  "bg-paper p-2 text-left",
-                  selected === id && "bg-lime",
-                )}
+                className={cn("bg-paper p-2 text-left", selected === id && "bg-lime")}
               >
                 <TempPortrait tokenId={id} />
                 <div className="mt-2 flex items-baseline justify-between">
                   <span className="font-mono text-xs">{padTokenId(id)}</span>
-                  <span
-                    className={cn(
-                      "stencil",
-                      hired ? "text-on" : "text-ink-faint",
-                    )}
-                  >
+                  <span className={cn("stencil", hired ? "text-on" : "text-ink-faint")}>
                     {hired ? "on roster" : "not hired"}
                   </span>
                 </div>

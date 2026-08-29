@@ -120,7 +120,10 @@ export function TopNav() {
       )}
 
       {menu && (
-        <div className="fixed inset-0 z-50 flex justify-end bg-ink/40" onClick={() => setMenu(false)}>
+        <div
+          className="fixed inset-0 z-50 flex justify-end bg-ink/40"
+          onClick={() => setMenu(false)}
+        >
           <nav
             ref={drawerRef}
             role="dialog"

@@ -46,18 +46,14 @@ export function normalCdf(x: number): number {
   const t = 1 / (1 + 0.3275911 * z);
   const y =
     1 -
-    ((((1.061405429 * t - 1.453152027) * t + 1.421413741) * t - 0.284496736) * t +
-      0.254829592) *
+    ((((1.061405429 * t - 1.453152027) * t + 1.421413741) * t - 0.284496736) * t + 0.254829592) *
       t *
       Math.exp(-z * z);
   return 0.5 * (1 + sign * y);
 }
 
 /** Annualised realised volatility from a close series. Log returns, no drift. */
-export function realisedVolatility(
-  closes: readonly number[],
-  barsPerYear: number,
-): number | null {
+export function realisedVolatility(closes: readonly number[], barsPerYear: number): number | null {
   if (closes.length < 3) return null;
   const returns: number[] = [];
   for (let i = 1; i < closes.length; i++) {
@@ -67,8 +63,7 @@ export function realisedVolatility(
     returns.push(Math.log(cur / prev));
   }
   const mean = returns.reduce((s, r) => s + r, 0) / returns.length;
-  const variance =
-    returns.reduce((s, r) => s + (r - mean) * (r - mean), 0) / (returns.length - 1);
+  const variance = returns.reduce((s, r) => s + (r - mean) * (r - mean), 0) / (returns.length - 1);
   return Math.sqrt(variance) * Math.sqrt(barsPerYear);
 }
 
@@ -136,13 +131,16 @@ export function assess(
 ): Assessment {
   const sigma = realisedVolatility(quote.closes, quote.barsPerYear);
   const tYears = yearsRemaining(question.expiryMs, nowMs);
-  const p = sigma === null ? null : modelProbability({
-    spot: quote.spot,
-    strike: question.strike,
-    sigma,
-    tYears,
-    direction: question.direction,
-  });
+  const p =
+    sigma === null
+      ? null
+      : modelProbability({
+          spot: quote.spot,
+          strike: question.strike,
+          sigma,
+          tYears,
+          direction: question.direction,
+        });
   const modelYesCents = p === null ? null : probabilityToCents(p);
 
   if (modelYesCents === null) {
@@ -173,7 +171,8 @@ export function assess(
   const actionable = edgePoints >= edgeFloorPoints;
   const shortfall = actionable ? 0 : Math.round((edgeFloorPoints - edgePoints) * 10) / 10;
   const buyCents = outcome === "yes" ? quote.venueYesCents : 100 - quote.venueYesCents;
-  const modelCents = outcome === "yes" ? modelYesCents : Math.round((100 - modelYesCents) * 10) / 10;
+  const modelCents =
+    outcome === "yes" ? modelYesCents : Math.round((100 - modelYesCents) * 10) / 10;
 
   return {
     questionId: question.id,

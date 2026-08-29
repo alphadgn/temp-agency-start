@@ -121,10 +121,7 @@ function TheFloor() {
   const onFloor = roster.filter((r) => rankReaches(r.career.rank, "floor"));
   const short = roster.filter((r) => !rankReaches(r.career.rank, "floor"));
   const floorEvents = useMemo(
-    () =>
-      events.filter(
-        (e) => e.type !== "financial_result" && "desk" in e && e.desk === "floor",
-      ),
+    () => events.filter((e) => e.type !== "financial_result" && "desk" in e && e.desk === "floor"),
     [events],
   );
 
@@ -192,7 +189,9 @@ function TheFloor() {
                   </div>
                 );
               })}
-              {short.length % 2 === 1 && <div className="hidden bg-paper md:block" aria-hidden="true" />}
+              {short.length % 2 === 1 && (
+                <div className="hidden bg-paper md:block" aria-hidden="true" />
+              )}
             </div>
           </div>
         </section>

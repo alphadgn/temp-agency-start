@@ -36,15 +36,11 @@ export interface FinancialRecord {
   readonly valuationComplete: boolean;
 }
 
-
 function isFinancial(e: EmploymentEvent): e is FinancialResultEvent {
   return e.type === "financial_result";
 }
 
-export function foldFinancial(
-  tempId: number,
-  events: readonly EmploymentEvent[],
-): FinancialRecord {
+export function foldFinancial(tempId: number, events: readonly EmploymentEvent[]): FinancialRecord {
   const rows = [...events]
     .filter((e) => e.tempId === tempId)
     .filter(isFinancial)
@@ -129,8 +125,6 @@ export function foldFinancial(
     valuationComplete,
   };
 }
-
-
 
 /** Prices are cents. A share pays $1. Never a percentage. */
 export function formatCents(cents: number | null): string {

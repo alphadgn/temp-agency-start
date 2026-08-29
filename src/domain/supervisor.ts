@@ -65,8 +65,7 @@ export type BuyIntent = Extract<Intent, { kind: "buy" }>;
 export type SellIntent = Extract<Intent, { kind: "sell" }>;
 
 export type ParseResult =
-  | { readonly ok: true; readonly intent: Intent }
-  | { readonly ok: false; readonly reason: string };
+  { readonly ok: true; readonly intent: Intent } | { readonly ok: false; readonly reason: string };
 
 /** Step 3 of the flow. A malformed intent never reaches adjudication. */
 export function parseIntent(raw: unknown): ParseResult {
@@ -183,11 +182,7 @@ export interface StoodAsideVerdict {
   readonly adjudicatedAt: number;
 }
 
-export type Verdict =
-  | ApprovedVerdict
-  | ProposalOnlyVerdict
-  | RefusedVerdict
-  | StoodAsideVerdict;
+export type Verdict = ApprovedVerdict | ProposalOnlyVerdict | RefusedVerdict | StoodAsideVerdict;
 
 function refuse(
   intent: Intent,
@@ -202,11 +197,7 @@ function refuse(
  * Step 4. Every rule returns a named reason on refusal, and every verdict —
  * refusals included — is meant to be appended to the record by the caller.
  */
-export function adjudicate(
-  intent: Intent,
-  ctx: SupervisorContext,
-  nowMs: number,
-): Verdict {
+export function adjudicate(intent: Intent, ctx: SupervisorContext, nowMs: number): Verdict {
   if (intent.kind === "stand_aside") {
     return {
       kind: "stood_aside",

@@ -146,7 +146,9 @@ function JobBoard() {
                 </dd>
                 <dt className="text-ink-muted">Turnover ceiling</dt>
                 <dd className="text-right tabular-nums">
-                  {job.mandateTurnoverTurns > 0 ? `${job.mandateTurnoverTurns} turns` : "no mandate"}
+                  {job.mandateTurnoverTurns > 0
+                    ? `${job.mandateTurnoverTurns} turns`
+                    : "no mandate"}
                 </dd>
                 <dt className="text-ink-muted">Pays on seal</dt>
                 <dd className="text-right tabular-nums">

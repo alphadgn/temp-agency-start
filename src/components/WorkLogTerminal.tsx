@@ -10,16 +10,28 @@ function stamp(at: number): string {
   return `${p(d.getUTCMonth() + 1)}-${p(d.getUTCDate())} ${p(d.getUTCHours())}:${p(d.getUTCMinutes())}:${p(d.getUTCSeconds())}`;
 }
 
-function line(event: EmploymentEvent): { text: string; tone: "normal" | "aside" | "seal" | "money" | "refusal" } {
+function line(event: EmploymentEvent): {
+  text: string;
+  tone: "normal" | "aside" | "seal" | "money" | "refusal";
+} {
   switch (event.type) {
     case "hired":
       return { text: `hired — ${event.note}`, tone: "seal" };
     case "clock_in":
-      return { text: `punch in — ${DESK_TITLE[event.desk]} desk, shift ${event.shiftId}`, tone: "normal" };
+      return {
+        text: `punch in — ${DESK_TITLE[event.desk]} desk, shift ${event.shiftId}`,
+        tone: "normal",
+      };
     case "clock_out":
-      return { text: `punch out — ${DESK_TITLE[event.desk]} desk, shift ${event.shiftId}`, tone: "normal" };
+      return {
+        text: `punch out — ${DESK_TITLE[event.desk]} desk, shift ${event.shiftId}`,
+        tone: "normal",
+      };
     case "work_unit":
-      return { text: `work unit — ${event.summary} (+${event.xp.amount} xp, ${event.xp.skill})`, tone: "normal" };
+      return {
+        text: `work unit — ${event.summary} (+${event.xp.amount} xp, ${event.xp.skill})`,
+        tone: "normal",
+      };
     case "decision":
       return event.stance === "stand_aside"
         ? {

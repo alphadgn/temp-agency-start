@@ -1,12 +1,7 @@
 import { useMemo, useState } from "react";
 import type { EmploymentEvent } from "@/domain/events";
 import { formatCents } from "@/domain/financial";
-import {
-  contextFor,
-  deskAssessments,
-  edgeFloorFor,
-  intentFrom,
-} from "@/domain/demo-desk";
+import { contextFor, deskAssessments, edgeFloorFor, intentFrom } from "@/domain/demo-desk";
 import { DEMO_NOW } from "@/domain/seed";
 import {
   adjudicate,
@@ -240,14 +235,20 @@ export function CopilotProposals({
                       <tbody>
                         {typedDataRows(p.typedData).map((row) => (
                           <tr key={row.key} className="align-top">
-                            <th scope="row" className="py-0.5 pr-3 text-left font-normal text-ink-muted">
+                            <th
+                              scope="row"
+                              className="py-0.5 pr-3 text-left font-normal text-ink-muted"
+                            >
                               {row.key}
                             </th>
                             <td className="break-all py-0.5 text-right">{row.value}</td>
                           </tr>
                         ))}
                         <tr>
-                          <th scope="row" className="py-0.5 pr-3 text-left font-normal text-ink-muted">
+                          <th
+                            scope="row"
+                            className="py-0.5 pr-3 text-left font-normal text-ink-muted"
+                          >
                             digest
                           </th>
                           <td className="break-all py-0.5 text-right">{p.digest}</td>

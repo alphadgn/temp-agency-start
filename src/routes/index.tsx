@@ -90,8 +90,8 @@ function Home() {
         <div className="panel mt-4 max-w-xl p-5">
           <div className="stencil text-ink-muted">Connect</div>
           <p className="mt-2 text-sm">
-            No live book is connected. Switching to Live authorises nothing on its own — every
-            order still needs a signature from your own wallet.
+            No live book is connected. Switching to Live authorises nothing on its own — every order
+            still needs a signature from your own wallet.
           </p>
           <button type="button" className="stencil mt-4 border-2 border-line bg-lime px-4 py-2">
             Connect a wallet
@@ -135,7 +135,8 @@ function Home() {
           decisions, not idleness.
         </p>
         <p className="mt-1 font-mono text-xs text-ink-faint">
-          {appendedCount} event{appendedCount === 1 ? "" : "s"} appended this session. {SESSION_NOTICE}
+          {appendedCount} event{appendedCount === 1 ? "" : "s"} appended this session.{" "}
+          {SESSION_NOTICE}
         </p>
         <WorkLogTerminal className="mt-3" events={events} statuses={statuses} />
       </section>
@@ -171,10 +172,7 @@ function Home() {
                 </div>
                 <div className="mt-3 flex gap-[2px] border-2 border-line">
                   {Array.from({ length: 7 }).map((_, i) => (
-                    <div
-                      key={i}
-                      className={cn("h-3 flex-1", i < cells ? "bg-lime" : "bg-sunk")}
-                    />
+                    <div key={i} className={cn("h-3 flex-1", i < cells ? "bg-lime" : "bg-sunk")} />
                   ))}
                 </div>
                 <div className="mt-2 flex justify-between font-mono text-[11px] text-ink-muted">
@@ -184,7 +182,6 @@ function Home() {
                 </div>
                 <ShiftControls career={career} className="mt-3 border-t-2 border-line-soft pt-3" />
               </div>
-
             );
           })}
 
