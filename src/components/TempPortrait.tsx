@@ -1,9 +1,34 @@
-import { useState } from "react";
-import { portraitUrl } from "@/domain/seed";
+import { useEffect, useRef, useState } from "react";
+import { padTokenId, portraitUrls } from "@/domain/seed";
 import { cn } from "@/lib/utils";
 
-export function TempPortrait({ tokenId, className }: { tokenId: number; className?: string }) {
+const TIMEOUT_MS = 6000;
+
+/**
+ * Square portrait frame. Falls through the gateway list on error or timeout.
+ * The frame never collapses: a failed portrait leaves the cream placeholder.
+ */
+export function TempPortrait({
+  tokenId,
+  className,
+}: {
+  tokenId: number;
+  className?: string;
+}) {
+  const sources = portraitUrls(tokenId);
+  const [index, setIndex] = useState(0);
   const [loaded, setLoaded] = useState(false);
+  const exhausted = index >= sources.length;
+  const indexRef = useRef(index);
+  indexRef.current = index;
+
+  useEffect(() => {
+    if (loaded || exhausted) return;
+    const t = setTimeout(() => {
+      setIndex((i) => (i === indexRef.current ? i + 1 : i));
+    }, TIMEOUT_MS);
+    return () => clearTimeout(t);
+  }, [index, loaded, exhausted]);
 
   return (
     <div
@@ -12,17 +37,28 @@ export function TempPortrait({ tokenId, className }: { tokenId: number; classNam
         className,
       )}
     >
-      <img
-        src={portraitUrl(tokenId)}
-        alt={`TEMP ${tokenId.toString().padStart(4, "0")} portrait`}
-        loading="lazy"
-        decoding="async"
-        onLoad={() => setLoaded(true)}
-        className={cn(
-          "absolute inset-0 h-full w-full object-cover transition-opacity duration-200",
-          loaded ? "opacity-100" : "opacity-0",
-        )}
-      />
+      {!loaded && (
+        <div className="absolute inset-0 flex items-center justify-center">
+          <span className="stencil text-ink-faint">
+            {exhausted ? "no portrait" : padTokenId(tokenId)}
+          </span>
+        </div>
+      )}
+      {!exhausted && (
+        <img
+          key={sources[index]}
+          src={sources[index]}
+          alt={`Portrait of TEMP ${padTokenId(tokenId)}`}
+          loading="lazy"
+          decoding="async"
+          onLoad={() => setLoaded(true)}
+          onError={() => setIndex((i) => i + 1)}
+          className={cn(
+            "absolute inset-0 h-full w-full object-cover transition-opacity duration-200",
+            loaded ? "opacity-100" : "opacity-0",
+          )}
+        />
+      )}
     </div>
   );
 }

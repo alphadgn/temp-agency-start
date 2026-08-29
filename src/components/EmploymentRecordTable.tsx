@@ -1,0 +1,204 @@
+import { useMemo, useState } from "react";
+import type { EmploymentEvent } from "@/domain/events";
+import { DESK_TITLE, RANK_TITLE } from "@/domain/events";
+import { padTokenId } from "@/domain/seed";
+import { formatCents } from "@/domain/financial";
+import { cn } from "@/lib/utils";
+
+const TYPE_LABEL: Record<EmploymentEvent["type"], string> = {
+  clock_in: "punch in",
+  clock_out: "punch out",
+  work_unit: "work unit",
+  decision: "decision",
+  assignment_sealed: "assignment sealed",
+  promotion_granted: "promotion",
+  financial_result: "financial result",
+};
+
+const TYPE_ORDER: readonly EmploymentEvent["type"][] = [
+  "clock_in",
+  "clock_out",
+  "work_unit",
+  "decision",
+  "assignment_sealed",
+  "promotion_granted",
+  "financial_result",
+];
+
+export function stampUtc(at: number): string {
+  const d = new Date(at);
+  const p = (n: number) => n.toString().padStart(2, "0");
+  return `${d.getUTCFullYear()}-${p(d.getUTCMonth() + 1)}-${p(d.getUTCDate())} ${p(d.getUTCHours())}:${p(d.getUTCMinutes())}:${p(d.getUTCSeconds())}Z`;
+}
+
+/** What happened, plus the stated reason for any XP award. */
+function describe(event: EmploymentEvent): { what: string; reason: string | null } {
+  switch (event.type) {
+    case "clock_in":
+      return { what: `punched in at the ${DESK_TITLE[event.desk]} desk, shift ${event.shiftId}`, reason: null };
+    case "clock_out":
+      return { what: `punched out of the ${DESK_TITLE[event.desk]} desk, shift ${event.shiftId}`, reason: null };
+    case "work_unit":
+      return {
+        what: event.summary,
+        reason: `+${event.xp.amount} xp (${event.xp.skill}) — ${event.xp.reason}`,
+      };
+    case "decision":
+      return {
+        what:
+          event.stance === "stand_aside"
+            ? `stood aside on ${event.market} — venue ${formatCents(event.venueCents)}, model ${formatCents(event.modelCents)}, edge ${Math.abs(event.edgePoints).toFixed(1)}pt under the ${event.edgeFloorPoints}pt floor`
+            : `${event.stance === "buy_yes" ? "BUY YES" : "BUY NO"} on ${event.market} — venue ${formatCents(event.venueCents)}, model ${formatCents(event.modelCents)}, edge ${Math.abs(event.edgePoints).toFixed(1)}pt against a ${event.edgeFloorPoints}pt floor`,
+        reason: `+${event.xp.amount} xp (${event.xp.skill}) — ${event.xp.reason}`,
+      };
+    case "assignment_sealed":
+      return {
+        what: `${event.title} sealed — ${event.decisionsRecorded} of ${event.decisionsRequired} decisions recorded, drawdown ${event.peakDrawdownBps}bp of ${event.mandateDrawdownBps}bp mandate, turnover ${event.turnoverTurns} of ${event.mandateTurnoverTurns} turns`,
+        reason: `+${event.xp.amount} xp (${event.xp.skill}) — ${event.xp.reason}`,
+      };
+    case "promotion_granted":
+      return {
+        what: `${RANK_TITLE[event.from]} to ${RANK_TITLE[event.to]}, evidence ${event.evidence.join(", ")}`,
+        reason: null,
+      };
+    case "financial_result":
+      return {
+        what: `${event.market} — ${event.outcome.toUpperCase()} ${event.shares} shares at ${formatCents(event.costCents)}, mark ${formatCents(event.markCents)}${event.settled ? ", settled" : ""}`,
+        reason: null,
+      };
+  }
+}
+
+function Chip({
+  active,
+  onClick,
+  children,
+}: {
+  active: boolean;
+  onClick: () => void;
+  children: React.ReactNode;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-pressed={active}
+      className={cn(
+        "stencil border-2 border-line px-2 py-1.5",
+        active ? "bg-lime text-ink" : "bg-paper text-ink-muted",
+      )}
+    >
+      {children}
+    </button>
+  );
+}
+
+export function EmploymentRecordTable({
+  events,
+  tempIds,
+  className,
+}: {
+  events: readonly EmploymentEvent[];
+  /** When given, a TEMP filter row is shown. */
+  tempIds?: readonly number[];
+  className?: string;
+}) {
+  const [type, setType] = useState<EmploymentEvent["type"] | "all">("all");
+  const [temp, setTemp] = useState<number | "all">("all");
+
+  const rows = useMemo(() => {
+    return [...events]
+      .filter((e) => (type === "all" ? true : e.type === type))
+      .filter((e) => (temp === "all" ? true : e.tempId === temp))
+      .sort((a, b) => a.at - b.at);
+  }, [events, type, temp]);
+
+  return (
+    <div className={className}>
+      {tempIds && tempIds.length > 0 && (
+        <div className="flex flex-wrap gap-[2px]">
+          <Chip active={temp === "all"} onClick={() => setTemp("all")}>
+            all temps
+          </Chip>
+          {tempIds.map((id) => (
+            <Chip key={id} active={temp === id} onClick={() => setTemp(id)}>
+              {padTokenId(id)}
+            </Chip>
+          ))}
+        </div>
+      )}
+
+      <div className="mt-[2px] flex flex-wrap gap-[2px]">
+        <Chip active={type === "all"} onClick={() => setType("all")}>
+          all events
+        </Chip>
+        {TYPE_ORDER.map((t) => (
+          <Chip key={t} active={type === t} onClick={() => setType(t)}>
+            {TYPE_LABEL[t]}
+          </Chip>
+        ))}
+      </div>
+
+      <p className="mt-3 font-mono text-xs text-ink-muted">
+        {rows.length} of {events.length} events on the record, newest last. Entries are appended
+        only — none of them can be edited or deleted.
+      </p>
+
+      <div className="mt-2 overflow-x-auto border-2 border-line bg-paper">
+        <table className="w-full min-w-[44rem] border-collapse text-left">
+          <thead>
+            <tr className="border-b-2 border-line">
+              <th scope="col" className="stencil px-3 py-2 text-ink-muted">
+                timestamp
+              </th>
+              {tempIds && (
+                <th scope="col" className="stencil px-3 py-2 text-ink-muted">
+                  temp
+                </th>
+              )}
+              <th scope="col" className="stencil px-3 py-2 text-ink-muted">
+                event
+              </th>
+              <th scope="col" className="stencil px-3 py-2 text-ink-muted">
+                what happened
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((event) => {
+              const d = describe(event);
+              return (
+                <tr key={event.id} className="border-b-2 border-line-soft align-top">
+                  <td className="whitespace-nowrap px-3 py-2 font-mono text-xs tabular-nums text-ink-muted">
+                    {stampUtc(event.at)}
+                  </td>
+                  {tempIds && (
+                    <td className="whitespace-nowrap px-3 py-2 font-mono text-xs">
+                      {padTokenId(event.tempId)}
+                    </td>
+                  )}
+                  <td className="whitespace-nowrap px-3 py-2 font-mono text-xs">
+                    {TYPE_LABEL[event.type]}
+                  </td>
+                  <td className="px-3 py-2 text-sm">
+                    {d.what}
+                    {d.reason && (
+                      <div className="mt-1 font-mono text-[11px] text-ink-muted">{d.reason}</div>
+                    )}
+                  </td>
+                </tr>
+              );
+            })}
+            {rows.length === 0 && (
+              <tr>
+                <td colSpan={tempIds ? 4 : 3} className="px-3 py-4 text-sm text-ink-muted">
+                  No events match this filter. Nothing was removed from the record.
+                </td>
+              </tr>
+            )}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+}

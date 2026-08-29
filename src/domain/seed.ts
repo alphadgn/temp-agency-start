@@ -298,9 +298,19 @@ export const DEMO_EVENTS: readonly EmploymentEvent[] = DEMO_LEDGERS.flatMap((l) 
   (a, b) => a.at - b.at,
 );
 
-export function portraitUrl(tokenId: number): string {
-  return `https://ipfs.io/ipfs/QmWBXjZZViatftvLTfn9UpkFzS2Mpvnxmop2vFPpeAByUM/${tokenId}`;
+const PORTRAIT_CID = "QmWBXjZZViatftvLTfn9UpkFzS2Mpvnxmop2vFPpeAByUM";
+
+/** Ordered gateways. The component falls to the next one on error or timeout. */
+export const PORTRAIT_GATEWAYS: readonly string[] = [
+  "https://ipfs.io/ipfs/",
+  "https://cloudflare-ipfs.com/ipfs/",
+  "https://dweb.link/ipfs/",
+];
+
+export function portraitUrls(tokenId: number): readonly string[] {
+  return PORTRAIT_GATEWAYS.map((base) => `${base}${PORTRAIT_CID}/${tokenId}`);
 }
+
 
 export function padTokenId(tokenId: number): string {
   return `#${tokenId.toString().padStart(4, "0")}`;

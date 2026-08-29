@@ -22,14 +22,18 @@ export interface FinancialRecord {
   readonly costBasisUsd: number;
   /** Dollars of open positions that could be valued. */
   readonly markedValueUsd: number;
-  readonly realisedUsd: number;
+  /** null when at least one settled position had no usable settlement price. */
+  readonly realisedUsd: number | null;
   /** null when at least one open position has no usable mark. */
   readonly unrealisedUsd: number | null;
   readonly positions: readonly PositionValuation[];
-  /** Positions excluded from the valuation because no price was usable. */
+  /** Open positions excluded from the valuation because no price was usable. */
   readonly unpricedPositions: number;
+  /** Settled positions excluded from realised P&L because no price was usable. */
+  readonly settledUnpriced: number;
   readonly valuationComplete: boolean;
 }
+
 
 function isFinancial(e: EmploymentEvent): e is FinancialResultEvent {
   return e.type === "financial_result";
@@ -52,13 +56,15 @@ export function foldFinancial(
   let markedValueUsd = 0;
   let realisedUsd = 0;
   let unpricedPositions = 0;
+  let settledUnpriced = 0;
   const positions: PositionValuation[] = [];
 
   for (const row of latest.values()) {
     const cost = (row.shares * row.costCents) / 100;
     if (row.settled) {
-      const settlementUsd = row.markCents === null ? 0 : (row.shares * row.markCents) / 100;
-      realisedUsd += settlementUsd - cost;
+      // No usable settlement price: excluded, never booked as a total loss.
+      if (row.markCents === null) settledUnpriced += 1;
+      else realisedUsd += (row.shares * row.markCents) / 100 - cost;
       positions.push({
         positionId: row.positionId,
         market: row.market,
@@ -101,7 +107,7 @@ export function foldFinancial(
     });
   }
 
-  const valuationComplete = unpricedPositions === 0;
+  const valuationComplete = unpricedPositions === 0 && settledUnpriced === 0;
   const pricedCost = positions
     .filter((p) => !p.settled && p.markCents !== null)
     .reduce((sum, p) => sum + (p.shares * p.costCents) / 100, 0);
@@ -110,13 +116,16 @@ export function foldFinancial(
     tempId,
     costBasisUsd,
     markedValueUsd,
-    realisedUsd,
-    unrealisedUsd: valuationComplete ? markedValueUsd - pricedCost : null,
+    realisedUsd: settledUnpriced === 0 ? realisedUsd : null,
+    unrealisedUsd: unpricedPositions === 0 ? markedValueUsd - pricedCost : null,
     positions,
     unpricedPositions,
+    settledUnpriced,
     valuationComplete,
   };
 }
+
+
 
 /** Prices are cents. A share pays $1. Never a percentage. */
 export function formatCents(cents: number | null): string {
