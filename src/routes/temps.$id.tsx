@@ -5,7 +5,8 @@ import { EmploymentRecordTable, stampUtc } from "@/components/EmploymentRecordTa
 import { DESK_TITLE, RANK_TITLE, type Skill } from "@/domain/events";
 import { evaluatePromotion, floorProgressCells, foldCareer } from "@/domain/career";
 import { foldFinancial, formatCents, formatUsd } from "@/domain/financial";
-import { DEMO_TEMPS, padTokenId } from "@/domain/seed";
+import { padTokenId } from "@/domain/seed";
+import { COLLECTION_SIZE } from "@/domain/collection";
 import { cn } from "@/lib/utils";
 import { SESSION_NOTICE, useLedger } from "@/lib/ledger";
 import { ShiftControls } from "@/components/ShiftControls";
@@ -48,7 +49,7 @@ function TempNotFound() {
     <main className="mx-auto max-w-6xl px-4 py-10">
       <h1 className="text-2xl">No such TEMP</h1>
       <p className="mt-3 text-sm text-ink-muted">
-        No TEMP with that id is on the demo roster.{" "}
+        No token with that id exists in the collection: ids run from 1 to 2222.{" "}
         <Link to="/" className="underline">
           Back to the roster
         </Link>
