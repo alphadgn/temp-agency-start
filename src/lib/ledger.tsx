@@ -8,7 +8,7 @@ import {
   type ReactNode,
 } from "react";
 import type { EmploymentEvent } from "@/domain/events";
-import { DEMO_EVENTS } from "@/domain/seed";
+import { SEED_EVENTS } from "@/domain/demo-desk";
 
 /**
  * Session ledger. Append-only: the only operation is push. There is no
@@ -31,7 +31,7 @@ interface LedgerContextValue {
 const LedgerContext = createContext<LedgerContextValue | null>(null);
 
 export function LedgerProvider({ children }: { children: ReactNode }) {
-  const [events, setEvents] = useState<readonly EmploymentEvent[]>(DEMO_EVENTS);
+  const [events, setEvents] = useState<readonly EmploymentEvent[]>(SEED_EVENTS);
   const seq = useRef(0);
 
   const nextEventId = useCallback(() => {
@@ -49,7 +49,7 @@ export function LedgerProvider({ children }: { children: ReactNode }) {
       events,
       append,
       nextEventId,
-      appendedCount: events.length - DEMO_EVENTS.length,
+      appendedCount: events.length - SEED_EVENTS.length,
     }),
     [events, append, nextEventId],
   );
