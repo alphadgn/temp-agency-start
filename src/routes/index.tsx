@@ -142,19 +142,16 @@ function Home() {
           {roster.map(({ temp, career, verdict }) => {
             const cells = floorProgressCells(career);
             return (
-              <Link
-                key={temp.tempId}
-                to="/temps/$id"
-                params={{ id: String(temp.tempId) }}
-                className="panel block p-3"
-              >
-                <TempPortrait tokenId={temp.tempId} />
-                <div className="mt-3 flex items-baseline justify-between">
-                  <h3 className="text-base">{RANK_TITLE[career.rank]}</h3>
-                  <span className="font-mono text-sm text-ink-muted">
-                    {padTokenId(temp.tempId)}
-                  </span>
-                </div>
+              <div key={temp.tempId} className="panel p-3">
+                <Link to="/temps/$id" params={{ id: String(temp.tempId) }} className="block">
+                  <TempPortrait tokenId={temp.tempId} />
+                  <div className="mt-3 flex items-baseline justify-between">
+                    <h3 className="text-base underline">{RANK_TITLE[career.rank]}</h3>
+                    <span className="font-mono text-sm text-ink-muted">
+                      {padTokenId(temp.tempId)}
+                    </span>
+                  </div>
+                </Link>
                 <div className="mt-1 font-mono text-xs">
                   {verdict.promotable ? (
                     <span className="text-on">ready for promotion</span>
@@ -181,7 +178,9 @@ function Home() {
                   <span>{career.unitsOfWork} units</span>
                   <span>{career.standAsides} aside</span>
                 </div>
-              </Link>
+                <ShiftControls career={career} className="mt-3 border-t-2 border-line-soft pt-3" />
+              </div>
+
             );
           })}
 
