@@ -125,7 +125,7 @@ export function foldFinancial(
   };
 }
 
-}
+
 
 /** Prices are cents. A share pays $1. Never a percentage. */
 export function formatCents(cents: number | null): string {
