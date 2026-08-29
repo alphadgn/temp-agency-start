@@ -68,13 +68,18 @@ function Mark({ met }: { met: boolean }) {
 
 function TempProfile() {
   const { tempId } = Route.useLoaderData();
+  const { events: allEvents } = useLedger();
 
-  const career = useMemo(() => foldCareer(tempId, events), [tempId]);
+  const career = useMemo(() => foldCareer(tempId, allEvents), [tempId, allEvents]);
   const verdict = useMemo(() => evaluatePromotion(career), [career]);
-  const book = useMemo(() => foldFinancial(tempId, events), [tempId]);
-  const events = useMemo(() => events.filter((e) => e.tempId === tempId), [tempId]);
+  const book = useMemo(() => foldFinancial(tempId, allEvents), [tempId, allEvents]);
+  const events = useMemo(
+    () => allEvents.filter((e) => e.tempId === tempId),
+    [tempId, allEvents],
+  );
   const cells = floorProgressCells(career);
   const maxSkill = Math.max(1, ...SKILLS.map((s) => career.xpBySkill[s]));
+
 
   return (
     <main className="mx-auto max-w-6xl px-4 py-6">
