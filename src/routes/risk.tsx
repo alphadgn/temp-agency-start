@@ -128,12 +128,12 @@ function RiskPage() {
           <table className="w-full min-w-[46rem] border-collapse font-mono text-xs">
             <thead>
               <tr className="border-b-2 border-line bg-sunk text-left">
-                <th className="p-2 font-normal">TEMP</th>
-                <th className="p-2 font-normal">Rank</th>
-                <th className="p-2 font-normal">Desk</th>
-                <th className="p-2 text-right font-normal">Drawdown used</th>
-                <th className="p-2 text-right font-normal">Turnover used</th>
-                <th className="p-2 text-right font-normal">Edge floor</th>
+                <th scope="col" className="p-2 font-normal">TEMP</th>
+                <th scope="col" className="p-2 font-normal">Rank</th>
+                <th scope="col" className="p-2 font-normal">Desk</th>
+                <th scope="col" className="p-2 text-right font-normal">Drawdown used</th>
+                <th scope="col" className="p-2 text-right font-normal">Turnover used</th>
+                <th scope="col" className="p-2 text-right font-normal">Edge floor</th>
               </tr>
             </thead>
             <tbody>
@@ -178,14 +178,14 @@ function RiskPage() {
           <table className="w-full min-w-[52rem] border-collapse font-mono text-xs">
             <thead>
               <tr className="border-b-2 border-line bg-sunk text-left">
-                <th className="p-2 font-normal">Question</th>
-                <th className="p-2 text-right font-normal">Spot</th>
-                <th className="p-2 text-right font-normal">Realised vol</th>
-                <th className="p-2 text-right font-normal">Time</th>
-                <th className="p-2 text-right font-normal">Venue YES</th>
-                <th className="p-2 text-right font-normal">Model YES</th>
-                <th className="p-2 text-right font-normal">Edge</th>
-                <th className="p-2 font-normal">Verdict</th>
+                <th scope="col" className="p-2 font-normal">Question</th>
+                <th scope="col" className="p-2 text-right font-normal">Spot</th>
+                <th scope="col" className="p-2 text-right font-normal">Realised vol</th>
+                <th scope="col" className="p-2 text-right font-normal">Time</th>
+                <th scope="col" className="p-2 text-right font-normal">Venue YES</th>
+                <th scope="col" className="p-2 text-right font-normal">Model YES</th>
+                <th scope="col" className="p-2 text-right font-normal">Edge</th>
+                <th scope="col" className="p-2 font-normal">Verdict</th>
               </tr>
             </thead>
             <tbody>
@@ -241,12 +241,12 @@ function RiskPage() {
           <table className="w-full min-w-[54rem] border-collapse font-mono text-xs">
             <thead>
               <tr className="border-b-2 border-line bg-sunk text-left">
-                <th className="p-2 font-normal">When</th>
-                <th className="p-2 font-normal">TEMP</th>
-                <th className="p-2 font-normal">Verdict</th>
-                <th className="p-2 font-normal">Reason</th>
-                <th className="p-2 font-normal">Order</th>
-                <th className="p-2 text-right font-normal">Most it can lose</th>
+                <th scope="col" className="p-2 font-normal">When</th>
+                <th scope="col" className="p-2 font-normal">TEMP</th>
+                <th scope="col" className="p-2 font-normal">Verdict</th>
+                <th scope="col" className="p-2 font-normal">Reason</th>
+                <th scope="col" className="p-2 font-normal">Order</th>
+                <th scope="col" className="p-2 text-right font-normal">Most it can lose</th>
               </tr>
             </thead>
             <tbody>
@@ -274,7 +274,7 @@ function RiskPage() {
                       {refused ? "REFUSED" : a.outcome.replace("_", " ")}
                     </td>
                     <td className="p-2">
-                      <span className={cn(refused && "text-tie")}>{a.reason}</span>
+                      <span className={cn(refused && "text-tie")}>{reasonText(a.reason)}</span>
                       <div className="text-ink-muted">{a.detail}</div>
                     </td>
                     <td className="p-2">
