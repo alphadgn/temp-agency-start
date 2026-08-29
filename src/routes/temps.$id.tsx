@@ -5,8 +5,12 @@ import { EmploymentRecordTable, stampUtc } from "@/components/EmploymentRecordTa
 import { DESK_TITLE, RANK_TITLE, type Skill } from "@/domain/events";
 import { evaluatePromotion, floorProgressCells, foldCareer } from "@/domain/career";
 import { foldFinancial, formatCents, formatUsd } from "@/domain/financial";
-import { DEMO_EVENTS, DEMO_TEMPS, padTokenId } from "@/domain/seed";
+import { DEMO_TEMPS, padTokenId } from "@/domain/seed";
 import { cn } from "@/lib/utils";
+import { SESSION_NOTICE, useLedger } from "@/lib/ledger";
+import { ShiftControls } from "@/components/ShiftControls";
+import { CopilotProposals } from "@/components/CopilotProposals";
+import { rankReaches } from "@/domain/desks";
 
 export const Route = createFileRoute("/temps/$id")({
   loader: ({ params }) => {
@@ -68,13 +72,18 @@ function Mark({ met }: { met: boolean }) {
 
 function TempProfile() {
   const { tempId } = Route.useLoaderData();
+  const { events: allEvents } = useLedger();
 
-  const career = useMemo(() => foldCareer(tempId, DEMO_EVENTS), [tempId]);
+  const career = useMemo(() => foldCareer(tempId, allEvents), [tempId, allEvents]);
   const verdict = useMemo(() => evaluatePromotion(career), [career]);
-  const book = useMemo(() => foldFinancial(tempId, DEMO_EVENTS), [tempId]);
-  const events = useMemo(() => DEMO_EVENTS.filter((e) => e.tempId === tempId), [tempId]);
+  const book = useMemo(() => foldFinancial(tempId, allEvents), [tempId, allEvents]);
+  const events = useMemo(
+    () => allEvents.filter((e) => e.tempId === tempId),
+    [tempId, allEvents],
+  );
   const cells = floorProgressCells(career);
   const maxSkill = Math.max(1, ...SKILLS.map((s) => career.xpBySkill[s]));
+
 
   return (
     <main className="mx-auto max-w-6xl px-4 py-6">
@@ -119,7 +128,30 @@ function TempProfile() {
             </dl>
           </div>
         </div>
+        <div className="mt-4 border-t-2 border-line-soft pt-3">
+          <ShiftControls career={career} />
+          <p className="mt-2 font-mono text-[11px] text-ink-faint">{SESSION_NOTICE}</p>
+        </div>
+        {career.openAssignments.length > 0 && (
+          <div className="mt-3 border-t-2 border-line-soft pt-3 font-mono text-xs">
+            <div className="stencil text-ink-muted">Open assignments</div>
+            {career.openAssignments.map((a) => (
+              <div key={a.assignmentId}>
+                {a.title} — {DESK_TITLE[a.desk]} desk, {a.decisionsRequired} decisions required
+                {a.mandateDrawdownBps > 0
+                  ? `, mandate ${a.mandateDrawdownBps}bp drawdown and ${a.mandateTurnoverTurns} turns`
+                  : ", no mandate"}
+              </div>
+            ))}
+          </div>
+        )}
       </header>
+
+      {rankReaches(career.rank, "copilot") && (
+        <div className="mt-6">
+          <CopilotProposals tempId={tempId} events={allEvents} />
+        </div>
+      )}
 
       <section className="panel mt-6 p-4">
         <h2 className="text-lg">Progress to The Floor</h2>

@@ -5,8 +5,10 @@ import { TempPortrait } from "@/components/TempPortrait";
 import { DESK_TITLE, RANK_TITLE } from "@/domain/events";
 import { evaluatePromotion, floorProgressCells, foldCareer } from "@/domain/career";
 import { foldFinancial, formatUsd } from "@/domain/financial";
-import { DEMO_EVENTS, DEMO_TEMPS, padTokenId } from "@/domain/seed";
+import { DEMO_TEMPS, padTokenId } from "@/domain/seed";
 import { useBookMode } from "@/lib/mode";
+import { SESSION_NOTICE, useLedger } from "@/lib/ledger";
+import { ShiftControls } from "@/components/ShiftControls";
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/")({
@@ -43,25 +45,26 @@ function Tile({ label, value, note }: { label: string; value: string; note?: str
 
 function Home() {
   const { mode } = useBookMode();
+  const { events, appendedCount } = useLedger();
 
   const roster = useMemo(
     () =>
       DEMO_TEMPS.map((temp) => {
-        const career = foldCareer(temp.tempId, DEMO_EVENTS);
+        const career = foldCareer(temp.tempId, events);
         return { temp, career, verdict: evaluatePromotion(career) };
       }),
-    [],
+    [events],
   );
 
   const purse = useMemo(() => {
-    const books = DEMO_TEMPS.map((t) => foldFinancial(t.tempId, DEMO_EVENTS));
+    const books = DEMO_TEMPS.map((t) => foldFinancial(t.tempId, events));
     return {
       costBasisUsd: books.reduce((s, b) => s + b.costBasisUsd, 0),
       markedValueUsd: books.reduce((s, b) => s + b.markedValueUsd, 0),
       unpriced: books.reduce((s, b) => s + b.unpricedPositions, 0),
       complete: books.every((b) => b.valuationComplete),
     };
-  }, []);
+  }, [events]);
 
   const statuses: TerminalStatus[] = roster
     .filter((r) => r.career.onShift)
@@ -130,7 +133,10 @@ function Home() {
           Every line below was folded from the append-only record. Stand-asides are logged
           decisions, not idleness.
         </p>
-        <WorkLogTerminal className="mt-3" events={DEMO_EVENTS} statuses={statuses} />
+        <p className="mt-1 font-mono text-xs text-ink-faint">
+          {appendedCount} event{appendedCount === 1 ? "" : "s"} appended this session. {SESSION_NOTICE}
+        </p>
+        <WorkLogTerminal className="mt-3" events={events} statuses={statuses} />
       </section>
 
       <section className="mt-8">
@@ -139,19 +145,16 @@ function Home() {
           {roster.map(({ temp, career, verdict }) => {
             const cells = floorProgressCells(career);
             return (
-              <Link
-                key={temp.tempId}
-                to="/temps/$id"
-                params={{ id: String(temp.tempId) }}
-                className="panel block p-3"
-              >
-                <TempPortrait tokenId={temp.tempId} />
-                <div className="mt-3 flex items-baseline justify-between">
-                  <h3 className="text-base">{RANK_TITLE[career.rank]}</h3>
-                  <span className="font-mono text-sm text-ink-muted">
-                    {padTokenId(temp.tempId)}
-                  </span>
-                </div>
+              <div key={temp.tempId} className="panel p-3">
+                <Link to="/temps/$id" params={{ id: String(temp.tempId) }} className="block">
+                  <TempPortrait tokenId={temp.tempId} />
+                  <div className="mt-3 flex items-baseline justify-between">
+                    <h3 className="text-base underline">{RANK_TITLE[career.rank]}</h3>
+                    <span className="font-mono text-sm text-ink-muted">
+                      {padTokenId(temp.tempId)}
+                    </span>
+                  </div>
+                </Link>
                 <div className="mt-1 font-mono text-xs">
                   {verdict.promotable ? (
                     <span className="text-on">ready for promotion</span>
@@ -178,7 +181,9 @@ function Home() {
                   <span>{career.unitsOfWork} units</span>
                   <span>{career.standAsides} aside</span>
                 </div>
-              </Link>
+                <ShiftControls career={career} className="mt-3 border-t-2 border-line-soft pt-3" />
+              </div>
+
             );
           })}
 

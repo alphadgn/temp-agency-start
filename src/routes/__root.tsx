@@ -14,8 +14,9 @@ import { reportLovableError } from "../lib/lovable-error-reporting";
 import { TopNav } from "@/components/TopNav";
 import { AutomationStrip } from "@/components/AutomationStrip";
 import { ModeProvider } from "@/lib/mode";
+import { LedgerProvider, useLedger } from "@/lib/ledger";
 import { foldCareer } from "@/domain/career";
-import { DEMO_EVENTS, DEMO_TEMPS } from "@/domain/seed";
+import { DEMO_TEMPS } from "@/domain/seed";
 
 function NotFoundComponent() {
   return (
@@ -130,25 +131,33 @@ function RootShell({ children }: { children: ReactNode }) {
   );
 }
 
-function RootComponent() {
-  const { queryClient } = Route.useRouteContext();
-
-  const statuses = DEMO_TEMPS.map((t) => foldCareer(t.tempId, DEMO_EVENTS))
+function GlobalStrip() {
+  const { events } = useLedger();
+  const statuses = DEMO_TEMPS.map((t) => foldCareer(t.tempId, events))
     .filter((c) => c.onShift)
     .map((c) => ({
       tempId: c.tempId,
       text: `on shift — ${c.unitsOfWork} units of work, ${c.decisionsRecorded} decisions, ${c.standAsides} stand-asides`,
     }));
 
+  return <AutomationStrip events={events} statuses={statuses} />;
+}
+
+function RootComponent() {
+  const { queryClient } = Route.useRouteContext();
+
   return (
     <QueryClientProvider client={queryClient}>
       <ModeProvider>
-        <TopNav />
-        <AutomationStrip events={DEMO_EVENTS} statuses={statuses} />
-        {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
-        <Outlet />
+        <LedgerProvider>
+          <TopNav />
+          <GlobalStrip />
+          {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
+          <Outlet />
+        </LedgerProvider>
       </ModeProvider>
     </QueryClientProvider>
   );
 }
+
 

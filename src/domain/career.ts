@@ -30,7 +30,20 @@ export interface CareerRecord {
   /** Turnover used as a fraction of the mandate ceiling. */
   readonly turnoverVsMandate: number | null;
   readonly sealedAssignments: readonly string[];
+  /** Assignments given and not yet sealed. Folded, never stored. */
+  readonly openAssignments: readonly OpenAssignment[];
   readonly xpAwards: readonly { at: number; amount: number; reason: string }[];
+}
+
+export interface OpenAssignment {
+  readonly assignmentId: string;
+  readonly jobId: string;
+  readonly title: string;
+  readonly desk: Desk;
+  readonly at: number;
+  readonly decisionsRequired: number;
+  readonly mandateDrawdownBps: number;
+  readonly mandateTurnoverTurns: number;
 }
 
 const ZERO_SKILLS: Record<Skill, number> = {
@@ -61,6 +74,7 @@ export function foldCareer(tempId: number, events: readonly EmploymentEvent[]): 
   let drawdownVsMandate: number | null = null;
   let turnoverVsMandate: number | null = null;
   const sealedAssignments: string[] = [];
+  const openAssignments = new Map<string, OpenAssignment>();
   const xpAwards: { at: number; amount: number; reason: string }[] = [];
 
   const ordered = [...events].sort((a, b) => a.at - b.at);
@@ -96,8 +110,21 @@ export function foldCareer(tempId: number, events: readonly EmploymentEvent[]): 
         xpBySkill[event.xp.skill] += event.xp.amount;
         xpAwards.push({ at: event.at, amount: event.xp.amount, reason: event.xp.reason });
         break;
+      case "assignment_given":
+        openAssignments.set(event.assignmentId, {
+          assignmentId: event.assignmentId,
+          jobId: event.jobId,
+          title: event.title,
+          desk: event.desk,
+          at: event.at,
+          decisionsRequired: event.decisionsRequired,
+          mandateDrawdownBps: event.mandateDrawdownBps,
+          mandateTurnoverTurns: event.mandateTurnoverTurns,
+        });
+        break;
       case "assignment_sealed": {
         sealedAssignments.push(event.assignmentId);
+        openAssignments.delete(event.assignmentId);
         requiredTotal += event.decisionsRequired;
         recordedTotal += event.decisionsRecorded;
         const dd = event.mandateDrawdownBps > 0
@@ -139,6 +166,7 @@ export function foldCareer(tempId: number, events: readonly EmploymentEvent[]): 
     drawdownVsMandate,
     turnoverVsMandate,
     sealedAssignments,
+    openAssignments: [...openAssignments.values()],
     xpAwards,
   };
 }

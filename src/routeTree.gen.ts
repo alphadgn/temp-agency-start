@@ -18,6 +18,7 @@ import { Route as JobsRouteImport } from './routes/jobs'
 import { Route as PerformanceRouteImport } from './routes/performance'
 import { Route as ProfileRouteImport } from './routes/profile'
 import { Route as RiskRouteImport } from './routes/risk'
+import { Route as TrainingRouteImport } from './routes/training'
 import { Route as TempsIdRouteImport } from './routes/temps.$id'
 
 const IndexRoute = IndexRouteImport.update({
@@ -65,6 +66,11 @@ const RiskRoute = RiskRouteImport.update({
   path: '/risk',
   getParentRoute: () => rootRouteImport,
 } as any)
+const TrainingRoute = TrainingRouteImport.update({
+  id: '/training',
+  path: '/training',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const TempsIdRoute = TempsIdRouteImport.update({
   id: '/temps/$id',
   path: '/temps/$id',
@@ -81,6 +87,7 @@ export interface FileRoutesByFullPath {
   '/performance': typeof PerformanceRoute
   '/profile': typeof ProfileRoute
   '/risk': typeof RiskRoute
+  '/training': typeof TrainingRoute
   '/temps/$id': typeof TempsIdRoute
 }
 export interface FileRoutesByTo {
@@ -93,6 +100,7 @@ export interface FileRoutesByTo {
   '/performance': typeof PerformanceRoute
   '/profile': typeof ProfileRoute
   '/risk': typeof RiskRoute
+  '/training': typeof TrainingRoute
   '/temps/$id': typeof TempsIdRoute
 }
 export interface FileRoutesById {
@@ -106,6 +114,7 @@ export interface FileRoutesById {
   '/performance': typeof PerformanceRoute
   '/profile': typeof ProfileRoute
   '/risk': typeof RiskRoute
+  '/training': typeof TrainingRoute
   '/temps/$id': typeof TempsIdRoute
 }
 export interface FileRouteTypes {
@@ -120,6 +129,7 @@ export interface FileRouteTypes {
     | '/performance'
     | '/profile'
     | '/risk'
+    | '/training'
     | '/temps/$id'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -132,6 +142,7 @@ export interface FileRouteTypes {
     | '/performance'
     | '/profile'
     | '/risk'
+    | '/training'
     | '/temps/$id'
   id:
     | '__root__'
@@ -144,6 +155,7 @@ export interface FileRouteTypes {
     | '/performance'
     | '/profile'
     | '/risk'
+    | '/training'
     | '/temps/$id'
   fileRoutesById: FileRoutesById
 }
@@ -157,6 +169,7 @@ export interface RootRouteChildren {
   PerformanceRoute: typeof PerformanceRoute
   ProfileRoute: typeof ProfileRoute
   RiskRoute: typeof RiskRoute
+  TrainingRoute: typeof TrainingRoute
   TempsIdRoute: typeof TempsIdRoute
 }
 
@@ -225,6 +238,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof RiskRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/training': {
+      id: '/training'
+      path: '/training'
+      fullPath: '/training'
+      preLoaderRoute: typeof TrainingRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/temps/$id': {
       id: '/temps/$id'
       path: '/temps/$id'
@@ -245,6 +265,7 @@ const rootRouteChildren: RootRouteChildren = {
   PerformanceRoute: PerformanceRoute,
   ProfileRoute: ProfileRoute,
   RiskRoute: RiskRoute,
+  TrainingRoute: TrainingRoute,
   TempsIdRoute: TempsIdRoute,
 }
 export const routeTree = rootRouteImport
