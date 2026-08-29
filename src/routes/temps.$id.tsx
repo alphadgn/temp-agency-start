@@ -15,9 +15,10 @@ import { rankReaches } from "@/domain/desks";
 export const Route = createFileRoute("/temps/$id")({
   loader: ({ params }) => {
     const tempId = Number(params.id);
-    const temp = DEMO_TEMPS.find((t) => t.tempId === tempId);
-    if (!temp) throw notFound();
-    return { tempId, name: temp.name };
+    // Any token in the collection has a personnel file: a TEMP hired this
+    // session has a record too, it is just a short one.
+    if (!Number.isInteger(tempId) || tempId < 1 || tempId > COLLECTION_SIZE) throw notFound();
+    return { tempId };
   },
   head: ({ loaderData }) => {
     if (!loaderData) {
