@@ -6,9 +6,15 @@ import { DESK_TITLE, RANK_TITLE } from "@/domain/events";
 import { DEMO_TEMPS, DEMO_NOW, padTokenId } from "@/domain/seed";
 import { deskAssessments, edgeFloorFor } from "@/domain/demo-desk";
 import { formatModelCents, formatPoints, formatTimeRemaining } from "@/domain/pricing";
+import { REFUSAL_LABEL, type RefusalReason } from "@/domain/supervisor";
 import { useLedger } from "@/lib/ledger";
 import { stampUtc } from "@/components/EmploymentRecordTable";
 import { cn } from "@/lib/utils";
+
+/** Machine reason codes read as words on the page. */
+function reasonText(reason: string): string {
+  return REFUSAL_LABEL[reason as RefusalReason] ?? reason;
+}
 
 export const Route = createFileRoute("/risk")({
   head: () => ({
