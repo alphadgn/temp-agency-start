@@ -44,9 +44,15 @@ function describe(event: EmploymentEvent): { what: string; reason: string | null
     case "hired":
       return { what: event.note, reason: null };
     case "clock_in":
-      return { what: `punched in at the ${DESK_TITLE[event.desk]} desk, shift ${event.shiftId}`, reason: null };
+      return {
+        what: `punched in at the ${DESK_TITLE[event.desk]} desk, shift ${event.shiftId}`,
+        reason: null,
+      };
     case "clock_out":
-      return { what: `punched out of the ${DESK_TITLE[event.desk]} desk, shift ${event.shiftId}`, reason: null };
+      return {
+        what: `punched out of the ${DESK_TITLE[event.desk]} desk, shift ${event.shiftId}`,
+        reason: null,
+      };
     case "work_unit":
       return {
         what: event.summary,

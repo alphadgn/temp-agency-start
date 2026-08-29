@@ -9,13 +9,7 @@ import { cn } from "@/lib/utils";
  * Punch in and punch out. Both append an event; neither mutates anything.
  * The persisted event types stay clock_in / clock_out.
  */
-export function ShiftControls({
-  career,
-  className,
-}: {
-  career: CareerRecord;
-  className?: string;
-}) {
+export function ShiftControls({ career, className }: { career: CareerRecord; className?: string }) {
   const { append, nextEventId } = useLedger();
   const qualified = DESK_ORDER.filter((d) => rankReaches(career.rank, d));
   const [desk, setDesk] = useState<Desk>(qualified[0] ?? "training");

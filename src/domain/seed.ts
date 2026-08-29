@@ -1,11 +1,4 @@
-import type {
-  Desk,
-  EmploymentEvent,
-  Ledger,
-  Rank,
-  Skill,
-  DecisionStance,
-} from "./events";
+import type { Desk, EmploymentEvent, Ledger, Rank, Skill, DecisionStance } from "./events";
 
 /**
  * Deterministic demo ledger. Same output on every load: the generator is
@@ -203,11 +196,7 @@ function makeLedger(temp: DemoTemp): Ledger {
       const modelCents = Math.max(1, Math.min(99, Math.round((venueCents + delta) * 10) / 10));
       const edgePoints = Math.round((modelCents - venueCents) * 10) / 10;
       const stands = Math.abs(edgePoints) < edgeFloorPoints;
-      const stance: DecisionStance = stands
-        ? "stand_aside"
-        : edgePoints > 0
-          ? "buy_yes"
-          : "buy_no";
+      const stance: DecisionStance = stands ? "stand_aside" : edgePoints > 0 ? "buy_yes" : "buy_no";
       events.push({
         id: id(),
         at: cursor,
@@ -284,7 +273,9 @@ function makeLedger(temp: DemoTemp): Ledger {
       outcome: rnd() > 0.5 ? "yes" : "no",
       shares,
       costCents,
-      markCents: unpriced ? null : Math.max(1, Math.min(99, costCents + Math.floor(rnd() * 24) - 10)),
+      markCents: unpriced
+        ? null
+        : Math.max(1, Math.min(99, costCents + Math.floor(rnd() * 24) - 10)),
       settled: false,
     });
   }
@@ -333,7 +324,6 @@ export const PORTRAIT_GATEWAYS: readonly string[] = [
 export function portraitUrls(tokenId: number): readonly string[] {
   return PORTRAIT_GATEWAYS.map((base) => `${base}${PORTRAIT_CID}/${tokenId}`);
 }
-
 
 export function padTokenId(tokenId: number): string {
   return `#${tokenId.toString().padStart(4, "0")}`;

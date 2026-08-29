@@ -29,9 +29,9 @@ function EmploymentRecordPage() {
     <main className="mx-auto max-w-6xl px-4 py-6">
       <h1 className="text-2xl">Employment record</h1>
       <p className="mt-2 max-w-2xl text-sm text-ink-muted">
-        The whole roster, newest last. Every line is an event that was appended when it happened
-        and has never been rewritten. Filter it, but nothing is summarised away — each row you see
-        is one entry on the record.
+        The whole roster, newest last. Every line is an event that was appended when it happened and
+        has never been rewritten. Filter it, but nothing is summarised away — each row you see is
+        one entry on the record.
       </p>
 
       <p className="mt-2 font-mono text-xs text-ink-faint">{SESSION_NOTICE}</p>

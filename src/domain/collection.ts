@@ -54,10 +54,7 @@ export function parseMetadata(tokenId: number, raw: unknown): TokenMetadata {
 }
 
 /** Walk the gateway list in order. First one that answers wins. */
-export async function fetchMetadata(
-  tokenId: number,
-  signal?: AbortSignal,
-): Promise<TokenMetadata> {
+export async function fetchMetadata(tokenId: number, signal?: AbortSignal): Promise<TokenMetadata> {
   let lastError: unknown = null;
   for (const url of metadataUrls(tokenId)) {
     try {
@@ -72,9 +69,7 @@ export async function fetchMetadata(
       lastError = error;
     }
   }
-  throw lastError instanceof Error
-    ? lastError
-    : new Error("No gateway answered for this token.");
+  throw lastError instanceof Error ? lastError : new Error("No gateway answered for this token.");
 }
 
 export const DATASET_NOTICE =

@@ -6,9 +6,15 @@ import { DESK_TITLE, RANK_TITLE } from "@/domain/events";
 import { DEMO_TEMPS, DEMO_NOW, padTokenId } from "@/domain/seed";
 import { deskAssessments, edgeFloorFor } from "@/domain/demo-desk";
 import { formatModelCents, formatPoints, formatTimeRemaining } from "@/domain/pricing";
+import { REFUSAL_LABEL, type RefusalReason } from "@/domain/supervisor";
 import { useLedger } from "@/lib/ledger";
 import { stampUtc } from "@/components/EmploymentRecordTable";
 import { cn } from "@/lib/utils";
+
+/** Machine reason codes read as words on the page. */
+function reasonText(reason: string): string {
+  return REFUSAL_LABEL[reason as RefusalReason] ?? reason;
+}
 
 export const Route = createFileRoute("/risk")({
   head: () => ({
@@ -40,7 +46,8 @@ const RULES: readonly { rule: string; detail: string }[] = [
   },
   {
     rule: "Size against remaining turnover",
-    detail: "The order's notional in book turns must fit inside what is left of the turnover ceiling.",
+    detail:
+      "The order's notional in book turns must fit inside what is left of the turnover ceiling.",
   },
   {
     rule: "Resulting exposure against the drawdown ceiling",
@@ -100,8 +107,8 @@ function RiskPage() {
     <main className="mx-auto max-w-6xl px-4 py-10">
       <h1 className="text-2xl">Risk Centre</h1>
       <p className="mt-2 max-w-3xl text-sm text-ink-muted">
-        Every order runs the same path: assessment, typed intent, schema parse, adjudication, then
-        a fill or a proposal. There is no path to a fill that skips the supervisor. Refusals are
+        Every order runs the same path: assessment, typed intent, schema parse, adjudication, then a
+        fill or a proposal. There is no path to a fill that skips the supervisor. Refusals are
         appended to the record like anything else, because a refusal is evidence the supervisor is
         working.
       </p>
@@ -128,19 +135,35 @@ function RiskPage() {
           <table className="w-full min-w-[46rem] border-collapse font-mono text-xs">
             <thead>
               <tr className="border-b-2 border-line bg-sunk text-left">
-                <th className="p-2 font-normal">TEMP</th>
-                <th className="p-2 font-normal">Rank</th>
-                <th className="p-2 font-normal">Desk</th>
-                <th className="p-2 text-right font-normal">Drawdown used</th>
-                <th className="p-2 text-right font-normal">Turnover used</th>
-                <th className="p-2 text-right font-normal">Edge floor</th>
+                <th scope="col" className="p-2 font-normal">
+                  TEMP
+                </th>
+                <th scope="col" className="p-2 font-normal">
+                  Rank
+                </th>
+                <th scope="col" className="p-2 font-normal">
+                  Desk
+                </th>
+                <th scope="col" className="p-2 text-right font-normal">
+                  Drawdown used
+                </th>
+                <th scope="col" className="p-2 text-right font-normal">
+                  Turnover used
+                </th>
+                <th scope="col" className="p-2 text-right font-normal">
+                  Edge floor
+                </th>
               </tr>
             </thead>
             <tbody>
               {mandates.map(({ temp, career, floor }) => (
                 <tr key={temp.tempId} className="border-b-2 border-line-soft last:border-b-0">
                   <td className="p-2">
-                    <Link to="/temps/$id" params={{ id: String(temp.tempId) }} className="underline">
+                    <Link
+                      to="/temps/$id"
+                      params={{ id: String(temp.tempId) }}
+                      className="underline"
+                    >
                       {padTokenId(temp.tempId)}
                     </Link>
                   </td>
@@ -178,14 +201,30 @@ function RiskPage() {
           <table className="w-full min-w-[52rem] border-collapse font-mono text-xs">
             <thead>
               <tr className="border-b-2 border-line bg-sunk text-left">
-                <th className="p-2 font-normal">Question</th>
-                <th className="p-2 text-right font-normal">Spot</th>
-                <th className="p-2 text-right font-normal">Realised vol</th>
-                <th className="p-2 text-right font-normal">Time</th>
-                <th className="p-2 text-right font-normal">Venue YES</th>
-                <th className="p-2 text-right font-normal">Model YES</th>
-                <th className="p-2 text-right font-normal">Edge</th>
-                <th className="p-2 font-normal">Verdict</th>
+                <th scope="col" className="p-2 font-normal">
+                  Question
+                </th>
+                <th scope="col" className="p-2 text-right font-normal">
+                  Spot
+                </th>
+                <th scope="col" className="p-2 text-right font-normal">
+                  Realised vol
+                </th>
+                <th scope="col" className="p-2 text-right font-normal">
+                  Time
+                </th>
+                <th scope="col" className="p-2 text-right font-normal">
+                  Venue YES
+                </th>
+                <th scope="col" className="p-2 text-right font-normal">
+                  Model YES
+                </th>
+                <th scope="col" className="p-2 text-right font-normal">
+                  Edge
+                </th>
+                <th scope="col" className="p-2 font-normal">
+                  Verdict
+                </th>
               </tr>
             </thead>
             <tbody>
@@ -241,12 +280,24 @@ function RiskPage() {
           <table className="w-full min-w-[54rem] border-collapse font-mono text-xs">
             <thead>
               <tr className="border-b-2 border-line bg-sunk text-left">
-                <th className="p-2 font-normal">When</th>
-                <th className="p-2 font-normal">TEMP</th>
-                <th className="p-2 font-normal">Verdict</th>
-                <th className="p-2 font-normal">Reason</th>
-                <th className="p-2 font-normal">Order</th>
-                <th className="p-2 text-right font-normal">Most it can lose</th>
+                <th scope="col" className="p-2 font-normal">
+                  When
+                </th>
+                <th scope="col" className="p-2 font-normal">
+                  TEMP
+                </th>
+                <th scope="col" className="p-2 font-normal">
+                  Verdict
+                </th>
+                <th scope="col" className="p-2 font-normal">
+                  Reason
+                </th>
+                <th scope="col" className="p-2 font-normal">
+                  Order
+                </th>
+                <th scope="col" className="p-2 text-right font-normal">
+                  Most it can lose
+                </th>
               </tr>
             </thead>
             <tbody>
@@ -262,11 +313,7 @@ function RiskPage() {
                   >
                     <td className="whitespace-nowrap p-2 text-ink-muted">{stampUtc(a.at)}</td>
                     <td className="p-2">
-                      <Link
-                        to="/temps/$id"
-                        params={{ id: String(a.tempId) }}
-                        className="underline"
-                      >
+                      <Link to="/temps/$id" params={{ id: String(a.tempId) }} className="underline">
                         {padTokenId(a.tempId)}
                       </Link>
                     </td>
@@ -274,7 +321,7 @@ function RiskPage() {
                       {refused ? "REFUSED" : a.outcome.replace("_", " ")}
                     </td>
                     <td className="p-2">
-                      <span className={cn(refused && "text-tie")}>{a.reason}</span>
+                      <span className={cn(refused && "text-tie")}>{reasonText(a.reason)}</span>
                       <div className="text-ink-muted">{a.detail}</div>
                     </td>
                     <td className="p-2">

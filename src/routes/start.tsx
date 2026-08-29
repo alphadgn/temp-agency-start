@@ -55,8 +55,8 @@ function StartPage() {
       <h1 className="text-2xl">Hire a TEMP</h1>
       <p className="mt-2 max-w-3xl text-sm">
         Pick a token and hire it. It joins the roster as an Intern on the Research desk, with a
-        hired event opening its employment record. It places nothing until it has earned the rank
-        to reach a desk that can.
+        hired event opening its employment record. It places nothing until it has earned the rank to
+        reach a desk that can.
       </p>
       <p className="mt-2 max-w-3xl font-mono text-xs text-ink-muted">{ROSTER_NOTICE}</p>
       <p className="mt-1 max-w-3xl font-mono text-xs text-ink-faint">{SESSION_NOTICE}</p>
@@ -116,18 +116,18 @@ function StartPage() {
         <h2 className="text-xl">Roster</h2>
         <div className="mt-3 grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-6">
           {roster.map((entry) => (
-              <Link
-                key={entry.tempId}
-                to="/temps/$id"
-                params={{ id: String(entry.tempId) }}
-                className="border-2 border-line bg-paper p-2 hard-sm"
-              >
-                <TempPortrait tokenId={entry.tempId} />
-                <div className="mt-2 font-mono text-xs">{padTokenId(entry.tempId)}</div>
-                <div className="stencil text-ink-muted">
-                  {entry.seeded ? "seeded record" : "hired this session"}
-                </div>
-              </Link>
+            <Link
+              key={entry.tempId}
+              to="/temps/$id"
+              params={{ id: String(entry.tempId) }}
+              className="border-2 border-line bg-paper p-2 hard-sm"
+            >
+              <TempPortrait tokenId={entry.tempId} />
+              <div className="mt-2 font-mono text-xs">{padTokenId(entry.tempId)}</div>
+              <div className="stencil text-ink-muted">
+                {entry.seeded ? "seeded record" : "hired this session"}
+              </div>
+            </Link>
           ))}
         </div>
       </section>

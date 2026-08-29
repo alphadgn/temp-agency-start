@@ -1,10 +1,4 @@
-import {
-  RANK_ORDER,
-  type Desk,
-  type EmploymentEvent,
-  type Rank,
-  type Skill,
-} from "./events";
+import { RANK_ORDER, type Desk, type EmploymentEvent, type Rank, type Skill } from "./events";
 
 /**
  * Career state. Folded from the event array on every read; never stored.
@@ -127,13 +121,11 @@ export function foldCareer(tempId: number, events: readonly EmploymentEvent[]): 
         openAssignments.delete(event.assignmentId);
         requiredTotal += event.decisionsRequired;
         recordedTotal += event.decisionsRecorded;
-        const dd = event.mandateDrawdownBps > 0
-          ? event.peakDrawdownBps / event.mandateDrawdownBps
-          : null;
+        const dd =
+          event.mandateDrawdownBps > 0 ? event.peakDrawdownBps / event.mandateDrawdownBps : null;
         if (dd !== null) drawdownVsMandate = Math.max(drawdownVsMandate ?? 0, dd);
-        const to = event.mandateTurnoverTurns > 0
-          ? event.turnoverTurns / event.mandateTurnoverTurns
-          : null;
+        const to =
+          event.mandateTurnoverTurns > 0 ? event.turnoverTurns / event.mandateTurnoverTurns : null;
         if (to !== null) turnoverVsMandate = Math.max(turnoverVsMandate ?? 0, to);
         xp += event.xp.amount;
         xpBySkill[event.xp.skill] += event.xp.amount;
@@ -197,7 +189,12 @@ const GATES: Record<Rank, RankGate> = {
   junior_trader: { xp: 900, unitsOfWork: 70, sealedAssignments: 3, minCoverage: 0.9 },
   trader: { xp: 1600, unitsOfWork: 110, sealedAssignments: 4, minCoverage: 0.9 },
   senior_trader: { xp: 2600, unitsOfWork: 160, sealedAssignments: 5, minCoverage: 0.95 },
-  floor_trader: { xp: Infinity, unitsOfWork: Infinity, sealedAssignments: Infinity, minCoverage: 1 },
+  floor_trader: {
+    xp: Infinity,
+    unitsOfWork: Infinity,
+    sealedAssignments: Infinity,
+    minCoverage: 1,
+  },
 };
 
 /**

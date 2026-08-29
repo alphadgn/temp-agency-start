@@ -39,9 +39,7 @@ export function copilotProposals(
 ): readonly OrderProposal[] {
   return events
     .filter(isDecision)
-    .filter(
-      (e) => e.tempId === tempId && e.desk === "copilot" && e.stance !== "stand_aside",
-    )
+    .filter((e) => e.tempId === tempId && e.desk === "copilot" && e.stance !== "stand_aside")
     .sort((a, b) => b.at - a.at)
     .slice(0, limit)
     .map((e) => {

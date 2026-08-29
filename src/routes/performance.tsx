@@ -1,12 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useMemo } from "react";
 import type { EmploymentEvent } from "@/domain/events";
-import {
-  foldFinancial,
-  formatCents,
-  formatUsd,
-  type PositionValuation,
-} from "@/domain/financial";
+import { foldFinancial, formatCents, formatUsd, type PositionValuation } from "@/domain/financial";
 import { foldRoster } from "@/domain/roster";
 import { padTokenId } from "@/domain/seed";
 import { useLedger } from "@/lib/ledger";
@@ -76,32 +71,32 @@ function PerformancePage() {
     const tempIds = foldRoster(events).map((r) => r.tempId);
     const books = tempIds.map((id) => foldFinancial(id, events));
 
-    const rows: Row[] = books.flatMap((b) =>
-      b.positions.map((p) => ({ ...p, tempId: b.tempId })),
-    );
+    const rows: Row[] = books.flatMap((b) => b.positions.map((p) => ({ ...p, tempId: b.tempId })));
 
     const costBasisUsd = books.reduce((s, b) => s + b.costBasisUsd, 0);
     const markedValueUsd = books.reduce((s, b) => s + b.markedValueUsd, 0);
     const unpricedOpen = rows.filter((r) => !r.settled && r.markCents === null);
     const unpricedSettled = rows.filter((r) => r.settled && r.markCents === null);
 
-    const realisedUsd = unpricedSettled.length > 0
-      ? null
-      : books.reduce((s, b) => s + (b.realisedUsd ?? 0), 0);
+    const realisedUsd =
+      unpricedSettled.length > 0 ? null : books.reduce((s, b) => s + (b.realisedUsd ?? 0), 0);
 
     const pricedOpenCost = rows
       .filter((r) => !r.settled && r.markCents !== null)
       .reduce((s, r) => s + (r.shares * r.costCents) / 100, 0);
-    const unrealisedUsd =
-      unpricedOpen.length > 0 ? null : markedValueUsd - pricedOpenCost;
+    const unrealisedUsd = unpricedOpen.length > 0 ? null : markedValueUsd - pricedOpenCost;
 
     // Equity curve: marked value of open positions at each instant the record
     // was written to. Unpriced positions are excluded from every point.
-    const stamps = [...new Set(events.filter((e) => e.type === "financial_result").map((e) => e.at))]
-      .sort((a, b) => a - b);
+    const stamps = [
+      ...new Set(events.filter((e) => e.type === "financial_result").map((e) => e.at)),
+    ].sort((a, b) => a - b);
     const curve = stamps.map((at) => ({
       at,
-      value: markedValue(tempIds, events.filter((e) => e.at <= at)),
+      value: markedValue(
+        tempIds,
+        events.filter((e) => e.at <= at),
+      ),
     }));
 
     return {
@@ -137,8 +132,8 @@ function PerformancePage() {
     <main className="mx-auto max-w-6xl px-4 py-6">
       <h1 className="text-2xl">Performance</h1>
       <p className="mt-2 max-w-3xl text-sm">
-        Money only. Nothing on this page contributes to XP or rank; career is folded separately
-        from work quality and never reads a number from here.
+        Money only. Nothing on this page contributes to XP or rank; career is folded separately from
+        work quality and never reads a number from here.
       </p>
 
       {incomplete && (
@@ -195,7 +190,10 @@ function PerformancePage() {
           Realised P&L is unpriced, not zero. These settled positions had no usable settlement
           price:{" "}
           {model.unpricedSettled
-            .map((p) => `${padTokenId(p.tempId)} ${p.market} (${p.shares} shares at ${formatCents(p.costCents)})`)
+            .map(
+              (p) =>
+                `${padTokenId(p.tempId)} ${p.market} (${p.shares} shares at ${formatCents(p.costCents)})`,
+            )
             .join("; ")}
           . Nothing is substituted for the missing mark.
         </p>
@@ -215,7 +213,13 @@ function PerformancePage() {
           preserveAspectRatio="none"
           height={180}
         >
-          <path d={path} fill="none" stroke="var(--line)" strokeWidth={3} vectorEffect="non-scaling-stroke" />
+          <path
+            d={path}
+            fill="none"
+            stroke="var(--line)"
+            strokeWidth={3}
+            vectorEffect="non-scaling-stroke"
+          />
         </svg>
         <div className="mt-2 flex justify-between font-mono text-[11px] text-ink-muted">
           <span>{model.curve.length > 0 ? stampUtc(model.curve[0]!.at) : "no points"}</span>
@@ -298,9 +302,9 @@ function PerformancePage() {
       </section>
 
       <p className="mt-6 max-w-3xl text-sm text-ink-muted">
-        The most any position here can lose is exactly what it cost. There is no borrow and no
-        short on this venue: taking the other side means buying the opposite outcome. Career
-        surfaces are on{" "}
+        The most any position here can lose is exactly what it cost. There is no borrow and no short
+        on this venue: taking the other side means buying the opposite outcome. Career surfaces are
+        on{" "}
         <Link to="/employment-record" className="underline">
           the employment record
         </Link>

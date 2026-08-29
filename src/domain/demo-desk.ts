@@ -10,7 +10,14 @@ import {
   type MarketQuote,
   type Question,
 } from "./pricing";
-import { adjudicate, holdingKey, parseIntent, type Intent, type SupervisorContext, type Verdict } from "./supervisor";
+import {
+  adjudicate,
+  holdingKey,
+  parseIntent,
+  type Intent,
+  type SupervisorContext,
+  type Verdict,
+} from "./supervisor";
 import { DEMO_EVENTS, DEMO_NOW, DEMO_TEMPS } from "./seed";
 
 /**
@@ -86,11 +93,41 @@ function bars(seed: number, start: number, drift: number, shock: number): number
 const BARS_PER_YEAR = 48 * 365;
 
 export const DEMO_QUOTES: readonly MarketQuote[] = [
-  { questionId: "Q-BTC-80K", venueYesCents: 86, spot: 0, closes: bars(101, 84_200, 0.00004, 0.0075), barsPerYear: BARS_PER_YEAR },
-  { questionId: "Q-BTC-92K5", venueYesCents: 18, spot: 0, closes: bars(102, 84_200, 0.00004, 0.0075), barsPerYear: BARS_PER_YEAR },
-  { questionId: "Q-ETH-2600", venueYesCents: 42, spot: 0, closes: bars(103, 2_780, -0.00002, 0.0098), barsPerYear: BARS_PER_YEAR },
-  { questionId: "Q-ETH-2900", venueYesCents: 22, spot: 0, closes: bars(104, 2_780, -0.00002, 0.0098), barsPerYear: BARS_PER_YEAR },
-  { questionId: "Q-SOL-180", venueYesCents: 22, spot: 0, closes: bars(105, 176.4, 0.00003, 0.0121), barsPerYear: BARS_PER_YEAR },
+  {
+    questionId: "Q-BTC-80K",
+    venueYesCents: 86,
+    spot: 0,
+    closes: bars(101, 84_200, 0.00004, 0.0075),
+    barsPerYear: BARS_PER_YEAR,
+  },
+  {
+    questionId: "Q-BTC-92K5",
+    venueYesCents: 18,
+    spot: 0,
+    closes: bars(102, 84_200, 0.00004, 0.0075),
+    barsPerYear: BARS_PER_YEAR,
+  },
+  {
+    questionId: "Q-ETH-2600",
+    venueYesCents: 42,
+    spot: 0,
+    closes: bars(103, 2_780, -0.00002, 0.0098),
+    barsPerYear: BARS_PER_YEAR,
+  },
+  {
+    questionId: "Q-ETH-2900",
+    venueYesCents: 22,
+    spot: 0,
+    closes: bars(104, 2_780, -0.00002, 0.0098),
+    barsPerYear: BARS_PER_YEAR,
+  },
+  {
+    questionId: "Q-SOL-180",
+    venueYesCents: 22,
+    spot: 0,
+    closes: bars(105, 176.4, 0.00003, 0.0121),
+    barsPerYear: BARS_PER_YEAR,
+  },
 ].map((q) => ({ ...q, spot: q.closes[q.closes.length - 1]! }));
 
 export function quoteFor(questionId: string): MarketQuote | undefined {
@@ -106,8 +143,8 @@ export function closedPositions(
   tempId: number,
   events: readonly EmploymentEvent[],
 ): readonly ClosedPosition[] {
-  return foldFinancial(tempId, events).positions
-    .filter((p) => p.settled && p.markCents !== null)
+  return foldFinancial(tempId, events)
+    .positions.filter((p) => p.settled && p.markCents !== null)
     .map((p) => ({
       costUsd: (p.shares * p.costCents) / 100,
       proceedsUsd: (p.shares * (p.markCents ?? 0)) / 100,
@@ -128,11 +165,7 @@ export function deskAssessments(nowMs: number, floorPoints: number): readonly As
 }
 
 /** Step 2: an assessment becomes a typed intent. Nothing else can be said. */
-export function intentFrom(
-  assessment: Assessment,
-  tempId: number,
-  shares: number,
-): Intent {
+export function intentFrom(assessment: Assessment, tempId: number, shares: number): Intent {
   if (!assessment.actionable || assessment.edgePoints === null) {
     return {
       kind: "stand_aside",
@@ -144,9 +177,7 @@ export function intentFrom(
     };
   }
   const limitCents =
-    assessment.outcome === "yes"
-      ? assessment.venueYesCents
-      : 100 - assessment.venueYesCents;
+    assessment.outcome === "yes" ? assessment.venueYesCents : 100 - assessment.venueYesCents;
   return {
     kind: "buy",
     tempId,
@@ -218,7 +249,12 @@ export function adjudicationEvent(
           ? "stood_aside"
           : verdict.kind,
     reason: verdict.kind === "refused" ? verdict.reason : verdict.kind,
-    detail: verdict.kind === "refused" ? verdict.detail : verdict.kind === "stood_aside" ? verdict.detail : verdict.note,
+    detail:
+      verdict.kind === "refused"
+        ? verdict.detail
+        : verdict.kind === "stood_aside"
+          ? verdict.detail
+          : verdict.note,
     shares: sized ? intent.shares : null,
     limitCents: sized ? intent.limitCents : null,
     maxLossCents:
@@ -281,13 +317,23 @@ function buildSupervisorEvents(): readonly EmploymentEvent[] {
       const intent = intentFrom(assessment, temp.tempId, shares);
       const parsed = parseIntent(intent);
       if (!parsed.ok) {
-        out.push(malformedEvent(nextId(), at, temp.tempId, desk, assessment.question, parsed.reason));
+        out.push(
+          malformedEvent(nextId(), at, temp.tempId, desk, assessment.question, parsed.reason),
+        );
         return;
       }
       const ctx = contextFor(temp.tempId, DEMO_EVENTS, desk, assessment.questionId, at);
       const verdict = adjudicate(parsed.intent, ctx, at);
       out.push(
-        adjudicationEvent(nextId(), at, temp.tempId, desk, assessment.question, verdict, floor.points),
+        adjudicationEvent(
+          nextId(),
+          at,
+          temp.tempId,
+          desk,
+          assessment.question,
+          verdict,
+          floor.points,
+        ),
       );
     });
 

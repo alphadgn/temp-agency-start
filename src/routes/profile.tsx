@@ -87,7 +87,8 @@ function ProfilePage() {
       </section>
 
       <p className="mt-3 font-mono text-xs text-ink-faint">
-        {appendedCount} event{appendedCount === 1 ? "" : "s"} appended this session. {SESSION_NOTICE}
+        {appendedCount} event{appendedCount === 1 ? "" : "s"} appended this session.{" "}
+        {SESSION_NOTICE}
       </p>
 
       <section className="mt-8">
@@ -149,13 +150,18 @@ function ProfilePage() {
               <caption className="sr-only">Open assignments and their mandate ceilings.</caption>
               <thead>
                 <tr className="border-b-2 border-line">
-                  {["TEMP", "Assignment", "Desk", "Decisions", "Drawdown ceiling", "Turnover ceiling"].map(
-                    (h) => (
-                      <th key={h} scope="col" className="stencil px-3 py-2 text-ink-muted">
-                        {h}
-                      </th>
-                    ),
-                  )}
+                  {[
+                    "TEMP",
+                    "Assignment",
+                    "Desk",
+                    "Decisions",
+                    "Drawdown ceiling",
+                    "Turnover ceiling",
+                  ].map((h) => (
+                    <th key={h} scope="col" className="stencil px-3 py-2 text-ink-muted">
+                      {h}
+                    </th>
+                  ))}
                 </tr>
               </thead>
               <tbody>

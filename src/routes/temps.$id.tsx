@@ -5,7 +5,8 @@ import { EmploymentRecordTable, stampUtc } from "@/components/EmploymentRecordTa
 import { DESK_TITLE, RANK_TITLE, type Skill } from "@/domain/events";
 import { evaluatePromotion, floorProgressCells, foldCareer } from "@/domain/career";
 import { foldFinancial, formatCents, formatUsd } from "@/domain/financial";
-import { DEMO_TEMPS, padTokenId } from "@/domain/seed";
+import { padTokenId } from "@/domain/seed";
+import { COLLECTION_SIZE } from "@/domain/collection";
 import { cn } from "@/lib/utils";
 import { SESSION_NOTICE, useLedger } from "@/lib/ledger";
 import { ShiftControls } from "@/components/ShiftControls";
@@ -15,9 +16,10 @@ import { rankReaches } from "@/domain/desks";
 export const Route = createFileRoute("/temps/$id")({
   loader: ({ params }) => {
     const tempId = Number(params.id);
-    const temp = DEMO_TEMPS.find((t) => t.tempId === tempId);
-    if (!temp) throw notFound();
-    return { tempId, name: temp.name };
+    // Any token in the collection has a personnel file: a TEMP hired this
+    // session has a record too, it is just a short one.
+    if (!Number.isInteger(tempId) || tempId < 1 || tempId > COLLECTION_SIZE) throw notFound();
+    return { tempId };
   },
   head: ({ loaderData }) => {
     if (!loaderData) {
@@ -47,7 +49,7 @@ function TempNotFound() {
     <main className="mx-auto max-w-6xl px-4 py-10">
       <h1 className="text-2xl">No such TEMP</h1>
       <p className="mt-3 text-sm text-ink-muted">
-        No TEMP with that id is on the demo roster.{" "}
+        No token with that id exists in the collection: ids run from 1 to 2222.{" "}
         <Link to="/" className="underline">
           Back to the roster
         </Link>
@@ -61,10 +63,7 @@ const SKILLS: readonly Skill[] = ["pricing", "risk", "execution", "research"];
 
 function Mark({ met }: { met: boolean }) {
   return (
-    <span
-      aria-hidden="true"
-      className={cn("font-mono text-sm", met ? "text-on" : "text-tie")}
-    >
+    <span aria-hidden="true" className={cn("font-mono text-sm", met ? "text-on" : "text-tie")}>
       {met ? "[x]" : "[ ]"}
     </span>
   );
@@ -77,13 +76,9 @@ function TempProfile() {
   const career = useMemo(() => foldCareer(tempId, allEvents), [tempId, allEvents]);
   const verdict = useMemo(() => evaluatePromotion(career), [career]);
   const book = useMemo(() => foldFinancial(tempId, allEvents), [tempId, allEvents]);
-  const events = useMemo(
-    () => allEvents.filter((e) => e.tempId === tempId),
-    [tempId, allEvents],
-  );
+  const events = useMemo(() => allEvents.filter((e) => e.tempId === tempId), [tempId, allEvents]);
   const cells = floorProgressCells(career);
   const maxSkill = Math.max(1, ...SKILLS.map((s) => career.xpBySkill[s]));
-
 
   return (
     <main className="mx-auto max-w-6xl px-4 py-6">
@@ -310,8 +305,8 @@ function TempProfile() {
         {!book.valuationComplete && (
           <p className="mt-3 border-2 border-line bg-amber px-3 py-2 font-mono text-xs text-ink">
             Valuation incomplete. {book.unpricedPositions} open position(s) and{" "}
-            {book.settledUnpriced} settled position(s) had no usable price and are excluded from
-            the totals. They are not counted as zero.
+            {book.settledUnpriced} settled position(s) had no usable price and are excluded from the
+            totals. They are not counted as zero.
           </p>
         )}
       </section>
