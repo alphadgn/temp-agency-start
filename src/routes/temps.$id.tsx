@@ -7,6 +7,10 @@ import { evaluatePromotion, floorProgressCells, foldCareer } from "@/domain/care
 import { foldFinancial, formatCents, formatUsd } from "@/domain/financial";
 import { DEMO_TEMPS, padTokenId } from "@/domain/seed";
 import { cn } from "@/lib/utils";
+import { SESSION_NOTICE, useLedger } from "@/lib/ledger";
+import { ShiftControls } from "@/components/ShiftControls";
+import { CopilotProposals } from "@/components/CopilotProposals";
+import { rankReaches } from "@/domain/desks";
 
 export const Route = createFileRoute("/temps/$id")({
   loader: ({ params }) => {
@@ -124,7 +128,30 @@ function TempProfile() {
             </dl>
           </div>
         </div>
+        <div className="mt-4 border-t-2 border-line-soft pt-3">
+          <ShiftControls career={career} />
+          <p className="mt-2 font-mono text-[11px] text-ink-faint">{SESSION_NOTICE}</p>
+        </div>
+        {career.openAssignments.length > 0 && (
+          <div className="mt-3 border-t-2 border-line-soft pt-3 font-mono text-xs">
+            <div className="stencil text-ink-muted">Open assignments</div>
+            {career.openAssignments.map((a) => (
+              <div key={a.assignmentId}>
+                {a.title} — {DESK_TITLE[a.desk]} desk, {a.decisionsRequired} decisions required
+                {a.mandateDrawdownBps > 0
+                  ? `, mandate ${a.mandateDrawdownBps}bp drawdown and ${a.mandateTurnoverTurns} turns`
+                  : ", no mandate"}
+              </div>
+            ))}
+          </div>
+        )}
       </header>
+
+      {rankReaches(career.rank, "copilot") && (
+        <div className="mt-6">
+          <CopilotProposals tempId={tempId} events={allEvents} />
+        </div>
+      )}
 
       <section className="panel mt-6 p-4">
         <h2 className="text-lg">Progress to The Floor</h2>
