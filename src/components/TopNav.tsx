@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { useBookMode } from "@/lib/mode";
 import { cn } from "@/lib/utils";
@@ -18,6 +18,42 @@ export function TopNav() {
   const { mode, setMode } = useBookMode();
   const [wallet, setWallet] = useState(false);
   const [menu, setMenu] = useState(false);
+  const drawerRef = useRef<HTMLElement | null>(null);
+  const menuButtonRef = useRef<HTMLButtonElement | null>(null);
+
+  // Escape closes the drawer; Tab is trapped inside it while it is open.
+  useEffect(() => {
+    if (!menu) return;
+    const node = drawerRef.current;
+    node?.querySelector<HTMLElement>("button, a[href]")?.focus();
+
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        e.preventDefault();
+        setMenu(false);
+        menuButtonRef.current?.focus();
+        return;
+      }
+      if (e.key !== "Tab" || !node) return;
+      const focusable = Array.from(
+        node.querySelectorAll<HTMLElement>("button, a[href], [tabindex]:not([tabindex='-1'])"),
+      ).filter((el) => !el.hasAttribute("disabled"));
+      if (focusable.length === 0) return;
+      const first = focusable[0]!;
+      const last = focusable[focusable.length - 1]!;
+      const active = document.activeElement;
+      if (e.shiftKey && (active === first || !node.contains(active))) {
+        e.preventDefault();
+        last.focus();
+      } else if (!e.shiftKey && active === last) {
+        e.preventDefault();
+        first.focus();
+      }
+    };
+
+    document.addEventListener("keydown", onKeyDown);
+    return () => document.removeEventListener("keydown", onKeyDown);
+  }, [menu]);
 
   return (
     <header className="sticky top-0 z-40 border-b-2 border-line bg-paper">
@@ -57,7 +93,10 @@ export function TopNav() {
 
           <button
             type="button"
+            ref={menuButtonRef}
             onClick={() => setMenu(true)}
+            aria-haspopup="dialog"
+            aria-expanded={menu}
             className="stencil border-2 border-line bg-ink px-3 py-2 text-background"
           >
             Menu
@@ -81,7 +120,11 @@ export function TopNav() {
       {menu && (
         <div className="fixed inset-0 z-50 flex justify-end bg-ink/40" onClick={() => setMenu(false)}>
           <nav
-            className="h-full w-72 border-l-2 border-line bg-paper p-4"
+            ref={drawerRef}
+            role="dialog"
+            aria-modal="true"
+            aria-label="Site menu"
+            className="h-full w-72 max-w-[85vw] overflow-y-auto border-l-2 border-line bg-paper p-4"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-center justify-between border-b-2 border-line pb-3">
