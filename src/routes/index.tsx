@@ -139,7 +139,12 @@ function Home() {
           {roster.map(({ temp, career, verdict }) => {
             const cells = floorProgressCells(career);
             return (
-              <article key={temp.tempId} className="panel p-3">
+              <Link
+                key={temp.tempId}
+                to="/temps/$id"
+                params={{ id: String(temp.tempId) }}
+                className="panel block p-3"
+              >
                 <TempPortrait tokenId={temp.tempId} />
                 <div className="mt-3 flex items-baseline justify-between">
                   <h3 className="text-base">{RANK_TITLE[career.rank]}</h3>
@@ -173,7 +178,7 @@ function Home() {
                   <span>{career.unitsOfWork} units</span>
                   <span>{career.standAsides} aside</span>
                 </div>
-              </article>
+              </Link>
             );
           })}
 
