@@ -10,6 +10,7 @@ const TYPE_LABEL: Record<EmploymentEvent["type"], string> = {
   clock_out: "punch out",
   work_unit: "work unit",
   decision: "decision",
+  assignment_given: "assignment given",
   assignment_sealed: "assignment sealed",
   promotion_granted: "promotion",
   financial_result: "financial result",
@@ -50,6 +51,11 @@ function describe(event: EmploymentEvent): { what: string; reason: string | null
             ? `stood aside on ${event.market} — venue ${formatCents(event.venueCents)}, model ${formatCents(event.modelCents)}, edge ${Math.abs(event.edgePoints).toFixed(1)}pt under the ${event.edgeFloorPoints}pt floor`
             : `${event.stance === "buy_yes" ? "BUY YES" : "BUY NO"} on ${event.market} — venue ${formatCents(event.venueCents)}, model ${formatCents(event.modelCents)}, edge ${Math.abs(event.edgePoints).toFixed(1)}pt against a ${event.edgeFloorPoints}pt floor`,
         reason: `+${event.xp.amount} xp (${event.xp.skill}) — ${event.xp.reason}`,
+      };
+    case "assignment_given":
+      return {
+        what: `${event.title} assigned to the ${DESK_TITLE[event.desk]} desk — ${event.decisionsRequired} decisions required, mandate ${event.mandateDrawdownBps}bp drawdown and ${event.mandateTurnoverTurns} turns`,
+        reason: `pays ${event.xpOnSeal} xp (${event.xpSkill}) once sealed`,
       };
     case "assignment_sealed":
       return {

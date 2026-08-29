@@ -28,6 +28,11 @@ function line(event: EmploymentEvent): { text: string; tone: "normal" | "aside" 
             text: `decision ${event.stance === "buy_yes" ? "BUY YES" : "BUY NO"} — ${event.market}: venue ${event.venueCents}c, model ${event.modelCents}c, edge ${Math.abs(event.edgePoints).toFixed(1)}pt`,
             tone: "normal",
           };
+    case "assignment_given":
+      return {
+        text: `assignment given — ${event.title}: ${DESK_TITLE[event.desk]} desk, ${event.decisionsRequired} decisions required, pays ${event.xpOnSeal} xp on seal`,
+        tone: "seal",
+      };
     case "assignment_sealed":
       return {
         text: `assignment sealed — ${event.title}: ${event.decisionsRecorded}/${event.decisionsRequired} decisions, drawdown ${event.peakDrawdownBps}bp of ${event.mandateDrawdownBps}bp mandate`,
