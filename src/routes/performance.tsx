@@ -51,7 +51,7 @@ function Tile({
   label: string;
   value: string;
   note: string;
-  tone?: "warn";
+  tone?: "warn" | undefined;
 }) {
   return (
     <div className="bg-paper p-4">
