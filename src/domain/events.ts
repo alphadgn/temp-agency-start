@@ -160,7 +160,9 @@ export type EmploymentEvent =
   | ClockOutEvent
   | WorkUnitEvent
   | DecisionEvent
+  | AssignmentGivenEvent
   | AssignmentSealedEvent
+
   | PromotionGrantedEvent
   | FinancialResultEvent;
 
