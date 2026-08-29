@@ -94,7 +94,26 @@ export interface DecisionEvent extends EventBase {
   readonly xp: XpAward;
 }
 
+/**
+ * An assignment a holder gave a TEMP. Carries no XP: XP is only ever awarded
+ * on the sealed event, with a stated reason.
+ */
+export interface AssignmentGivenEvent extends EventBase {
+  readonly type: "assignment_given";
+  readonly assignmentId: string;
+  readonly jobId: string;
+  readonly desk: Desk;
+  readonly title: string;
+  readonly decisionsRequired: number;
+  readonly mandateDrawdownBps: number;
+  readonly mandateTurnoverTurns: number;
+  /** What the job will pay once sealed, stated up front. */
+  readonly xpOnSeal: number;
+  readonly xpSkill: Skill;
+}
+
 export interface AssignmentSealedEvent extends EventBase {
+
   readonly type: "assignment_sealed";
   readonly assignmentId: string;
   readonly desk: Desk;
