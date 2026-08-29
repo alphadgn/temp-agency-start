@@ -71,11 +71,16 @@ function describe(event: EmploymentEvent): { what: string; reason: string | null
         what: `${RANK_TITLE[event.from]} to ${RANK_TITLE[event.to]}, evidence ${event.evidence.join(", ")}`,
         reason: null,
       };
-    case "adjudication":
+    case "adjudication": {
+      const worst =
+        event.maxLossCents === null
+          ? ""
+          : `, worst case exactly $${(event.maxLossCents / 100).toFixed(2)}`;
       return {
-        what: `${event.market} — supervisor ${event.outcome.replace("_", " ")}: ${event.detail}${event.maxLossCents === null ? "" : `, most it can lose ${formatCents(event.maxLossCents / 100 * 100)}`.replace("most it can lose", "worst case exactly $" + (event.maxLossCents / 100).toFixed(2) + " —")}`,
+        what: `${event.market} — supervisor ${event.outcome.replace("_", " ")}: ${event.detail}${worst}`,
         reason: event.outcome === "refused" ? `refused: ${event.reason}` : null,
       };
+    }
     case "signature":
       return {
         what: `${event.market} — holder ${event.state} the order, digest ${event.digest.slice(0, 18)}…${event.demo ? " (demo signature, not a real authorisation)" : ""}`,
