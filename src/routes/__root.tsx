@@ -16,7 +16,7 @@ import { AutomationStrip } from "@/components/AutomationStrip";
 import { ModeProvider } from "@/lib/mode";
 import { LedgerProvider, useLedger } from "@/lib/ledger";
 import { foldCareer } from "@/domain/career";
-import { DEMO_TEMPS } from "@/domain/seed";
+import { foldRoster } from "@/domain/roster";
 
 function NotFoundComponent() {
   return (
@@ -133,7 +133,7 @@ function RootShell({ children }: { children: ReactNode }) {
 
 function GlobalStrip() {
   const { events } = useLedger();
-  const statuses = DEMO_TEMPS.map((t) => foldCareer(t.tempId, events))
+  const statuses = foldRoster(events).map((t) => foldCareer(t.tempId, events))
     .filter((c) => c.onShift)
     .map((c) => ({
       tempId: c.tempId,
