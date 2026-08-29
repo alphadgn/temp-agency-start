@@ -289,6 +289,29 @@ function makeLedger(temp: DemoTemp): Ledger {
     });
   }
 
+  // Closed book. These are what the agent calibrates its edge floor from.
+  // One per TEMP settles with no usable price: excluded, never booked as zero.
+  const closedCount = 3;
+  for (let c = 0; c < closedCount; c++) {
+    const shares = 50 + Math.floor(rnd() * 120);
+    const costCents = 30 + Math.floor(rnd() * 40);
+    const won = (temp.tempId + c) % 3 !== 0;
+    const noPrice = c === closedCount - 1 && temp.tempId % 4 === 0;
+    events.push({
+      id: id(),
+      at: DEMO_NOW - (c + 2) * DAY,
+      tempId: temp.tempId,
+      type: "financial_result",
+      positionId: `C-${temp.tempId}-${c}`,
+      market: MARKETS[(temp.tempId + c) % MARKETS.length]!,
+      outcome: c % 2 === 0 ? "yes" : "no",
+      shares,
+      costCents,
+      markCents: noPrice ? null : won ? 100 : 0,
+      settled: true,
+    });
+  }
+
   return { tempId: temp.tempId, events: events.sort((a, b) => a.at - b.at) };
 }
 
