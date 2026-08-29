@@ -153,6 +153,44 @@ export interface FinancialResultEvent extends EventBase {
   /** Last usable venue mark in cents, or null when no price is usable. */
   readonly markCents: number | null;
   readonly settled: boolean;
+  /** True on the Paper desk. A simulated fill is marked as such everywhere. */
+  readonly simulated?: boolean;
+}
+
+/**
+ * A Risk Supervisor verdict. Every adjudication is appended, refusals
+ * included: a refusal is evidence of the supervisor working.
+ */
+export interface AdjudicationEvent extends EventBase {
+  readonly type: "adjudication";
+  readonly desk: Desk;
+  readonly market: string;
+  readonly intentKind: "buy" | "sell" | "stand_aside" | "malformed";
+  readonly outcome: "approved" | "proposal_only" | "refused" | "stood_aside" | "malformed";
+  /** Named reason. Present on every refusal. */
+  readonly reason: string;
+  readonly detail: string;
+  readonly shares: number | null;
+  readonly limitCents: number | null;
+  /** Exact worst case, not an estimate: what the position costs. */
+  readonly maxLossCents: number | null;
+  readonly edgePoints: number | null;
+  readonly edgeFloorPoints: number | null;
+}
+
+/**
+ * The outcome of asking the holder's own wallet to sign one order. The app
+ * holds no key and no credential; this records what the holder did.
+ */
+export interface SignatureEvent extends EventBase {
+  readonly type: "signature";
+  readonly proposalId: string;
+  readonly market: string;
+  readonly state: "signed" | "rejected";
+  /** EIP-712 digest of the struct that was shown. */
+  readonly digest: string;
+  readonly demo: boolean;
+  readonly note: string;
 }
 
 export type EmploymentEvent =
@@ -164,6 +202,8 @@ export type EmploymentEvent =
   | AssignmentSealedEvent
 
   | PromotionGrantedEvent
+  | AdjudicationEvent
+  | SignatureEvent
   | FinancialResultEvent;
 
 /** A per-TEMP ledger. Append with appendEvent; never splice, never patch. */
