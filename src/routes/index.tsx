@@ -5,7 +5,8 @@ import { TempPortrait } from "@/components/TempPortrait";
 import { DESK_TITLE, RANK_TITLE } from "@/domain/events";
 import { evaluatePromotion, floorProgressCells, foldCareer } from "@/domain/career";
 import { foldFinancial, formatUsd } from "@/domain/financial";
-import { DEMO_TEMPS, padTokenId } from "@/domain/seed";
+import { padTokenId } from "@/domain/seed";
+import { foldRoster } from "@/domain/roster";
 import { useBookMode } from "@/lib/mode";
 import { SESSION_NOTICE, useLedger } from "@/lib/ledger";
 import { ShiftControls } from "@/components/ShiftControls";
@@ -49,7 +50,7 @@ function Home() {
 
   const roster = useMemo(
     () =>
-      DEMO_TEMPS.map((temp) => {
+      foldRoster(events).map((temp) => {
         const career = foldCareer(temp.tempId, events);
         return { temp, career, verdict: evaluatePromotion(career) };
       }),
@@ -57,7 +58,7 @@ function Home() {
   );
 
   const purse = useMemo(() => {
-    const books = DEMO_TEMPS.map((t) => foldFinancial(t.tempId, events));
+    const books = foldRoster(events).map((t) => foldFinancial(t.tempId, events));
     return {
       costBasisUsd: books.reduce((s, b) => s + b.costBasisUsd, 0),
       markedValueUsd: books.reduce((s, b) => s + b.markedValueUsd, 0),
@@ -70,7 +71,7 @@ function Home() {
     .filter((r) => r.career.onShift)
     .map((r) => ({
       tempId: r.career.tempId,
-      text: `on shift at the ${DESK_TITLE[r.career.currentDesk ?? r.temp.desk]} desk — ${r.career.unitsOfWork} units of work, ${r.career.decisionsRecorded} decisions, ${r.career.standAsides} stand-asides`,
+      text: `on shift at the ${DESK_TITLE[r.career.currentDesk ?? "research"]} desk — ${r.career.unitsOfWork} units of work, ${r.career.decisionsRecorded} decisions, ${r.career.standAsides} stand-asides`,
     }));
 
   const totals = roster.reduce(
@@ -165,7 +166,7 @@ function Home() {
                   )}
                   <span className="text-ink-faint">
                     {" "}
-                    · {DESK_TITLE[career.currentDesk ?? temp.desk]} desk
+                    · {DESK_TITLE[career.currentDesk ?? "research"]} desk
                   </span>
                 </div>
                 <div className="mt-3 flex gap-[2px] border-2 border-line">
@@ -188,7 +189,7 @@ function Home() {
           })}
 
           <Link
-            to="/jobs"
+            to="/start"
             className="flex min-h-[16rem] items-center justify-center border-2 border-dashed border-line bg-transparent p-3 font-display text-base font-bold uppercase tracking-tight text-ink-muted"
           >
             + Hire another

@@ -1,12 +1,28 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
+import { useMemo } from "react";
+import { TempPortrait } from "@/components/TempPortrait";
+import { DESK_TITLE, RANK_TITLE } from "@/domain/events";
+import { foldCareer } from "@/domain/career";
+import { ROSTER_NOTICE, foldRoster } from "@/domain/roster";
+import { padTokenId } from "@/domain/seed";
+import { SESSION_NOTICE, useLedger } from "@/lib/ledger";
+import { useBookMode } from "@/lib/mode";
+import { stampUtc } from "@/components/EmploymentRecordTable";
 
 export const Route = createFileRoute("/profile")({
   head: () => ({
     meta: [
-      { title: "profile — TEMP Agency" },
-      { name: "description", content: "profile at TEMP Agency. This page is not built yet." },
-      { property: "og:title", content: "profile — TEMP Agency" },
-      { property: "og:description", content: "profile at TEMP Agency. This page is not built yet." },
+      { title: "Your account — TEMP Agency" },
+      {
+        name: "description",
+        content:
+          "Your roster, your wallet state, the book mode you are in, and the standing mandates your TEMPs are working.",
+      },
+      { property: "og:title", content: "Your account — TEMP Agency" },
+      {
+        property: "og:description",
+        content: "The holder's own view: roster, wallet, mode and mandates.",
+      },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
     ],
@@ -15,10 +31,155 @@ export const Route = createFileRoute("/profile")({
 });
 
 function ProfilePage() {
+  const { events, appendedCount } = useLedger();
+  const { mode } = useBookMode();
+
+  const roster = useMemo(
+    () =>
+      foldRoster(events).map((entry) => ({
+        entry,
+        career: foldCareer(entry.tempId, events),
+      })),
+    [events],
+  );
+
+  const mandates = roster.flatMap(({ entry, career }) =>
+    career.openAssignments.map((a) => ({ tempId: entry.tempId, assignment: a })),
+  );
+
   return (
-    <main className="mx-auto max-w-6xl px-4 py-10">
-      <h1 className="text-2xl">profile</h1>
-      <p className="stencil mt-3 text-ink-muted">Stub page</p>
+    <main className="mx-auto max-w-6xl px-4 py-6">
+      <h1 className="text-2xl">Your account</h1>
+      <p className="mt-2 max-w-3xl text-sm">
+        This is the holder's page: who you employ, what you have signed with, and what mandates you
+        have set. No profit or loss figure appears here — money lives on{" "}
+        <Link to="/performance" className="underline">
+          Performance
+        </Link>
+        .
+      </p>
+
+      <section className="mt-5 border-2 border-line bg-line">
+        <div className="grid grid-cols-1 gap-[2px] md:grid-cols-3">
+          <div className="bg-paper p-4">
+            <div className="stencil text-ink-muted">Wallet</div>
+            <div className="mt-2 font-mono text-sm">No wallet is connected.</div>
+            <p className="mt-1 text-sm text-ink-muted">
+              The app holds no key and no credential. An order is an EIP-712 struct your own wallet
+              signs, one order at one price for one size. There is no withdrawal path here.
+            </p>
+          </div>
+          <div className="bg-paper p-4">
+            <div className="stencil text-ink-muted">Book mode</div>
+            <div className="mt-2 font-mono text-sm uppercase">{mode}</div>
+            <p className="mt-1 text-sm text-ink-muted">
+              {mode === "demo"
+                ? "Demo book. Every figure is folded from the seeded record."
+                : "Live book. Switching mode authorises nothing on its own."}
+            </p>
+          </div>
+          <div className="bg-paper p-4">
+            <div className="stencil text-ink-muted">Roster</div>
+            <div className="mt-2 font-mono text-sm">{roster.length} TEMPs employed</div>
+            <p className="mt-1 text-sm text-ink-muted">{ROSTER_NOTICE}</p>
+          </div>
+        </div>
+      </section>
+
+      <p className="mt-3 font-mono text-xs text-ink-faint">
+        {appendedCount} event{appendedCount === 1 ? "" : "s"} appended this session. {SESSION_NOTICE}
+      </p>
+
+      <section className="mt-8">
+        <h2 className="text-xl">Who you employ</h2>
+        <div className="mt-3 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          {roster.map(({ entry, career }) => (
+            <div key={entry.tempId} className="panel p-3">
+              <Link to="/temps/$id" params={{ id: String(entry.tempId) }} className="block">
+                <TempPortrait tokenId={entry.tempId} />
+                <div className="mt-3 flex items-baseline justify-between">
+                  <h3 className="text-base underline">{RANK_TITLE[career.rank]}</h3>
+                  <span className="font-mono text-sm text-ink-muted">
+                    {padTokenId(entry.tempId)}
+                  </span>
+                </div>
+              </Link>
+              <div className="mt-1 font-mono text-xs">
+                {career.onShift ? (
+                  <span className="text-on">
+                    on shift at {DESK_TITLE[career.currentDesk ?? "research"]}
+                  </span>
+                ) : (
+                  <span className="text-ink-muted">off shift</span>
+                )}
+              </div>
+              <div className="mt-2 font-mono text-[11px] text-ink-muted">
+                {career.xp} xp · {career.unitsOfWork} units · {career.sealedAssignments.length}{" "}
+                sealed
+              </div>
+              <div className="mt-1 font-mono text-[11px] text-ink-faint">
+                {entry.hiredAt === null
+                  ? "seeded with the demo record"
+                  : `hired ${stampUtc(entry.hiredAt)}`}
+              </div>
+            </div>
+          ))}
+          <Link
+            to="/start"
+            className="flex min-h-[14rem] items-center justify-center border-2 border-dashed border-line p-3 font-display text-base font-bold uppercase tracking-tight text-ink-muted"
+          >
+            + Hire a TEMP
+          </Link>
+        </div>
+      </section>
+
+      <section className="mt-8">
+        <h2 className="text-xl">Standing mandates you have set</h2>
+        {mandates.length === 0 ? (
+          <p className="mt-2 text-sm text-ink-muted">
+            No open assignment. Give one on{" "}
+            <Link to="/jobs" className="underline">
+              the job board
+            </Link>
+            .
+          </p>
+        ) : (
+          <div className="mt-3 overflow-x-auto border-2 border-line bg-paper">
+            <table className="w-full min-w-[44rem] border-collapse text-left">
+              <caption className="sr-only">Open assignments and their mandate ceilings.</caption>
+              <thead>
+                <tr className="border-b-2 border-line">
+                  {["TEMP", "Assignment", "Desk", "Decisions", "Drawdown ceiling", "Turnover ceiling"].map(
+                    (h) => (
+                      <th key={h} scope="col" className="stencil px-3 py-2 text-ink-muted">
+                        {h}
+                      </th>
+                    ),
+                  )}
+                </tr>
+              </thead>
+              <tbody>
+                {mandates.map(({ tempId, assignment }) => (
+                  <tr key={assignment.assignmentId} className="border-b-2 border-line-soft">
+                    <td className="px-3 py-2 font-mono text-xs">{padTokenId(tempId)}</td>
+                    <td className="px-3 py-2 text-sm">{assignment.title}</td>
+                    <td className="px-3 py-2 font-mono text-xs">{DESK_TITLE[assignment.desk]}</td>
+                    <td className="px-3 py-2 font-mono text-xs tabular-nums">
+                      {assignment.decisionsRequired}
+                    </td>
+                    <td className="px-3 py-2 font-mono text-xs tabular-nums">
+                      {assignment.mandateDrawdownBps}bp
+                    </td>
+                    <td className="px-3 py-2 font-mono text-xs tabular-nums">
+                      {assignment.mandateTurnoverTurns} turns
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </section>
     </main>
   );
 }

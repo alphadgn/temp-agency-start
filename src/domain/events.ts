@@ -193,7 +193,18 @@ export interface SignatureEvent extends EventBase {
   readonly note: string;
 }
 
+/**
+ * A holder put this TEMP on their roster. Ownership is not verified on-chain
+ * anywhere in this codebase: this records the holder's own action, nothing more.
+ */
+export interface HiredEvent extends EventBase {
+  readonly type: "hired";
+  readonly startingRank: Rank;
+  readonly note: string;
+}
+
 export type EmploymentEvent =
+  | HiredEvent
   | ClockInEvent
   | ClockOutEvent
   | WorkUnitEvent

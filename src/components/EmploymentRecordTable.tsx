@@ -6,6 +6,7 @@ import { formatCents } from "@/domain/financial";
 import { cn } from "@/lib/utils";
 
 const TYPE_LABEL: Record<EmploymentEvent["type"], string> = {
+  hired: "hired",
   clock_in: "punch in",
   clock_out: "punch out",
   work_unit: "work unit",
@@ -19,6 +20,7 @@ const TYPE_LABEL: Record<EmploymentEvent["type"], string> = {
 };
 
 const TYPE_ORDER: readonly EmploymentEvent["type"][] = [
+  "hired",
   "clock_in",
   "clock_out",
   "work_unit",
@@ -39,6 +41,8 @@ export function stampUtc(at: number): string {
 /** What happened, plus the stated reason for any XP award. */
 function describe(event: EmploymentEvent): { what: string; reason: string | null } {
   switch (event.type) {
+    case "hired":
+      return { what: event.note, reason: null };
     case "clock_in":
       return { what: `punched in at the ${DESK_TITLE[event.desk]} desk, shift ${event.shiftId}`, reason: null };
     case "clock_out":

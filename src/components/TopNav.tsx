@@ -5,6 +5,7 @@ import { cn } from "@/lib/utils";
 
 const MENU: { label: string; to: string }[] = [
   { label: "How it works", to: "/how-it-works" },
+  { label: "Hire a TEMP", to: "/start" },
   { label: "The Floor", to: "/floor" },
   { label: "Jobs", to: "/jobs" },
   { label: "Training", to: "/training" },

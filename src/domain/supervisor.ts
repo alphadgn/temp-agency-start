@@ -135,8 +135,17 @@ export const REFUSAL_LABEL: Record<RefusalReason, string> = {
   insufficient_holding: "sells more than is held",
 };
 
+/**
+ * Seals. These two symbols are module-private, so no object literal written
+ * outside this file can satisfy the verdict types: an unadjudicated fill does
+ * not compile. The types stay exported to be read; only construction is shut.
+ */
+const ADJUDICATED: unique symbol = Symbol("supervisor.adjudicated");
+const PROPOSED: unique symbol = Symbol("supervisor.proposed");
+
 /** Approved. Only `adjudicate` constructs this, and only `fill` consumes it. */
 export interface ApprovedVerdict {
+  readonly [ADJUDICATED]: true;
   readonly kind: "approved";
   readonly intent: BuyIntent | SellIntent;
   readonly desk: Desk;
@@ -149,6 +158,7 @@ export interface ApprovedVerdict {
 
 /** Copilot. It proposes and waits; only the holder's signature completes it. */
 export interface ProposalOnlyVerdict {
+  readonly [PROPOSED]: true;
   readonly kind: "proposal_only";
   readonly intent: BuyIntent | SellIntent;
   readonly desk: Desk;
@@ -308,6 +318,7 @@ export function adjudicate(
   // Copilot may only propose. It cannot fill on its own.
   if (ctx.desk === "copilot") {
     return {
+      [PROPOSED]: true,
       kind: "proposal_only",
       ...shared,
       note: "Copilot desk: cleared to propose only. The holder's signature is the only thing that completes it.",
@@ -315,6 +326,7 @@ export function adjudicate(
   }
 
   return {
+    [ADJUDICATED]: true,
     kind: "approved",
     ...shared,
     note:
@@ -373,6 +385,7 @@ export function approveWithSignature(
   receipt: { readonly signature: string; readonly at: number },
 ): ApprovedVerdict {
   return {
+    [ADJUDICATED]: true,
     kind: "approved",
     intent: proposal.intent,
     desk: proposal.desk,

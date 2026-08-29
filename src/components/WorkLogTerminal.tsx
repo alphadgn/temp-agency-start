@@ -12,6 +12,8 @@ function stamp(at: number): string {
 
 function line(event: EmploymentEvent): { text: string; tone: "normal" | "aside" | "seal" | "money" | "refusal" } {
   switch (event.type) {
+    case "hired":
+      return { text: `hired — ${event.note}`, tone: "seal" };
     case "clock_in":
       return { text: `punch in — ${DESK_TITLE[event.desk]} desk, shift ${event.shiftId}`, tone: "normal" };
     case "clock_out":
