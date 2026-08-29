@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { EmploymentRecordTable } from "@/components/EmploymentRecordTable";
-import { DEMO_EVENTS, DEMO_TEMPS } from "@/domain/seed";
+import { DEMO_TEMPS } from "@/domain/seed";
 
 const TITLE = "Employment record — TEMP Agency";
 const DESCRIPTION =
@@ -32,7 +32,7 @@ function EmploymentRecordPage() {
         is one entry on the record.
       </p>
 
-      <EmploymentRecordTable className="mt-5" events={DEMO_EVENTS} tempIds={tempIds} />
+      <EmploymentRecordTable className="mt-5" events={events} tempIds={tempIds} />
     </main>
   );
 }

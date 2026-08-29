@@ -5,7 +5,7 @@ import { EmploymentRecordTable, stampUtc } from "@/components/EmploymentRecordTa
 import { DESK_TITLE, RANK_TITLE, type Skill } from "@/domain/events";
 import { evaluatePromotion, floorProgressCells, foldCareer } from "@/domain/career";
 import { foldFinancial, formatCents, formatUsd } from "@/domain/financial";
-import { DEMO_EVENTS, DEMO_TEMPS, padTokenId } from "@/domain/seed";
+import { DEMO_TEMPS, padTokenId } from "@/domain/seed";
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/temps/$id")({
@@ -69,10 +69,10 @@ function Mark({ met }: { met: boolean }) {
 function TempProfile() {
   const { tempId } = Route.useLoaderData();
 
-  const career = useMemo(() => foldCareer(tempId, DEMO_EVENTS), [tempId]);
+  const career = useMemo(() => foldCareer(tempId, events), [tempId]);
   const verdict = useMemo(() => evaluatePromotion(career), [career]);
-  const book = useMemo(() => foldFinancial(tempId, DEMO_EVENTS), [tempId]);
-  const events = useMemo(() => DEMO_EVENTS.filter((e) => e.tempId === tempId), [tempId]);
+  const book = useMemo(() => foldFinancial(tempId, events), [tempId]);
+  const events = useMemo(() => events.filter((e) => e.tempId === tempId), [tempId]);
   const cells = floorProgressCells(career);
   const maxSkill = Math.max(1, ...SKILLS.map((s) => career.xpBySkill[s]));
 

@@ -37,7 +37,7 @@ export function CopilotProposals({
                 <span className="font-mono text-sm">
                   BUY {p.outcome.toUpperCase()} {p.shares} @ {formatCents(p.limitCents)}
                 </span>
-                <span className="stencil text-amber-ink">awaiting signature</span>
+                <span className="stencil border-2 border-line bg-amber px-2 py-1 text-ink">awaiting signature</span>
               </div>
               <div className="mt-1 text-sm">{p.market}</div>
               <dl className="mt-2 grid grid-cols-2 gap-x-4 font-mono text-xs">
