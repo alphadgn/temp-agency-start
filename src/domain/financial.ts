@@ -22,14 +22,18 @@ export interface FinancialRecord {
   readonly costBasisUsd: number;
   /** Dollars of open positions that could be valued. */
   readonly markedValueUsd: number;
-  readonly realisedUsd: number;
+  /** null when at least one settled position had no usable settlement price. */
+  readonly realisedUsd: number | null;
   /** null when at least one open position has no usable mark. */
   readonly unrealisedUsd: number | null;
   readonly positions: readonly PositionValuation[];
-  /** Positions excluded from the valuation because no price was usable. */
+  /** Open positions excluded from the valuation because no price was usable. */
   readonly unpricedPositions: number;
+  /** Settled positions excluded from realised P&L because no price was usable. */
+  readonly settledUnpriced: number;
   readonly valuationComplete: boolean;
 }
+
 
 function isFinancial(e: EmploymentEvent): e is FinancialResultEvent {
   return e.type === "financial_result";
