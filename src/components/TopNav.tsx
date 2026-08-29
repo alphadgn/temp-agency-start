@@ -59,10 +59,10 @@ export function TopNav() {
 
   return (
     <header className="sticky top-0 z-40 border-b-2 border-line bg-paper">
-      <div className="mx-auto flex h-14 max-w-6xl items-center justify-between gap-3 px-4">
+      <div className="mx-auto flex h-14 max-w-6xl items-center justify-between gap-2 px-4">
         <Link
           to="/"
-          className="font-display text-lg font-extrabold uppercase tracking-tight [word-spacing:0.2em]"
+          className="shrink-0 font-display text-base font-extrabold uppercase tracking-tight [word-spacing:0.2em] sm:text-lg"
         >
           TEMP Agency
         </Link>
@@ -75,7 +75,7 @@ export function TopNav() {
                 type="button"
                 onClick={() => setMode(m)}
                 className={cn(
-                  "stencil px-3 py-2",
+                  "stencil px-2 py-2 text-[10px] sm:px-3 sm:text-xs",
                   mode === m ? "bg-lime text-ink" : "bg-paper text-ink-muted",
                   m === "live" && "border-l-2 border-line",
                 )}
@@ -88,7 +88,7 @@ export function TopNav() {
           <button
             type="button"
             onClick={() => setWallet((v) => !v)}
-            className="stencil border-2 border-line bg-paper px-3 py-2 hard-sm"
+            className="stencil border-2 border-line bg-paper px-2 py-2 text-[10px] hard-sm sm:px-3 sm:text-xs"
           >
             Wallet
           </button>
@@ -99,7 +99,7 @@ export function TopNav() {
             onClick={() => setMenu(true)}
             aria-haspopup="dialog"
             aria-expanded={menu}
-            className="stencil border-2 border-line bg-ink px-3 py-2 text-background"
+            className="stencil border-2 border-line bg-ink px-2 py-2 text-[10px] text-background sm:px-3 sm:text-xs"
           >
             Menu
           </button>
