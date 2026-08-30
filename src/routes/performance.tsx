@@ -7,7 +7,6 @@ import { useLedger } from "@/lib/ledger";
 import { combinedSeries, historySeries, type SeriesKey } from "@/domain/history";
 import { toLedgers } from "@/domain/dashboard";
 import { HistoryChart, type SeriesSpec } from "@/components/HistoryChart";
-import { stampUtc } from "@/components/EmploymentRecordTable";
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/performance")({
