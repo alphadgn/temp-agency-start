@@ -256,37 +256,57 @@ function PerformancePage() {
       )}
 
       <section className="panel mt-6 p-4">
-        <h2 className="text-base">Equity curve</h2>
-        <p className="mt-1 font-mono text-xs text-ink-muted">
-          Marked value of open positions across the seeded history. Points exclude any position
-          without a usable price, so the line is a floor on value, not the whole book.
+        <h2 className="text-base">History</h2>
+        <p className="mt-1 max-w-3xl font-mono text-xs text-ink-muted">
+          The same events folded a second time, keeping the running total at every point. A mark
+          exists where an event moved the total and nowhere else: the line is a step function drawn
+          straight between marks, not a resampled curve. Career and money never share an axis — one
+          series is plotted at a time.
         </p>
-        <svg
-          viewBox={`0 0 ${width} ${height}`}
-          role="img"
-          aria-label={`Equity curve, ${model.curve.length} points, from ${formatUsd(min)} to ${formatUsd(max)}`}
-          className="mt-3 w-full border-2 border-line bg-sunk"
-          preserveAspectRatio="none"
-          height={180}
-        >
-          <path
-            d={path}
-            fill="none"
-            stroke="var(--line)"
-            strokeWidth={3}
-            vectorEffect="non-scaling-stroke"
-          />
-        </svg>
-        <div className="mt-2 flex justify-between font-mono text-[11px] text-ink-muted">
-          <span>{model.curve.length > 0 ? stampUtc(model.curve[0]!.at) : "no points"}</span>
-          <span>
-            {formatUsd(min)} to {formatUsd(max)}
-          </span>
-          <span>
-            {model.curve.length > 0 ? stampUtc(model.curve[model.curve.length - 1]!.at) : ""}
-          </span>
-        </div>
+
+        <fieldset className="mt-3 border-2 border-line p-3">
+          <legend className="stencil px-1 text-ink-muted">Series plotted</legend>
+          <div className="flex flex-wrap gap-2">
+            {SERIES.map((s) => (
+              <label
+                key={s.key}
+                className={cn(
+                  "stencil cursor-pointer border-2 border-line px-2 py-1",
+                  seriesKey === s.key ? "bg-lime text-ink" : "bg-paper text-ink-muted",
+                )}
+              >
+                <input
+                  type="radio"
+                  name="series"
+                  className="sr-only"
+                  checked={seriesKey === s.key}
+                  onChange={() => setSeriesKey(s.key)}
+                />
+                {s.label}
+                {s.kind === "money" ? " · money" : " · career"}
+              </label>
+            ))}
+          </div>
+        </fieldset>
+
+        {spec.kind === "money" && (
+          <p className="mt-3 border-2 border-tie bg-paper p-3 font-mono text-xs text-tie">
+            {history.skippedResults} financial result(s) had no usable price and were skipped, not
+            zeroed. They do not move this line.
+          </p>
+        )}
+
+        <HistoryChart points={history.points} spec={spec} />
+
+        <p className="mt-2 max-w-3xl font-mono text-xs text-ink-muted">
+          Plotted: {spec.label} across the whole roster, {history.points.length} mark
+          {history.points.length === 1 ? "" : "s"} on the record.
+          {spec.kind === "money"
+            ? " This is money. It contributes nothing to XP or rank."
+            : " This is work. Profit contributes nothing to it."}
+        </p>
       </section>
+
 
       <section className="mt-6">
         <h2 className="text-xl">Positions</h2>
