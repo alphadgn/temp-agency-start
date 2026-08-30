@@ -1,11 +1,12 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useMemo } from "react";
-import type { EmploymentEvent } from "@/domain/events";
+import { useMemo, useState } from "react";
 import { foldFinancial, formatCents, formatUsd, type PositionValuation } from "@/domain/financial";
 import { foldRoster } from "@/domain/roster";
 import { padTokenId } from "@/domain/seed";
 import { useLedger } from "@/lib/ledger";
-import { stampUtc } from "@/components/EmploymentRecordTable";
+import { combinedSeries, historySeries, type SeriesKey } from "@/domain/history";
+import { toLedgers } from "@/domain/dashboard";
+import { HistoryChart, type SeriesSpec } from "@/components/HistoryChart";
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/performance")({
@@ -31,10 +32,6 @@ export const Route = createFileRoute("/performance")({
 
 interface Row extends PositionValuation {
   readonly tempId: number;
-}
-
-function markedValue(tempIds: readonly number[], events: readonly EmploymentEvent[]): number {
-  return tempIds.reduce((sum, id) => sum + foldFinancial(id, events).markedValueUsd, 0);
 }
 
 function Tile({
@@ -64,8 +61,61 @@ function Tile({
   );
 }
 
+const SERIES: readonly SeriesSpec[] = [
+  {
+    key: "xp",
+    label: "XP",
+    kind: "career",
+    format: (v) => `${Math.round(v)} xp`,
+    axis: (v) => v,
+  },
+  {
+    key: "unitsOfWork",
+    label: "Units of work",
+    kind: "career",
+    format: (v) => `${Math.round(v)} units`,
+    axis: (v) => v,
+  },
+  {
+    key: "sealed",
+    label: "Sealed assignments",
+    kind: "career",
+    format: (v) => `${Math.round(v)} sealed`,
+    axis: (v) => v,
+  },
+  {
+    key: "workedSecs",
+    label: "Hours worked",
+    kind: "career",
+    format: (v) => `${v.toFixed(1)}h`,
+    axis: (v) => v / 3600,
+  },
+  {
+    key: "netPnlCents",
+    label: "Net P&L",
+    kind: "money",
+    format: (v) => `${v >= 0 ? "+" : "-"}$${Math.abs(v).toFixed(2)}`,
+    axis: (v) => v / 100,
+  },
+];
+
 function PerformancePage() {
   const { events } = useLedger();
+  const [seriesKey, setSeriesKey] = useState<SeriesKey>("xp");
+
+  const history = useMemo(() => {
+    const staff = foldRoster(events).map((r) => ({ tempId: r.tempId, name: r.name }));
+    const h = historySeries(
+      staff,
+      toLedgers(
+        staff.map((s) => s.tempId),
+        events,
+      ),
+    );
+    return { ...h, points: combinedSeries(h) };
+  }, [events]);
+
+  const spec = SERIES.find((s) => s.key === seriesKey) ?? SERIES[0]!;
 
   const model = useMemo(() => {
     const tempIds = foldRoster(events).map((r) => r.tempId);
@@ -86,19 +136,6 @@ function PerformancePage() {
       .reduce((s, r) => s + (r.shares * r.costCents) / 100, 0);
     const unrealisedUsd = unpricedOpen.length > 0 ? null : markedValueUsd - pricedOpenCost;
 
-    // Equity curve: marked value of open positions at each instant the record
-    // was written to. Unpriced positions are excluded from every point.
-    const stamps = [
-      ...new Set(events.filter((e) => e.type === "financial_result").map((e) => e.at)),
-    ].sort((a, b) => a - b);
-    const curve = stamps.map((at) => ({
-      at,
-      value: markedValue(
-        tempIds,
-        events.filter((e) => e.at <= at),
-      ),
-    }));
-
     return {
       rows: rows.sort((a, b) => a.tempId - b.tempId || a.market.localeCompare(b.market)),
       costBasisUsd,
@@ -107,26 +144,12 @@ function PerformancePage() {
       unrealisedUsd,
       unpricedOpen,
       unpricedSettled,
-      curve,
       simulated: rows.filter((r) => r.simulated).length,
       complete: books.every((b) => b.valuationComplete),
     };
   }, [events]);
 
   const incomplete = !model.complete;
-  const width = 720;
-  const height = 180;
-  const values = model.curve.map((p) => p.value);
-  const min = values.length > 0 ? Math.min(...values) : 0;
-  const max = values.length > 0 ? Math.max(...values) : 1;
-  const span = max - min || 1;
-  const path = model.curve
-    .map((p, i) => {
-      const x = model.curve.length > 1 ? (i / (model.curve.length - 1)) * width : 0;
-      const y = height - ((p.value - min) / span) * height;
-      return `${i === 0 ? "M" : "L"}${x.toFixed(1)},${y.toFixed(1)}`;
-    })
-    .join(" ");
 
   return (
     <main className="mx-auto max-w-6xl px-4 py-6">
@@ -200,36 +223,55 @@ function PerformancePage() {
       )}
 
       <section className="panel mt-6 p-4">
-        <h2 className="text-base">Equity curve</h2>
-        <p className="mt-1 font-mono text-xs text-ink-muted">
-          Marked value of open positions across the seeded history. Points exclude any position
-          without a usable price, so the line is a floor on value, not the whole book.
+        <h2 className="text-base">History</h2>
+        <p className="mt-1 max-w-3xl font-mono text-xs text-ink-muted">
+          The same events folded a second time, keeping the running total at every point. A mark
+          exists where an event moved the total and nowhere else: the line is a step function drawn
+          straight between marks, not a resampled curve. Career and money never share an axis — one
+          series is plotted at a time.
         </p>
-        <svg
-          viewBox={`0 0 ${width} ${height}`}
-          role="img"
-          aria-label={`Equity curve, ${model.curve.length} points, from ${formatUsd(min)} to ${formatUsd(max)}`}
-          className="mt-3 w-full border-2 border-line bg-sunk"
-          preserveAspectRatio="none"
-          height={180}
-        >
-          <path
-            d={path}
-            fill="none"
-            stroke="var(--line)"
-            strokeWidth={3}
-            vectorEffect="non-scaling-stroke"
-          />
-        </svg>
-        <div className="mt-2 flex justify-between font-mono text-[11px] text-ink-muted">
-          <span>{model.curve.length > 0 ? stampUtc(model.curve[0]!.at) : "no points"}</span>
-          <span>
-            {formatUsd(min)} to {formatUsd(max)}
-          </span>
-          <span>
-            {model.curve.length > 0 ? stampUtc(model.curve[model.curve.length - 1]!.at) : ""}
-          </span>
-        </div>
+
+        <fieldset className="mt-3 border-2 border-line p-3">
+          <legend className="stencil px-1 text-ink-muted">Series plotted</legend>
+          <div className="flex flex-wrap gap-2">
+            {SERIES.map((s) => (
+              <label
+                key={s.key}
+                className={cn(
+                  "stencil cursor-pointer border-2 border-line px-2 py-1",
+                  seriesKey === s.key ? "bg-lime text-ink" : "bg-paper text-ink-muted",
+                )}
+              >
+                <input
+                  type="radio"
+                  name="series"
+                  className="sr-only"
+                  checked={seriesKey === s.key}
+                  onChange={() => setSeriesKey(s.key)}
+                />
+                {s.label}
+                {s.kind === "money" ? " · money" : " · career"}
+              </label>
+            ))}
+          </div>
+        </fieldset>
+
+        {spec.kind === "money" && (
+          <p className="mt-3 border-2 border-tie bg-paper p-3 font-mono text-xs text-tie">
+            {history.skippedResults} financial result(s) had no usable price and were skipped, not
+            zeroed. They do not move this line.
+          </p>
+        )}
+
+        <HistoryChart points={history.points} spec={spec} />
+
+        <p className="mt-2 max-w-3xl font-mono text-xs text-ink-muted">
+          Plotted: {spec.label} across the whole roster, {history.points.length} mark
+          {history.points.length === 1 ? "" : "s"} on the record.
+          {spec.kind === "money"
+            ? " This is money. It contributes nothing to XP or rank."
+            : " This is work. Profit contributes nothing to it."}
+        </p>
       </section>
 
       <section className="mt-6">

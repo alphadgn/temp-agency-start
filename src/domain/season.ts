@@ -145,7 +145,7 @@ function inWindow(event: EmploymentEvent, season: Season): boolean {
  * A sealed assignment passes when it covered its decisions and stayed inside
  * both mandate ceilings. Derived here; the event stores no pass flag.
  */
-function sealedPassed(e: {
+export function sealedPassed(e: {
   decisionsRecorded: number;
   decisionsRequired: number;
   peakDrawdownBps: number;
@@ -160,7 +160,7 @@ function sealedPassed(e: {
   );
 }
 
-function breachedMandate(e: {
+export function breachedMandate(e: {
   peakDrawdownBps: number;
   mandateDrawdownBps: number;
   turnoverTurns: number;

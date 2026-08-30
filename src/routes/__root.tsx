@@ -15,6 +15,7 @@ import { TopNav } from "@/components/TopNav";
 import { AutomationStrip } from "@/components/AutomationStrip";
 import { ModeProvider } from "@/lib/mode";
 import { LedgerProvider, useLedger } from "@/lib/ledger";
+import { PlanProvider } from "@/lib/plan";
 import { foldCareer } from "@/domain/career";
 import { foldRoster } from "@/domain/roster";
 
@@ -151,10 +152,12 @@ function RootComponent() {
     <QueryClientProvider client={queryClient}>
       <ModeProvider>
         <LedgerProvider>
-          <TopNav />
-          <GlobalStrip />
-          {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
-          <Outlet />
+          <PlanProvider>
+            <TopNav />
+            <GlobalStrip />
+            {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
+            <Outlet />
+          </PlanProvider>
         </LedgerProvider>
       </ModeProvider>
     </QueryClientProvider>
