@@ -104,6 +104,14 @@ export function foldCareer(tempId: number, events: readonly EmploymentEvent[]): 
         xpBySkill[event.xp.skill] += event.xp.amount;
         xpAwards.push({ at: event.at, amount: event.xp.amount, reason: event.xp.reason });
         break;
+      // Filing a note is not the achievement, so `intel_published` pays
+      // nothing. Being useful to a trader is, so `intel_cited` pays its author.
+      case "intel_cited":
+        xp += event.xp.amount;
+        xpBySkill[event.xp.skill] += event.xp.amount;
+        xpAwards.push({ at: event.at, amount: event.xp.amount, reason: event.xp.reason });
+        break;
+
       case "assignment_given":
         openAssignments.set(event.assignmentId, {
           assignmentId: event.assignmentId,
