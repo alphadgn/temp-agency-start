@@ -18,7 +18,9 @@ import {
   type SupervisorContext,
   type Verdict,
 } from "./supervisor";
+import { INTEL, noteId, type IntelBasis, type IntelStance } from "./intel";
 import { DEMO_EVENTS, DEMO_NOW, DEMO_TEMPS } from "./seed";
+
 
 /**
  * The seeded desk: questions, bar history, and the record the order flow
