@@ -202,6 +202,21 @@ function Competition() {
   const profitOrder = useMemo(() => byProfit(week.rows), [week.rows]);
   const ordersDiffer = profitOrder.some((row, i) => row.tempId !== week.rows[i]?.tempId);
 
+  // Live has no instant until the wall clock is read after mount. Rather than
+  // fold a window from a placeholder, the page says it is waiting.
+  if (now === null) {
+    return (
+      <main className="mx-auto max-w-6xl px-4 py-10">
+        <h1 className="text-2xl">The Competition</h1>
+        <p className="panel mt-4 max-w-xl p-5 text-sm">
+          Reading the clock. In Live mode the season window comes from the wall clock, which is only
+          available after this page mounts.
+        </p>
+      </main>
+    );
+  }
+
+
   return (
     <main className="mx-auto max-w-6xl px-4 py-6">
       <h1 className="text-2xl">The Competition</h1>
