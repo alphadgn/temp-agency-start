@@ -11,6 +11,7 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as CollectionRouteImport } from './routes/collection'
+import { Route as CompetitionRouteImport } from './routes/competition'
 import { Route as EmploymentRecordRouteImport } from './routes/employment-record'
 import { Route as FloorRouteImport } from './routes/floor'
 import { Route as HowItWorksRouteImport } from './routes/how-it-works'
@@ -30,6 +31,11 @@ const IndexRoute = IndexRouteImport.update({
 const CollectionRoute = CollectionRouteImport.update({
   id: '/collection',
   path: '/collection',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const CompetitionRoute = CompetitionRouteImport.update({
+  id: '/competition',
+  path: '/competition',
   getParentRoute: () => rootRouteImport,
 } as any)
 const EmploymentRecordRoute = EmploymentRecordRouteImport.update({
@@ -86,6 +92,7 @@ const TempsIdRoute = TempsIdRouteImport.update({
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/collection': typeof CollectionRoute
+  '/competition': typeof CompetitionRoute
   '/employment-record': typeof EmploymentRecordRoute
   '/floor': typeof FloorRoute
   '/how-it-works': typeof HowItWorksRoute
@@ -100,6 +107,7 @@ export interface FileRoutesByFullPath {
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/collection': typeof CollectionRoute
+  '/competition': typeof CompetitionRoute
   '/employment-record': typeof EmploymentRecordRoute
   '/floor': typeof FloorRoute
   '/how-it-works': typeof HowItWorksRoute
@@ -115,6 +123,7 @@ export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/collection': typeof CollectionRoute
+  '/competition': typeof CompetitionRoute
   '/employment-record': typeof EmploymentRecordRoute
   '/floor': typeof FloorRoute
   '/how-it-works': typeof HowItWorksRoute
@@ -131,6 +140,7 @@ export interface FileRouteTypes {
   fullPaths:
     | '/'
     | '/collection'
+    | '/competition'
     | '/employment-record'
     | '/floor'
     | '/how-it-works'
@@ -145,6 +155,7 @@ export interface FileRouteTypes {
   to:
     | '/'
     | '/collection'
+    | '/competition'
     | '/employment-record'
     | '/floor'
     | '/how-it-works'
@@ -159,6 +170,7 @@ export interface FileRouteTypes {
     | '__root__'
     | '/'
     | '/collection'
+    | '/competition'
     | '/employment-record'
     | '/floor'
     | '/how-it-works'
@@ -174,6 +186,7 @@ export interface FileRouteTypes {
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   CollectionRoute: typeof CollectionRoute
+  CompetitionRoute: typeof CompetitionRoute
   EmploymentRecordRoute: typeof EmploymentRecordRoute
   FloorRoute: typeof FloorRoute
   HowItWorksRoute: typeof HowItWorksRoute
@@ -200,6 +213,13 @@ declare module '@tanstack/react-router' {
       path: '/collection'
       fullPath: '/collection'
       preLoaderRoute: typeof CollectionRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/competition': {
+      id: '/competition'
+      path: '/competition'
+      fullPath: '/competition'
+      preLoaderRoute: typeof CompetitionRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/employment-record': {
@@ -278,6 +298,7 @@ declare module '@tanstack/react-router' {
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   CollectionRoute: CollectionRoute,
+  CompetitionRoute: CompetitionRoute,
   EmploymentRecordRoute: EmploymentRecordRoute,
   FloorRoute: FloorRoute,
   HowItWorksRoute: HowItWorksRoute,
