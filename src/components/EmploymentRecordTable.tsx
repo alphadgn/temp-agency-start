@@ -16,6 +16,8 @@ const TYPE_LABEL: Record<EmploymentEvent["type"], string> = {
   promotion_granted: "promotion",
   adjudication: "adjudication",
   signature: "signature",
+  intel_published: "intel filed",
+  intel_cited: "intel cited",
   financial_result: "financial result",
 };
 
@@ -29,8 +31,11 @@ const TYPE_ORDER: readonly EmploymentEvent["type"][] = [
   "promotion_granted",
   "adjudication",
   "signature",
+  "intel_published",
+  "intel_cited",
   "financial_result",
 ];
+
 
 export function stampUtc(at: number): string {
   const d = new Date(at);
