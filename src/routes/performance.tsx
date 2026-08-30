@@ -1,6 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
-import type { EmploymentEvent } from "@/domain/events";
 import { foldFinancial, formatCents, formatUsd, type PositionValuation } from "@/domain/financial";
 import { foldRoster } from "@/domain/roster";
 import { padTokenId } from "@/domain/seed";
@@ -34,10 +33,6 @@ export const Route = createFileRoute("/performance")({
 
 interface Row extends PositionValuation {
   readonly tempId: number;
-}
-
-function markedValue(tempIds: readonly number[], events: readonly EmploymentEvent[]): number {
-  return tempIds.reduce((sum, id) => sum + foldFinancial(id, events).markedValueUsd, 0);
 }
 
 function Tile({
@@ -142,19 +137,6 @@ function PerformancePage() {
       .reduce((s, r) => s + (r.shares * r.costCents) / 100, 0);
     const unrealisedUsd = unpricedOpen.length > 0 ? null : markedValueUsd - pricedOpenCost;
 
-    // Equity curve: marked value of open positions at each instant the record
-    // was written to. Unpriced positions are excluded from every point.
-    const stamps = [
-      ...new Set(events.filter((e) => e.type === "financial_result").map((e) => e.at)),
-    ].sort((a, b) => a - b);
-    const curve = stamps.map((at) => ({
-      at,
-      value: markedValue(
-        tempIds,
-        events.filter((e) => e.at <= at),
-      ),
-    }));
-
     return {
       rows: rows.sort((a, b) => a.tempId - b.tempId || a.market.localeCompare(b.market)),
       costBasisUsd,
@@ -163,26 +145,12 @@ function PerformancePage() {
       unrealisedUsd,
       unpricedOpen,
       unpricedSettled,
-      curve,
       simulated: rows.filter((r) => r.simulated).length,
       complete: books.every((b) => b.valuationComplete),
     };
   }, [events]);
 
   const incomplete = !model.complete;
-  const width = 720;
-  const height = 180;
-  const values = model.curve.map((p) => p.value);
-  const min = values.length > 0 ? Math.min(...values) : 0;
-  const max = values.length > 0 ? Math.max(...values) : 1;
-  const span = max - min || 1;
-  const path = model.curve
-    .map((p, i) => {
-      const x = model.curve.length > 1 ? (i / (model.curve.length - 1)) * width : 0;
-      const y = height - ((p.value - min) / span) * height;
-      return `${i === 0 ? "M" : "L"}${x.toFixed(1)},${y.toFixed(1)}`;
-    })
-    .join(" ");
 
   return (
     <main className="mx-auto max-w-6xl px-4 py-6">
@@ -306,7 +274,6 @@ function PerformancePage() {
             : " This is work. Profit contributes nothing to it."}
         </p>
       </section>
-
 
       <section className="mt-6">
         <h2 className="text-xl">Positions</h2>

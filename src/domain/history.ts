@@ -135,9 +135,9 @@ export function historySeries(
 
 /** Sum every TEMP's series into one book-wide series, one mark per instant. */
 export function combinedSeries(history: History): readonly HistoryPoint[] {
-  const stamps = [
-    ...new Set(history.series.flatMap((s) => s.points.map((p) => p.atMs))),
-  ].sort((a, b) => a - b);
+  const stamps = [...new Set(history.series.flatMap((s) => s.points.map((p) => p.atMs)))].sort(
+    (a, b) => a - b,
+  );
   const cursors = history.series.map(() => -1);
 
   return stamps.map((atMs) => {

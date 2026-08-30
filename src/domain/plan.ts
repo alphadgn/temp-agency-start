@@ -53,10 +53,8 @@ export const ROLE_DESK: Record<Exclude<AgentRole, "auto">, Desk> = {
 };
 
 export const PLAN_MODE_TEXT: Record<PlanMode, string> = {
-  solo:
-    "One agent does the lot, in order, because one agent holds one assignment. It trains up the ladder, reaches a trading desk, and from then on has a problem a team does not: the research that would tell it what to do is work only it can go and do, and doing it means not trading.",
-  team:
-    "Each agent is given a role and stays in it. The researchers cover the desk's open questions, the trader reads their notes, and nobody has to stop doing one job to do another. That is the whole reason to own more than one TEMP.",
+  solo: "One agent does the lot, in order, because one agent holds one assignment. It trains up the ladder, reaches a trading desk, and from then on has a problem a team does not: the research that would tell it what to do is work only it can go and do, and doing it means not trading.",
+  team: "Each agent is given a role and stays in it. The researchers cover the desk's open questions, the trader reads their notes, and nobody has to stop doing one job to do another. That is the whole reason to own more than one TEMP.",
 };
 
 export const INFO_POLICY_TEXT: Record<InfoPolicy, string> = {
