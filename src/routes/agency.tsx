@@ -149,10 +149,10 @@ function AgencyPage() {
             ))}
           </div>
           <p className="mt-3 max-w-3xl border-2 border-line bg-sunk p-3 font-mono text-xs">
-            The rule that is not negotiable: a solo agent never leaves a live position open to go and
-            do research. It watches the trade, exits it, and only then goes looking. This is enforced
-            by <span className="font-bold">mayLeaveDeskForResearch</span> in the plan module, not by
-            a branch in this page.
+            The rule that is not negotiable: a solo agent never leaves a live position open to go
+            and do research. It watches the trade, exits it, and only then goes looking. This is
+            enforced by <span className="font-bold">mayLeaveDeskForResearch</span> in the plan
+            module, not by a branch in this page.
           </p>
           {!solo && (
             <p className="mt-2 font-mono text-xs text-ink-muted">
@@ -176,11 +176,13 @@ function AgencyPage() {
           <table className="w-full min-w-[46rem] border-collapse bg-paper text-left">
             <thead>
               <tr className="border-b-2 border-line">
-                {["TEMP", "Rank", "Desk", "Open positions", "Role", "Jobs it would see"].map((h) => (
-                  <th key={h} scope="col" className="stencil px-3 py-2 text-ink-muted">
-                    {h}
-                  </th>
-                ))}
+                {["TEMP", "Rank", "Desk", "Open positions", "Role", "Jobs it would see"].map(
+                  (h) => (
+                    <th key={h} scope="col" className="stencil px-3 py-2 text-ink-muted">
+                      {h}
+                    </th>
+                  ),
+                )}
               </tr>
             </thead>
             <tbody>
