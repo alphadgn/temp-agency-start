@@ -5,7 +5,9 @@ import { foldCareer } from "@/domain/career";
 import { foldFinancial } from "@/domain/financial";
 import { foldRoster } from "@/domain/roster";
 import { JOBS } from "@/domain/jobs";
-import { padTokenId } from "@/domain/seed";
+import { DEMO_NOW, padTokenId } from "@/domain/seed";
+import { IntelBoardPanel } from "@/components/IntelBoard";
+
 import {
   AUTONOMOUS_CONFIRMATION,
   AUTO_COUNTERSIGN_TEXT,
