@@ -141,8 +141,12 @@ function StandingsTable({
                   )}
                 </td>
                 <td className="px-3 py-2 font-mono text-sm tabular-nums">{row.xp}</td>
-                <td className="px-3 py-2 font-mono text-sm tabular-nums">{row.assignmentsSealed}</td>
-                <td className="px-3 py-2 font-mono text-sm tabular-nums">{row.assignmentsPassed}</td>
+                <td className="px-3 py-2 font-mono text-sm tabular-nums">
+                  {row.assignmentsSealed}
+                </td>
+                <td className="px-3 py-2 font-mono text-sm tabular-nums">
+                  {row.assignmentsPassed}
+                </td>
                 <td className="px-3 py-2 font-mono text-sm tabular-nums">
                   {fmtCoverage(row.coverage)}
                 </td>
@@ -179,7 +183,11 @@ function Competition() {
   // instant on the server and on the client alike.
   const baseNow = DEMO_NOW;
   const ledgers = useMemo(
-    () => toLedgers(roster.map((r) => r.tempId), events),
+    () =>
+      toLedgers(
+        roster.map((r) => r.tempId),
+        events,
+      ),
     [roster, events],
   );
 
@@ -265,7 +273,9 @@ function Competition() {
             </ol>
           </div>
           <div className="panel p-4">
-            <div className="stencil text-ink-muted">The order money would give — decides nothing</div>
+            <div className="stencil text-ink-muted">
+              The order money would give — decides nothing
+            </div>
             <ol className="mt-2">
               {profitOrder.map((row, i) => (
                 <li

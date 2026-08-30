@@ -140,7 +140,11 @@ function Dashboard() {
                 : `${summary.excludedPositions.length} position(s) excluded — unpriced`
             }
           />
-          <Tile label="Open P&L" value={signedUsd(summary.openPnlCents)} note="marked, not closed" />
+          <Tile
+            label="Open P&L"
+            value={signedUsd(summary.openPnlCents)}
+            note="marked, not closed"
+          />
           <Tile
             label="Realised P&L"
             value={signedUsd(summary.realisedPnlCents)}
@@ -153,7 +157,11 @@ function Dashboard() {
           />
           <Tile
             label="Hit rate"
-            value={summary.hitRate === null ? "no closed positions yet" : `${Math.round(summary.hitRate * 100)}%`}
+            value={
+              summary.hitRate === null
+                ? "no closed positions yet"
+                : `${Math.round(summary.hitRate * 100)}%`
+            }
             note={`${summary.wins} of ${summary.closedPositions} closed, ${summary.fills} fills, ${summary.refusals} refusals`}
           />
         </div>
@@ -217,7 +225,9 @@ function Dashboard() {
       <section className="mt-8">
         <h2 className="text-xl">Awaiting your signature</h2>
         {summary.proposals.length === 0 ? (
-          <p className="panel mt-3 p-4 text-sm">No proposal is waiting. Copilot raises one only</p>
+          <p className="panel mt-3 p-4 text-sm">
+            A Copilot TEMP raises a proposal from an actionable decision; none is waiting.
+          </p>
         ) : (
           <div className="mt-3 grid gap-4 md:grid-cols-2">
             {summary.proposals.map((p) => (
