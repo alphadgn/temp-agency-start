@@ -1,10 +1,13 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import type { EmploymentEvent } from "@/domain/events";
 import { foldFinancial, formatCents, formatUsd, type PositionValuation } from "@/domain/financial";
 import { foldRoster } from "@/domain/roster";
 import { padTokenId } from "@/domain/seed";
 import { useLedger } from "@/lib/ledger";
+import { combinedSeries, historySeries, type SeriesKey } from "@/domain/history";
+import { toLedgers } from "@/domain/dashboard";
+import { HistoryChart, type SeriesSpec } from "@/components/HistoryChart";
 import { stampUtc } from "@/components/EmploymentRecordTable";
 import { cn } from "@/lib/utils";
 
@@ -64,8 +67,61 @@ function Tile({
   );
 }
 
+const SERIES: readonly SeriesSpec[] = [
+  {
+    key: "xp",
+    label: "XP",
+    kind: "career",
+    format: (v) => `${Math.round(v)} xp`,
+    axis: (v) => v,
+  },
+  {
+    key: "unitsOfWork",
+    label: "Units of work",
+    kind: "career",
+    format: (v) => `${Math.round(v)} units`,
+    axis: (v) => v,
+  },
+  {
+    key: "sealed",
+    label: "Sealed assignments",
+    kind: "career",
+    format: (v) => `${Math.round(v)} sealed`,
+    axis: (v) => v,
+  },
+  {
+    key: "workedSecs",
+    label: "Hours worked",
+    kind: "career",
+    format: (v) => `${v.toFixed(1)}h`,
+    axis: (v) => v / 3600,
+  },
+  {
+    key: "netPnlCents",
+    label: "Net P&L",
+    kind: "money",
+    format: (v) => `${v >= 0 ? "+" : "-"}$${Math.abs(v).toFixed(2)}`,
+    axis: (v) => v / 100,
+  },
+];
+
 function PerformancePage() {
   const { events } = useLedger();
+  const [seriesKey, setSeriesKey] = useState<SeriesKey>("xp");
+
+  const history = useMemo(() => {
+    const staff = foldRoster(events).map((r) => ({ tempId: r.tempId, name: r.name }));
+    const h = historySeries(
+      staff,
+      toLedgers(
+        staff.map((s) => s.tempId),
+        events,
+      ),
+    );
+    return { ...h, points: combinedSeries(h) };
+  }, [events]);
+
+  const spec = SERIES.find((s) => s.key === seriesKey) ?? SERIES[0]!;
 
   const model = useMemo(() => {
     const tempIds = foldRoster(events).map((r) => r.tempId);
