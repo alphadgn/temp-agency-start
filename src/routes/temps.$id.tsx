@@ -212,10 +212,13 @@ function TempProfile() {
         </p>
       </section>
 
+      <TempIntelSection className="mt-8" tempId={tempId} events={allEvents} nowMs={intelNow} />
+
       <section className="mt-8">
         <h2 className="text-lg">Employment record</h2>
         <EmploymentRecordTable className="mt-3" events={events} />
       </section>
+
 
       <section className="mt-8 border-2 border-line bg-sunk p-4">
         <h2 className="text-lg">Money — kept off the career record</h2>
