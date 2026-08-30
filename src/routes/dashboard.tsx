@@ -74,18 +74,17 @@ function Dashboard() {
   const { mode } = useBookMode();
   const { events } = useLedger();
 
-  // The Demo/Live switch is the one source deciding whose figures are on
-  // screen. In Live there is no connected book, so there are no figures.
-  const sourceEvents = mode === "live" ? [] : events;
-
   const summary = useMemo(() => {
-    const roster = mode === "live" ? [] : foldRoster(sourceEvents);
+    // The Demo/Live switch is the one source deciding whose figures are on
+    // screen. In Live there is no connected book, so there are no figures.
+    const sourceEvents = mode === "live" ? [] : events;
+    const roster = foldRoster(sourceEvents);
     const ledgers = toLedgers(
       roster.map((r) => r.tempId),
       sourceEvents,
     );
     return deskSummary(ledgers, roster, DEMO_NOW);
-  }, [mode, sourceEvents]);
+  }, [mode, events]);
 
   if (mode === "live") {
     return (
