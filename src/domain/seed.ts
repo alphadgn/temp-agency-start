@@ -314,11 +314,16 @@ export const DEMO_EVENTS: readonly EmploymentEvent[] = DEMO_LEDGERS.flatMap((l) 
 
 const PORTRAIT_CID = "QmWBXjZZViatftvLTfn9UpkFzS2Mpvnxmop2vFPpeAByUM";
 
-/** Ordered gateways. The component falls to the next one on error or timeout. */
+/**
+ * Ordered gateways. The component falls to the next one on error or timeout.
+ * Cloudflare's public gateway was retired and refuses the connection on every
+ * request, so it is not in this list: sitting second it burned the full
+ * timeout against a host that can never answer.
+ */
 export const PORTRAIT_GATEWAYS: readonly string[] = [
-  "https://ipfs.io/ipfs/",
-  "https://cloudflare-ipfs.com/ipfs/",
   "https://dweb.link/ipfs/",
+  "https://nftstorage.link/ipfs/",
+  "https://ipfs.io/ipfs/",
 ];
 
 export function portraitUrls(tokenId: number): readonly string[] {
