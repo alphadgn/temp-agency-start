@@ -16,6 +16,8 @@ const TYPE_LABEL: Record<EmploymentEvent["type"], string> = {
   promotion_granted: "promotion",
   adjudication: "adjudication",
   signature: "signature",
+  intel_published: "intel filed",
+  intel_cited: "intel cited",
   financial_result: "financial result",
 };
 
@@ -29,8 +31,11 @@ const TYPE_ORDER: readonly EmploymentEvent["type"][] = [
   "promotion_granted",
   "adjudication",
   "signature",
+  "intel_published",
+  "intel_cited",
   "financial_result",
 ];
+
 
 export function stampUtc(at: number): string {
   const d = new Date(at);
@@ -96,12 +101,23 @@ function describe(event: EmploymentEvent): { what: string; reason: string | null
         what: `${event.market} — holder ${event.state} the order, digest ${event.digest.slice(0, 18)}…${event.demo ? " (demo signature, not a real authorisation)" : ""}`,
         reason: null,
       };
+    case "intel_published":
+      return {
+        what: `filed intel on ${event.question} — ${event.stance} at ${event.confidence.toFixed(2)}, basis ${event.basis.replace("_", " ")}: ${event.note}`,
+        reason: "no xp for filing — a note earns only when a trader uses it",
+      };
+    case "intel_cited":
+      return {
+        what: `note ${event.noteId} on ${event.question} was used by ${padTokenId(event.citedBy)}`,
+        reason: `+${event.xp.amount} xp (${event.xp.skill}) — ${event.xp.reason}`,
+      };
     case "financial_result":
       return {
         what: `${event.market} — ${event.outcome.toUpperCase()} ${event.shares} shares at ${formatCents(event.costCents)}, mark ${formatCents(event.markCents)}${event.settled ? ", settled" : ""}`,
         reason: null,
       };
   }
+
 }
 
 function Chip({

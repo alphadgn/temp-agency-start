@@ -70,12 +70,23 @@ function line(event: EmploymentEvent): {
         text: `signature ${event.state} — ${event.market}: digest ${event.digest.slice(0, 18)}…${event.demo ? " (demo signature, not a real authorisation)" : ""}`,
         tone: "seal",
       };
+    case "intel_published":
+      return {
+        text: `intel filed — ${event.question}: ${event.stance} at ${event.confidence.toFixed(2)} on ${event.basis.replace("_", " ")} — ${event.note} (no xp for filing)`,
+        tone: "normal",
+      };
+    case "intel_cited":
+      return {
+        text: `intel cited — ${padTokenId(event.citedBy)} used note ${event.noteId} on ${event.question} (+${event.xp.amount} xp, ${event.xp.skill})`,
+        tone: "seal",
+      };
     case "financial_result":
       return {
         text: `financial result — ${event.market} ${event.outcome.toUpperCase()} ${event.shares} @ ${event.costCents}c, mark ${event.markCents === null ? "unpriced" : `${event.markCents}c`}`,
         tone: "money",
       };
   }
+
 }
 
 export interface TerminalStatus {

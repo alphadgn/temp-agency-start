@@ -206,8 +206,12 @@ export function standings(
       switch (event.type) {
         case "work_unit":
         case "decision":
+        // A cited note is work that moved a trader's decision, so it scores
+        // here exactly as foldCareer counts it. `intel_published` pays nothing.
+        case "intel_cited":
           acc.xp += event.xp.amount;
           break;
+
         case "assignment_sealed": {
           acc.xp += event.xp.amount;
           acc.sealed += 1;

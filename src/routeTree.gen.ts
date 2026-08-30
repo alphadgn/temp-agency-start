@@ -22,6 +22,7 @@ import { Route as PerformanceRouteImport } from './routes/performance'
 import { Route as ProfileRouteImport } from './routes/profile'
 import { Route as RiskRouteImport } from './routes/risk'
 import { Route as StartRouteImport } from './routes/start'
+import { Route as TradesRouteImport } from './routes/trades'
 import { Route as TrainingRouteImport } from './routes/training'
 import { Route as TempsIdRouteImport } from './routes/temps.$id'
 
@@ -90,6 +91,11 @@ const StartRoute = StartRouteImport.update({
   path: '/start',
   getParentRoute: () => rootRouteImport,
 } as any)
+const TradesRoute = TradesRouteImport.update({
+  id: '/trades',
+  path: '/trades',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const TrainingRoute = TrainingRouteImport.update({
   id: '/training',
   path: '/training',
@@ -115,6 +121,7 @@ export interface FileRoutesByFullPath {
   '/profile': typeof ProfileRoute
   '/risk': typeof RiskRoute
   '/start': typeof StartRoute
+  '/trades': typeof TradesRoute
   '/training': typeof TrainingRoute
   '/temps/$id': typeof TempsIdRoute
 }
@@ -132,6 +139,7 @@ export interface FileRoutesByTo {
   '/profile': typeof ProfileRoute
   '/risk': typeof RiskRoute
   '/start': typeof StartRoute
+  '/trades': typeof TradesRoute
   '/training': typeof TrainingRoute
   '/temps/$id': typeof TempsIdRoute
 }
@@ -150,6 +158,7 @@ export interface FileRoutesById {
   '/profile': typeof ProfileRoute
   '/risk': typeof RiskRoute
   '/start': typeof StartRoute
+  '/trades': typeof TradesRoute
   '/training': typeof TrainingRoute
   '/temps/$id': typeof TempsIdRoute
 }
@@ -169,6 +178,7 @@ export interface FileRouteTypes {
     | '/profile'
     | '/risk'
     | '/start'
+    | '/trades'
     | '/training'
     | '/temps/$id'
   fileRoutesByTo: FileRoutesByTo
@@ -186,6 +196,7 @@ export interface FileRouteTypes {
     | '/profile'
     | '/risk'
     | '/start'
+    | '/trades'
     | '/training'
     | '/temps/$id'
   id:
@@ -203,6 +214,7 @@ export interface FileRouteTypes {
     | '/profile'
     | '/risk'
     | '/start'
+    | '/trades'
     | '/training'
     | '/temps/$id'
   fileRoutesById: FileRoutesById
@@ -221,6 +233,7 @@ export interface RootRouteChildren {
   ProfileRoute: typeof ProfileRoute
   RiskRoute: typeof RiskRoute
   StartRoute: typeof StartRoute
+  TradesRoute: typeof TradesRoute
   TrainingRoute: typeof TrainingRoute
   TempsIdRoute: typeof TempsIdRoute
 }
@@ -318,6 +331,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof StartRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/trades': {
+      id: '/trades'
+      path: '/trades'
+      fullPath: '/trades'
+      preLoaderRoute: typeof TradesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/training': {
       id: '/training'
       path: '/training'
@@ -349,6 +369,7 @@ const rootRouteChildren: RootRouteChildren = {
   ProfileRoute: ProfileRoute,
   RiskRoute: RiskRoute,
   StartRoute: StartRoute,
+  TradesRoute: TradesRoute,
   TrainingRoute: TrainingRoute,
   TempsIdRoute: TempsIdRoute,
 }

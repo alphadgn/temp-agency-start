@@ -11,7 +11,11 @@ import { cn } from "@/lib/utils";
 import { SESSION_NOTICE, useLedger } from "@/lib/ledger";
 import { ShiftControls } from "@/components/ShiftControls";
 import { CopilotProposals } from "@/components/CopilotProposals";
+import { TempIntelSection } from "@/components/IntelBoard";
+import { useReferenceNow } from "@/lib/now";
+import { DEMO_NOW } from "@/domain/seed";
 import { rankReaches } from "@/domain/desks";
+
 
 export const Route = createFileRoute("/temps/$id")({
   loader: ({ params }) => {
@@ -72,6 +76,12 @@ function Mark({ met }: { met: boolean }) {
 function TempProfile() {
   const { tempId } = Route.useLoaderData();
   const { events: allEvents } = useLedger();
+  // One instant per mode, same as every other surface. Before the wall clock
+  // is readable in Live, the fixed demo instant is what the record was folded
+  // against, so freshness is judged against that and nothing is invented.
+  const { now } = useReferenceNow();
+  const intelNow = now ?? DEMO_NOW;
+
 
   const career = useMemo(() => foldCareer(tempId, allEvents), [tempId, allEvents]);
   const verdict = useMemo(() => evaluatePromotion(career), [career]);
@@ -212,10 +222,13 @@ function TempProfile() {
         </p>
       </section>
 
+      <TempIntelSection className="mt-8" tempId={tempId} events={allEvents} nowMs={intelNow} />
+
       <section className="mt-8">
         <h2 className="text-lg">Employment record</h2>
         <EmploymentRecordTable className="mt-3" events={events} />
       </section>
+
 
       <section className="mt-8 border-2 border-line bg-sunk p-4">
         <h2 className="text-lg">Money — kept off the career record</h2>

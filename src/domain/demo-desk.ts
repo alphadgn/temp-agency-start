@@ -18,7 +18,9 @@ import {
   type SupervisorContext,
   type Verdict,
 } from "./supervisor";
+import { INTEL, noteId, type IntelBasis, type IntelStance } from "./intel";
 import { DEMO_EVENTS, DEMO_NOW, DEMO_TEMPS } from "./seed";
+
 
 /**
  * The seeded desk: questions, bar history, and the record the order flow
@@ -398,8 +400,141 @@ function buildSupervisorEvents(): readonly EmploymentEvent[] {
 
 export const DEMO_SUPERVISOR_EVENTS: readonly EmploymentEvent[] = buildSupervisorEvents();
 
+/* ------------------------------------------------------------ desk intel */
+
+interface SeedNote {
+  readonly tempId: number;
+  readonly questionId: string;
+  readonly minutesAgo: number;
+  readonly stance: IntelStance;
+  readonly confidence: number;
+  readonly basis: IntelBasis;
+  readonly note: string;
+  /** Set when a trader read it. The author is paid once, on the citation. */
+  readonly citedBy?: number;
+  readonly citedMinutesAgo?: number;
+}
+
+/**
+ * Seeded notes. Deterministic: fixed offsets from DEMO_NOW, ids derived by
+ * noteId, no Math.random anywhere. One note is deliberately older than the
+ * 90 minute TTL so the board shows it gone while the record still carries it.
+ */
+const SEED_NOTES: readonly SeedNote[] = [
+  {
+    tempId: 512,
+    questionId: "Q-BTC-80K",
+    minutesAgo: 24,
+    stance: "bullish",
+    confidence: 0.82,
+    basis: "settlement_source",
+    note: "Settlement reads the CF benchmark at 16:00 ET, not the venue's own last trade. Spot is 5.2% clear of the strike against that source.",
+    citedBy: 1331,
+    citedMinutesAgo: 18,
+  },
+  {
+    tempId: 204,
+    questionId: "Q-BTC-80K",
+    minutesAgo: 41,
+    stance: "bullish",
+    confidence: 0.64,
+    basis: "realised_vol",
+    note: "Half-hour realised vol has fallen for nine bars. A move back through the strike inside three days needs a vol regime that is not present.",
+    citedBy: 1331,
+    citedMinutesAgo: 18,
+  },
+  {
+    tempId: 11,
+    questionId: "Q-BTC-80K",
+    minutesAgo: 55,
+    stance: "bearish",
+    confidence: 0.58,
+    basis: "venue_depth",
+    note: "Depth on the YES side thins above 88c. Argued the other way and was overruled by the desk; recorded so the disagreement is on the record.",
+  },
+  {
+    tempId: 512,
+    questionId: "Q-ETH-2600",
+    minutesAgo: 12,
+    stance: "bearish",
+    confidence: 0.71,
+    basis: "time_decay",
+    note: "Seventeen days to settle with spot 6.9% above the strike. Time decay works against the YES side faster than the venue price admits.",
+  },
+  {
+    tempId: 204,
+    questionId: "Q-SOL-180",
+    minutesAgo: 8,
+    stance: "neutral",
+    confidence: 0.44,
+    basis: "venue_depth",
+    note: "Book is two-sided and thin on both. Under the confidence bar, so it is excluded from the lean entirely rather than counted small.",
+  },
+  {
+    tempId: 11,
+    questionId: "Q-ETH-2900",
+    minutesAgo: 260,
+    stance: "bullish",
+    confidence: 0.66,
+    basis: "realised_vol",
+    note: "Filed against a vol print that is now four hours old. Expired off the board; the event stays on the record.",
+  },
+];
+
+function buildIntelEvents(): readonly EmploymentEvent[] {
+  const out: EmploymentEvent[] = [];
+  let n = 0;
+  const nextId = () => `intel-${(++n).toString().padStart(3, "0")}`;
+
+  SEED_NOTES.forEach((seed, i) => {
+    const question = questionFor(seed.questionId);
+    if (!question) return;
+    const at = DEMO_NOW - seed.minutesAgo * 60_000;
+    const assignmentId = `A-${seed.tempId}-intel-${i}`;
+    const id = noteId(seed.tempId, assignmentId, seed.questionId, at);
+
+    out.push({
+      id: nextId(),
+      at,
+      tempId: seed.tempId,
+      type: "intel_published",
+      noteId: id,
+      assignmentId,
+      subject: seed.questionId,
+      question: question.text,
+      stance: seed.stance,
+      confidence: seed.confidence,
+      basis: seed.basis,
+      note: seed.note,
+    });
+
+    if (seed.citedBy !== undefined && seed.citedMinutesAgo !== undefined) {
+      out.push({
+        id: nextId(),
+        at: DEMO_NOW - seed.citedMinutesAgo * 60_000,
+        tempId: seed.tempId,
+        type: "intel_cited",
+        noteId: id,
+        citedBy: seed.citedBy,
+        question: question.text,
+        xp: {
+          amount: INTEL.citationXp,
+          skill: "research",
+          reason: `note used by TEMP ${seed.citedBy} before entering ${question.text}`,
+        },
+      });
+    }
+  });
+
+  return out.sort((a, b) => a.at - b.at);
+}
+
+export const DEMO_INTEL_EVENTS: readonly EmploymentEvent[] = buildIntelEvents();
+
 /** Everything the app starts from. Sorted once, at module scope. */
 export const SEED_EVENTS: readonly EmploymentEvent[] = [
   ...DEMO_EVENTS,
   ...DEMO_SUPERVISOR_EVENTS,
+  ...DEMO_INTEL_EVENTS,
 ].sort((a, b) => a.at - b.at);
+
