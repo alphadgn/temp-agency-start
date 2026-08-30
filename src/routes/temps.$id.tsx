@@ -11,7 +11,11 @@ import { cn } from "@/lib/utils";
 import { SESSION_NOTICE, useLedger } from "@/lib/ledger";
 import { ShiftControls } from "@/components/ShiftControls";
 import { CopilotProposals } from "@/components/CopilotProposals";
+import { TempIntelSection } from "@/components/IntelBoard";
+import { useReferenceNow } from "@/lib/now";
+import { DEMO_NOW } from "@/domain/seed";
 import { rankReaches } from "@/domain/desks";
+
 
 export const Route = createFileRoute("/temps/$id")({
   loader: ({ params }) => {
