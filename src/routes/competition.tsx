@@ -1,5 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useEffect, useMemo, useState } from "react";
+import { useMemo } from "react";
 import { padTokenId } from "@/domain/seed";
 import { foldRoster } from "@/domain/roster";
 import { toLedgers } from "@/domain/dashboard";
@@ -15,8 +15,8 @@ import {
   type Season,
   type Standing,
 } from "@/domain/season";
-import { DEMO_NOW } from "@/domain/seed";
 import { useLedger } from "@/lib/ledger";
+import { DEMO_INSTANT_NOTE, useReferenceNow } from "@/lib/now";
 
 export const Route = createFileRoute("/competition")({
   head: () => ({
@@ -165,13 +165,10 @@ function StandingsTable({
 
 function Competition() {
   const { events } = useLedger();
-  // Countdown clock is set after mount. Nothing reads a clock during render.
-  const [now, setNow] = useState<number | null>(null);
-  useEffect(() => {
-    setNow(Date.now());
-    const t = setInterval(() => setNow(Date.now()), 1000);
-    return () => clearInterval(t);
-  }, []);
+  // One instant for this page. In Demo it is the fixed seeded instant; in
+  // Live it is the wall clock, read after mount. The windows and the
+  // countdown both come from it, never from two different clocks.
+  const { now, fixed } = useReferenceNow();
 
   const roster = useMemo(() => foldRoster(events), [events]);
   const nameFor = useMemo(() => {
@@ -179,9 +176,6 @@ function Competition() {
     return (tempId: number) => map.get(tempId) ?? `TEMP ${tempId}`;
   }, [roster]);
 
-  // The record is seeded around a fixed instant, so the board reads from that
-  // instant on the server and on the client alike.
-  const baseNow = DEMO_NOW;
   const ledgers = useMemo(
     () =>
       toLedgers(
@@ -192,6 +186,7 @@ function Competition() {
   );
 
   const boards = useMemo(() => {
+    const baseNow = now ?? 0;
     const build = (cadence: Cadence) => {
       const season = seasonFor(cadence, baseNow);
       const prev = previousSeason(cadence, baseNow);
@@ -200,7 +195,7 @@ function Competition() {
       return { season, prev, rows, prevRows, moves: movement(rows, prevRows) };
     };
     return { weekly: build("weekly"), monthly: build("monthly") };
-  }, [ledgers, baseNow]);
+  }, [ledgers, now]);
 
   const week = boards.weekly;
   const month = boards.monthly;
@@ -216,6 +211,11 @@ function Competition() {
         can never disagree with an Employment Record, and a finished season recomputes exactly as it
         stood.
       </p>
+      <p className="mt-2 max-w-3xl font-mono text-xs text-ink-faint">
+        {fixed
+          ? `${DEMO_INSTANT_NOTE} The season shown is the one containing that instant, so the countdown is time left in a recorded week, not a live timer.`
+          : "Live mode. The windows and the countdown both read the wall clock."}
+      </p>
       <p className="mt-2 max-w-3xl text-sm text-ink-muted">
         Placing is decided by experience earned inside the window and nothing else. XP is awarded
         for recording a decision with a price, for explaining a stand-aside, and for sealing an
@@ -227,7 +227,9 @@ function Competition() {
         <div className="flex flex-wrap items-baseline justify-between gap-2">
           <h2 className="text-xl">This week — {week.season.label}</h2>
           <span className="font-mono text-xs text-ink-muted">
-            {now === null ? "closes in —" : `closes in ${fmtCountdown(closesIn(week.season, now))}`}
+            {now === null
+              ? "closes in —"
+              : `${fixed ? "time left in the recorded week" : "closes in"} ${fmtCountdown(closesIn(week.season, now))}`}
           </span>
         </div>
         <StandingsTable
