@@ -197,6 +197,31 @@ export interface HiredEvent extends EventBase {
   readonly note: string;
 }
 
+/**
+ * A note filed to the desk intel board. It carries NO XP: filing is not the
+ * achievement. Anyone can file a note; only a used one moved a decision.
+ */
+export interface IntelPublishedEvent extends EventBase {
+  readonly type: "intel_published";
+  readonly noteId: string;
+  readonly assignmentId: string;
+  readonly subject: string;
+  readonly question: string;
+  readonly stance: "bullish" | "bearish" | "neutral";
+  readonly confidence: number;
+  readonly basis: "settlement_source" | "realised_vol" | "venue_depth" | "time_decay";
+  readonly note: string;
+}
+
+/** A trader used the note. The author is paid once, here, for being useful. */
+export interface IntelCitedEvent extends EventBase {
+  readonly type: "intel_cited";
+  readonly noteId: string;
+  readonly citedBy: number;
+  readonly question: string;
+  readonly xp: XpAward;
+}
+
 export type EmploymentEvent =
   | HiredEvent
   | ClockInEvent
@@ -208,7 +233,10 @@ export type EmploymentEvent =
   | PromotionGrantedEvent
   | AdjudicationEvent
   | SignatureEvent
+  | IntelPublishedEvent
+  | IntelCitedEvent
   | FinancialResultEvent;
+
 
 /** A per-TEMP ledger. Append with appendEvent; never splice, never patch. */
 export interface Ledger {
