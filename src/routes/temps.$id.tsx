@@ -76,6 +76,12 @@ function Mark({ met }: { met: boolean }) {
 function TempProfile() {
   const { tempId } = Route.useLoaderData();
   const { events: allEvents } = useLedger();
+  // One instant per mode, same as every other surface. Before the wall clock
+  // is readable in Live, the fixed demo instant is what the record was folded
+  // against, so freshness is judged against that and nothing is invented.
+  const { now } = useReferenceNow();
+  const intelNow = now ?? DEMO_NOW;
+
 
   const career = useMemo(() => foldCareer(tempId, allEvents), [tempId, allEvents]);
   const verdict = useMemo(() => evaluatePromotion(career), [career]);
