@@ -60,6 +60,11 @@ function moved(event: EmploymentEvent, run: Running, openShifts: Map<string, num
     case "decision":
       run.xp += event.xp.amount;
       return true;
+    // Same award foldCareer and standings make: a cited note, never a filed one.
+    case "intel_cited":
+      run.xp += event.xp.amount;
+      return true;
+
     case "assignment_sealed":
       run.xp += event.xp.amount;
       run.sealed += 1;
