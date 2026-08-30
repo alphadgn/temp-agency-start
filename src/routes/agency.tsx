@@ -313,7 +313,10 @@ function AgencyPage() {
         </div>
       </section>
 
+      <IntelBoardPanel className="mt-10" events={events} nowMs={now ?? DEMO_NOW} />
+
       <section className="mt-10">
+
         <h2 className="text-xl">On assignment, and idle</h2>
         <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {agents.map((a) => (
