@@ -15,6 +15,7 @@ import { TopNav } from "@/components/TopNav";
 import { AutomationStrip } from "@/components/AutomationStrip";
 import { ModeProvider } from "@/lib/mode";
 import { LedgerProvider, useLedger } from "@/lib/ledger";
+import { PlanProvider } from "@/lib/plan";
 import { foldCareer } from "@/domain/career";
 import { foldRoster } from "@/domain/roster";
 
