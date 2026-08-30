@@ -151,10 +151,12 @@ function RootComponent() {
     <QueryClientProvider client={queryClient}>
       <ModeProvider>
         <LedgerProvider>
-          <TopNav />
-          <GlobalStrip />
-          {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
-          <Outlet />
+          <PlanProvider>
+            <TopNav />
+            <GlobalStrip />
+            {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
+            <Outlet />
+          </PlanProvider>
         </LedgerProvider>
       </ModeProvider>
     </QueryClientProvider>
