@@ -10,6 +10,8 @@ const MENU: { label: string; to: string }[] = [
   { label: "Agency", to: "/agency" },
   { label: "The Floor", to: "/floor" },
   { label: "Jobs", to: "/jobs" },
+  { label: "Trades", to: "/trades" },
+
   { label: "Training", to: "/training" },
   { label: "Collection", to: "/collection" },
   { label: "The Competition", to: "/competition" },
