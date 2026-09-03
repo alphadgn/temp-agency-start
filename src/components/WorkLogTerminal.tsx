@@ -1,6 +1,6 @@
 import { useMemo } from "react";
 import type { EmploymentEvent } from "@/domain/events";
-import { DESK_TITLE } from "@/domain/events";
+import { DESK_TITLE, PROPOSAL_OUTCOME_LABEL } from "@/domain/events";
 import { padTokenId } from "@/domain/token";
 import { cn } from "@/lib/utils";
 
@@ -84,6 +84,24 @@ function line(event: EmploymentEvent): {
       return {
         text: `financial result — ${event.market} ${event.outcome.toUpperCase()} ${event.shares} @ ${event.costCents}c, mark ${event.markCents === null ? "unpriced" : `${event.markCents}c`}`,
         tone: "money",
+      };
+    case "proposed":
+    case "approved":
+    case "rejected":
+    case "expired":
+    case "stale_price":
+    case "cap_refused":
+    case "suppressed_duplicate":
+      return {
+        text: `proposal ${PROPOSAL_OUTCOME_LABEL[event.type]} — ${event.market}: BUY ${event.outcome.toUpperCase()} ${event.shares} @ ${event.limitCents}c, most it can lose $${(event.maxLossCents / 100).toFixed(2)} — ${event.detail}`,
+        tone:
+          event.type === "approved"
+            ? "seal"
+            : event.type === "proposed"
+              ? "normal"
+              : event.type === "suppressed_duplicate"
+                ? "aside"
+                : "refusal",
       };
   }
 

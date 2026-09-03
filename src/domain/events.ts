@@ -222,6 +222,50 @@ export interface IntelCitedEvent extends EventBase {
   readonly xp: XpAward;
 }
 
+/**
+ * The proposal lifecycle. Every outcome of a desk run and of a holder's
+ * decision lands here, refusals and suppressions included. Because the ledger
+ * is insert-only, a wrong outcome is corrected by appending another event,
+ * never by editing one.
+ */
+export type ProposalOutcome =
+  | "proposed"
+  | "approved"
+  | "rejected"
+  | "expired"
+  | "stale_price"
+  | "cap_refused"
+  | "suppressed_duplicate";
+
+export const PROPOSAL_OUTCOME_LABEL: Record<ProposalOutcome, string> = {
+  proposed: "proposed",
+  approved: "approved",
+  rejected: "rejected",
+  expired: "expired",
+  stale_price: "price moved past tolerance",
+  cap_refused: "refused by a cap",
+  suppressed_duplicate: "suppressed as a duplicate",
+};
+
+export interface ProposalLifecycleEvent extends EventBase {
+  readonly type: ProposalOutcome;
+  readonly proposalId: string | null;
+  readonly market: string;
+  readonly conditionId: string | null;
+  readonly outcome: "yes" | "no";
+  readonly limitCents: number;
+  readonly shares: number;
+  /** Exact, not an estimate: shares x limit is the whole risk. */
+  readonly maxLossCents: number;
+  readonly modelCents: number | null;
+  readonly venueCents: number | null;
+  readonly edgePoints: number | null;
+  readonly edgeFloorPoints: number | null;
+  readonly strategyId: string | null;
+  readonly ruleIndex: number | null;
+  readonly detail: string;
+}
+
 export type EmploymentEvent =
   | HiredEvent
   | ClockInEvent
@@ -235,6 +279,7 @@ export type EmploymentEvent =
   | SignatureEvent
   | IntelPublishedEvent
   | IntelCitedEvent
+  | ProposalLifecycleEvent
   | FinancialResultEvent;
 
 

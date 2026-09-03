@@ -109,9 +109,11 @@ export type Database = {
       }
       proposals: {
         Row: {
+          approve_token_hash: string | null
           condition_id: string | null
           created_at: string
           decided_at: string | null
+          decided_via: string | null
           edge_points: number | null
           error: string | null
           id: string
@@ -123,18 +125,22 @@ export type Database = {
           outcome: string
           question: string
           rationale: string | null
+          reject_token_hash: string | null
           shares: number
           state: string
           strategy_id: string | null
           temp_id: number
+          token_expires_at: string | null
           token_id: string | null
           user_id: string
           venue_cents: number | null
         }
         Insert: {
+          approve_token_hash?: string | null
           condition_id?: string | null
           created_at?: string
           decided_at?: string | null
+          decided_via?: string | null
           edge_points?: number | null
           error?: string | null
           id?: string
@@ -146,18 +152,22 @@ export type Database = {
           outcome: string
           question: string
           rationale?: string | null
+          reject_token_hash?: string | null
           shares: number
           state?: string
           strategy_id?: string | null
           temp_id: number
+          token_expires_at?: string | null
           token_id?: string | null
           user_id: string
           venue_cents?: number | null
         }
         Update: {
+          approve_token_hash?: string | null
           condition_id?: string | null
           created_at?: string
           decided_at?: string | null
+          decided_via?: string | null
           edge_points?: number | null
           error?: string | null
           id?: string
@@ -169,10 +179,12 @@ export type Database = {
           outcome?: string
           question?: string
           rationale?: string | null
+          reject_token_hash?: string | null
           shares?: number
           state?: string
           strategy_id?: string | null
           temp_id?: number
+          token_expires_at?: string | null
           token_id?: string | null
           user_id?: string
           venue_cents?: number | null
