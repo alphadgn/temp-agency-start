@@ -1,7 +1,7 @@
 import { z } from "zod";
 
 import {
-  BARS_PER_YEAR,
+  horizonFor,
   MAX_PLAUSIBLE_EDGE_POINTS,
   MIN_HOURS_TO_EXPIRY,
   REFUSAL_LABEL,
@@ -13,7 +13,9 @@ import {
   type PriceableMarket,
   type RefusalCode,
   type UnpriceableMarket,
+  type VolHorizon,
 } from "@/domain/board";
+import { bucketKey } from "@/domain/desk-run";
 import { parseQuestion } from "@/domain/question-parse";
 import { assess, BASE_EDGE_FLOOR_POINTS, realisedVolatility, type Question } from "@/domain/pricing";
 
@@ -503,6 +505,8 @@ export async function buildBoard(now: number): Promise<DeskBoard> {
       crossEdgePoints,
       spot: feed.spot,
       sigma,
+      horizon: c.horizon,
+      bucket: bucketKey(question.symbol, question.expiryMs),
       assessment: { ...assessment, rationale: `${assessment.rationale}; ${crossingNote}` },
       liquidityUsd: c.liquidityUsd,
       volume24hUsd: c.volume24hUsd,
