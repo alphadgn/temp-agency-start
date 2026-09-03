@@ -4,7 +4,7 @@ import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { BARS_PER_YEAR, type DeskBoard, type PriceFeed, type PriceableMarket, type UnpriceableMarket } from "@/domain/board";
 import { parseQuestion } from "@/domain/question-parse";
-import { assess, BASE_EDGE_FLOOR_POINTS, realisedVolatility } from "@/domain/pricing";
+import { assess, BASE_EDGE_FLOOR_POINTS, realisedVolatility, type Question } from "@/domain/pricing";
 
 /**
  * The real read path. Two hosts, both probed and both public:
@@ -105,11 +105,20 @@ const TAGS = ["bitcoin", "ethereum", "solana"] as const;
 async function gammaMarkets(): Promise<GammaMarket[]> {
   const out: GammaMarket[] = [];
   const seen = new Set<string>();
-  for (const tag of TAGS) {
-    try {
-      const events = (await getJson(
-        `${GAMMA}/events?closed=false&tag_slug=${tag}&order=volume24hr&ascending=false&limit=40`,
-      )) as { markets?: GammaMarket[] }[];
+  const perTag = await Promise.all(
+    TAGS.map(async (tag) => {
+      try {
+        return (await getJson(
+          `${GAMMA}/events?closed=false&tag_slug=${tag}&order=volume24hr&ascending=false&limit=40`,
+        )) as { markets?: GammaMarket[] }[];
+      } catch {
+        // A tag that does not answer costs that tag's markets, nothing else.
+        return [];
+      }
+    }),
+  );
+  for (const events of perTag) {
+    {
       if (!Array.isArray(events)) continue;
       for (const ev of events) {
         for (const m of ev.markets ?? []) {
@@ -119,8 +128,6 @@ async function gammaMarkets(): Promise<GammaMarket[]> {
           out.push(m);
         }
       }
-    } catch {
-      // A tag that does not answer costs that tag's markets, nothing else.
     }
   }
   return out;
@@ -158,7 +165,7 @@ export const deskBoard = createServerFn({ method: "GET" })
       readonly conditionId: string;
       readonly tokenId: string;
       readonly slug: string;
-      readonly question: ReturnType<typeof parseQuestion> extends never ? never : import("@/domain/pricing").Question;
+      readonly question: Question;
       readonly feed: Extract<PriceFeed, { available: true }>;
       readonly liquidityUsd: number | null;
       readonly volume24hUsd: number | null;
