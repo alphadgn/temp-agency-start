@@ -18,6 +18,7 @@ const MENU: { label: string; to: string }[] = [
   { label: "Collection", to: "/collection" },
   { label: "The Competition", to: "/competition" },
   { label: "Risk", to: "/risk" },
+  { label: "Wallet", to: "/wallet" },
   { label: "Performance", to: "/performance" },
   { label: "Employment record", to: "/employment-record" },
   { label: "Profile", to: "/profile" },

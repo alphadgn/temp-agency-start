@@ -12,6 +12,7 @@ import { REFUSAL_LABEL, type RefusalReason } from "@/domain/supervisor";
 import { useLedger } from "@/lib/ledger";
 import { stampUtc } from "@/components/EmploymentRecordTable";
 import { cn } from "@/lib/utils";
+import { DisarmEverything } from "@/components/DisarmEverything";
 
 /** Machine reason codes read as words on the page. */
 function reasonText(reason: string): string {
@@ -356,6 +357,9 @@ function RiskPage() {
           The worst case is a fact, not an estimate: a prediction share cannot be borrowed, so the
           most a position can lose is exactly what it cost.
         </p>
+      </section>
+      <section className="mt-10">
+        <DisarmEverything />
       </section>
     </main>
   );

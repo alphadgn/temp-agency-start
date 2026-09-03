@@ -27,6 +27,7 @@ import { Route as AuthenticatedStartRouteImport } from './routes/_authenticated/
 import { Route as AuthenticatedStrategyRouteImport } from './routes/_authenticated/strategy'
 import { Route as AuthenticatedTradesRouteImport } from './routes/_authenticated/trades'
 import { Route as AuthenticatedTrainingRouteImport } from './routes/_authenticated/training'
+import { Route as AuthenticatedWalletRouteImport } from './routes/_authenticated/wallet'
 import { Route as ApproveTokenRouteImport } from './routes/approve/$token'
 import { Route as RejectTokenRouteImport } from './routes/reject/$token'
 import { Route as AuthenticatedTempsIdRouteImport } from './routes/_authenticated/temps.$id'
@@ -123,6 +124,11 @@ const AuthenticatedTrainingRoute = AuthenticatedTrainingRouteImport.update({
   path: '/training',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const AuthenticatedWalletRoute = AuthenticatedWalletRouteImport.update({
+  id: '/wallet',
+  path: '/wallet',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
 const ApproveTokenRoute = ApproveTokenRouteImport.update({
   id: '/approve/$token',
   path: '/approve/$token',
@@ -157,6 +163,7 @@ export interface FileRoutesByFullPath {
   '/strategy': typeof AuthenticatedStrategyRoute
   '/trades': typeof AuthenticatedTradesRoute
   '/training': typeof AuthenticatedTrainingRoute
+  '/wallet': typeof AuthenticatedWalletRoute
   '/approve/$token': typeof ApproveTokenRoute
   '/reject/$token': typeof RejectTokenRoute
   '/temps/$id': typeof AuthenticatedTempsIdRoute
@@ -179,6 +186,7 @@ export interface FileRoutesByTo {
   '/strategy': typeof AuthenticatedStrategyRoute
   '/trades': typeof AuthenticatedTradesRoute
   '/training': typeof AuthenticatedTrainingRoute
+  '/wallet': typeof AuthenticatedWalletRoute
   '/approve/$token': typeof ApproveTokenRoute
   '/reject/$token': typeof RejectTokenRoute
   '/temps/$id': typeof AuthenticatedTempsIdRoute
@@ -203,6 +211,7 @@ export interface FileRoutesById {
   '/_authenticated/strategy': typeof AuthenticatedStrategyRoute
   '/_authenticated/trades': typeof AuthenticatedTradesRoute
   '/_authenticated/training': typeof AuthenticatedTrainingRoute
+  '/_authenticated/wallet': typeof AuthenticatedWalletRoute
   '/approve/$token': typeof ApproveTokenRoute
   '/reject/$token': typeof RejectTokenRoute
   '/_authenticated/temps/$id': typeof AuthenticatedTempsIdRoute
@@ -227,6 +236,7 @@ export interface FileRouteTypes {
     | '/strategy'
     | '/trades'
     | '/training'
+    | '/wallet'
     | '/approve/$token'
     | '/reject/$token'
     | '/temps/$id'
@@ -249,6 +259,7 @@ export interface FileRouteTypes {
     | '/strategy'
     | '/trades'
     | '/training'
+    | '/wallet'
     | '/approve/$token'
     | '/reject/$token'
     | '/temps/$id'
@@ -272,6 +283,7 @@ export interface FileRouteTypes {
     | '/_authenticated/strategy'
     | '/_authenticated/trades'
     | '/_authenticated/training'
+    | '/_authenticated/wallet'
     | '/approve/$token'
     | '/reject/$token'
     | '/_authenticated/temps/$id'
@@ -414,6 +426,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedTrainingRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/wallet': {
+      id: '/_authenticated/wallet'
+      path: '/wallet'
+      fullPath: '/wallet'
+      preLoaderRoute: typeof AuthenticatedWalletRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/approve/$token': {
       id: '/approve/$token'
       path: '/approve/$token'
@@ -453,6 +472,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedStrategyRoute: typeof AuthenticatedStrategyRoute
   AuthenticatedTradesRoute: typeof AuthenticatedTradesRoute
   AuthenticatedTrainingRoute: typeof AuthenticatedTrainingRoute
+  AuthenticatedWalletRoute: typeof AuthenticatedWalletRoute
   AuthenticatedTempsIdRoute: typeof AuthenticatedTempsIdRoute
 }
 
@@ -471,6 +491,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedStrategyRoute: AuthenticatedStrategyRoute,
   AuthenticatedTradesRoute: AuthenticatedTradesRoute,
   AuthenticatedTrainingRoute: AuthenticatedTrainingRoute,
+  AuthenticatedWalletRoute: AuthenticatedWalletRoute,
   AuthenticatedTempsIdRoute: AuthenticatedTempsIdRoute,
 }
 
