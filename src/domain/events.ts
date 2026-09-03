@@ -215,6 +215,18 @@ export interface AssignmentChangedEvent extends EventBase {
  * A note filed to the desk intel board. It carries NO XP: filing is not the
  * achievement. Anyone can file a note; only a used one moved a decision.
  */
+/**
+ * A scheduled or manual desk run that produced no proposal. A run that finds
+ * nothing is a result and belongs on the record; it carries no XP.
+ */
+export interface DeskRunEvent extends EventBase {
+  readonly type: "desk_run";
+  readonly desk: Desk;
+  readonly mode: "paper" | "live";
+  readonly proposed: number;
+  readonly note: string;
+}
+
 export interface IntelPublishedEvent extends EventBase {
   readonly type: "intel_published";
   readonly noteId: string;
@@ -306,6 +318,7 @@ export type EmploymentEvent =
   | PromotionGrantedEvent
   | AdjudicationEvent
   | SignatureEvent
+  | DeskRunEvent
   | IntelPublishedEvent
   | IntelCitedEvent
   | ProposalLifecycleEvent
