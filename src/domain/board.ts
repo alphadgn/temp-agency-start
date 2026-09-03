@@ -95,12 +95,17 @@ export interface PriceableMarket {
   readonly crossEdgePoints: number;
   readonly spot: number;
   readonly sigma: number | null;
+  /** The candle series the sigma above came from. Shown on the board. */
+  readonly horizon: VolHorizon;
   readonly assessment: Assessment;
   readonly liquidityUsd: number | null;
   readonly volume24hUsd: number | null;
   /** The venue's minimum order size in shares. null when it did not say. */
   readonly orderMinSizeShares: number | null;
+  /** (symbol, expiry date in UTC). One opinion, however many markets express it. */
+  readonly bucket: string;
 }
+
 
 export interface UnpriceableMarket {
   readonly marketId: string;
