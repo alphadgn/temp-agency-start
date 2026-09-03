@@ -92,18 +92,21 @@ export type Database = {
           created_at: string
           email: string
           id: string
+          trading_enabled: boolean
         }
         Insert: {
           approval_email: string
           created_at?: string
           email: string
           id: string
+          trading_enabled?: boolean
         }
         Update: {
           approval_email?: string
           created_at?: string
           email?: string
           id?: string
+          trading_enabled?: boolean
         }
         Relationships: []
       }
@@ -126,6 +129,7 @@ export type Database = {
           question: string
           rationale: string | null
           reject_token_hash: string | null
+          rule_index: number | null
           shares: number
           state: string
           strategy_id: string | null
@@ -153,6 +157,7 @@ export type Database = {
           question: string
           rationale?: string | null
           reject_token_hash?: string | null
+          rule_index?: number | null
           shares: number
           state?: string
           strategy_id?: string | null
@@ -180,6 +185,7 @@ export type Database = {
           question?: string
           rationale?: string | null
           reject_token_hash?: string | null
+          rule_index?: number | null
           shares?: number
           state?: string
           strategy_id?: string | null
@@ -228,6 +234,48 @@ export type Database = {
           params?: Json
           raw_csv?: string | null
           source?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      trading_credentials: {
+        Row: {
+          clob_api_key: string | null
+          clob_passphrase_enc: string | null
+          clob_secret_enc: string | null
+          created_at: string
+          encrypted_key: string
+          funder_address: string | null
+          key_iv: string
+          key_tag: string
+          polygon_address: string
+          signature_type: number
+          user_id: string
+        }
+        Insert: {
+          clob_api_key?: string | null
+          clob_passphrase_enc?: string | null
+          clob_secret_enc?: string | null
+          created_at?: string
+          encrypted_key: string
+          funder_address?: string | null
+          key_iv: string
+          key_tag: string
+          polygon_address: string
+          signature_type?: number
+          user_id: string
+        }
+        Update: {
+          clob_api_key?: string | null
+          clob_passphrase_enc?: string | null
+          clob_secret_enc?: string | null
+          created_at?: string
+          encrypted_key?: string
+          funder_address?: string | null
+          key_iv?: string
+          key_tag?: string
+          polygon_address?: string
+          signature_type?: number
           user_id?: string
         }
         Relationships: []
