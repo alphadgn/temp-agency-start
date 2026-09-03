@@ -1,0 +1,253 @@
+import { createServerFn } from "@tanstack/react-start";
+import { z } from "zod";
+
+import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import type { AssignmentChangedEvent, Desk, EmploymentEvent, HiredEvent } from "@/domain/events";
+import { DESK_TITLE } from "@/domain/events";
+import { foldCareer } from "@/domain/career";
+import { deskGateReason, rankReaches } from "@/domain/desks";
+
+/**
+ * Hiring and posting. Hiring a TEMP writes a `hired` event; putting it on a
+ * desk, moving it or standing it down writes an `assignment_changed` event.
+ * The row in `assignments` is the current posting; the record is the history,
+ * and the record is never edited.
+ */
+
+const DESKS = ["research", "paper", "copilot", "floor", "training"] as const;
+
+export interface AssignmentRow {
+  readonly id: string;
+  readonly tempId: number;
+  readonly desk: Desk;
+  readonly venue: string;
+  readonly mode: "paper" | "live";
+  readonly active: boolean;
+  readonly createdAt: string;
+}
+
+function rowOf(r: {
+  id: string;
+  temp_id: number;
+  job: string;
+  venue: string;
+  mode: string;
+  active: boolean;
+  created_at: string;
+}): AssignmentRow {
+  return {
+    id: r.id,
+    tempId: r.temp_id,
+    desk: (DESKS as readonly string[]).includes(r.job) ? (r.job as Desk) : "research",
+    venue: r.venue,
+    mode: r.mode === "live" ? "live" : "paper",
+    active: r.active,
+    createdAt: r.created_at,
+  };
+}
+
+export const listAssignments = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }): Promise<AssignmentRow[]> => {
+    const { data, error } = await context.supabase
+      .from("assignments")
+      .select("id,temp_id,job,venue,mode,active,created_at")
+      .eq("user_id", context.userId)
+      .order("temp_id", { ascending: true });
+    if (error) throw new Error(error.message);
+    return (data ?? []).map(rowOf);
+  });
+
+const eventId = () => `ev_${crypto.randomUUID()}`;
+
+async function loadEvents(
+  supabase: { from: (t: string) => any },
+): Promise<EmploymentEvent[]> {
+  const { data, error } = await supabase
+    .from("employment_events")
+    .select("payload")
+    .order("at", { ascending: true });
+  if (error) throw new Error(error.message);
+  return ((data ?? []) as { payload: unknown }[]).map((r) => r.payload as EmploymentEvent);
+}
+
+/**
+ * Hire the TEMPs the holder actually holds, and post them. Ownership is
+ * re-read from the contract here: the client's list is not trusted.
+ */
+export const hireTemps = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((data: unknown) =>
+    z
+      .object({
+        tempIds: z.array(z.number().int().min(1).max(2222)).min(1).max(2222),
+        desk: z.enum(DESKS),
+        mode: z.enum(["paper", "live"]).default("paper"),
+      })
+      .parse(data),
+  )
+  .handler(async ({ data, context }): Promise<{ hired: number; posted: number; skipped: string[] }> => {
+    const { supabase, userId } = context;
+
+    const { data: wallets } = await supabase
+      .from("wallet_links")
+      .select("address")
+      .eq("user_id", userId);
+    const addresses = (wallets ?? []).map((w) => w.address.toLowerCase());
+    if (addresses.length === 0) {
+      throw new Error("No verified wallet is on this account, so ownership cannot be read.");
+    }
+
+    const { ownerMap } = await import("@/lib/chain.server");
+    // Hiring is the moment ownership must be true, so this reads the contract
+    // again rather than trusting the cache.
+    const map = await ownerMap(true);
+
+    const events = await loadEvents(supabase);
+    const alreadyHired = new Set(events.filter((e) => e.type === "hired").map((e) => e.tempId));
+
+    const { data: existing } = await supabase
+      .from("assignments")
+      .select("id,temp_id,job,mode,active")
+      .eq("user_id", userId)
+      .eq("active", true);
+    const activeByTemp = new Map(
+      (existing ?? []).map((r) => [r.temp_id as number, r as { id: string; job: string; mode: string }]),
+    );
+
+    const skipped: string[] = [];
+    const inserts: { user_id: string; payload: EmploymentEvent; temp_id: number; at: string; type: string }[] = [];
+    const asRow = (i: (typeof inserts)[number]) => ({ ...i, payload: i.payload as unknown as never });
+    let hired = 0;
+    let posted = 0;
+    const now = Date.now();
+
+    for (const tempId of data.tempIds) {
+      const owner = map.owners.get(tempId) ?? null;
+      if (!owner || !addresses.includes(owner)) {
+        skipped.push(`TEMP ${tempId} is not held by a wallet you have verified.`);
+        continue;
+      }
+
+      if (!alreadyHired.has(tempId)) {
+        const hiredEvent: HiredEvent = {
+          id: eventId(),
+          at: now,
+          tempId,
+          type: "hired",
+          startingRank: "intern",
+          note: `hired from ${owner} on Robinhood Chain — ownership read with ownerOf`,
+        };
+        inserts.push({
+          user_id: userId,
+          temp_id: tempId,
+          at: new Date(now).toISOString(),
+          type: "hired",
+          payload: hiredEvent,
+        });
+        alreadyHired.add(tempId);
+        hired++;
+      }
+
+      // The desk is rank-gated. A TEMP that cannot reach it is posted to the
+      // highest desk it can reach, and the reason is returned.
+      const career = foldCareer(tempId, [
+        ...events,
+        ...inserts.filter((i) => i.temp_id === tempId).map((i) => i.payload),
+      ]);
+      let desk: Desk = data.desk;
+      if (!rankReaches(career.rank, desk)) {
+        skipped.push(
+          `TEMP ${tempId}: ${deskGateReason(career.rank, desk) ?? `it cannot work ${DESK_TITLE[desk]} yet`} — posted to Research instead.`,
+        );
+        desk = "research";
+      }
+
+      const current = activeByTemp.get(tempId);
+      if (current && current.job === desk && current.mode === data.mode) continue;
+
+      if (current) {
+        await supabase.from("assignments").update({ active: false }).eq("id", current.id);
+      }
+      const { data: row, error: insertError } = await supabase
+        .from("assignments")
+        .insert({
+          user_id: userId,
+          temp_id: tempId,
+          job: desk,
+          venue: "polymarket",
+          mode: data.mode,
+          active: true,
+        })
+        .select("id")
+        .single();
+      if (insertError) throw new Error(insertError.message);
+
+      const changed: AssignmentChangedEvent = {
+        id: eventId(),
+        at: now,
+        tempId,
+        type: "assignment_changed",
+        assignmentId: row.id,
+        desk,
+        venue: "polymarket",
+        mode: data.mode,
+        active: true,
+        note: `posted to ${DESK_TITLE[desk]} on Polymarket, ${data.mode} book`,
+      };
+      inserts.push({
+        user_id: userId,
+        temp_id: tempId,
+        at: new Date(now).toISOString(),
+        type: "assignment_changed",
+        payload: changed,
+      });
+      posted++;
+    }
+
+    if (inserts.length > 0) {
+      const { error } = await supabase.from("employment_events").insert(inserts.map(asRow));
+      if (error) throw new Error(error.message);
+    }
+
+    return { hired, posted, skipped };
+  });
+
+export const standDown = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((data: unknown) =>
+    z.object({ assignmentId: z.string().uuid() }).parse(data),
+  )
+  .handler(async ({ data, context }): Promise<{ ok: true }> => {
+    const { data: row } = await context.supabase
+      .from("assignments")
+      .select("id,temp_id,job,mode")
+      .eq("id", data.assignmentId)
+      .eq("user_id", context.userId)
+      .maybeSingle();
+    if (!row) throw new Error("That posting is not on this account.");
+
+    await context.supabase.from("assignments").update({ active: false }).eq("id", row.id);
+    const now = Date.now();
+    const event: AssignmentChangedEvent = {
+      id: eventId(),
+      at: now,
+      tempId: row.temp_id,
+      type: "assignment_changed",
+      assignmentId: row.id,
+      desk: (DESKS as readonly string[]).includes(row.job) ? (row.job as Desk) : "research",
+      venue: "polymarket",
+      mode: row.mode === "live" ? "live" : "paper",
+      active: false,
+      note: "stood down by the holder",
+    };
+    const { error } = await context.supabase.from("employment_events").insert({
+      user_id: context.userId,
+      temp_id: row.temp_id,
+      at: new Date(now).toISOString(),
+      type: "assignment_changed",
+      payload: event as unknown as never,
+    });
+    if (error) throw new Error(error.message);
+    return { ok: true };
+  });

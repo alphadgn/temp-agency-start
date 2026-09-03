@@ -14,6 +14,66 @@ export type Database = {
   }
   public: {
     Tables: {
+      assignments: {
+        Row: {
+          active: boolean
+          created_at: string
+          id: string
+          job: string
+          mode: string
+          temp_id: number
+          user_id: string
+          venue: string
+        }
+        Insert: {
+          active?: boolean
+          created_at?: string
+          id?: string
+          job: string
+          mode?: string
+          temp_id: number
+          user_id: string
+          venue?: string
+        }
+        Update: {
+          active?: boolean
+          created_at?: string
+          id?: string
+          job?: string
+          mode?: string
+          temp_id?: number
+          user_id?: string
+          venue?: string
+        }
+        Relationships: []
+      }
+      automation_settings: {
+        Row: {
+          created_at: string
+          enabled: boolean
+          interval_minutes: number
+          last_run_at: string | null
+          mode: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          enabled?: boolean
+          interval_minutes?: number
+          last_run_at?: string | null
+          mode?: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          enabled?: boolean
+          interval_minutes?: number
+          last_run_at?: string | null
+          mode?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       employment_events: {
         Row: {
           at: string
@@ -229,6 +289,24 @@ export type Database = {
           },
         ]
       }
+      service_config: {
+        Row: {
+          created_at: string
+          key: string
+          value: string
+        }
+        Insert: {
+          created_at?: string
+          key: string
+          value: string
+        }
+        Update: {
+          created_at?: string
+          key?: string
+          value?: string
+        }
+        Relationships: []
+      }
       strategies: {
         Row: {
           armed: boolean
@@ -307,6 +385,27 @@ export type Database = {
           polygon_address?: string
           signature_type?: number
           user_id?: string
+        }
+        Relationships: []
+      }
+      wallet_links: {
+        Row: {
+          address: string
+          chain_id: number
+          user_id: string
+          verified_at: string
+        }
+        Insert: {
+          address: string
+          chain_id?: number
+          user_id: string
+          verified_at?: string
+        }
+        Update: {
+          address?: string
+          chain_id?: number
+          user_id?: string
+          verified_at?: string
         }
         Relationships: []
       }

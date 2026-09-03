@@ -1,8 +1,10 @@
+import { useEffect, useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useMemo } from "react";
 import { DESK_TITLE, RANK_TITLE } from "@/domain/events";
 import { foldRoster } from "@/domain/roster";
 import { deskSummary, toLedgers, type ExcludedPosition } from "@/domain/dashboard";
+import { ProposalsTable } from "@/components/ProposalsTable";
 import { padTokenId } from "@/domain/token";
 import { useLedger } from "@/lib/ledger";
 import { useMountedNow } from "@/lib/now";
@@ -71,6 +73,12 @@ function IncompleteNotice({ excluded }: { excluded: readonly ExcludedPosition[] 
 }
 
 function Dashboard() {
+  const [nowMs, setNowMs] = useState(() => Date.now());
+  useEffect(() => {
+    const t = setInterval(() => setNowMs(Date.now()), 30_000);
+    return () => clearInterval(t);
+  }, []);
+
   const { events } = useLedger();
   const now = useMountedNow();
 
@@ -237,6 +245,8 @@ function Dashboard() {
           </div>
         )}
       </section>
+
+      <ProposalsTable nowMs={nowMs} />
     </main>
   );
 }

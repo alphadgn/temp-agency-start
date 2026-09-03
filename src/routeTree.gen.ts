@@ -19,6 +19,7 @@ import { Route as AuthenticatedCompetitionRouteImport } from './routes/_authenti
 import { Route as AuthenticatedDashboardRouteImport } from './routes/_authenticated/dashboard'
 import { Route as AuthenticatedEmploymentRecordRouteImport } from './routes/_authenticated/employment-record'
 import { Route as AuthenticatedFloorRouteImport } from './routes/_authenticated/floor'
+import { Route as AuthenticatedHireRouteImport } from './routes/_authenticated/hire'
 import { Route as AuthenticatedJobsRouteImport } from './routes/_authenticated/jobs'
 import { Route as AuthenticatedPerformanceRouteImport } from './routes/_authenticated/performance'
 import { Route as AuthenticatedProfileRouteImport } from './routes/_authenticated/profile'
@@ -31,6 +32,7 @@ import { Route as AuthenticatedWalletRouteImport } from './routes/_authenticated
 import { Route as ApproveTokenRouteImport } from './routes/approve/$token'
 import { Route as RejectTokenRouteImport } from './routes/reject/$token'
 import { Route as AuthenticatedTempsIdRouteImport } from './routes/_authenticated/temps.$id'
+import { Route as ApiPublicCronRunDesksRouteImport } from './routes/api/public/cron/run-desks'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -81,6 +83,11 @@ const AuthenticatedEmploymentRecordRoute =
 const AuthenticatedFloorRoute = AuthenticatedFloorRouteImport.update({
   id: '/floor',
   path: '/floor',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
+const AuthenticatedHireRoute = AuthenticatedHireRouteImport.update({
+  id: '/hire',
+  path: '/hire',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
 const AuthenticatedJobsRoute = AuthenticatedJobsRouteImport.update({
@@ -144,6 +151,11 @@ const AuthenticatedTempsIdRoute = AuthenticatedTempsIdRouteImport.update({
   path: '/temps/$id',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const ApiPublicCronRunDesksRoute = ApiPublicCronRunDesksRouteImport.update({
+  id: '/api/public/cron/run-desks',
+  path: '/api/public/cron/run-desks',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -155,6 +167,7 @@ export interface FileRoutesByFullPath {
   '/dashboard': typeof AuthenticatedDashboardRoute
   '/employment-record': typeof AuthenticatedEmploymentRecordRoute
   '/floor': typeof AuthenticatedFloorRoute
+  '/hire': typeof AuthenticatedHireRoute
   '/jobs': typeof AuthenticatedJobsRoute
   '/performance': typeof AuthenticatedPerformanceRoute
   '/profile': typeof AuthenticatedProfileRoute
@@ -167,6 +180,7 @@ export interface FileRoutesByFullPath {
   '/approve/$token': typeof ApproveTokenRoute
   '/reject/$token': typeof RejectTokenRoute
   '/temps/$id': typeof AuthenticatedTempsIdRoute
+  '/api/public/cron/run-desks': typeof ApiPublicCronRunDesksRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -178,6 +192,7 @@ export interface FileRoutesByTo {
   '/dashboard': typeof AuthenticatedDashboardRoute
   '/employment-record': typeof AuthenticatedEmploymentRecordRoute
   '/floor': typeof AuthenticatedFloorRoute
+  '/hire': typeof AuthenticatedHireRoute
   '/jobs': typeof AuthenticatedJobsRoute
   '/performance': typeof AuthenticatedPerformanceRoute
   '/profile': typeof AuthenticatedProfileRoute
@@ -190,6 +205,7 @@ export interface FileRoutesByTo {
   '/approve/$token': typeof ApproveTokenRoute
   '/reject/$token': typeof RejectTokenRoute
   '/temps/$id': typeof AuthenticatedTempsIdRoute
+  '/api/public/cron/run-desks': typeof ApiPublicCronRunDesksRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -203,6 +219,7 @@ export interface FileRoutesById {
   '/_authenticated/dashboard': typeof AuthenticatedDashboardRoute
   '/_authenticated/employment-record': typeof AuthenticatedEmploymentRecordRoute
   '/_authenticated/floor': typeof AuthenticatedFloorRoute
+  '/_authenticated/hire': typeof AuthenticatedHireRoute
   '/_authenticated/jobs': typeof AuthenticatedJobsRoute
   '/_authenticated/performance': typeof AuthenticatedPerformanceRoute
   '/_authenticated/profile': typeof AuthenticatedProfileRoute
@@ -215,6 +232,7 @@ export interface FileRoutesById {
   '/approve/$token': typeof ApproveTokenRoute
   '/reject/$token': typeof RejectTokenRoute
   '/_authenticated/temps/$id': typeof AuthenticatedTempsIdRoute
+  '/api/public/cron/run-desks': typeof ApiPublicCronRunDesksRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -228,6 +246,7 @@ export interface FileRouteTypes {
     | '/dashboard'
     | '/employment-record'
     | '/floor'
+    | '/hire'
     | '/jobs'
     | '/performance'
     | '/profile'
@@ -240,6 +259,7 @@ export interface FileRouteTypes {
     | '/approve/$token'
     | '/reject/$token'
     | '/temps/$id'
+    | '/api/public/cron/run-desks'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -251,6 +271,7 @@ export interface FileRouteTypes {
     | '/dashboard'
     | '/employment-record'
     | '/floor'
+    | '/hire'
     | '/jobs'
     | '/performance'
     | '/profile'
@@ -263,6 +284,7 @@ export interface FileRouteTypes {
     | '/approve/$token'
     | '/reject/$token'
     | '/temps/$id'
+    | '/api/public/cron/run-desks'
   id:
     | '__root__'
     | '/'
@@ -275,6 +297,7 @@ export interface FileRouteTypes {
     | '/_authenticated/dashboard'
     | '/_authenticated/employment-record'
     | '/_authenticated/floor'
+    | '/_authenticated/hire'
     | '/_authenticated/jobs'
     | '/_authenticated/performance'
     | '/_authenticated/profile'
@@ -287,6 +310,7 @@ export interface FileRouteTypes {
     | '/approve/$token'
     | '/reject/$token'
     | '/_authenticated/temps/$id'
+    | '/api/public/cron/run-desks'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -296,6 +320,7 @@ export interface RootRouteChildren {
   HowItWorksRoute: typeof HowItWorksRoute
   ApproveTokenRoute: typeof ApproveTokenRoute
   RejectTokenRoute: typeof RejectTokenRoute
+  ApiPublicCronRunDesksRoute: typeof ApiPublicCronRunDesksRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -368,6 +393,13 @@ declare module '@tanstack/react-router' {
       path: '/floor'
       fullPath: '/floor'
       preLoaderRoute: typeof AuthenticatedFloorRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/hire': {
+      id: '/_authenticated/hire'
+      path: '/hire'
+      fullPath: '/hire'
+      preLoaderRoute: typeof AuthenticatedHireRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/jobs': {
@@ -454,6 +486,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedTempsIdRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/api/public/cron/run-desks': {
+      id: '/api/public/cron/run-desks'
+      path: '/api/public/cron/run-desks'
+      fullPath: '/api/public/cron/run-desks'
+      preLoaderRoute: typeof ApiPublicCronRunDesksRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -464,6 +503,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedDashboardRoute: typeof AuthenticatedDashboardRoute
   AuthenticatedEmploymentRecordRoute: typeof AuthenticatedEmploymentRecordRoute
   AuthenticatedFloorRoute: typeof AuthenticatedFloorRoute
+  AuthenticatedHireRoute: typeof AuthenticatedHireRoute
   AuthenticatedJobsRoute: typeof AuthenticatedJobsRoute
   AuthenticatedPerformanceRoute: typeof AuthenticatedPerformanceRoute
   AuthenticatedProfileRoute: typeof AuthenticatedProfileRoute
@@ -483,6 +523,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedDashboardRoute: AuthenticatedDashboardRoute,
   AuthenticatedEmploymentRecordRoute: AuthenticatedEmploymentRecordRoute,
   AuthenticatedFloorRoute: AuthenticatedFloorRoute,
+  AuthenticatedHireRoute: AuthenticatedHireRoute,
   AuthenticatedJobsRoute: AuthenticatedJobsRoute,
   AuthenticatedPerformanceRoute: AuthenticatedPerformanceRoute,
   AuthenticatedProfileRoute: AuthenticatedProfileRoute,
@@ -505,6 +546,7 @@ const rootRouteChildren: RootRouteChildren = {
   HowItWorksRoute: HowItWorksRoute,
   ApproveTokenRoute: ApproveTokenRoute,
   RejectTokenRoute: RejectTokenRoute,
+  ApiPublicCronRunDesksRoute: ApiPublicCronRunDesksRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

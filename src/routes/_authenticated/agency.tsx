@@ -7,6 +7,7 @@ import { foldRoster } from "@/domain/roster";
 import { JOBS } from "@/domain/jobs";
 import { padTokenId } from "@/domain/token";
 import { IntelBoardPanel } from "@/components/IntelBoard";
+import { AutomationPanel } from "@/components/AutomationPanel";
 
 import {
   AUTONOMOUS_CONFIRMATION,
@@ -92,6 +93,8 @@ function AgencyPage() {
         not have, and who signs.
       </p>
       <p className="mt-2 max-w-3xl font-mono text-xs text-ink-faint">{PLAN_SESSION_NOTICE}</p>
+
+      <AutomationPanel />
 
       <section className="mt-8">
         <h2 className="text-xl">How the roster is run</h2>

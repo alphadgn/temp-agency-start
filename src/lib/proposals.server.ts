@@ -1,6 +1,6 @@
 import { createHash, randomBytes } from "node:crypto";
 
-import type { FinancialResultEvent, ProposalLifecycleEvent, ProposalOutcome } from "@/domain/events";
+import type { FinancialResultEvent, DeskRunEvent, ProposalLifecycleEvent, ProposalOutcome } from "@/domain/events";
 
 /**
  * Server-only plumbing for proposals: the approval tokens, the email, and the
@@ -43,7 +43,7 @@ export function mintTokens(): TokenPair {
 
 export interface LedgerRowInput {
   readonly userId: string;
-  readonly event: ProposalLifecycleEvent | FinancialResultEvent;
+  readonly event: ProposalLifecycleEvent | FinancialResultEvent | DeskRunEvent;
 }
 
 export function ledgerRow(input: LedgerRowInput) {

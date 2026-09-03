@@ -17,6 +17,10 @@ function line(event: EmploymentEvent): {
   switch (event.type) {
     case "hired":
       return { text: `hired — ${event.note}`, tone: "seal" };
+    case "assignment_changed":
+      return { text: `posting — ${event.note}`, tone: "normal" };
+    case "desk_run":
+      return { text: `desk run — ${event.mode}: ${event.note}`, tone: "aside" };
     case "clock_in":
       return {
         text: `punch in — ${DESK_TITLE[event.desk]} desk, shift ${event.shiftId}`,
