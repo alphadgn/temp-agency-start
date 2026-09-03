@@ -8,7 +8,7 @@ import { foldRoster } from "@/domain/roster";
 import { foldCareer } from "@/domain/career";
 import { foldFinancial } from "@/domain/financial";
 import { rankReaches } from "@/domain/desks";
-import { contextFor, edgeFloorFor, intentFrom } from "@/domain/desk";
+import { contextFor, edgeFloorFor, intentFrom, tradableAssessment } from "@/domain/desk";
 import { adjudicate, parseIntent } from "@/domain/supervisor";
 import { effectiveEdgeFloor, matchRule, strategyRuleSchema, type MarketFacts, type StrategyRule } from "@/domain/strategy";
 import { capBreach, sizeShares, startOfUtcDay } from "@/domain/desk-run";
@@ -52,18 +52,8 @@ function factsFor(m: PriceableMarket): MarketFacts {
     daysToExpiry: m.assessment.tYears * 365,
     liquidityUsd: m.liquidityUsd,
     volume24hUsd: m.volume24hUsd,
-  };
-}
-
-/** The same assessment read against the effective floor rather than the base. */
-function againstFloor(a: Assessment, floorPoints: number): Assessment {
-  if (a.edgePoints === null) return { ...a, edgeFloorPoints: floorPoints };
-  const actionable = a.edgePoints >= floorPoints;
-  return {
-    ...a,
-    edgeFloorPoints: floorPoints,
-    actionable,
-    shortfallPoints: actionable ? 0 : Math.round((floorPoints - a.edgePoints) * 10) / 10,
+    spreadCents: m.book.spreadCents,
+    depthUsd: m.book.depthUsd,
   };
 }
 
@@ -196,9 +186,14 @@ export const runDesk = createServerFn({ method: "POST" })
         const rule = match.rule;
 
         const floor = effectiveEdgeFloor(rule.edge_floor_points, calibrated.points);
-        const assessment = againstFloor(market.assessment, floor.points);
-        const limitCents =
-          assessment.outcome === "yes" ? market.venueYesCents : 100 - market.venueYesCents;
+        // Priced and sized off the ask, gated on the edge that survives it.
+        const assessment = tradableAssessment(
+          market.assessment,
+          market.costCents,
+          market.crossEdgePoints,
+          floor.points,
+        );
+        const limitCents = market.costCents;
         const shares = sizeShares(rule, limitCents);
 
         const record = (type: Parameters<typeof proposalEvent>[0]["type"], detail: string, proposalId: string | null) =>

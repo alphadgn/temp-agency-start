@@ -162,10 +162,9 @@ async function ruleForProposal(p: ProposalRow): Promise<StrategyRule | null> {
 
 /** Live YES/NO cents for the proposal's own outcome, or null when unreadable. */
 async function livePrice(p: ProposalRow): Promise<number | null> {
-  const { clobYesCents } = await import("@/lib/board.server");
-  const yesCents = p.token_id ? await clobYesCents(p.token_id) : null;
-  if (yesCents === null) return null;
-  return p.outcome === "yes" ? yesCents : Math.round((100 - yesCents) * 10) / 10;
+  const { liveCostCents } = await import("@/lib/board.server");
+  if (!p.token_id) return null;
+  return liveCostCents(p.token_id, p.outcome === "yes" ? "yes" : "no");
 }
 
 /**
