@@ -220,8 +220,8 @@ async function rejectCore(
     if (!proposal) {
       return {
         state: "unknown_token",
-        headline: "This link is not recognised",
-        detail: "No proposal matches this link. Nothing was changed.",
+        headline: "This proposal is not recognised",
+        detail: "No proposal matches. Nothing was changed.",
         ...blank,
       };
     }
@@ -268,8 +268,8 @@ async function reviewCore(proposal: ProposalRow | null, now: number): Promise<Re
     if (!proposal) {
       return {
         state: "unknown_token",
-        headline: "This link is not recognised",
-        detail: "No proposal matches this link. Nothing was changed.",
+        headline: "This proposal is not recognised",
+        detail: "No proposal matches. Nothing was changed.",
         confirmable: false,
         ...blank,
       };
@@ -353,8 +353,8 @@ async function confirmCore(
     if (!proposal) {
       return {
         state: "unknown_token",
-        headline: "This link is not recognised",
-        detail: "No proposal matches this link. Nothing was changed.",
+        headline: "This proposal is not recognised",
+        detail: "No proposal matches. Nothing was changed.",
         ...blank,
       };
     }
