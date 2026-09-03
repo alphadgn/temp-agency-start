@@ -107,6 +107,9 @@ export interface ProposalRow {
   readonly tempId: number;
   readonly question: string;
   readonly outcome: string;
+  readonly venue: string;
+  readonly pair: string | null;
+  readonly volume: number | null;
   readonly limitCents: number;
   readonly shares: number;
   readonly maxLossCents: number;
@@ -132,7 +135,7 @@ export const listProposals = createServerFn({ method: "GET" })
     const { data, error } = await context.supabase
       .from("proposals")
       .select(
-        "id,temp_id,question,outcome,limit_cents,shares,max_loss_cents,model_cents,venue_cents,edge_points,state,created_at,decided_at,token_expires_at,decided_via,error,order_id,rule_index,mode,filled_shares,avg_fill_cents",
+        "id,temp_id,question,outcome,venue,pair,volume,limit_cents,shares,max_loss_cents,model_cents,venue_cents,edge_points,state,created_at,decided_at,token_expires_at,decided_via,error,order_id,rule_index,mode,filled_shares,avg_fill_cents",
       )
       .order("created_at", { ascending: false })
       .limit(100);
@@ -142,6 +145,9 @@ export const listProposals = createServerFn({ method: "GET" })
       tempId: r.temp_id,
       question: r.question,
       outcome: r.outcome,
+      venue: (r as { venue?: string | null }).venue ?? "polymarket",
+      pair: (r as { pair?: string | null }).pair ?? null,
+      volume: (r as { volume?: number | null }).volume ?? null,
       limitCents: r.limit_cents,
       shares: r.shares,
       maxLossCents: r.max_loss_cents,
@@ -160,4 +166,57 @@ export const listProposals = createServerFn({ method: "GET" })
       filledShares: r.filled_shares ?? 0,
       avgFillCents: r.avg_fill_cents,
     }));
+  });
+
+
+/* ------------------------------------------------------- Kraken spot board */
+
+export interface SpotBoardRow {
+  readonly pairId: string;
+  readonly fairValue: number;
+  readonly costPrice: number;
+  readonly edgePoints: number;
+  readonly zScore: number | null;
+  readonly rationale: string;
+}
+
+export interface SpotBoardView {
+  readonly readAt: number;
+  readonly priceable: readonly SpotBoardRow[];
+  readonly unpriceable: readonly { pairId: string; reason: string }[];
+}
+
+/**
+ * The Kraken side of the board, read live. Public market data only: it needs
+ * no credentials, because reading a price is not trading.
+ */
+export const listSpotBoard = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async (): Promise<SpotBoardView> => {
+    const { buildSpotBoard, pairForAsset } = await import("@/lib/kraken-board.server");
+    const now = Date.now();
+    try {
+      const board = await buildSpotBoard(
+        ["BTC", "ETH", "SOL"].map((asset) => pairForAsset(asset)),
+        now,
+      );
+      return {
+        readAt: board.readAt,
+        priceable: board.priceable.map((m) => ({
+          pairId: m.pairId,
+          fairValue: m.assessment.fairValue,
+          costPrice: m.assessment.costPrice,
+          edgePoints: m.assessment.edgePoints,
+          zScore: m.assessment.zScore,
+          rationale: m.assessment.rationale,
+        })),
+        unpriceable: board.unpriceable.map((u) => ({ pairId: u.pairId, reason: u.reason })),
+      };
+    } catch {
+      return {
+        readAt: now,
+        priceable: [],
+        unpriceable: [{ pairId: "kraken", reason: "Kraken could not be read just now, so no spot price is shown" }],
+      };
+    }
   });

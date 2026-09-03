@@ -75,6 +75,9 @@ export function CopilotProposals({
         <ul className="mt-3 space-y-3">
           {proposals.map((p) => {
             const intent = p.verdict.intent;
+            // This surface is the Polymarket board. Spot proposals live on
+            // the Kraken surface and are not folded in here.
+            if (intent.kind === "spot_buy") return null;
             return (
               <li key={p.key} className="border-2 border-line p-3">
                 <div className="flex flex-wrap items-baseline justify-between gap-2">

@@ -1,0 +1,310 @@
+import { createHash, createHmac } from "node:crypto";
+import {
+  canonicalPair,
+  type PairSpec,
+} from "@/domain/kraken";
+
+/**
+ * The Kraken REST client. Server only: this module is never imported by
+ * anything the browser can reach, and no function here returns key material.
+ *
+ * Signing is Kraken's own scheme, unchanged:
+ *
+ *   API-Sign = base64(HMAC_SHA512(uri_path + SHA256(nonce + post_data)))
+ */
+
+const BASE = "https://api.kraken.com";
+
+/* ------------------------------------------------------------------ nonce */
+
+/**
+ * Nanosecond-based and strictly monotonic. Millisecond nonces collide the
+ * moment two requests leave in the same tick and Kraken answers
+ * `EAPI:Invalid nonce`, so the counter never repeats a value even when the
+ * clock does.
+ */
+let lastNonce = 0n;
+
+const WALL_NS_AT_START = BigInt(Date.now()) * 1_000_000n;
+const HR_AT_START = process.hrtime.bigint();
+
+/** Epoch nanoseconds, advanced by a monotonic high-resolution clock. */
+function epochNanos(): bigint {
+  return WALL_NS_AT_START + (process.hrtime.bigint() - HR_AT_START);
+}
+
+export function nextNonce(nowNs?: bigint): string {
+  // Nanoseconds, and strictly monotonic. Millisecond nonces collide under
+  // concurrency and Kraken answers EAPI:Invalid nonce.
+  const now = nowNs ?? epochNanos();
+  const next = now > lastNonce ? now : lastNonce + 1n;
+  lastNonce = next;
+  return next.toString();
+}
+
+/* ---------------------------------------------------------------- signing */
+
+export function signRequest(args: {
+  uriPath: string;
+  nonce: string;
+  /** The exact body that will be sent: form-encoded, or the JSON string. */
+  body: string;
+  /** Base64 private key, as Kraken issues it. */
+  apiSecret: string;
+}): string {
+  const sha = createHash("sha256")
+    .update(args.nonce + args.body)
+    .digest();
+  const mac = createHmac("sha512", Buffer.from(args.apiSecret, "base64"));
+  mac.update(args.uriPath, "binary" as BufferEncoding);
+  mac.update(sha);
+  return mac.digest("base64");
+}
+
+/* ------------------------------------------------------------------ calls */
+
+export interface KrakenResponse<T> {
+  readonly error: readonly string[];
+  readonly result?: T;
+}
+
+async function readKraken<T>(res: Response, what: string): Promise<T> {
+  const json = (await res.json()) as KrakenResponse<T>;
+  if (json.error && json.error.length > 0) {
+    throw new Error(`Kraken refused ${what}: ${json.error.join("; ")}`);
+  }
+  if (!json.result) throw new Error(`Kraken returned no result for ${what}`);
+  return json.result;
+}
+
+export async function publicGet<T>(endpoint: string, query: Record<string, string>): Promise<T> {
+  const qs = new URLSearchParams(query).toString();
+  const url = `${BASE}/0/public/${endpoint}${qs ? `?${qs}` : ""}`;
+  const res = await fetch(url, { headers: { Accept: "application/json" } });
+  return readKraken<T>(res, endpoint);
+}
+
+export interface KrakenKey {
+  readonly apiKey: string;
+  readonly apiSecret: string;
+}
+
+export async function privatePost<T>(
+  endpoint: string,
+  fields: Record<string, string>,
+  key: KrakenKey,
+): Promise<T> {
+  const uriPath = `/0/private/${endpoint}`;
+  const nonce = nextNonce();
+  const body = new URLSearchParams({ nonce, ...fields }).toString();
+  const signature = signRequest({ uriPath, nonce, body, apiSecret: key.apiSecret });
+
+  const res = await fetch(`${BASE}${uriPath}`, {
+    method: "POST",
+    headers: {
+      "API-Key": key.apiKey,
+      "API-Sign": signature,
+      "Content-Type": "application/x-www-form-urlencoded",
+      Accept: "application/json",
+    },
+    body,
+  });
+  return readKraken<T>(res, endpoint);
+}
+
+/* ------------------------------------------------------------ public reads */
+
+interface RawAssetPair {
+  altname?: string;
+  wsname?: string;
+  base: string;
+  quote: string;
+  pair_decimals: number;
+  lot_decimals: number;
+  ordermin?: string;
+  tick_size?: string;
+  status?: string;
+}
+
+/** Every tradeable spot pair, keyed by the canonical id (`XBT/USD`). */
+export async function assetPairs(): Promise<Map<string, PairSpec>> {
+  const raw = await publicGet<Record<string, RawAssetPair>>("AssetPairs", {});
+  const out = new Map<string, PairSpec>();
+  for (const [krakenName, entry] of Object.entries(raw)) {
+    if (entry.status && entry.status !== "online") continue;
+    // `.d` suffixed names are darkpool duplicates of the same market.
+    if (krakenName.endsWith(".d")) continue;
+    const canon = canonicalPair(entry.wsname ?? entry.altname ?? krakenName);
+    if (canon === null) continue;
+    const tick = entry.tick_size ? Number(entry.tick_size) : NaN;
+    out.set(canon.id, {
+      krakenName,
+      canonicalId: canon.id,
+      pairDecimals: entry.pair_decimals,
+      lotDecimals: entry.lot_decimals,
+      orderMin: entry.ordermin ? Number(entry.ordermin) : 0,
+      tickSize: Number.isFinite(tick) && tick > 0 ? tick : null,
+      base: canon.base,
+      quote: canon.quote,
+    });
+  }
+  return out;
+}
+
+export interface KrakenTop {
+  readonly bid: number | null;
+  readonly ask: number | null;
+  readonly last: number | null;
+}
+
+export async function ticker(spec: PairSpec): Promise<KrakenTop> {
+  const raw = await publicGet<Record<string, { a: string[]; b: string[]; c: string[] }>>("Ticker", {
+    pair: spec.krakenName,
+  });
+  const entry = Object.values(raw)[0];
+  if (!entry) return { bid: null, ask: null, last: null };
+  const num = (v: string | undefined): number | null => {
+    const n = Number(v);
+    return Number.isFinite(n) && n > 0 ? n : null;
+  };
+  return { bid: num(entry.b?.[0]), ask: num(entry.a?.[0]), last: num(entry.c?.[0]) };
+}
+
+/** Closes, oldest first, at the given granularity in minutes. */
+export async function ohlcCloses(spec: PairSpec, intervalMinutes: number): Promise<number[]> {
+  const raw = await publicGet<Record<string, unknown>>("OHLC", {
+    pair: spec.krakenName,
+    interval: String(intervalMinutes),
+  });
+  const series = Object.entries(raw).find(([k]) => k !== "last")?.[1];
+  if (!Array.isArray(series)) return [];
+  const closes: number[] = [];
+  for (const bar of series as unknown[]) {
+    if (!Array.isArray(bar)) continue;
+    const close = Number((bar as unknown[])[4]);
+    if (Number.isFinite(close) && close > 0) closes.push(close);
+  }
+  return closes;
+}
+
+/** Annualised realised volatility from the same candles the mean came from. */
+export function realisedSigma(closes: readonly number[], barsPerYear: number): number | null {
+  if (closes.length < 3) return null;
+  const rets: number[] = [];
+  for (let i = 1; i < closes.length; i += 1) {
+    const prev = closes[i - 1]!;
+    const cur = closes[i]!;
+    if (prev > 0 && cur > 0) rets.push(Math.log(cur / prev));
+  }
+  if (rets.length < 2) return null;
+  const mean = rets.reduce((s, r) => s + r, 0) / rets.length;
+  const variance = rets.reduce((s, r) => s + (r - mean) ** 2, 0) / (rets.length - 1);
+  const sigma = Math.sqrt(variance * barsPerYear);
+  return Number.isFinite(sigma) && sigma > 0 ? sigma : null;
+}
+
+/* ----------------------------------------------------------- private reads */
+
+export async function balances(key: KrakenKey): Promise<Record<string, string>> {
+  return privatePost<Record<string, string>>("Balance", {}, key);
+}
+
+/* ---------------------------------------------------------------- ordering */
+
+export interface SpotOrderRequest {
+  readonly spec: PairSpec;
+  /** Buy only. Spot, no leverage, no reduce_only, no short. */
+  readonly volume: number;
+  readonly limitPrice: number;
+  /** Stamped on the order so reconciliation matches fills without guessing. */
+  readonly userref: number;
+  /** The account this order is scoped to. Never implicit. */
+  readonly accountLabel: string;
+}
+
+function orderFields(req: SpotOrderRequest, validate: boolean): Record<string, string> {
+  // Deliberately absent: `leverage`, `reduce_only`, `oflags=viqc`. Their
+  // absence is what keeps "the most this can lose is what it cost" true, and
+  // that sentence is in the approval email.
+  const fields: Record<string, string> = {
+    pair: req.spec.krakenName,
+    type: "buy",
+    ordertype: "limit",
+    volume: req.volume.toFixed(req.spec.lotDecimals),
+    price: req.limitPrice.toFixed(req.spec.pairDecimals),
+    timeinforce: "GTC",
+    userref: String(req.userref),
+  };
+  if (validate) fields["validate"] = "true";
+  return fields;
+}
+
+export interface OrderPreflight {
+  readonly ok: boolean;
+  readonly detail: string;
+}
+
+/**
+ * `validate=true`. Kraken checks the order and places nothing, so a rejection
+ * surfaces before the holder's approval is consumed rather than after it.
+ */
+export async function preflightOrder(
+  req: SpotOrderRequest,
+  key: KrakenKey,
+): Promise<OrderPreflight> {
+  try {
+    const result = await privatePost<{ descr?: { order?: string } }>(
+      "AddOrder",
+      orderFields(req, true),
+      key,
+    );
+    return { ok: true, detail: result.descr?.order ?? "accepted by the venue's own check" };
+  } catch (err) {
+    return { ok: false, detail: err instanceof Error ? err.message : "the venue rejected the order" };
+  }
+}
+
+export interface PlacedOrder {
+  readonly txid: string;
+  readonly description: string;
+}
+
+export async function placeSpotOrder(req: SpotOrderRequest, key: KrakenKey): Promise<PlacedOrder> {
+  const result = await privatePost<{ txid?: string[]; descr?: { order?: string } }>(
+    "AddOrder",
+    orderFields(req, false),
+    key,
+  );
+  const txid = result.txid?.[0];
+  if (!txid) throw new Error("Kraken accepted the order but returned no transaction id");
+  return { txid, description: result.descr?.order ?? "" };
+}
+
+export interface OrderState {
+  readonly status: string;
+  readonly volumeExecuted: number;
+  readonly volume: number;
+  readonly averagePrice: number | null;
+  readonly userref: number | null;
+}
+
+export async function queryOrder(txid: string, key: KrakenKey): Promise<OrderState | null> {
+  const result = await privatePost<
+    Record<string, { status: string; vol: string; vol_exec: string; price: string; userref?: number }>
+  >("QueryOrders", { txid }, key);
+  const entry = result[txid];
+  if (!entry) return null;
+  const avg = Number(entry.price);
+  return {
+    status: entry.status,
+    volume: Number(entry.vol),
+    volumeExecuted: Number(entry.vol_exec),
+    averagePrice: Number.isFinite(avg) && avg > 0 ? avg : null,
+    userref: entry.userref ?? null,
+  };
+}
+
+export async function openOrderIds(key: KrakenKey): Promise<Set<string>> {
+  const result = await privatePost<{ open?: Record<string, unknown> }>("OpenOrders", {}, key);
+  return new Set(Object.keys(result.open ?? {}));
+}

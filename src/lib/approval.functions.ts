@@ -90,7 +90,16 @@ type ProposalRow = {
   bucket: string | null;
   expiry_at: string | null;
   mode: string | null;
+  venue: string | null;
+  pair: string | null;
+  volume: number | null;
+  userref: number | null;
 };
+
+/** Which venue this proposal belongs to. Polymarket unless it says otherwise. */
+function venueOf(p: ProposalRow): "polymarket" | "kraken" {
+  return p.venue === "kraken" ? "kraken" : "polymarket";
+}
 
 /** Which book a proposal belongs to. The two never share caps or totals. */
 function bookOf(p: ProposalRow): "paper" | "live" {
@@ -135,7 +144,8 @@ async function record(
         proposalId: proposal.id,
         market: proposal.question,
         conditionId: proposal.condition_id,
-        outcome: proposal.outcome === "no" ? "no" : "yes",
+        outcome:
+          venueOf(proposal) === "kraken" ? null : proposal.outcome === "no" ? "no" : "yes",
         limitCents: proposal.limit_cents,
         shares: proposal.shares,
         modelCents: proposal.model_cents,
@@ -174,9 +184,24 @@ async function ruleForProposal(p: ProposalRow): Promise<StrategyRule | null> {
 
 /** Live YES/NO cents for the proposal's own outcome, or null when unreadable. */
 async function livePrice(p: ProposalRow): Promise<number | null> {
+  if (venueOf(p) === "kraken") return krakenAskCents(p);
   const { liveCostCents } = await import("@/lib/board.server");
   if (!p.token_id) return null;
   return liveCostCents(p.token_id, p.outcome === "yes" ? "yes" : "no");
+}
+
+/** What it costs to buy one unit at Kraken right now, in cents. */
+async function krakenAskCents(p: ProposalRow): Promise<number | null> {
+  if (!p.pair) return null;
+  const { assetPairs, ticker } = await import("@/lib/kraken.server");
+  try {
+    const spec = (await assetPairs()).get(p.pair);
+    if (!spec) return null;
+    const top = await ticker(spec);
+    return top.ask === null ? null : top.ask * 100;
+  } catch {
+    return null;
+  }
 }
 
 /**
@@ -540,6 +565,9 @@ async function confirmCore(
         "Trading is off for this account, so no order was sent. The approval is on the record; turn trading on from Wallet to place orders.",
       );
     }
+    if (venueOf(proposal) === "kraken") {
+      return placeKrakenOrder(proposal, shape, liveCents, stop);
+    }
     if (!proposal.token_id) {
       return stop(
         "Approved, but this market has no tradable token",
@@ -652,6 +680,8 @@ async function paperFill(
   shape: ReturnType<typeof shapeOf>,
   liveCents: number,
 ): Promise<DecisionResult> {
+  if (venueOf(proposal) === "kraken") return paperFillKraken(proposal, shape, liveCents);
+
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
   const { clobBook, gammaMarketByCondition } = await import("@/lib/board.server");
   const { simulateFill } = await import("@/domain/paper-fill");
@@ -774,3 +804,154 @@ export const rejectOwnProposal = createServerFn({ method: "POST" })
   .handler(async ({ data, context }): Promise<DecisionResult> =>
     rejectCore(await loadOwn(data.id, context.userId), Date.now(), "app"),
   );
+
+
+/* ------------------------------------------------------------------ Kraken */
+
+/**
+ * A paper Kraken order fills at the book and never at the mid: it crosses the
+ * ask, and a limit under the ask rests instead of pretending to trade.
+ */
+async function paperFillKraken(
+  proposal: ProposalRow,
+  shape: ReturnType<typeof shapeOf>,
+  liveCents: number,
+): Promise<DecisionResult> {
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  const askCents = await krakenAskCents(proposal);
+  const volume = proposal.volume ?? 0;
+
+  if (askCents === null || volume <= 0) {
+    const detail = "Kraken would not quote this pair at decision time, so no fill could be simulated";
+    await supabaseAdmin.from("proposals").update({ state: "approved", error: detail }).eq("id", proposal.id);
+    await record(proposal, "failed", Date.now(), detail);
+    return { state: "approved", headline: "Approved on paper, but there was nothing to fill against", detail, ...shape, liveCents };
+  }
+
+  if (askCents > proposal.limit_cents) {
+    await supabaseAdmin
+      .from("proposals")
+      .update({ state: "resting", filled_shares: 0, error: null, last_reconciled_at: new Date().toISOString() })
+      .eq("id", proposal.id);
+    const detail = `paper: the ask is ${(askCents / 100).toFixed(2)} against a limit of ${(proposal.limit_cents / 100).toFixed(2)}, so the order rests unfilled`;
+    await record(proposal, "placed", Date.now(), detail);
+    return {
+      state: "resting",
+      headline: "Resting on paper — nothing filled",
+      detail: `${detail}. Most resting orders expire unfilled, which is exactly what happens at the venue.`,
+      ...shape,
+      liveCents,
+    };
+  }
+
+  const costUsd = (volume * askCents) / 100;
+  await supabaseAdmin
+    .from("proposals")
+    .update({
+      state: "placed",
+      filled_shares: Math.max(1, Math.round(volume)),
+      avg_fill_cents: askCents,
+      error: null,
+      last_reconciled_at: new Date().toISOString(),
+    })
+    .eq("id", proposal.id);
+  const detail = `paper: bought ${volume} ${proposal.pair ?? "spot"} by crossing the ask at ${(askCents / 100).toFixed(2)}`;
+  await record(proposal, "placed", Date.now(), detail);
+
+  const { financialResultRow } = await import("@/lib/proposals.server");
+  await supabaseAdmin.from("employment_events").insert(
+    financialResultRow({
+      userId: proposal.user_id,
+      at: Date.now(),
+      tempId: proposal.temp_id,
+      positionId: proposal.id,
+      market: proposal.question,
+      outcome: null,
+      shares: volume,
+      costCents: askCents,
+      markCents: askCents,
+    }),
+  );
+
+  return {
+    state: "placed",
+    headline: "Filled on paper",
+    detail: `${detail}. It cost $${costUsd.toFixed(2)} of paper money, which is exactly the most it can lose.`,
+    ...shape,
+    liveCents,
+  };
+}
+
+/**
+ * Live Kraken placement. Buy-only, limit-only, no leverage and no
+ * `reduce_only`, pre-flighted with the venue's own `validate=true` before
+ * anything is actually sent.
+ */
+async function placeKrakenOrder(
+  proposal: ProposalRow,
+  shape: ReturnType<typeof shapeOf>,
+  liveCents: number,
+  stop: (headline: string, detail: string) => Promise<DecisionResult>,
+): Promise<DecisionResult> {
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  const { loadKraken } = await import("@/lib/kraken-credentials.server");
+  const { assetPairs, preflightOrder, placeSpotOrder } = await import("@/lib/kraken.server");
+  const { allowlistPermits } = await import("@/domain/kraken");
+
+  const account = await loadKraken(proposal.user_id);
+  if (!account) return stop("Approved, but Kraken is not configured", "Kraken is not configured on this account, so no order was sent.");
+  if (!account.canTrade || account.key === null)
+    return stop(
+      "Approved, but this Kraken connection cannot place orders",
+      `The connection on ${account.accountLabel} is read-only, so no order was sent.`,
+    );
+  if (!proposal.pair || !proposal.volume)
+    return stop("Approved, but this proposal has no pair to trade", "The pair or the volume is missing from the proposal, so no order was sent.");
+
+  const permitted = allowlistPermits(account.allowlist, proposal.pair);
+  if (!permitted.allowed) return stop("Approved, but the pair is not permitted", permitted.detail);
+
+  const spec = (await assetPairs()).get(proposal.pair);
+  if (!spec) return stop("Approved, but Kraken no longer lists this pair", `${proposal.pair} is not listed for spot trading, so no order was sent.`);
+
+  const req = {
+    spec,
+    volume: proposal.volume,
+    limitPrice: proposal.limit_cents / 100,
+    userref: proposal.userref ?? Math.floor(Date.now() / 1000) % 2_000_000_000,
+    accountLabel: account.accountLabel,
+  };
+
+  const pre = await preflightOrder(req, account.key);
+  if (!pre.ok) return stop("The venue's own check refused this order", `Nothing was sent. Kraken said: ${pre.detail}`);
+
+  await record(proposal, "placing", Date.now(), `sending BUY ${proposal.volume} ${proposal.pair} at ${(proposal.limit_cents / 100).toFixed(2)} to Kraken`);
+
+  try {
+    const placed = await placeSpotOrder(req, account.key);
+    await supabaseAdmin
+      .from("proposals")
+      .update({ state: "placed", order_id: placed.txid, venue_order_id: placed.txid, error: null })
+      .eq("id", proposal.id);
+    const detail = `order ${placed.txid} accepted by Kraken: BUY ${proposal.volume} ${proposal.pair} at ${(proposal.limit_cents / 100).toFixed(2)}`;
+    await record(proposal, "placed", Date.now(), detail);
+    return {
+      state: "placed",
+      headline: "Sent to Kraken",
+      detail: `${detail}. It is a resting limit order until Kraken fills it — you do not own this yet. The most it can commit is $${((proposal.volume * proposal.limit_cents) / 100).toFixed(2)}, which is exactly what it would cost.`,
+      ...shape,
+      liveCents,
+    };
+  } catch (err) {
+    const detail = err instanceof Error ? err.message : "the request to Kraken did not complete";
+    await supabaseAdmin.from("proposals").update({ state: "unknown", error: detail }).eq("id", proposal.id);
+    await record(proposal, "unknown", Date.now(), detail);
+    return {
+      state: "unknown",
+      headline: "The outcome of this order is unknown",
+      detail: `${detail}. This app will not claim a fill it cannot read — check your open orders on Kraken before doing anything else.`,
+      ...shape,
+      liveCents,
+    };
+  }
+}

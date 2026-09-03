@@ -140,7 +140,8 @@ export interface FinancialResultEvent extends EventBase {
   readonly type: "financial_result";
   readonly positionId: string;
   readonly market: string;
-  readonly outcome: "yes" | "no";
+  /** Null on spot: buying an asset outright has no outcome to pick. */
+  readonly outcome: "yes" | "no" | null;
   readonly shares: number;
   /** Cents paid per share. */
   readonly costCents: number;
@@ -159,7 +160,7 @@ export interface AdjudicationEvent extends EventBase {
   readonly type: "adjudication";
   readonly desk: Desk;
   readonly market: string;
-  readonly intentKind: "buy" | "sell" | "stand_aside" | "malformed";
+  readonly intentKind: "buy" | "sell" | "spot_buy" | "stand_aside" | "malformed";
   readonly outcome: "approved" | "proposal_only" | "refused" | "stood_aside" | "malformed";
   /** Named reason. Present on every refusal. */
   readonly reason: string;
@@ -292,7 +293,8 @@ export interface ProposalLifecycleEvent extends EventBase {
   readonly proposalId: string | null;
   readonly market: string;
   readonly conditionId: string | null;
-  readonly outcome: "yes" | "no";
+  /** Null on spot: buying an asset outright has no outcome to pick. */
+  readonly outcome: "yes" | "no" | null;
   readonly limitCents: number;
   readonly shares: number;
   /** Exact, not an estimate: shares x limit is the whole risk. */

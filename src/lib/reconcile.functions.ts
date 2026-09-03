@@ -57,14 +57,25 @@ export const reconcileOrders = createServerFn({ method: "POST" })
     );
     notes.push(...paper.notes);
 
-    const open = (rows ?? []).filter((r) => r.mode === "live" && r.order_id);
+    // Kraken lives at another venue and answers to another API, but the rule
+    // is identical: placed is not filled, and only what Kraken reports as
+    // executed becomes a position.
+    const kraken = await reconcileKrakenOrders(
+      context.userId,
+      (rows ?? []).filter((r) => r.mode === "live" && (r as { venue?: string }).venue === "kraken"),
+    );
+    notes.push(...kraken.notes);
+
+    const open = (rows ?? []).filter(
+      (r) => r.mode === "live" && r.order_id && (r as { venue?: string }).venue !== "kraken",
+    );
     if (open.length === 0) {
       return {
-        checked: paper.checked,
-        filled: paper.filled,
-        resting: paper.resting,
-        cancelled: 0,
-        unreadable: 0,
+        checked: paper.checked + kraken.checked,
+        filled: paper.filled + kraken.filled,
+        resting: paper.resting + kraken.resting,
+        cancelled: kraken.cancelled,
+        unreadable: kraken.unreadable,
         notes: notes.length > 0 ? notes : ["No order to reconcile, on either book."],
       };
     }
@@ -81,10 +92,10 @@ export const reconcileOrders = createServerFn({ method: "POST" })
       };
     }
 
-    let filled = paper.filled;
-    let resting = paper.resting;
-    let cancelled = 0;
-    let unreadable = 0;
+    let filled = paper.filled + kraken.filled;
+    let resting = paper.resting + kraken.resting;
+    let cancelled = kraken.cancelled;
+    let unreadable = kraken.unreadable;
 
     for (const p of open) {
       const at = new Date().toISOString();
@@ -521,3 +532,128 @@ export const exposureSummary = createServerFn({ method: "GET" })
       );
     return { bySymbol: sort(symbols), byBucket: sort(buckets) };
   });
+
+
+/* ------------------------------------------------------------------ Kraken */
+
+interface KrakenReconciliation {
+  checked: number;
+  filled: number;
+  resting: number;
+  cancelled: number;
+  unreadable: number;
+  notes: string[];
+}
+
+/**
+ * Kraken orders, reconciled through QueryOrders and matched by the `userref`
+ * stamped on the order. The financial result is written on the venue's own
+ * average price, never on submission.
+ */
+async function reconcileKrakenOrders(
+  userId: string,
+  rows: readonly Record<string, unknown>[],
+): Promise<KrakenReconciliation> {
+  const out: KrakenReconciliation = { checked: 0, filled: 0, resting: 0, cancelled: 0, unreadable: 0, notes: [] };
+  if (rows.length === 0) return out;
+
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  const { loadKraken } = await import("@/lib/kraken-credentials.server");
+  const { queryOrder } = await import("@/lib/kraken.server");
+  const { ledgerRow, financialResultRow, proposalEvent } = await import("@/lib/proposals.server");
+
+  const account = await loadKraken(userId);
+  if (!account || account.key === null) {
+    out.unreadable = rows.length;
+    out.notes.push("Kraken is not configured, so its open orders could not be read.");
+    return out;
+  }
+
+  for (const row of rows) {
+    const id = row["id"] as string;
+    const txid = (row["venue_order_id"] ?? row["order_id"]) as string | null;
+    const question = (row["question"] as string) ?? "a Kraken order";
+    out.checked += 1;
+    if (!txid) {
+      out.unreadable += 1;
+      continue;
+    }
+
+    let state: Awaited<ReturnType<typeof queryOrder>>;
+    try {
+      state = await queryOrder(txid, account.key);
+    } catch {
+      state = null;
+    }
+    if (state === null) {
+      out.unreadable += 1;
+      await supabaseAdmin
+        .from("proposals")
+        .update({ last_reconciled_at: new Date().toISOString(), venue_status: "unknown" })
+        .eq("id", id);
+      out.notes.push(`${question.slice(0, 60)}: Kraken's answer could not be read, so nothing was changed.`);
+      continue;
+    }
+
+    const previous = Number(row["filled_shares"] ?? 0);
+    const executed = state.volumeExecuted;
+    const priceCents = state.averagePrice === null ? null : state.averagePrice * 100;
+    const closed = state.status === "closed";
+    const cancelled = state.status === "canceled" || state.status === "expired";
+    const nextState = closed ? "filled" : cancelled ? (executed > 0 ? "filled" : "failed") : "resting";
+
+    await supabaseAdmin
+      .from("proposals")
+      .update({
+        state: nextState,
+        filled_shares: Math.max(0, Math.round(executed)),
+        avg_fill_cents: executed > 0 ? priceCents : null,
+        venue_status: state.status,
+        last_reconciled_at: new Date().toISOString(),
+      })
+      .eq("id", id);
+
+    if (cancelled && executed === 0) out.cancelled += 1;
+    else if (nextState === "filled") out.filled += 1;
+    else out.resting += 1;
+
+    if (executed > 0 && executed !== previous && priceCents !== null) {
+      await supabaseAdmin.from("employment_events").insert([
+        financialResultRow({
+          userId,
+          at: Date.now(),
+          tempId: row["temp_id"] as number,
+          positionId: id,
+          market: question,
+          outcome: null,
+          shares: executed,
+          costCents: priceCents,
+          markCents: priceCents,
+        }),
+        ledgerRow({
+          userId,
+          event: proposalEvent({
+            type: "placed",
+            at: Date.now(),
+            tempId: row["temp_id"] as number,
+            proposalId: id,
+            market: question,
+            conditionId: null,
+            outcome: null,
+            limitCents: Number(row["limit_cents"] ?? 0),
+            shares: executed,
+            modelCents: (row["model_cents"] as number | null) ?? null,
+            venueCents: priceCents,
+            edgePoints: (row["edge_points"] as number | null) ?? null,
+            edgeFloorPoints: null,
+            strategyId: (row["strategy_id"] as string | null) ?? null,
+            ruleIndex: (row["rule_index"] as number | null) ?? null,
+            detail: `Kraken reports ${executed} filled at ${(priceCents / 100).toFixed(2)}`,
+          }),
+        }),
+      ]);
+    }
+  }
+
+  return out;
+}

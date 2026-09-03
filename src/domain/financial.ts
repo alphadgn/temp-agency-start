@@ -6,7 +6,8 @@ import type { EmploymentEvent, FinancialResultEvent } from "./events";
 export interface PositionValuation {
   readonly positionId: string;
   readonly market: string;
-  readonly outcome: "yes" | "no";
+  /** Null on spot: buying an asset outright has no outcome to pick. */
+  readonly outcome: "yes" | "no" | null;
   readonly shares: number;
   readonly costCents: number;
   /** null means no usable price. Never substituted with cost, never 0. */

@@ -78,7 +78,7 @@ function TradesPage() {
       const career = foldCareer(entry.tempId, events);
       const book = foldFinancial(entry.tempId, events);
       for (const p of book.positions) {
-        if (p.settled) continue;
+        if (p.settled || p.outcome === null) continue;
         rows.push({
           tempId: entry.tempId,
           positionId: p.positionId,
@@ -368,7 +368,7 @@ function TradesPage() {
         };
       case "financial_result":
         return {
-          text: `${event.settled ? "closed" : "filled"} — ${event.market} ${event.outcome.toUpperCase()} ${event.shares} at ${formatCents(event.costCents)}, mark ${event.markCents === null ? "unpriced" : formatCents(event.markCents)}${event.simulated ? " (SIMULATED)" : ""}`,
+          text: `${event.settled ? "closed" : "filled"} — ${event.market} ${(event.outcome ?? "spot").toUpperCase()} ${event.shares} at ${formatCents(event.costCents)}, mark ${event.markCents === null ? "unpriced" : formatCents(event.markCents)}${event.simulated ? " (SIMULATED)" : ""}`,
           refused: false,
         };
       default:

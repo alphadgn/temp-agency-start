@@ -1,0 +1,338 @@
+import type { SupabaseClient } from "@supabase/supabase-js";
+import type { Database } from "@/integrations/supabase/types";
+import type { Desk, EmploymentEvent } from "@/domain/events";
+import { contextFor } from "@/domain/desk";
+import { adjudicate, parseIntent } from "@/domain/supervisor";
+import { capBreach } from "@/domain/desk-run";
+import { effectiveEdgeFloor, type StrategyMode, type StrategyRule } from "@/domain/strategy";
+import { allowlistPermits, sizeSpotOrder } from "@/domain/kraken";
+import { buildSpotBoard, pairForAsset } from "@/lib/kraken-board.server";
+import { preflightOrder } from "@/lib/kraken.server";
+import { loadKraken } from "@/lib/kraken-credentials.server";
+
+/**
+ * Kraken spot on the desk run. This is not a second order flow: it builds the
+ * same typed intent, hands it to the same `parseIntent` and `adjudicate`, and
+ * ends at the same holder approval. It can propose and nothing else.
+ */
+
+export interface KrakenPassInput {
+  readonly supabase: SupabaseClient<Database>;
+  readonly userId: string;
+  readonly mode: StrategyMode;
+  readonly now: number;
+  readonly origin: string;
+  readonly desk: Desk;
+  readonly worker: { readonly tempId: number };
+  readonly events: readonly EmploymentEvent[];
+  readonly strategies: readonly { id: string; name: string; rules: StrategyRule[] }[];
+  readonly calibratedPoints: number;
+  readonly openPositions: number;
+  readonly spentTodayCents: number;
+  readonly approvalEmail: string | null;
+  readonly emailing: boolean;
+  readonly ledgerInserts: unknown[];
+}
+
+export interface KrakenPassOutcome {
+  readonly proposed: number;
+  readonly refused: number;
+  readonly capRefused: number;
+  readonly tooSmall: number;
+  readonly suppressed: number;
+  readonly notes: readonly string[];
+}
+
+const NONE: KrakenPassOutcome = {
+  proposed: 0,
+  refused: 0,
+  capRefused: 0,
+  tooSmall: 0,
+  suppressed: 0,
+  notes: [],
+};
+
+export async function runKrakenPass(input: KrakenPassInput): Promise<KrakenPassOutcome> {
+  const { supabase, userId, mode, now, desk, worker, events, strategies } = input;
+
+  const stored = await loadKraken(userId);
+  if (stored === null && mode === "live") {
+    return { ...NONE, notes: ["Kraken is not configured, so no live spot order could be proposed this run."] };
+  }
+  /*
+   * Paper needs no credentials: the prices, the model, the supervisor and the
+   * rules are all real, and only the fill is simulated. Kraken's market data
+   * is public.
+   */
+  const account = stored ?? {
+    connection: "api_key" as const,
+    accountLabel: "paper",
+    key: null,
+    canTrade: false,
+    allowlist: null,
+  };
+
+  const { mintTokens, buildProposalEmail, sendProposalEmail, proposalEvent, ledgerRow, TOKEN_TTL_MS } =
+    await import("@/lib/proposals.server");
+
+  // Which pairs the armed rules actually ask for, in one canonical spelling.
+  const wanted = new Map<string, { strategy: (typeof strategies)[number]; rule: StrategyRule; index: number }>();
+  for (const strategy of strategies) {
+    strategy.rules.forEach((rule, index) => {
+      const pairId = pairForAsset(rule.asset);
+      if (!wanted.has(pairId)) wanted.set(pairId, { strategy, rule, index });
+    });
+  }
+  if (wanted.size === 0) return NONE;
+
+  const board = await buildSpotBoard([...wanted.keys()], now);
+
+  // What is already committed at this venue in this book.
+  const { data: openRows, error: openError } = await supabase
+    .from("proposals")
+    .select("pair,state")
+    .eq("user_id", userId)
+    .eq("venue", "kraken")
+    .eq("mode", mode);
+  if (openError) throw new Error(openError.message);
+  const pendingPairs = new Set(
+    (openRows ?? [])
+      .filter((r) => ["pending", "approved", "placing", "placed", "resting"].includes(r.state))
+      .map((r) => r.pair ?? ""),
+  );
+
+  let proposed = 0;
+  let refused = 0;
+  let capRefused = 0;
+  let tooSmall = 0;
+  let suppressed = 0;
+  const notes: string[] = [];
+
+  for (const market of board.priceable) {
+    const entry = wanted.get(market.pairId);
+    if (!entry) continue;
+    const { strategy, rule, index } = entry;
+    const floor = effectiveEdgeFloor(rule.edge_floor_points, input.calibratedPoints);
+
+    const record = (
+      type: Parameters<typeof proposalEvent>[0]["type"],
+      detail: string,
+      proposalId: string | null,
+      limitCents: number,
+      volume: number,
+    ) =>
+      input.ledgerInserts.push(
+        ledgerRow({
+          userId,
+          event: proposalEvent({
+            type,
+            at: now,
+            tempId: worker.tempId,
+            proposalId,
+            market: `${market.pairId} spot (Kraken)`,
+            conditionId: null,
+            outcome: null,
+            limitCents,
+            shares: volume,
+            modelCents: Math.round(market.assessment.fairValue * 100),
+            venueCents: Math.round(market.assessment.costPrice * 100),
+            edgePoints: market.assessment.edgePoints,
+            edgeFloorPoints: floor.points,
+            strategyId: strategy.id,
+            ruleIndex: index,
+            detail,
+          }),
+        }),
+      );
+
+    // A pair restriction of nothing is not the same as no restriction.
+    const permitted = allowlistPermits(account.allowlist, market.pairId);
+    if (!permitted.allowed) {
+      refused += 1;
+      record("cap_refused", `pair not permitted: ${permitted.detail}`, null, 0, 0);
+      continue;
+    }
+
+    const sized = sizeSpotOrder({
+      stakeQuote: rule.max_stake_usd,
+      price: market.assessment.costPrice,
+      side: "buy",
+      spec: market.spec,
+    });
+    if (!sized.ok) {
+      tooSmall += 1;
+      record("cap_refused", sized.reason, null, 0, 0);
+      continue;
+    }
+
+    const limitCents = sized.limitPrice * 100;
+    const costCents = sized.costUsd * 100;
+
+    const parsed = parseIntent({
+      kind: "spot_buy",
+      tempId: worker.tempId,
+      market: `${market.pairId} spot (Kraken)`,
+      questionId: `kraken:${market.pairId}`,
+      pair: market.pairId,
+      limitCents,
+      volume: sized.volume,
+      edgePoints: market.assessment.edgePoints,
+      rationale: market.assessment.rationale,
+    });
+    if (!parsed.ok) {
+      refused += 1;
+      record("cap_refused", parsed.reason, null, limitCents, sized.volume);
+      continue;
+    }
+
+    // Spot has no expiry, so nothing here can be "settled" or "expired".
+    const base = contextFor(worker.tempId, events, desk, now, now + 365 * 24 * 60 * 60 * 1000);
+    const verdict = adjudicate(
+      parsed.intent,
+      { ...base, desk, edgeFloorPoints: floor.points, bookSizeUsd: rule.daily_cap_usd },
+      now,
+    );
+    if (verdict.kind === "stood_aside") continue;
+    if (verdict.kind === "refused") {
+      refused += 1;
+      record(
+        "cap_refused",
+        `supervisor refused: ${verdict.reason} — ${verdict.detail}`,
+        null,
+        limitCents,
+        sized.volume,
+      );
+      continue;
+    }
+
+    if (pendingPairs.has(market.pairId)) {
+      suppressed += 1;
+      record(
+        "suppressed_duplicate",
+        `a ${market.pairId} spot order is already open or waiting for your decision`,
+        null,
+        limitCents,
+        sized.volume,
+      );
+      continue;
+    }
+
+    const breach = capBreach({
+      rule,
+      costCents,
+      openPositions: input.openPositions,
+      spentTodayCents: input.spentTodayCents,
+    });
+    if (breach) {
+      capRefused += 1;
+      record("cap_refused", `${breach.cap}: ${breach.detail}`, null, limitCents, sized.volume);
+      continue;
+    }
+
+    // `validate=true`: the venue checks the order and places nothing, so a
+    // rejection surfaces before the holder's approval is consumed.
+    const userref = Math.floor(now / 1000) % 2_000_000_000;
+    if (mode === "live") {
+      if (!account.canTrade || account.key === null) {
+        refused += 1;
+        record(
+          "cap_refused",
+          `the Kraken connection on ${account.accountLabel} cannot place orders, so nothing was proposed into the live book`,
+          null,
+          limitCents,
+          sized.volume,
+        );
+        continue;
+      }
+      const pre = await preflightOrder(
+        {
+          spec: market.spec,
+          volume: sized.volume,
+          limitPrice: sized.limitPrice,
+          userref,
+          accountLabel: account.accountLabel,
+        },
+        account.key,
+      );
+      if (!pre.ok) {
+        refused += 1;
+        record("cap_refused", `the venue's own pre-flight rejected it: ${pre.detail}`, null, limitCents, sized.volume);
+        continue;
+      }
+    }
+
+    const tokens = mintTokens();
+    const expiresAt = new Date(now + TOKEN_TTL_MS);
+    const { data: row, error: insertError } = await supabase
+      .from("proposals")
+      .insert({
+        user_id: userId,
+        temp_id: worker.tempId,
+        strategy_id: strategy.id,
+        rule_index: index,
+        venue: "kraken",
+        pair: market.pairId,
+        volume: sized.volume,
+        userref,
+        question: `Buy ${market.pairId} spot on Kraken (${account.accountLabel})`,
+        outcome: "spot",
+        limit_cents: Math.round(limitCents),
+        shares: Math.max(1, Math.round(sized.volume)),
+        max_loss_cents: Math.round(costCents),
+        model_cents: market.assessment.fairValue * 100,
+        venue_cents: market.assessment.costPrice * 100,
+        edge_points: market.assessment.edgePoints,
+        rationale: market.assessment.rationale,
+        state: "pending",
+        approve_token_hash: tokens.approveHash,
+        reject_token_hash: tokens.rejectHash,
+        token_expires_at: expiresAt.toISOString(),
+        symbol: market.spec.base,
+        bucket: `kraken:${market.pairId}`,
+        mode,
+      })
+      .select("id")
+      .single();
+    if (insertError) throw new Error(insertError.message);
+
+    if (input.emailing && input.approvalEmail) {
+      const mail = buildProposalEmail({
+        question: `Buy ${market.pairId} spot on Kraken — account ${account.accountLabel}`,
+        expiresIso: null,
+        outcome: null,
+        unitLabel: market.pairId,
+        limitCents,
+        shares: sized.volume,
+        modelCents: market.assessment.fairValue * 100,
+        venueCents: market.assessment.costPrice * 100,
+        edgePoints: market.assessment.edgePoints,
+        floorPoints: floor.points,
+        floorBound: floor.bound,
+        strategyName: strategy.name,
+        ruleNumber: index + 1,
+        tempId: worker.tempId,
+        rationale: market.assessment.rationale,
+        approveUrl: `${input.origin}/approve/${tokens.approveToken}`,
+        rejectUrl: `${input.origin}/reject/${tokens.rejectToken}`,
+        deadlineUtc: expiresAt.toISOString(),
+      });
+      await sendProposalEmail({ to: input.approvalEmail, ...mail });
+    }
+
+    pendingPairs.add(market.pairId);
+    proposed += 1;
+    record(
+      "proposed",
+      input.emailing
+        ? `kraken ${mode}: emailed to ${input.approvalEmail}; the links expire in 24 hours`
+        : `kraken ${mode}: waiting on your decision in the app; it expires in 24 hours`,
+      row.id,
+      limitCents,
+      sized.volume,
+    );
+  }
+
+  for (const u of board.unpriceable) notes.push(`${u.pairId}: ${u.reason}`);
+
+  return { proposed, refused, capRefused, tooSmall, suppressed, notes };
+}

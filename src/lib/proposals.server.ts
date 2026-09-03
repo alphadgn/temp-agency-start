@@ -64,7 +64,7 @@ export function proposalEvent(args: {
   proposalId: string | null;
   market: string;
   conditionId: string | null;
-  outcome: "yes" | "no";
+  outcome: "yes" | "no" | null;
   limitCents: number;
   shares: number;
   modelCents: number | null;
@@ -104,7 +104,8 @@ export function financialResultRow(args: {
   tempId: number;
   positionId: string;
   market: string;
-  outcome: "yes" | "no";
+  /** Null on spot. */
+  outcome: "yes" | "no" | null;
   shares: number;
   costCents: number;
   markCents: number | null;
@@ -130,9 +131,13 @@ export function financialResultRow(args: {
 export interface ProposalEmailInput {
   readonly question: string;
   readonly expiresIso: string | null;
-  readonly outcome: "yes" | "no";
+  /** Null on spot. */
+  readonly outcome: "yes" | "no" | null;
   readonly limitCents: number;
+  /** Shares on a prediction market; units of the base asset on spot. */
   readonly shares: number;
+  /** What one unit is, when it is not a prediction share. e.g. `XBT/USD`. */
+  readonly unitLabel?: string;
   readonly modelCents: number | null;
   readonly venueCents: number | null;
   readonly edgePoints: number | null;
@@ -161,7 +166,7 @@ export function buildProposalEmail(p: ProposalEmailInput): {
   html: string;
 } {
   const maxLoss = money(p.shares * p.limitCents);
-  const side = `BUY ${p.outcome.toUpperCase()}`;
+  const side = p.outcome === null ? `BUY ${p.unitLabel ?? "SPOT"}` : `BUY ${p.outcome.toUpperCase()}`;
   const subject = `${side} ${p.shares} @ ${p.limitCents.toFixed(1)}c — ${p.question.slice(0, 80)}`;
 
   const lines = [

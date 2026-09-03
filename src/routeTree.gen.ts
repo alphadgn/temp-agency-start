@@ -21,6 +21,7 @@ import { Route as AuthenticatedEmploymentRecordRouteImport } from './routes/_aut
 import { Route as AuthenticatedFloorRouteImport } from './routes/_authenticated/floor'
 import { Route as AuthenticatedHireRouteImport } from './routes/_authenticated/hire'
 import { Route as AuthenticatedJobsRouteImport } from './routes/_authenticated/jobs'
+import { Route as AuthenticatedKrakenRouteImport } from './routes/_authenticated/kraken'
 import { Route as AuthenticatedPerformanceRouteImport } from './routes/_authenticated/performance'
 import { Route as AuthenticatedProfileRouteImport } from './routes/_authenticated/profile'
 import { Route as AuthenticatedRiskRouteImport } from './routes/_authenticated/risk'
@@ -93,6 +94,11 @@ const AuthenticatedHireRoute = AuthenticatedHireRouteImport.update({
 const AuthenticatedJobsRoute = AuthenticatedJobsRouteImport.update({
   id: '/jobs',
   path: '/jobs',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
+const AuthenticatedKrakenRoute = AuthenticatedKrakenRouteImport.update({
+  id: '/kraken',
+  path: '/kraken',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
 const AuthenticatedPerformanceRoute =
@@ -169,6 +175,7 @@ export interface FileRoutesByFullPath {
   '/floor': typeof AuthenticatedFloorRoute
   '/hire': typeof AuthenticatedHireRoute
   '/jobs': typeof AuthenticatedJobsRoute
+  '/kraken': typeof AuthenticatedKrakenRoute
   '/performance': typeof AuthenticatedPerformanceRoute
   '/profile': typeof AuthenticatedProfileRoute
   '/risk': typeof AuthenticatedRiskRoute
@@ -194,6 +201,7 @@ export interface FileRoutesByTo {
   '/floor': typeof AuthenticatedFloorRoute
   '/hire': typeof AuthenticatedHireRoute
   '/jobs': typeof AuthenticatedJobsRoute
+  '/kraken': typeof AuthenticatedKrakenRoute
   '/performance': typeof AuthenticatedPerformanceRoute
   '/profile': typeof AuthenticatedProfileRoute
   '/risk': typeof AuthenticatedRiskRoute
@@ -221,6 +229,7 @@ export interface FileRoutesById {
   '/_authenticated/floor': typeof AuthenticatedFloorRoute
   '/_authenticated/hire': typeof AuthenticatedHireRoute
   '/_authenticated/jobs': typeof AuthenticatedJobsRoute
+  '/_authenticated/kraken': typeof AuthenticatedKrakenRoute
   '/_authenticated/performance': typeof AuthenticatedPerformanceRoute
   '/_authenticated/profile': typeof AuthenticatedProfileRoute
   '/_authenticated/risk': typeof AuthenticatedRiskRoute
@@ -248,6 +257,7 @@ export interface FileRouteTypes {
     | '/floor'
     | '/hire'
     | '/jobs'
+    | '/kraken'
     | '/performance'
     | '/profile'
     | '/risk'
@@ -273,6 +283,7 @@ export interface FileRouteTypes {
     | '/floor'
     | '/hire'
     | '/jobs'
+    | '/kraken'
     | '/performance'
     | '/profile'
     | '/risk'
@@ -299,6 +310,7 @@ export interface FileRouteTypes {
     | '/_authenticated/floor'
     | '/_authenticated/hire'
     | '/_authenticated/jobs'
+    | '/_authenticated/kraken'
     | '/_authenticated/performance'
     | '/_authenticated/profile'
     | '/_authenticated/risk'
@@ -409,6 +421,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedJobsRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/kraken': {
+      id: '/_authenticated/kraken'
+      path: '/kraken'
+      fullPath: '/kraken'
+      preLoaderRoute: typeof AuthenticatedKrakenRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/performance': {
       id: '/_authenticated/performance'
       path: '/performance'
@@ -505,6 +524,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedFloorRoute: typeof AuthenticatedFloorRoute
   AuthenticatedHireRoute: typeof AuthenticatedHireRoute
   AuthenticatedJobsRoute: typeof AuthenticatedJobsRoute
+  AuthenticatedKrakenRoute: typeof AuthenticatedKrakenRoute
   AuthenticatedPerformanceRoute: typeof AuthenticatedPerformanceRoute
   AuthenticatedProfileRoute: typeof AuthenticatedProfileRoute
   AuthenticatedRiskRoute: typeof AuthenticatedRiskRoute
@@ -525,6 +545,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedFloorRoute: AuthenticatedFloorRoute,
   AuthenticatedHireRoute: AuthenticatedHireRoute,
   AuthenticatedJobsRoute: AuthenticatedJobsRoute,
+  AuthenticatedKrakenRoute: AuthenticatedKrakenRoute,
   AuthenticatedPerformanceRoute: AuthenticatedPerformanceRoute,
   AuthenticatedProfileRoute: AuthenticatedProfileRoute,
   AuthenticatedRiskRoute: AuthenticatedRiskRoute,

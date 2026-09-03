@@ -146,7 +146,7 @@ function describe(event: EmploymentEvent): { what: string; reason: string | null
       };
     case "financial_result":
       return {
-        what: `${event.market} — ${event.outcome.toUpperCase()} ${event.shares} shares at ${formatCents(event.costCents)}, mark ${formatCents(event.markCents)}${event.settled ? ", settled" : ""}`,
+        what: `${event.market} — ${(event.outcome ?? "spot").toUpperCase()} ${event.shares} at ${formatCents(event.costCents)}, mark ${formatCents(event.markCents)}${event.settled ? ", settled" : ""}`,
         reason: null,
       };
     case "proposed":
@@ -164,7 +164,7 @@ function describe(event: EmploymentEvent): { what: string; reason: string | null
     case "failed":
     case "unknown":
       return {
-        what: `${event.market} — proposal ${PROPOSAL_OUTCOME_LABEL[event.type]}: BUY ${event.outcome.toUpperCase()} ${event.shares} at ${formatCents(event.limitCents)}, most it can lose $${(event.maxLossCents / 100).toFixed(2)} — ${event.detail}`,
+        what: `${event.market} — proposal ${PROPOSAL_OUTCOME_LABEL[event.type]}: BUY ${(event.outcome ?? "spot").toUpperCase()} ${event.shares} at ${formatCents(event.limitCents)}, most it can lose $${(event.maxLossCents / 100).toFixed(2)} — ${event.detail}`,
         reason: null,
       };
   }

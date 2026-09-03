@@ -49,6 +49,26 @@ export const intentSchema = z.discriminatedUnion("kind", [
     edgePoints: z.number().finite(),
     rationale: z.string().min(1),
   }),
+  /**
+   * A spot buy at Kraken. Same pipeline, one venue more: it is parsed and
+   * adjudicated by exactly the code below. Deliberately no `leverage`, no
+   * `margin` and no sell-short variant — on spot the worst case is the cost,
+   * and that is the sentence the approval email makes.
+   */
+  z.object({
+    kind: z.literal("spot_buy"),
+    tempId: z.number().int().positive(),
+    market: z.string().min(1),
+    questionId: z.string().min(1),
+    /** Canonical pair, e.g. XBT/USD. */
+    pair: z.string().min(3),
+    /** Limit price in cents of the quote currency, per unit of the base. */
+    limitCents: z.number().finite().positive(),
+    /** Units of the base asset. Fractional: spot is not a share. */
+    volume: z.number().finite().positive(),
+    edgePoints: z.number().finite(),
+    rationale: z.string().min(1),
+  }),
   z.object({
     kind: z.literal("stand_aside"),
     tempId: z.number().int().positive(),
@@ -62,6 +82,7 @@ export const intentSchema = z.discriminatedUnion("kind", [
 
 export type Intent = z.infer<typeof intentSchema>;
 export type BuyIntent = Extract<Intent, { kind: "buy" }>;
+export type SpotBuyIntent = Extract<Intent, { kind: "spot_buy" }>;
 export type SellIntent = Extract<Intent, { kind: "sell" }>;
 
 export type ParseResult =
@@ -146,7 +167,7 @@ const PROPOSED: unique symbol = Symbol("supervisor.proposed");
 export interface ApprovedVerdict {
   readonly [ADJUDICATED]: true;
   readonly kind: "approved";
-  readonly intent: BuyIntent | SellIntent;
+  readonly intent: BuyIntent | SellIntent | SpotBuyIntent;
   readonly desk: Desk;
   /** Exact, not an estimate: the most a buy can lose is what it cost. */
   readonly maxLossCents: number;
@@ -159,7 +180,7 @@ export interface ApprovedVerdict {
 export interface ProposalOnlyVerdict {
   readonly [PROPOSED]: true;
   readonly kind: "proposal_only";
-  readonly intent: BuyIntent | SellIntent;
+  readonly intent: BuyIntent | SellIntent | SpotBuyIntent;
   readonly desk: Desk;
   readonly maxLossCents: number;
   readonly notionalCents: number;
@@ -235,8 +256,13 @@ export function adjudicate(intent: Intent, ctx: SupervisorContext, nowMs: number
     );
   }
 
-  // Price sanity.
-  if (!(intent.limitCents >= 1 && intent.limitCents <= 99)) {
+  // Price sanity. A prediction share pays 100c so its price lives inside the
+  // range; a spot price does not, and only has to be a real positive price.
+  if (intent.kind === "spot_buy") {
+    if (!(intent.limitCents > 0) || !Number.isFinite(intent.limitCents)) {
+      return refuse(intent, "price_out_of_range", "the spot limit is not a positive price", nowMs);
+    }
+  } else if (!(intent.limitCents >= 1 && intent.limitCents <= 99)) {
     return refuse(
       intent,
       "price_out_of_range",
@@ -268,7 +294,10 @@ export function adjudicate(intent: Intent, ctx: SupervisorContext, nowMs: number
     );
   }
 
-  const notionalCents = intent.shares * intent.limitCents;
+  const notionalCents =
+    intent.kind === "spot_buy"
+      ? intent.volume * intent.limitCents
+      : intent.shares * intent.limitCents;
   const notionalUsd = notionalCents / 100;
 
   // Size against remaining turnover.
@@ -285,7 +314,7 @@ export function adjudicate(intent: Intent, ctx: SupervisorContext, nowMs: number
 
   // Resulting exposure against remaining drawdown. For a buy the worst case
   // is exactly the cost; for a sell nothing further can be lost.
-  const maxLossCents = intent.kind === "buy" ? notionalCents : 0;
+  const maxLossCents = intent.kind === "sell" ? 0 : notionalCents;
   const exposureBps =
     ctx.bookSizeUsd > 0 ? (maxLossCents / 100 / ctx.bookSizeUsd) * 10_000 : Infinity;
   const remainingBps = ctx.mandate.drawdownBps - ctx.usedDrawdownBps;
@@ -334,8 +363,10 @@ export interface Fill {
   readonly tempId: number;
   readonly market: string;
   readonly questionId: string;
-  readonly outcome: "yes" | "no";
-  readonly side: "buy" | "sell";
+  /** Null on spot: buying an asset outright has no outcome to pick. */
+  readonly outcome: "yes" | "no" | null;
+  readonly side: "buy" | "sell" | "spot_buy";
+  /** Shares on a prediction market; units of the base asset on spot. */
   readonly shares: number;
   readonly priceCents: number;
   /** Exact, not an estimate: the most this can lose is what it cost. */
@@ -356,9 +387,9 @@ export function fill(verdict: ApprovedVerdict, positionId: string): Fill {
     tempId: intent.tempId,
     market: intent.market,
     questionId: intent.questionId,
-    outcome: intent.outcome,
+    outcome: intent.kind === "spot_buy" ? null : intent.outcome,
     side: intent.kind,
-    shares: intent.shares,
+    shares: intent.kind === "spot_buy" ? intent.volume : intent.shares,
     priceCents: intent.limitCents,
     maxLossCents: verdict.maxLossCents,
     simulated: verdict.desk === "paper",
