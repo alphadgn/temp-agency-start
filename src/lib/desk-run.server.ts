@@ -1,4 +1,6 @@
 
+import type { SupabaseClient } from "@supabase/supabase-js";
+import type { Database } from "@/integrations/supabase/types";
 import type { EmploymentEvent, Desk } from "@/domain/events";
 import { foldRoster } from "@/domain/roster";
 import { foldCareer } from "@/domain/career";
@@ -85,7 +87,7 @@ function rosterHas(roster: readonly { tempId: number }[], tempId: number): boole
 }
 
 export interface RunDeskInput {
-  readonly supabase: any;
+  readonly supabase: SupabaseClient<Database>;
   readonly userId: string;
   readonly mode: StrategyMode;
   readonly now: number;
