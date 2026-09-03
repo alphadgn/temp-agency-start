@@ -167,11 +167,17 @@ export const runDesk = createServerFn({ method: "POST" })
         .filter((p) => p.decided_at !== null && now - Date.parse(p.decided_at) < SIX_HOURS)
         .map((p) => p.condition_id ?? ""),
     );
+    const liveStates = ["pending", "approved", "placing", "placed"];
     const openPositions =
-      (liveProposals ?? []).filter((p) => p.state === "pending" || p.state === "approved").length +
+      (liveProposals ?? []).filter((p) => liveStates.includes(p.state)).length +
       foldFinancial(worker.tempId, events).positions.filter((p) => !p.settled).length;
     const spentTodayCents = (liveProposals ?? [])
-      .filter((p) => p.state === "approved" && p.decided_at !== null && Date.parse(p.decided_at) >= dayStart)
+      .filter(
+        (p) =>
+          ["approved", "placing", "placed"].includes(p.state) &&
+          p.decided_at !== null &&
+          Date.parse(p.decided_at) >= dayStart,
+      )
       .reduce((s, p) => s + p.limit_cents * p.shares, 0);
 
     const origin =
@@ -288,6 +294,7 @@ export const runDesk = createServerFn({ method: "POST" })
             user_id: userId,
             temp_id: worker.tempId,
             strategy_id: strategy.id,
+            rule_index: match.index,
             market_id: market.marketId,
             condition_id: market.conditionId,
             token_id: market.tokenId,
