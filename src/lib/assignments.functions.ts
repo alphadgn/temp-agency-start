@@ -99,7 +99,9 @@ export const hireTemps = createServerFn({ method: "POST" })
     }
 
     const { ownerMap } = await import("@/lib/chain.server");
-    const map = await ownerMap(false);
+    // Hiring is the moment ownership must be true, so this reads the contract
+    // again rather than trusting the cache.
+    const map = await ownerMap(true);
 
     const events = await loadEvents(supabase);
     const alreadyHired = new Set(events.filter((e) => e.type === "hired").map((e) => e.tempId));
