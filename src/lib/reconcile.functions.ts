@@ -289,3 +289,62 @@ function readResolution(
   if (values.filter((v) => v === 1).length !== 1) return null;
   return values[index] === 1;
 }
+
+/* --------------------------------------------------------------- exposure */
+
+export interface ExposureLine {
+  readonly key: string;
+  readonly label: string;
+  /** Cents committed on filled shares — actually owned. */
+  readonly ownedCents: number;
+  /** Cents committed to orders resting at the venue, unfilled. */
+  readonly restingCents: number;
+}
+
+export interface ExposureSummary {
+  readonly bySymbol: readonly ExposureLine[];
+  readonly byBucket: readonly ExposureLine[];
+}
+
+/** What is committed, by symbol and by (symbol, expiry) bucket. */
+export const exposureSummary = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }): Promise<ExposureSummary> => {
+    const { bucketLabel } = await import("@/domain/desk-run");
+    const { data } = await context.supabase
+      .from("proposals")
+      .select("state,symbol,bucket,limit_cents,shares,filled_shares,avg_fill_cents")
+      .in("state", ["approved", "placing", "placed", "resting", "filled"]);
+
+    const symbols = new Map<string, ExposureLine>();
+    const buckets = new Map<string, ExposureLine>();
+    const add = (
+      map: Map<string, ExposureLine>,
+      key: string,
+      label: string,
+      owned: number,
+      resting: number,
+    ) => {
+      const prev = map.get(key) ?? { key, label, ownedCents: 0, restingCents: 0 };
+      map.set(key, {
+        key,
+        label,
+        ownedCents: prev.ownedCents + owned,
+        restingCents: prev.restingCents + resting,
+      });
+    };
+
+    for (const r of data ?? []) {
+      const filled = r.filled_shares ?? 0;
+      const owned = filled * (r.avg_fill_cents ?? r.limit_cents);
+      const resting = Math.max(0, r.shares - filled) * r.limit_cents;
+      if (r.symbol) add(symbols, r.symbol, r.symbol, owned, resting);
+      if (r.bucket) add(buckets, r.bucket, bucketLabel(r.bucket), owned, resting);
+    }
+
+    const sort = (m: Map<string, ExposureLine>) =>
+      [...m.values()].sort(
+        (a, b) => b.ownedCents + b.restingCents - (a.ownedCents + a.restingCents),
+      );
+    return { bySymbol: sort(symbols), byBucket: sort(buckets) };
+  });
