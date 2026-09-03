@@ -142,17 +142,28 @@ export const deskBoard = createServerFn({ method: "GET" })
   .handler(async ({ context }): Promise<DeskBoard> => {
     const now = Date.now();
 
-    const feeds = new Map<string, PriceFeed>();
-    const feedFailures: { symbol: string; reason: string }[] = [];
-    for (const symbol of ["BTC", "ETH", "SOL"] as const) {
-      const feed = await readFeed(symbol);
-      feeds.set(symbol, feed);
-      if (!feed.available) feedFailures.push({ symbol, reason: feed.reason });
-    }
+    const symbols = ["BTC", "ETH", "SOL"] as const;
+    const feedList = await Promise.all(symbols.map((s) => readFeed(s)));
+    const feeds = new Map<string, PriceFeed>(feedList.map((f) => [f.symbol, f]));
+    const feedFailures = feedList
+      .filter((f): f is Extract<PriceFeed, { available: false }> => !f.available)
+      .map((f) => ({ symbol: f.symbol, reason: f.reason }));
 
     const markets = await gammaMarkets();
     const priceable: PriceableMarket[] = [];
     const unpriceable: UnpriceableMarket[] = [];
+
+    interface Candidate {
+      readonly marketId: string;
+      readonly conditionId: string;
+      readonly tokenId: string;
+      readonly slug: string;
+      readonly question: ReturnType<typeof parseQuestion> extends never ? never : import("@/domain/pricing").Question;
+      readonly feed: Extract<PriceFeed, { available: true }>;
+      readonly liquidityUsd: number | null;
+      readonly volume24hUsd: number | null;
+    }
+    const candidates: Candidate[] = [];
 
     for (const m of markets) {
       const marketId = String(m.id ?? m.conditionId ?? "");
@@ -202,12 +213,31 @@ export const deskBoard = createServerFn({ method: "GET" })
         continue;
       }
 
-      // The live CLOB price or nothing. A stale Gamma figure is not a price
-      // this desk is allowed to act on.
-      const venueYesCents = await clobYesCents(tokenId);
+      candidates.push({
+        marketId,
+        conditionId,
+        tokenId,
+        slug: m.slug ?? "",
+        question,
+        feed,
+        liquidityUsd: typeof m.liquidityNum === "number" ? m.liquidityNum : null,
+        volume24hUsd: typeof m.volume24hr === "number" ? m.volume24hr : null,
+      });
+    }
+
+    // The live CLOB price or nothing. A stale Gamma figure is not a price this
+    // desk is allowed to act on. Read them all at once: one at a time takes
+    // longer than the board is useful for.
+    const livePrices = await Promise.all(candidates.map((c) => clobYesCents(c.tokenId)));
+
+    candidates.forEach((c, i) => {
+      const { marketId, conditionId, tokenId, question, feed } = c;
+      const fail = (reason: string) =>
+        unpriceable.push({ marketId, conditionId, question: question.text, reason });
+      const venueYesCents = livePrices[i] ?? null;
       if (venueYesCents === null) {
         fail("the CLOB returned no usable live price for the YES outcome");
-        continue;
+        return;
       }
 
       const sigma = realisedVolatility(feed.closes, feed.barsPerYear);
@@ -226,23 +256,23 @@ export const deskBoard = createServerFn({ method: "GET" })
 
       if (assessment.modelYesCents === null) {
         fail(assessment.rationale);
-        continue;
+        return;
       }
 
       priceable.push({
         marketId,
         conditionId,
         tokenId,
-        slug: m.slug ?? "",
+        slug: c.slug,
         question,
         venueYesCents,
         spot: feed.spot,
         sigma,
         assessment,
-        liquidityUsd: typeof m.liquidityNum === "number" ? m.liquidityNum : null,
-        volume24hUsd: typeof m.volume24hr === "number" ? m.volume24hr : null,
+        liquidityUsd: c.liquidityUsd,
+        volume24hUsd: c.volume24hUsd,
       });
-    }
+    });
 
     priceable.sort((a, b) => (b.assessment.edgePoints ?? 0) - (a.assessment.edgePoints ?? 0));
 
