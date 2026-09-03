@@ -198,6 +198,20 @@ export interface HiredEvent extends EventBase {
 }
 
 /**
+ * The holder put this TEMP on a desk, moved it to another one, or stood it
+ * down. The record keeps every change; the current posting is folded from it.
+ */
+export interface AssignmentChangedEvent extends EventBase {
+  readonly type: "assignment_changed";
+  readonly assignmentId: string;
+  readonly desk: Desk;
+  readonly venue: string;
+  readonly mode: "paper" | "live";
+  readonly active: boolean;
+  readonly note: string;
+}
+
+/**
  * A note filed to the desk intel board. It carries NO XP: filing is not the
  * achievement. Anyone can file a note; only a used one moved a decision.
  */
@@ -282,6 +296,7 @@ export interface ProposalLifecycleEvent extends EventBase {
 
 export type EmploymentEvent =
   | HiredEvent
+  | AssignmentChangedEvent
   | ClockInEvent
   | ClockOutEvent
   | WorkUnitEvent
