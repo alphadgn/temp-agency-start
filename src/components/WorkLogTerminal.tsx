@@ -99,9 +99,9 @@ function line(event: EmploymentEvent): {
       return {
         text: `proposal ${PROPOSAL_OUTCOME_LABEL[event.type]} — ${event.market}: BUY ${event.outcome.toUpperCase()} ${event.shares} @ ${event.limitCents}c, most it can lose $${(event.maxLossCents / 100).toFixed(2)} — ${event.detail}`,
         tone:
-          event.type === "approved"
+          event.type === "approved" || event.type === "placed"
             ? "seal"
-            : event.type === "proposed"
+            : event.type === "proposed" || event.type === "placing"
               ? "normal"
               : event.type === "suppressed_duplicate"
                 ? "aside"
