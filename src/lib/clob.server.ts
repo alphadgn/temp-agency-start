@@ -306,3 +306,69 @@ export async function placeLimitBuy(args: {
   }
   return { kind: "failed", error };
 }
+
+/* ----------------------------------------------------------- order status */
+
+export type OrderStatus =
+  | {
+      readonly kind: "known";
+      /** What the venue says it has actually matched. */
+      readonly filledShares: number;
+      readonly originalShares: number;
+      /** Limit price in cents, as the venue holds it. */
+      readonly priceCents: number;
+      /** The venue's own word for the state: LIVE, MATCHED, CANCELED, ... */
+      readonly venueStatus: string;
+      readonly cancelled: boolean;
+    }
+  | { readonly kind: "unreadable"; readonly detail: string };
+
+/**
+ * What the venue actually says about one order. Silence is never a fill: an
+ * unreachable venue or an answer that cannot be read returns "unreadable" and
+ * the caller leaves the state alone.
+ */
+export async function orderStatus(args: {
+  creds: ApiCreds;
+  address: string;
+  orderId: string;
+}): Promise<OrderStatus> {
+  const path = `/data/order/${args.orderId}`;
+  try {
+    const res = await fetch(`${CLOB}${path}`, {
+      headers: l2Headers(args.creds, args.address, "GET", path),
+    });
+    if (res.status === 404) {
+      return { kind: "unreadable", detail: "the venue does not recognise this order id" };
+    }
+    if (!res.ok) {
+      return { kind: "unreadable", detail: `the venue answered ${res.status}` };
+    }
+    const body = (await res.json()) as {
+      size_matched?: unknown;
+      original_size?: unknown;
+      price?: unknown;
+      status?: unknown;
+    };
+    const filled = Number(body.size_matched);
+    const original = Number(body.original_size);
+    const price = Number(body.price);
+    const status = typeof body.status === "string" ? body.status : "";
+    if (!Number.isFinite(filled) || !Number.isFinite(original) || !status) {
+      return { kind: "unreadable", detail: "the venue's answer could not be read" };
+    }
+    return {
+      kind: "known",
+      filledShares: filled,
+      originalShares: original,
+      priceCents: Number.isFinite(price) ? Math.round(price * 1000) / 10 : 0,
+      venueStatus: status,
+      cancelled: /cancel/i.test(status),
+    };
+  } catch (e) {
+    return {
+      kind: "unreadable",
+      detail: e instanceof Error ? e.message : "the venue did not answer",
+    };
+  }
+}
