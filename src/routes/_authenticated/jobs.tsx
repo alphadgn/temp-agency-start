@@ -4,11 +4,12 @@ import { DESK_TITLE, RANK_TITLE } from "@/domain/events";
 import { foldCareer } from "@/domain/career";
 import { DESK_BRIEF, rankAtLeast, rungGap } from "@/domain/desks";
 import { JOBS } from "@/domain/jobs";
-import { DEMO_TEMPS, padTokenId } from "@/domain/seed";
+import { padTokenId } from "@/domain/token";
+import { foldRoster } from "@/domain/roster";
 import { SESSION_NOTICE, useLedger } from "@/lib/ledger";
 import { cn } from "@/lib/utils";
 
-export const Route = createFileRoute("/jobs")({
+export const Route = createFileRoute("/_authenticated/jobs")({
   head: () => ({
     meta: [
       { title: "Job board — assignments for your TEMPs" },
@@ -32,22 +33,24 @@ export const Route = createFileRoute("/jobs")({
 
 function JobBoard() {
   const { events, append, nextEventId } = useLedger();
-  const [selectedId, setSelectedId] = useState<number>(DEMO_TEMPS[0]!.tempId);
+  const roster = useMemo(() => foldRoster(events), [events]);
+  const [selectedId, setSelectedId] = useState<number | null>(null);
+  const activeId = selectedId ?? roster[0]?.tempId ?? null;
   const [lastGiven, setLastGiven] = useState<string | null>(null);
 
-  const career = useMemo(() => foldCareer(selectedId, events), [selectedId, events]);
+  const career = useMemo(() => foldCareer(activeId ?? 0, events), [activeId, events]);
   const openJobIds = new Set(career.openAssignments.map((a) => a.jobId));
 
   const give = (jobId: string) => {
     const job = JOBS.find((j) => j.jobId === jobId);
-    if (!job) return;
+    if (!job || activeId === null) return;
     const at = Date.now();
     append({
       id: nextEventId(),
       at,
-      tempId: selectedId,
+      tempId: activeId,
       type: "assignment_given",
-      assignmentId: `A-${selectedId}-${at}`,
+      assignmentId: `A-${activeId}-${at}`,
       jobId: job.jobId,
       desk: job.desk,
       title: job.title,
@@ -77,14 +80,14 @@ function JobBoard() {
         <div className="mt-2 flex flex-wrap items-center gap-3">
           <select
             id="job-temp"
-            value={selectedId}
+            value={activeId ?? ""}
             onChange={(e) => {
               setSelectedId(Number(e.target.value));
               setLastGiven(null);
             }}
             className="border-2 border-line bg-paper px-2 py-2 font-mono text-sm"
           >
-            {DEMO_TEMPS.map((t) => (
+            {roster.map((t) => (
               <option key={t.tempId} value={t.tempId}>
                 {padTokenId(t.tempId)} — {t.name}
               </option>
@@ -103,7 +106,7 @@ function JobBoard() {
         </div>
         {lastGiven && (
           <p className="mt-3 font-mono text-xs text-on">
-            appended: {lastGiven} given to {padTokenId(selectedId)}
+            appended: {lastGiven} given to {padTokenId(activeId ?? 0)}
           </p>
         )}
         {career.openAssignments.length > 0 && (

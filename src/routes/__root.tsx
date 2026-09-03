@@ -13,7 +13,7 @@ import appCss from "../styles.css?url";
 import { reportLovableError } from "../lib/lovable-error-reporting";
 import { TopNav } from "@/components/TopNav";
 import { AutomationStrip } from "@/components/AutomationStrip";
-import { ModeProvider } from "@/lib/mode";
+import { AuthProvider } from "@/lib/auth";
 import { LedgerProvider, useLedger } from "@/lib/ledger";
 import { PlanProvider } from "@/lib/plan";
 import { foldCareer } from "@/domain/career";
@@ -150,7 +150,7 @@ function RootComponent() {
 
   return (
     <QueryClientProvider client={queryClient}>
-      <ModeProvider>
+      <AuthProvider>
         <LedgerProvider>
           <PlanProvider>
             <TopNav />
@@ -159,7 +159,7 @@ function RootComponent() {
             <Outlet />
           </PlanProvider>
         </LedgerProvider>
-      </ModeProvider>
+      </AuthProvider>
     </QueryClientProvider>
   );
 }

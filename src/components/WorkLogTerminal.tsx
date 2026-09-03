@@ -1,7 +1,7 @@
 import { useMemo } from "react";
 import type { EmploymentEvent } from "@/domain/events";
 import { DESK_TITLE } from "@/domain/events";
-import { padTokenId } from "@/domain/seed";
+import { padTokenId } from "@/domain/token";
 import { cn } from "@/lib/utils";
 
 function stamp(at: number): string {

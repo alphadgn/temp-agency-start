@@ -5,7 +5,7 @@ import { foldCareer } from "@/domain/career";
 import { foldFinancial } from "@/domain/financial";
 import { foldRoster } from "@/domain/roster";
 import { JOBS } from "@/domain/jobs";
-import { DEMO_NOW, padTokenId } from "@/domain/seed";
+import { padTokenId } from "@/domain/token";
 import { IntelBoardPanel } from "@/components/IntelBoard";
 
 import {
@@ -28,7 +28,7 @@ import { useRosterPlan } from "@/lib/plan";
 import { useReferenceNow } from "@/lib/now";
 import { cn } from "@/lib/utils";
 
-export const Route = createFileRoute("/agency")({
+export const Route = createFileRoute("/_authenticated/agency")({
   head: () => ({
     meta: [
       { title: "Agency" },
@@ -315,7 +315,7 @@ function AgencyPage() {
         </div>
       </section>
 
-      <IntelBoardPanel className="mt-10" events={events} nowMs={now ?? DEMO_NOW} />
+      <IntelBoardPanel className="mt-10" events={events} nowMs={now ?? 0} />
 
       <section className="mt-10">
 

@@ -5,9 +5,9 @@ import { TempPortrait } from "@/components/TempPortrait";
 import { DESK_TITLE, RANK_TITLE } from "@/domain/events";
 import { evaluatePromotion, floorProgressCells, foldCareer } from "@/domain/career";
 import { foldFinancial, formatUsd } from "@/domain/financial";
-import { padTokenId } from "@/domain/seed";
+import { padTokenId } from "@/domain/token";
 import { foldRoster } from "@/domain/roster";
-import { useBookMode } from "@/lib/mode";
+import { useAuth } from "@/lib/auth";
 import { SESSION_NOTICE, useLedger } from "@/lib/ledger";
 import { ShiftControls } from "@/components/ShiftControls";
 import { cn } from "@/lib/utils";
@@ -45,7 +45,7 @@ function Tile({ label, value, note }: { label: string; value: string; note?: str
 }
 
 function Home() {
-  const { mode } = useBookMode();
+  const { user } = useAuth();
   const { events, appendedCount } = useLedger();
 
   const roster = useMemo(
@@ -82,24 +82,6 @@ function Home() {
     }),
     { units: 0, decisions: 0, asides: 0 },
   );
-
-  if (mode === "live") {
-    return (
-      <main className="mx-auto max-w-6xl px-4 py-10">
-        <h1 className="text-2xl">Live</h1>
-        <div className="panel mt-4 max-w-xl p-5">
-          <div className="stencil text-ink-muted">Connect</div>
-          <p className="mt-2 text-sm">
-            No live book is connected. Switching to Live authorises nothing on its own — every order
-            still needs a signature from your own wallet.
-          </p>
-          <button type="button" className="stencil mt-4 border-2 border-line bg-lime px-4 py-2">
-            Connect a wallet
-          </button>
-        </div>
-      </main>
-    );
-  }
 
   return (
     <main className="mx-auto max-w-6xl px-4 py-6">
@@ -143,6 +125,11 @@ function Home() {
 
       <section className="mt-8">
         <h2 className="text-xl">Roster</h2>
+        {roster.length === 0 && (
+          <p className="mt-1 font-mono text-sm text-ink-muted">
+            {user ? "No TEMPs hired yet." : "Sign in to hire a TEMP and open your record."}
+          </p>
+        )}
         <div className="mt-3 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {roster.map(({ temp, career, verdict }) => {
             const cells = floorProgressCells(career);
@@ -186,7 +173,7 @@ function Home() {
           })}
 
           <Link
-            to="/start"
+            to={user ? "/start" : "/auth"}
             className="flex min-h-[16rem] items-center justify-center border-2 border-dashed border-line bg-transparent p-3 font-display text-base font-bold uppercase tracking-tight text-ink-muted"
           >
             + Hire another

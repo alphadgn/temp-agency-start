@@ -5,7 +5,7 @@ import { foldFinancial, formatCents, formatUsd } from "@/domain/financial";
 import { foldRoster } from "@/domain/roster";
 import { DESK_TITLE, type Desk, type EmploymentEvent } from "@/domain/events";
 import { copilotProposals, type OrderProposal } from "@/domain/proposal";
-import { adjudicationEvent, contextFor, edgeFloorFor } from "@/domain/demo-desk";
+import { adjudicationEvent, contextFor, edgeFloorFor } from "@/domain/desk";
 import {
   adjudicate,
   approveWithSignature,
@@ -15,14 +15,14 @@ import {
   type RefusalReason,
 } from "@/domain/supervisor";
 import { buildOrderTypedData, orderDigest, typedDataRows } from "@/domain/signing";
-import { DEMO_SIGNATURE_NOTICE, demoWallet, SignatureRejected } from "@/lib/wallet";
-import { DEMO_NOW, padTokenId } from "@/domain/seed";
+import { liveWallet, NO_WALLET_NOTICE, SignatureRejected } from "@/lib/wallet";
+import { padTokenId } from "@/domain/token";
 import { useLedger } from "@/lib/ledger";
 import { useReferenceNow } from "@/lib/now";
 import { stampUtc } from "@/components/EmploymentRecordTable";
 import { cn } from "@/lib/utils";
 
-export const Route = createFileRoute("/trades")({
+export const Route = createFileRoute("/_authenticated/trades")({
   head: () => ({
     meta: [
       { title: "Trades" },
@@ -63,7 +63,7 @@ function reasonText(reason: string): string {
 function TradesPage() {
   const { events, append, nextEventId } = useLedger();
   const { now } = useReferenceNow();
-  const nowMs = now ?? DEMO_NOW;
+  const nowMs = now ?? 0;
   const [notice, setNotice] = useState<string | null>(null);
   const [signState, setSignState] = useState<Record<string, "signed" | "rejected">>({});
   const [openStruct, setOpenStruct] = useState<Record<string, boolean>>({});
@@ -166,7 +166,7 @@ function TradesPage() {
       return;
     }
 
-    const ctx = contextFor(row.tempId, events, row.desk, row.positionId, at);
+    const ctx = contextFor(row.tempId, events, row.desk, at);
     const verdict = adjudicate(parsed.intent, ctx, at);
     append(
       adjudicationEvent(
@@ -246,7 +246,7 @@ function TradesPage() {
       setNotice(`The order never reached the rules: ${parsed.reason}`);
       return;
     }
-    const ctx = contextFor(p.tempId, events, "copilot", p.proposalId, at);
+    const ctx = contextFor(p.tempId, events, "copilot", at);
     const verdict = adjudicate(parsed.intent, ctx, at);
     append(
       adjudicationEvent(nextEventId(), at, p.tempId, "copilot", p.market, verdict, floor.points),
@@ -262,7 +262,7 @@ function TradesPage() {
     }
 
     try {
-      const receipt = await demoWallet.signTypedData(typedData, at);
+      const receipt = await liveWallet.signTypedData(typedData, at);
       const approved = approveWithSignature(verdict, receipt);
       const filled = fill(approved, `${p.proposalId}-fill`);
       append({
@@ -275,7 +275,7 @@ function TradesPage() {
         state: "signed",
         digest: receipt.digest,
         demo: receipt.demo,
-        note: DEMO_SIGNATURE_NOTICE,
+        note: "signed by the holder's own wallet",
       });
       append({
         id: nextEventId(),
@@ -308,7 +308,7 @@ function TradesPage() {
         market: p.market,
         state: "rejected",
         digest: orderDigest(typedData),
-        demo: true,
+        demo: false,
         note: message,
       });
       setSignState((s) => ({ ...s, [p.proposalId]: "rejected" }));
@@ -617,8 +617,7 @@ function TradesPage() {
                     </button>
                   </div>
                   <p className="mt-2 font-mono text-[11px] text-ink-faint">
-                    {demoWallet.label}. {DEMO_SIGNATURE_NOTICE} The app holds no key and has no
-                    withdrawal path.
+                    {liveWallet.label}. {NO_WALLET_NOTICE}
                   </p>
                 </li>
               );
@@ -685,7 +684,8 @@ function TradesPage() {
       </section>
 
       <p className="mt-8 font-mono text-[11px] text-ink-faint">
-        Figures read the {now === null ? "demo" : "current"} book at {stampUtc(nowMs)}.
+        Figures read the current book at{" "}
+        {now === null ? "an instant that is still being read" : stampUtc(nowMs)}.
       </p>
     </main>
   );

@@ -1,0 +1,360 @@
+export type Json =
+  | string
+  | number
+  | boolean
+  | null
+  | { [key: string]: Json | undefined }
+  | Json[]
+
+export type Database = {
+  // Allows to automatically instantiate createClient with right options
+  // instead of createClient<Database, { PostgrestVersion: 'XX' }>(URL, KEY)
+  __InternalSupabase: {
+    PostgrestVersion: "14.5"
+  }
+  public: {
+    Tables: {
+      employment_events: {
+        Row: {
+          at: string
+          id: string
+          payload: Json
+          temp_id: number
+          type: string
+          user_id: string
+        }
+        Insert: {
+          at?: string
+          id?: string
+          payload: Json
+          temp_id: number
+          type: string
+          user_id: string
+        }
+        Update: {
+          at?: string
+          id?: string
+          payload?: Json
+          temp_id?: number
+          type?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      market_snapshots: {
+        Row: {
+          at: string
+          condition_id: string | null
+          id: string
+          market_id: string
+          model_yes_cents: number | null
+          question: string
+          sigma: number | null
+          source: string
+          spot: number | null
+          token_id: string | null
+          user_id: string
+          venue_yes_cents: number | null
+        }
+        Insert: {
+          at?: string
+          condition_id?: string | null
+          id?: string
+          market_id: string
+          model_yes_cents?: number | null
+          question: string
+          sigma?: number | null
+          source?: string
+          spot?: number | null
+          token_id?: string | null
+          user_id: string
+          venue_yes_cents?: number | null
+        }
+        Update: {
+          at?: string
+          condition_id?: string | null
+          id?: string
+          market_id?: string
+          model_yes_cents?: number | null
+          question?: string
+          sigma?: number | null
+          source?: string
+          spot?: number | null
+          token_id?: string | null
+          user_id?: string
+          venue_yes_cents?: number | null
+        }
+        Relationships: []
+      }
+      profiles: {
+        Row: {
+          approval_email: string
+          created_at: string
+          email: string
+          id: string
+        }
+        Insert: {
+          approval_email: string
+          created_at?: string
+          email: string
+          id: string
+        }
+        Update: {
+          approval_email?: string
+          created_at?: string
+          email?: string
+          id?: string
+        }
+        Relationships: []
+      }
+      proposals: {
+        Row: {
+          condition_id: string | null
+          created_at: string
+          decided_at: string | null
+          edge_points: number | null
+          error: string | null
+          id: string
+          limit_cents: number
+          market_id: string | null
+          max_loss_cents: number
+          model_cents: number | null
+          order_id: string | null
+          outcome: string
+          question: string
+          rationale: string | null
+          shares: number
+          state: string
+          strategy_id: string | null
+          temp_id: number
+          token_id: string | null
+          user_id: string
+          venue_cents: number | null
+        }
+        Insert: {
+          condition_id?: string | null
+          created_at?: string
+          decided_at?: string | null
+          edge_points?: number | null
+          error?: string | null
+          id?: string
+          limit_cents: number
+          market_id?: string | null
+          max_loss_cents: number
+          model_cents?: number | null
+          order_id?: string | null
+          outcome: string
+          question: string
+          rationale?: string | null
+          shares: number
+          state?: string
+          strategy_id?: string | null
+          temp_id: number
+          token_id?: string | null
+          user_id: string
+          venue_cents?: number | null
+        }
+        Update: {
+          condition_id?: string | null
+          created_at?: string
+          decided_at?: string | null
+          edge_points?: number | null
+          error?: string | null
+          id?: string
+          limit_cents?: number
+          market_id?: string | null
+          max_loss_cents?: number
+          model_cents?: number | null
+          order_id?: string | null
+          outcome?: string
+          question?: string
+          rationale?: string | null
+          shares?: number
+          state?: string
+          strategy_id?: string | null
+          temp_id?: number
+          token_id?: string | null
+          user_id?: string
+          venue_cents?: number | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "proposals_strategy_id_fkey"
+            columns: ["strategy_id"]
+            isOneToOne: false
+            referencedRelation: "strategies"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      strategies: {
+        Row: {
+          armed: boolean
+          created_at: string
+          id: string
+          name: string
+          params: Json
+          raw_csv: string | null
+          source: string
+          user_id: string
+        }
+        Insert: {
+          armed?: boolean
+          created_at?: string
+          id?: string
+          name: string
+          params?: Json
+          raw_csv?: string | null
+          source?: string
+          user_id: string
+        }
+        Update: {
+          armed?: boolean
+          created_at?: string
+          id?: string
+          name?: string
+          params?: Json
+          raw_csv?: string | null
+          source?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+    }
+    Views: {
+      [_ in never]: never
+    }
+    Functions: {
+      [_ in never]: never
+    }
+    Enums: {
+      [_ in never]: never
+    }
+    CompositeTypes: {
+      [_ in never]: never
+    }
+  }
+}
+
+type DatabaseWithoutInternals = Omit<Database, "__InternalSupabase">
+
+type DefaultSchema = DatabaseWithoutInternals[Extract<keyof Database, "public">]
+
+export type Tables<
+  DefaultSchemaTableNameOrOptions extends
+    | keyof (DefaultSchema["Tables"] & DefaultSchema["Views"])
+    | { schema: keyof DatabaseWithoutInternals },
+  TableName extends (DefaultSchemaTableNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof (DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"] &
+        DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Views"])
+    : never) = never,
+> = DefaultSchemaTableNameOrOptions extends {
+  schema: keyof DatabaseWithoutInternals
+}
+  ? (DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"] &
+      DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Views"])[TableName] extends {
+      Row: infer R
+    }
+    ? R
+    : never
+  : DefaultSchemaTableNameOrOptions extends keyof (DefaultSchema["Tables"] &
+        DefaultSchema["Views"])
+    ? (DefaultSchema["Tables"] &
+        DefaultSchema["Views"])[DefaultSchemaTableNameOrOptions] extends {
+        Row: infer R
+      }
+      ? R
+      : never
+    : never
+
+export type TablesInsert<
+  DefaultSchemaTableNameOrOptions extends
+    | keyof DefaultSchema["Tables"]
+    | { schema: keyof DatabaseWithoutInternals },
+  TableName extends (DefaultSchemaTableNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"]
+    : never) = never,
+> = DefaultSchemaTableNameOrOptions extends {
+  schema: keyof DatabaseWithoutInternals
+}
+  ? DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"][TableName] extends {
+      Insert: infer I
+    }
+    ? I
+    : never
+  : DefaultSchemaTableNameOrOptions extends keyof DefaultSchema["Tables"]
+    ? DefaultSchema["Tables"][DefaultSchemaTableNameOrOptions] extends {
+        Insert: infer I
+      }
+      ? I
+      : never
+    : never
+
+export type TablesUpdate<
+  DefaultSchemaTableNameOrOptions extends
+    | keyof DefaultSchema["Tables"]
+    | { schema: keyof DatabaseWithoutInternals },
+  TableName extends (DefaultSchemaTableNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"]
+    : never) = never,
+> = DefaultSchemaTableNameOrOptions extends {
+  schema: keyof DatabaseWithoutInternals
+}
+  ? DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"][TableName] extends {
+      Update: infer U
+    }
+    ? U
+    : never
+  : DefaultSchemaTableNameOrOptions extends keyof DefaultSchema["Tables"]
+    ? DefaultSchema["Tables"][DefaultSchemaTableNameOrOptions] extends {
+        Update: infer U
+      }
+      ? U
+      : never
+    : never
+
+export type Enums<
+  DefaultSchemaEnumNameOrOptions extends
+    | keyof DefaultSchema["Enums"]
+    | { schema: keyof DatabaseWithoutInternals },
+  EnumName extends (DefaultSchemaEnumNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof DatabaseWithoutInternals[DefaultSchemaEnumNameOrOptions["schema"]]["Enums"]
+    : never) = never,
+> = DefaultSchemaEnumNameOrOptions extends {
+  schema: keyof DatabaseWithoutInternals
+}
+  ? DatabaseWithoutInternals[DefaultSchemaEnumNameOrOptions["schema"]]["Enums"][EnumName]
+  : DefaultSchemaEnumNameOrOptions extends keyof DefaultSchema["Enums"]
+    ? DefaultSchema["Enums"][DefaultSchemaEnumNameOrOptions]
+    : never
+
+export type CompositeTypes<
+  PublicCompositeTypeNameOrOptions extends
+    | keyof DefaultSchema["CompositeTypes"]
+    | { schema: keyof DatabaseWithoutInternals },
+  CompositeTypeName extends (PublicCompositeTypeNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof DatabaseWithoutInternals[PublicCompositeTypeNameOrOptions["schema"]]["CompositeTypes"]
+    : never) = never,
+> = PublicCompositeTypeNameOrOptions extends {
+  schema: keyof DatabaseWithoutInternals
+}
+  ? DatabaseWithoutInternals[PublicCompositeTypeNameOrOptions["schema"]]["CompositeTypes"][CompositeTypeName]
+  : PublicCompositeTypeNameOrOptions extends keyof DefaultSchema["CompositeTypes"]
+    ? DefaultSchema["CompositeTypes"][PublicCompositeTypeNameOrOptions]
+    : never
+
+export const Constants = {
+  public: {
+    Enums: {},
+  },
+} as const

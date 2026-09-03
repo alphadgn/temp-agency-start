@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Link } from "@tanstack/react-router";
-import { useBookMode } from "@/lib/mode";
-import { cn } from "@/lib/utils";
+import { useAuth } from "@/lib/auth";
+
 
 const MENU: { label: string; to: string }[] = [
   { label: "How it works", to: "/how-it-works" },
@@ -22,7 +22,7 @@ const MENU: { label: string; to: string }[] = [
 ];
 
 export function TopNav() {
-  const { mode, setMode } = useBookMode();
+  const { user, signOut } = useAuth();
   const [wallet, setWallet] = useState(false);
   const [menu, setMenu] = useState(false);
   const drawerRef = useRef<HTMLElement | null>(null);
@@ -73,22 +73,23 @@ export function TopNav() {
         </Link>
 
         <div className="flex items-center gap-2">
-          <div className="flex border-2 border-line">
-            {(["demo", "live"] as const).map((m) => (
-              <button
-                key={m}
-                type="button"
-                onClick={() => setMode(m)}
-                className={cn(
-                  "stencil px-2 py-2 text-[10px] sm:px-3 sm:text-xs",
-                  mode === m ? "bg-lime text-ink" : "bg-paper text-ink-muted",
-                  m === "live" && "border-l-2 border-line",
-                )}
-              >
-                {m}
-              </button>
-            ))}
-          </div>
+          {user ? (
+            <button
+              type="button"
+              onClick={() => void signOut()}
+              className="stencil border-2 border-line bg-paper px-2 py-2 text-[10px] hard-sm sm:px-3 sm:text-xs"
+            >
+              Sign out
+            </button>
+          ) : (
+            <a
+              href="/auth"
+              className="stencil border-2 border-line bg-lime px-2 py-2 text-[10px] hard-sm sm:px-3 sm:text-xs"
+            >
+              Sign in
+            </a>
+
+          )}
 
           <button
             type="button"

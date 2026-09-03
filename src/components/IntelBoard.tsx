@@ -13,7 +13,7 @@ import {
   timeLeftLabel,
   type IntelNote,
 } from "@/domain/intel";
-import { padTokenId } from "@/domain/seed";
+import { padTokenId } from "@/domain/token";
 import { stampUtc } from "@/components/EmploymentRecordTable";
 import { cn } from "@/lib/utils";
 

@@ -1,21 +1,16 @@
-import {
-  createContext,
-  useCallback,
-  useContext,
-  useMemo,
-  useRef,
-  useState,
-  type ReactNode,
-} from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
+
 import type { EmploymentEvent } from "@/domain/events";
-import { SEED_EVENTS } from "@/domain/demo-desk";
+import { supabase } from "@/integrations/supabase/client";
+import { useAuth } from "@/lib/auth";
 
 /**
- * Session ledger. Append-only: the only operation is push. There is no
- * update path, no delete path, and no derived field — rank, XP and status
- * are always folded from the array by the caller.
+ * The employment record. Append-only: the only operation is insert. There is
+ * no update path and no delete path — the database refuses both, because the
+ * table grants SELECT and INSERT and nothing else.
  *
- * Held in memory for this session only. Nothing here is durable.
+ * Nothing is seeded. A new account has an empty record, and that is the
+ * correct state to render.
  */
 
 interface LedgerContextValue {
@@ -24,34 +19,77 @@ interface LedgerContextValue {
   readonly append: (event: EmploymentEvent) => EmploymentEvent;
   /** Monotonic id for appended events. No Math.random, no render-time clock. */
   readonly nextEventId: () => string;
-  /** Events appended in this session, i.e. not part of the seeded record. */
   readonly appendedCount: number;
+  readonly loading: boolean;
+  readonly error: string | null;
 }
 
 const LedgerContext = createContext<LedgerContextValue | null>(null);
 
 export function LedgerProvider({ children }: { children: ReactNode }) {
-  const [events, setEvents] = useState<readonly EmploymentEvent[]>(SEED_EVENTS);
-  const seq = useRef(0);
+  const { user, ready } = useAuth();
+  const [events, setEvents] = useState<readonly EmploymentEvent[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!ready) return;
+    if (!user) {
+      setEvents([]);
+      setLoading(false);
+      return;
+    }
+    let cancelled = false;
+    setLoading(true);
+    void supabase
+      .from("employment_events")
+      .select("payload")
+      .order("at", { ascending: true })
+      .then(({ data, error: err }) => {
+        if (cancelled) return;
+        if (err) {
+          setError(err.message);
+          setEvents([]);
+        } else {
+          setError(null);
+          setEvents((data ?? []).map((row) => row.payload as unknown as EmploymentEvent));
+        }
+        setLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [user, ready]);
 
   const nextEventId = useCallback(() => {
-    seq.current += 1;
-    return `session-${seq.current.toString().padStart(4, "0")}`;
+    return `ev-${Date.now().toString(36)}-${Math.floor(performance.now() * 1000).toString(36)}`;
   }, []);
 
-  const append = useCallback((event: EmploymentEvent) => {
-    setEvents((prev) => [...prev, event]);
-    return event;
-  }, []);
+  const append = useCallback(
+    (event: EmploymentEvent) => {
+      setEvents((prev) => [...prev, event]);
+      if (user) {
+        void supabase
+          .from("employment_events")
+          .insert({
+            user_id: user.id,
+            temp_id: event.tempId,
+            at: new Date(event.at).toISOString(),
+            type: event.type,
+            payload: JSON.parse(JSON.stringify(event)),
+          })
+          .then(({ error: err }) => {
+            if (err) setError(err.message);
+          });
+      }
+      return event;
+    },
+    [user],
+  );
 
   const value = useMemo<LedgerContextValue>(
-    () => ({
-      events,
-      append,
-      nextEventId,
-      appendedCount: events.length - SEED_EVENTS.length,
-    }),
-    [events, append, nextEventId],
+    () => ({ events, append, nextEventId, appendedCount: events.length, loading, error }),
+    [events, append, nextEventId, loading, error],
   );
 
   return <LedgerContext.Provider value={value}>{children}</LedgerContext.Provider>;
@@ -64,4 +102,6 @@ export function useLedger(): LedgerContextValue {
 }
 
 export const SESSION_NOTICE =
-  "Events you append are held for this session only. They are not durable and will be gone on reload.";
+  "Every event here is written to your own record and can never be edited or removed. The record starts empty; nothing is seeded.";
+
+export const EMPTY_RECORD = "No events on the record yet.";

@@ -1,4 +1,4 @@
-import { PORTRAIT_GATEWAYS } from "./seed";
+import { PORTRAIT_GATEWAYS } from "./token";
 
 /** The issued collection. Ids run 1..2222. */
 export const COLLECTION_SIZE = 2222;

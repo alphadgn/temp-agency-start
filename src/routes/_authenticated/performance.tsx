@@ -2,14 +2,14 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
 import { foldFinancial, formatCents, formatUsd, type PositionValuation } from "@/domain/financial";
 import { foldRoster } from "@/domain/roster";
-import { padTokenId } from "@/domain/seed";
+import { padTokenId } from "@/domain/token";
 import { useLedger } from "@/lib/ledger";
 import { combinedSeries, historySeries, type SeriesKey } from "@/domain/history";
 import { toLedgers } from "@/domain/dashboard";
 import { HistoryChart, type SeriesSpec } from "@/components/HistoryChart";
 import { cn } from "@/lib/utils";
 
-export const Route = createFileRoute("/performance")({
+export const Route = createFileRoute("/_authenticated/performance")({
   head: () => ({
     meta: [
       { title: "Performance — the money book" },

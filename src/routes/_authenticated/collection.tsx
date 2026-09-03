@@ -3,12 +3,12 @@ import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { TempPortrait } from "@/components/TempPortrait";
 import { COLLECTION_SIZE, DATASET_NOTICE, fetchMetadata } from "@/domain/collection";
-import { padTokenId } from "@/domain/seed";
+import { padTokenId } from "@/domain/token";
 import { foldRoster } from "@/domain/roster";
 import { useLedger } from "@/lib/ledger";
 import { cn } from "@/lib/utils";
 
-export const Route = createFileRoute("/collection")({
+export const Route = createFileRoute("/_authenticated/collection")({
   head: () => ({
     meta: [
       { title: "Collection — 2,222 TEMPs" },

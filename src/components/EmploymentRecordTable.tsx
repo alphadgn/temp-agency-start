@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import type { EmploymentEvent } from "@/domain/events";
 import { DESK_TITLE, RANK_TITLE } from "@/domain/events";
-import { padTokenId } from "@/domain/seed";
+import { padTokenId } from "@/domain/token";
 import { formatCents } from "@/domain/financial";
 import { cn } from "@/lib/utils";
 
