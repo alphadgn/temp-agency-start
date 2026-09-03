@@ -92,6 +92,9 @@ function line(event: EmploymentEvent): {
     case "stale_price":
     case "cap_refused":
     case "suppressed_duplicate":
+    case "concentration_skipped":
+    case "resting":
+    case "filled":
     case "placing":
     case "placed":
     case "failed":

@@ -26,6 +26,9 @@ const TYPE_LABEL: Record<EmploymentEvent["type"], string> = {
   stale_price: "price moved",
   cap_refused: "cap refused",
   suppressed_duplicate: "duplicate suppressed",
+  concentration_skipped: "concentration skipped",
+  resting: "resting at venue",
+  filled: "filled",
   placing: "sending to venue",
   placed: "placed",
   failed: "venue refused",
@@ -51,6 +54,9 @@ const TYPE_ORDER: readonly EmploymentEvent["type"][] = [
   "stale_price",
   "cap_refused",
   "suppressed_duplicate",
+  "concentration_skipped",
+  "resting",
+  "filled",
   "financial_result",
 ];
 
@@ -141,6 +147,9 @@ function describe(event: EmploymentEvent): { what: string; reason: string | null
     case "stale_price":
     case "cap_refused":
     case "suppressed_duplicate":
+    case "concentration_skipped":
+    case "resting":
+    case "filled":
     case "placing":
     case "placed":
     case "failed":
