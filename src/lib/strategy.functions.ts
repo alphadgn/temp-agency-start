@@ -2,15 +2,21 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-import { CANONICAL_HEADERS, strategyRuleSchema, validateRule } from "@/domain/strategy";
-import type { RejectedRow, StrategyRule } from "@/domain/strategy";
+import {
+  CANONICAL_HEADERS,
+  OPTIONAL_HEADERS,
+  rulesFromRows,
+  strategyRuleSchema,
+  type RawStrategyRow,
+} from "@/domain/strategy";
+import type { RejectedRow, StrategyMode, StrategyRule } from "@/domain/strategy";
 
 /**
- * The strategy read/write path. The AI gateway is only ever used to MAP a
- * holder's columns onto the canonical schema; nothing it returns is trusted.
- * Every row it produces is validated with the same zod schema an exact-header
- * upload goes through, and nothing reaches the database without an explicit
- * save by the holder.
+ * The strategy read/write path. Three formats — a CSV, a spreadsheet, and
+ * plain English — all end at one validator (`rulesFromRows`) and one
+ * confirmation step in the UI. The AI gateway is only ever used to MAP a
+ * holder's words or columns onto the canonical schema; nothing it returns is
+ * trusted, and nothing reaches the database without an explicit save.
  */
 
 export interface AiMapping {
@@ -22,88 +28,243 @@ export interface AiMapping {
 
 const AI_URL = "https://ai.gateway.lovable.dev/v1/chat/completions";
 
+const SCHEMA_BRIEF = [
+  `Columns: ${CANONICAL_HEADERS.join(", ")}.`,
+  `Optional columns: ${OPTIONAL_HEADERS.join(", ")}.`,
+  "asset is BTC|ETH|SOL, direction is above|below|any, outcome is yes|no|auto.",
+  'Numbers are plain numbers with no currency symbols. notes is a string, use "" when absent.',
+  'Return strict JSON only: {"rows":[{...}]}. One object per rule.',
+  "Do not invent rules. If something cannot be mapped, omit it.",
+].join("\n");
+
+/** One gateway call, shared by the column mapper and the plain-English mapper. */
+async function mapWithGateway(prompt: string): Promise<AiMapping> {
+  const key = process.env["LOVABLE_API_KEY"];
+  if (!key) {
+    return { rules: [], rejected: [], error: "the AI gateway is not configured on this project" };
+  }
+
+  let content: string;
+  try {
+    const res = await fetch(AI_URL, {
+      method: "POST",
+      headers: { authorization: `Bearer ${key}`, "content-type": "application/json" },
+      body: JSON.stringify({
+        model: "google/gemini-2.5-flash",
+        messages: [{ role: "user", content: prompt }],
+        response_format: { type: "json_object" },
+      }),
+    });
+    if (res.status === 429) {
+      return { rules: [], rejected: [], error: "the AI gateway is rate limited — try again shortly" };
+    }
+    if (res.status === 402) {
+      return { rules: [], rejected: [], error: "this workspace has no AI credits left" };
+    }
+    if (!res.ok) {
+      return { rules: [], rejected: [], error: `the AI gateway answered ${res.status}` };
+    }
+    const body = (await res.json()) as { choices?: { message?: { content?: string } }[] };
+    content = body.choices?.[0]?.message?.content ?? "";
+  } catch (e) {
+    return {
+      rules: [],
+      rejected: [],
+      error: e instanceof Error ? e.message : "the AI gateway did not answer",
+    };
+  }
+
+  let rows: unknown[];
+  try {
+    const parsed: unknown = JSON.parse(content);
+    const maybe = (parsed as { rows?: unknown }).rows;
+    rows = Array.isArray(maybe) ? maybe : Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return { rules: [], rejected: [], error: "the AI gateway did not return readable JSON" };
+  }
+
+  const raw: RawStrategyRow[] = rows.map((row, i) =>
+    typeof row === "object" && row !== null
+      ? { line: i + 1, raw: JSON.stringify(row), record: row as Record<string, unknown> }
+      : { line: i + 1, raw: String(row), record: {}, problem: "the model did not return a row object" },
+  );
+  const { rules, rejected } = rulesFromRows(raw);
+  return { rules, rejected, error: null };
+}
+
 export const mapCsvWithAi = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((data: unknown) => z.object({ csv: z.string().min(1).max(200_000) }).parse(data))
-  .handler(async ({ data }): Promise<AiMapping> => {
-    const key = process.env["LOVABLE_API_KEY"];
-    if (!key) {
-      return { rules: [], rejected: [], error: "the AI gateway is not configured on this project" };
+  .handler(async ({ data }): Promise<AiMapping> =>
+    mapWithGateway(
+      [
+        "Map this CSV onto a fixed trading-strategy schema.",
+        SCHEMA_BRIEF,
+        "One object per data row, in file order.",
+        "",
+        "CSV:",
+        data.csv.slice(0, 40_000),
+      ].join("\n"),
+    ),
+  );
+
+/**
+ * Plain English. The holder writes what they want; the model maps it onto the
+ * same schema, and the same confirmation table is shown before anything is
+ * saved. Nothing here is more trusted than a pasted file.
+ */
+export const mapTextWithAi = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((data: unknown) => z.object({ text: z.string().min(1).max(20_000) }).parse(data))
+  .handler(async ({ data }): Promise<AiMapping> =>
+    mapWithGateway(
+      [
+        "A trader has described a strategy in plain English. Map it onto a fixed schema.",
+        SCHEMA_BRIEF,
+        "Produce one object per distinct rule the trader described. Do not fill in caps or floors the trader did not state — omit a rule you cannot complete rather than inventing a number.",
+        "",
+        "What they wrote:",
+        data.text.slice(0, 20_000),
+      ].join("\n"),
+    ),
+  );
+
+/* ----------------------------------------------------------- spreadsheets */
+
+export interface SpreadsheetParse {
+  readonly sheet: string | null;
+  readonly headers: readonly string[];
+  readonly rules: readonly StrategyRule[];
+  readonly rejected: readonly RejectedRow[];
+  readonly error: string | null;
+}
+
+/** 4 MB of base64, which is roughly 3 MB of file. A rules sheet is kilobytes. */
+const MAX_UPLOAD_BASE64 = 4_000_000;
+
+const DOC_SHEET = /doc|read\s*me|instruction|guide|help|about|notes?$/i;
+
+/**
+ * Spreadsheets are parsed on the server, never in the browser: a strategy
+ * file is attacker-shaped input and spreadsheet parsers have a poor CVE
+ * record. Every cell is treated as untrusted text and coerced by the same
+ * code path a CSV goes through.
+ */
+export const parseSpreadsheet = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((data: unknown) =>
+    z
+      .object({
+        filename: z.string().min(1).max(300),
+        base64: z.string().min(1).max(MAX_UPLOAD_BASE64),
+      })
+      .parse(data),
+  )
+  .handler(async ({ data }): Promise<SpreadsheetParse> => {
+    const blank = { sheet: null, headers: [], rules: [], rejected: [] };
+    if (!/\.xlsx?$/i.test(data.filename)) {
+      return { ...blank, error: "that is not a .xlsx or .xls file" };
     }
 
-    const prompt = [
-      "Map this CSV onto a fixed trading-strategy schema.",
-      `Columns: ${CANONICAL_HEADERS.join(", ")}.`,
-      "asset is BTC|ETH|SOL, direction is above|below|any, outcome is yes|no|auto.",
-      "Numbers are plain numbers with no currency symbols. notes is a string, use \"\" when absent.",
-      'Return strict JSON only: {"rows":[{...}]}. One object per data row, in file order.',
-      "Do not invent rows. If a source row cannot be mapped, omit it.",
-      "",
-      "CSV:",
-      data.csv.slice(0, 40_000),
-    ].join("\n");
-
-    let content: string;
+    const XLSX = await import("xlsx");
+    let wb: import("xlsx").WorkBook;
     try {
-      const res = await fetch(AI_URL, {
-        method: "POST",
-        headers: { authorization: `Bearer ${key}`, "content-type": "application/json" },
-        body: JSON.stringify({
-          model: "google/gemini-2.5-flash",
-          messages: [{ role: "user", content: prompt }],
-          response_format: { type: "json_object" },
-        }),
-      });
-      if (!res.ok) {
-        return {
-          rules: [],
-          rejected: [],
-          error: `the AI gateway answered ${res.status}`,
-        };
-      }
-      const body = (await res.json()) as {
-        choices?: { message?: { content?: string } }[];
-      };
-      content = body.choices?.[0]?.message?.content ?? "";
+      const bytes = Uint8Array.from(atob(data.base64), (c) => c.charCodeAt(0));
+      wb = XLSX.read(bytes, { type: "array", cellDates: true, cellFormula: true, cellNF: false });
     } catch (e) {
       return {
-        rules: [],
-        rejected: [],
-        error: e instanceof Error ? e.message : "the AI gateway did not answer",
+        ...blank,
+        error: e instanceof Error ? `the file could not be read: ${e.message}` : "the file could not be read",
       };
     }
 
-    let rows: unknown[];
-    try {
-      const parsed: unknown = JSON.parse(content);
-      const maybe = (parsed as { rows?: unknown }).rows;
-      rows = Array.isArray(maybe) ? maybe : Array.isArray(parsed) ? parsed : [];
-    } catch {
-      return { rules: [], rejected: [], error: "the AI gateway did not return readable JSON" };
+    const names = wb.SheetNames ?? [];
+    const sheetName =
+      names.find((n) => n.trim().toLowerCase() === "rules") ??
+      names.find((n) => !DOC_SHEET.test(n)) ??
+      names[0];
+    if (!sheetName) return { ...blank, error: "the workbook has no worksheet" };
+    const sheet = wb.Sheets[sheetName];
+    if (!sheet || !sheet["!ref"]) {
+      return { ...blank, sheet: sheetName, error: `the sheet "${sheetName}" is empty` };
     }
 
-    const rules: StrategyRule[] = [];
-    const rejected: RejectedRow[] = [];
-    rows.forEach((row, i) => {
-      if (typeof row !== "object" || row === null) {
-        rejected.push({ line: i + 1, raw: String(row), reason: "not an object" });
-        return;
-      }
-      const result = validateRule(row as Record<string, unknown>);
-      if (result.ok) rules.push(result.rule);
-      else rejected.push({ line: i + 1, raw: JSON.stringify(row), reason: result.reason });
-    });
+    const range = XLSX.utils.decode_range(sheet["!ref"]);
+    const cellAt = (r: number, c: number) =>
+      sheet[XLSX.utils.encode_cell({ r, c })] as
+        | { v?: unknown; f?: string; w?: string }
+        | undefined;
 
-    return { rules, rejected, error: null };
+    const headers: string[] = [];
+    for (let c = range.s.c; c <= range.e.c; c++) {
+      const cell = cellAt(range.s.r, c);
+      headers.push(
+        String(cell?.v ?? "")
+          .trim()
+          .toLowerCase()
+          .replace(/\s+/g, "_"),
+      );
+    }
+    const missing = CANONICAL_HEADERS.filter((h) => !headers.includes(h));
+
+    const rows: RawStrategyRow[] = [];
+    for (let r = range.s.r + 1; r <= range.e.r; r++) {
+      const record: Record<string, unknown> = {};
+      const shown: string[] = [];
+      let problem: string | undefined;
+      let empty = true;
+      for (let c = range.s.c; c <= range.e.c; c++) {
+        const header = headers[c - range.s.c] ?? "";
+        const cell = cellAt(r, c);
+        if (cell && cell.f !== undefined && cell.v === undefined) {
+          problem = `the cell in "${header || `column ${c + 1}`}" is a formula that has not been calculated, so its value cannot be read`;
+        }
+        const value = cell?.v ?? "";
+        if (String(value).trim() !== "") empty = false;
+        if (header) record[header] = value;
+        shown.push(String(value ?? ""));
+      }
+      if (empty) continue;
+      rows.push({ line: r + 1, raw: shown.join(","), record, problem });
+    }
+
+    if (missing.length > 0) {
+      // Fall back to the model, exactly as a CSV with unfamiliar headers does.
+      const csv = [headers.join(","), ...rows.map((row) => row.raw)].join("\n");
+      const mapped = await mapWithGateway(
+        [
+          "Map this spreadsheet, exported as CSV, onto a fixed trading-strategy schema.",
+          SCHEMA_BRIEF,
+          "One object per data row, in file order.",
+          "",
+          "CSV:",
+          csv.slice(0, 40_000),
+        ].join("\n"),
+      );
+      return {
+        sheet: sheetName,
+        headers,
+        rules: mapped.rules,
+        rejected: mapped.rejected,
+        error: mapped.error,
+      };
+    }
+
+    const { rules, rejected } = rulesFromRows(rows);
+    return { sheet: sheetName, headers, rules, rejected, error: null };
   });
+
+/* --------------------------------------------------------- saved strategies */
 
 export interface StoredStrategy {
   readonly id: string;
   readonly name: string;
   readonly source: string;
   readonly armed: boolean;
+  readonly mode: StrategyMode;
   readonly createdAt: string;
   readonly rawCsv: string | null;
+  readonly rawText: string | null;
   readonly rules: readonly StrategyRule[];
 }
 
@@ -123,7 +284,7 @@ export const listStrategies = createServerFn({ method: "GET" })
   .handler(async ({ context }): Promise<StoredStrategy[]> => {
     const { data, error } = await context.supabase
       .from("strategies")
-      .select("id,name,source,armed,created_at,raw_csv,params")
+      .select("id,name,source,armed,mode,created_at,raw_csv,raw_text,params")
       .order("created_at", { ascending: false });
     if (error) throw new Error(error.message);
     return (data ?? []).map((r) => ({
@@ -131,8 +292,10 @@ export const listStrategies = createServerFn({ method: "GET" })
       name: r.name,
       source: r.source,
       armed: r.armed,
+      mode: r.mode === "live" ? "live" : "paper",
       createdAt: r.created_at,
       rawCsv: r.raw_csv,
+      rawText: r.raw_text,
       rules: readRules(r.params),
     }));
   });
@@ -143,8 +306,9 @@ export const saveStrategy = createServerFn({ method: "POST" })
     z
       .object({
         name: z.string().min(1).max(120),
-        source: z.enum(["csv", "csv+ai"]),
+        source: z.enum(["csv", "csv+ai", "xlsx", "xlsx+ai", "text+ai"]),
         rawCsv: z.string().max(200_000),
+        rawText: z.string().max(20_000).nullable().default(null),
         rules: z.array(strategyRuleSchema).min(1),
       })
       .parse(data),
@@ -157,8 +321,11 @@ export const saveStrategy = createServerFn({ method: "POST" })
         name: data.name,
         source: data.source,
         raw_csv: data.rawCsv,
+        raw_text: data.rawText,
         params: { rules: data.rules },
         armed: false,
+        // A new strategy is paper. Live is a separate, deliberate act.
+        mode: "paper",
       })
       .select("id")
       .single();
@@ -166,25 +333,35 @@ export const saveStrategy = createServerFn({ method: "POST" })
     return { id: row.id };
   });
 
+/**
+ * Arming names the book. One strategy is armed per book, so a paper strategy
+ * and a live strategy can run at once without either overruling the other.
+ */
 export const setStrategyArmed = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((data: unknown) =>
-    z.object({ id: z.string().uuid(), armed: z.boolean() }).parse(data),
+    z
+      .object({
+        id: z.string().uuid(),
+        armed: z.boolean(),
+        mode: z.enum(["paper", "live"]),
+      })
+      .parse(data),
   )
-  .handler(async ({ data, context }): Promise<{ armed: boolean }> => {
-    // Arming one strategy disarms the others: the board obeys exactly one.
+  .handler(async ({ data, context }): Promise<{ armed: boolean; mode: StrategyMode }> => {
     if (data.armed) {
       const { error: clearError } = await context.supabase
         .from("strategies")
         .update({ armed: false })
         .eq("user_id", context.userId)
-        .eq("armed", true);
+        .eq("armed", true)
+        .eq("mode", data.mode);
       if (clearError) throw new Error(clearError.message);
     }
     const { error } = await context.supabase
       .from("strategies")
-      .update({ armed: data.armed })
+      .update({ armed: data.armed, mode: data.mode })
       .eq("id", data.id);
     if (error) throw new Error(error.message);
-    return { armed: data.armed };
+    return { armed: data.armed, mode: data.mode };
   });

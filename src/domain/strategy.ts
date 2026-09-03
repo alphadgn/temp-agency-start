@@ -104,6 +104,21 @@ function normaliseHeader(h: string): string {
   return h.trim().toLowerCase().replace(/\s+/g, "_");
 }
 
+/**
+ * Cells arrive as strings from a CSV, as floats, strings or dates from a
+ * spreadsheet, and as anything at all from the model. They are all narrowed
+ * to a string here and then coerced by exactly one code path, so no format
+ * gets its own lenient reading.
+ */
+export function cellText(value: unknown): string {
+  if (value === null || value === undefined) return "";
+  if (typeof value === "string") return value.trim();
+  if (typeof value === "number") return Number.isFinite(value) ? String(value) : "";
+  if (typeof value === "boolean") return value ? "true" : "false";
+  if (value instanceof Date) return value.toISOString();
+  return String(value).trim();
+}
+
 function num(value: string | undefined): number | null {
   if (value === undefined) return null;
   const cleaned = value.replace(/[$,%\s]/g, "").replace(/_/g, "");
@@ -125,26 +140,61 @@ export function validateRule(
   };
 }
 
-function coerceRow(record: Record<string, string>): Record<string, unknown> {
-  const asset = (record["asset"] ?? "").trim().toUpperCase();
+function coerceRow(record: Record<string, unknown>): Record<string, unknown> {
+  const t = (k: string) => cellText(record[k]);
   return {
-    asset,
-    direction: (record["direction"] ?? "any").trim().toLowerCase(),
-    min_days: num(record["min_days"]),
-    max_days: num(record["max_days"]),
-    min_liquidity_usd: num(record["min_liquidity_usd"]),
-    min_volume24h_usd: num(record["min_volume24h_usd"]),
-    edge_floor_points: num(record["edge_floor_points"]),
-    max_stake_usd: num(record["max_stake_usd"]),
-    max_shares: num(record["max_shares"]),
-    outcome: (record["outcome"] ?? "auto").trim().toLowerCase(),
-    max_open_positions: num(record["max_open_positions"]),
-    daily_cap_usd: num(record["daily_cap_usd"]),
-    slippage_points: num(record["slippage_points"]),
-    notes: (record["notes"] ?? "").trim(),
-    max_symbol_exposure_usd: num(record["max_symbol_exposure_usd"]),
-    max_bucket_exposure_usd: num(record["max_bucket_exposure_usd"]),
+    asset: t("asset").toUpperCase(),
+    direction: (t("direction") || "any").toLowerCase(),
+    min_days: num(t("min_days")),
+    max_days: num(t("max_days")),
+    min_liquidity_usd: num(t("min_liquidity_usd")),
+    min_volume24h_usd: num(t("min_volume24h_usd")),
+    edge_floor_points: num(t("edge_floor_points")),
+    max_stake_usd: num(t("max_stake_usd")),
+    max_shares: num(t("max_shares")),
+    outcome: (t("outcome") || "auto").toLowerCase(),
+    max_open_positions: num(t("max_open_positions")),
+    daily_cap_usd: num(t("daily_cap_usd")),
+    slippage_points: num(t("slippage_points")),
+    notes: t("notes"),
+    max_symbol_exposure_usd: num(t("max_symbol_exposure_usd")),
+    max_bucket_exposure_usd: num(t("max_bucket_exposure_usd")),
   };
+}
+
+/**
+ * One row of any of the three formats, before validation. `problem` is set by
+ * a reader that already knows the row cannot be trusted — an unevaluated
+ * formula cell, say — and the row is refused with that reason rather than
+ * guessed at.
+ */
+export interface RawStrategyRow {
+  readonly line: number;
+  readonly raw: string;
+  readonly record: Record<string, unknown>;
+  readonly problem?: string | undefined;
+}
+
+/**
+ * The single validator. CSV, spreadsheet and plain English all end up here;
+ * nothing is clamped and nothing is dropped silently.
+ */
+export function rulesFromRows(rows: readonly RawStrategyRow[]): {
+  rules: StrategyRule[];
+  rejected: RejectedRow[];
+} {
+  const rules: StrategyRule[] = [];
+  const rejected: RejectedRow[] = [];
+  for (const row of rows) {
+    if (row.problem) {
+      rejected.push({ line: row.line, raw: row.raw, reason: row.problem });
+      continue;
+    }
+    const result = validateRule(coerceRow(row.record));
+    if (result.ok) rules.push(result.rule);
+    else rejected.push({ line: row.line, raw: row.raw, reason: result.reason });
+  }
+  return { rules, rejected };
 }
 
 /** Parse a CSV whose headers are the canonical ones. */
@@ -158,24 +208,22 @@ export function parseStrategyCsv(text: string): StrategyParse {
   }
   const headers = splitCsvLine(lines[0]!).map(normaliseHeader);
   const headersMatch = CANONICAL_HEADERS.every((h) => headers.includes(h));
+  if (!headersMatch) return { headersMatch, headers, rules: [], rejected: [] };
 
-  const rules: StrategyRule[] = [];
-  const rejected: RejectedRow[] = [];
-  if (!headersMatch) return { headersMatch, headers, rules, rejected };
-
+  const rows: RawStrategyRow[] = [];
   for (let i = 1; i < lines.length; i++) {
     const raw = lines[i]!;
     const cells = splitCsvLine(raw);
-    const record: Record<string, string> = {};
+    const record: Record<string, unknown> = {};
     headers.forEach((h, idx) => {
       record[h] = cells[idx] ?? "";
     });
-    const result = validateRule(coerceRow(record));
-    if (result.ok) rules.push(result.rule);
-    else rejected.push({ line: i + 1, raw, reason: result.reason });
+    rows.push({ line: i + 1, raw, record });
   }
+  const { rules, rejected } = rulesFromRows(rows);
   return { headersMatch, headers, rules, rejected };
 }
+
 
 /** What a market has to offer a rule for the rule to govern it. */
 export interface MarketFacts {
@@ -281,3 +329,36 @@ export const EXAMPLE_CSV = `${CANONICAL_HEADERS.join(",")}
 BTC,above,1,21,20000,5000,6,50,200,auto,3,150,3,short-dated bitcoin thresholds
 ETH,any,2,30,10000,2500,8,40,150,auto,2,100,4,ether with a wider floor
 `;
+
+/**
+ * Which book a strategy works in. Paper is the same live prices, the same
+ * model, the same supervisor and the same rules — only the fill is simulated.
+ * A new strategy is paper; live is a separate, deliberate act.
+ */
+export type StrategyMode = "paper" | "live";
+
+export const STRATEGY_MODES: readonly StrategyMode[] = ["paper", "live"];
+
+export function isStrategyMode(v: unknown): v is StrategyMode {
+  return v === "paper" || v === "live";
+}
+
+/** The template's column order, which is what the shipped files contain. */
+export const TEMPLATE_HEADERS = [
+  "asset",
+  "direction",
+  "min_days",
+  "max_days",
+  "min_liquidity_usd",
+  "min_volume24h_usd",
+  "edge_floor_points",
+  "max_stake_usd",
+  "max_shares",
+  "outcome",
+  "max_open_positions",
+  "daily_cap_usd",
+  "slippage_points",
+  "max_symbol_exposure_usd",
+  "max_bucket_exposure_usd",
+  "notes",
+] as const;

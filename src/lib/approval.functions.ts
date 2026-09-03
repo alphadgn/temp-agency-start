@@ -20,6 +20,7 @@ export type DecisionState =
   | "rejected"
   | "approved"
   | "placed"
+  | "resting"
   | "failed"
   | "unknown"
   | "stale_price"
@@ -86,7 +87,13 @@ type ProposalRow = {
   symbol: string | null;
   bucket: string | null;
   expiry_at: string | null;
+  mode: string | null;
 };
+
+/** Which book a proposal belongs to. The two never share caps or totals. */
+function bookOf(p: ProposalRow): "paper" | "live" {
+  return p.mode === "live" ? "live" : "paper";
+}
 
 async function loadByToken(column: "approve_token_hash" | "reject_token_hash", token: string) {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
@@ -179,7 +186,8 @@ async function capsFor(p: ProposalRow, now: number) {
   const { data: others } = await supabaseAdmin
     .from("proposals")
     .select("id,state,decided_at,limit_cents,shares,symbol,bucket")
-    .eq("user_id", p.user_id);
+    .eq("user_id", p.user_id)
+    .eq("mode", bookOf(p));
   // Resting size is committed capital even though it is not owned yet.
   const live = ["approved", "placing", "placed", "resting"];
   const dayStart = startOfUtcDay(now);
@@ -469,6 +477,16 @@ export const confirmProposal = createServerFn({ method: "POST" })
     }
     await record(proposal, "approved", now, `approved by the holder at ${liveCents.toFixed(1)}c`);
 
+    /*
+     * Paper. Everything above this line already ran: the live re-price, the
+     * caps, the supervisor's rule. Only the fill is simulated, and it is
+     * simulated pessimistically — at the ask, capped at the size the book was
+     * actually showing, resting when the limit is under the ask.
+     */
+    if (bookOf(proposal) === "paper") {
+      return paperFill(proposal, shape, liveCents);
+    }
+
     /* The gates, all of them, before the key is ever read. */
     const { data: profile } = await supabaseAdmin
       .from("profiles")
@@ -589,3 +607,95 @@ export const confirmProposal = createServerFn({ method: "POST" })
       liveCents,
     };
   });
+
+
+/* ------------------------------------------------------------------- paper */
+
+/**
+ * Simulate the fill of an already-approved paper order. No wallet, no
+ * credentials, no `trading_enabled` — but no flattery either.
+ */
+async function paperFill(
+  proposal: ProposalRow,
+  shape: ReturnType<typeof shapeOf>,
+  liveCents: number,
+): Promise<DecisionResult> {
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  const { clobBook, gammaMarketByCondition } = await import("@/lib/board.server");
+  const { simulateFill } = await import("@/domain/paper-fill");
+
+  if (!proposal.token_id) {
+    const detail = "the venue token for this market is not on the proposal, so no fill could be simulated";
+    await supabaseAdmin.from("proposals").update({ state: "approved", error: detail }).eq("id", proposal.id);
+    await record(proposal, "failed", Date.now(), detail);
+    return { state: "approved", headline: "Approved on paper, but there is nothing to fill against", detail, ...shape, liveCents };
+  }
+
+  const read = await clobBook(proposal.token_id);
+  if (!read.ok) {
+    const detail = `the book could not be read at decision time: ${read.reason}`;
+    await supabaseAdmin.from("proposals").update({ state: "approved", error: detail }).eq("id", proposal.id);
+    await record(proposal, "failed", Date.now(), detail);
+    return { state: "approved", headline: "Approved on paper, but the book could not be read", detail, ...shape, liveCents };
+  }
+
+  // Buying NO takes the YES bid side, so the depth that matters is that side's.
+  const yes = proposal.outcome !== "no";
+  const askCents = yes ? read.book.askCents : Math.round((100 - read.book.bidCents) * 10) / 10;
+  const askShares = yes ? read.book.askShares : read.book.bidShares;
+
+  const gamma = proposal.condition_id ? await gammaMarketByCondition(proposal.condition_id) : null;
+  const fill = simulateFill({
+    limitCents: proposal.limit_cents,
+    shares: proposal.shares,
+    book: { askCents, askShares },
+    orderMinSizeShares: gamma?.orderMinSize ?? null,
+    tickCents: gamma?.tickCents ?? null,
+  });
+
+  if (fill.kind === "refused") {
+    await supabaseAdmin.from("proposals").update({ state: "failed", error: fill.reason }).eq("id", proposal.id);
+    await record(proposal, "failed", Date.now(), `paper: ${fill.reason}`);
+    return {
+      state: "failed",
+      headline: "The venue's own rules refused this order",
+      detail: `Nothing was filled, on paper or anywhere else: ${fill.reason}.`,
+      ...shape,
+      liveCents,
+    };
+  }
+
+  if (fill.kind === "resting") {
+    await supabaseAdmin
+      .from("proposals")
+      .update({ state: "resting", filled_shares: 0, error: null, last_reconciled_at: new Date().toISOString() })
+      .eq("id", proposal.id);
+    await record(proposal, "placed", Date.now(), `paper: ${fill.detail}`);
+    return {
+      state: "resting",
+      headline: "Resting on paper — nothing filled",
+      detail: `${fill.detail}. Most resting orders expire unfilled, which is exactly what happens at the venue.`,
+      ...shape,
+      liveCents,
+    };
+  }
+
+  await supabaseAdmin
+    .from("proposals")
+    .update({
+      state: fill.restingShares > 0 ? "resting" : "placed",
+      filled_shares: fill.filledShares,
+      avg_fill_cents: fill.priceCents,
+      error: null,
+      last_reconciled_at: new Date().toISOString(),
+    })
+    .eq("id", proposal.id);
+  await record(proposal, "placed", Date.now(), `paper: ${fill.detail}`);
+  return {
+    state: fill.restingShares > 0 ? "resting" : "placed",
+    headline: "Filled on paper",
+    detail: `${fill.detail}. It cost $${((fill.filledShares * (fill.priceCents ?? 0)) / 100).toFixed(2)} of paper money, which is exactly the most it can lose.`,
+    ...shape,
+    liveCents,
+  };
+}

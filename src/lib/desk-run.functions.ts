@@ -10,7 +10,7 @@ import { foldFinancial } from "@/domain/financial";
 import { rankReaches } from "@/domain/desks";
 import { contextFor, edgeFloorFor, intentFrom, tradableAssessment } from "@/domain/desk";
 import { adjudicate, parseIntent } from "@/domain/supervisor";
-import { effectiveEdgeFloor, matchRule, strategyRuleSchema, type MarketFacts, type StrategyRule } from "@/domain/strategy";
+import { effectiveEdgeFloor, matchRule, strategyRuleSchema, type MarketFacts, type StrategyMode, type StrategyRule } from "@/domain/strategy";
 import {
   bucketLabel,
   capBreach,
@@ -86,28 +86,36 @@ function highestDesk(rank: Parameters<typeof rankReaches>[0]): Desk {
 
 export const runDesk = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((data: unknown) => z.object({}).parse(data ?? {}))
-  .handler(async ({ context }): Promise<DeskRunOutcome> => {
+  .inputValidator((data: unknown) =>
+    z.object({ mode: z.enum(["paper", "live"]).default("paper") }).parse(data ?? {}),
+  )
+  .handler(async ({ data, context }): Promise<DeskRunOutcome> => {
     const { supabase, userId } = context;
+    const mode = data.mode;
     const now = Date.now();
     const notes: string[] = [];
 
-    // Fail before anything is written, not after.
-    if (!process.env["RESEND_API_KEY"]) throw new Error("Resend is not configured");
-
+    // Paper needs no wallet, no credentials and no mailbox: a holder who has
+    // connected nothing at all can still run it, and approves in the app.
+    // Live emails, so it fails before anything is written, not after.
     const { data: profile, error: profileError } = await supabase
       .from("profiles")
       .select("approval_email")
       .eq("id", userId)
       .maybeSingle();
     if (profileError) throw new Error(profileError.message);
-    const approvalEmail = profile?.approval_email;
-    if (!approvalEmail) throw new Error("No approval email is on your profile");
+    const approvalEmail = profile?.approval_email ?? null;
+    const emailing = mode === "live";
+    if (emailing) {
+      if (!process.env["RESEND_API_KEY"]) throw new Error("Resend is not configured");
+      if (!approvalEmail) throw new Error("No approval email is on your profile");
+    }
 
     const { data: strategyRows, error: strategyError } = await supabase
       .from("strategies")
       .select("id,name,params")
-      .eq("armed", true);
+      .eq("armed", true)
+      .eq("mode", mode);
     if (strategyError) throw new Error(strategyError.message);
     const strategies = (strategyRows ?? []).map((r) => ({
       id: r.id,
@@ -119,9 +127,10 @@ export const runDesk = createServerFn({ method: "POST" })
         proposed: 0, refused: 0, stoodAside: 0, suppressed: 0, capRefused: 0, tooSmall: 0,
         concentrationSkipped: 0,
         bookSizeSource: "no strategy armed",
-        notes: ["No strategy is armed, so the desk run has no rules to work to."],
+        notes: [`No strategy is armed into ${mode}, so the desk run has no rules to work to.`],
       };
     }
+
 
     const { data: eventRows, error: eventError } = await supabase
       .from("employment_events")
@@ -152,10 +161,13 @@ export const runDesk = createServerFn({ method: "POST" })
 
     const board = await buildBoard(now);
 
-    // What is already committed, read rather than guessed.
+    // What is already committed in THIS book, read rather than guessed. The
+    // two books never share caps, exposure or totals.
     const { data: liveProposals, error: liveError } = await supabase
       .from("proposals")
-      .select("condition_id,state,created_at,decided_at,limit_cents,shares,symbol,bucket,filled_shares,avg_fill_cents");
+      .select("condition_id,state,created_at,decided_at,limit_cents,shares,symbol,bucket,filled_shares,avg_fill_cents")
+      .eq("mode", mode);
+
     if (liveError) throw new Error(liveError.message);
     const dayStart = startOfUtcDay(now);
     const pendingByCondition = new Set(
@@ -357,37 +369,42 @@ export const runDesk = createServerFn({ method: "POST" })
             token_expires_at: expiresAt.toISOString(),
             symbol: market.question.symbol,
             bucket: market.bucket,
+            mode,
             expiry_at: new Date(market.question.expiryMs).toISOString(),
+
           })
           .select("id")
           .single();
         if (insertError) throw new Error(insertError.message);
 
-        const mail = buildProposalEmail({
-          question: market.question.text,
-          expiresIso: new Date(market.question.expiryMs).toISOString(),
-          outcome: assessment.outcome,
-          limitCents,
-          shares,
-          modelCents:
-            assessment.outcome === "yes"
-              ? assessment.modelYesCents
-              : assessment.modelYesCents === null
-                ? null
-                : Math.round((100 - assessment.modelYesCents) * 10) / 10,
-          venueCents: limitCents,
-          edgePoints: assessment.edgePoints,
-          floorPoints: floor.points,
-          floorBound: floor.bound,
-          strategyName: strategy.name,
-          ruleNumber: match.index + 1,
-          tempId: worker.tempId,
-          rationale: assessment.rationale,
-          approveUrl: `${origin}/approve/${tokens.approveToken}`,
-          rejectUrl: `${origin}/reject/${tokens.rejectToken}`,
-          deadlineUtc: expiresAt.toISOString(),
-        });
-        await sendProposalEmail({ to: approvalEmail, ...mail });
+        if (emailing && approvalEmail) {
+          const mail = buildProposalEmail({
+            question: market.question.text,
+            expiresIso: new Date(market.question.expiryMs).toISOString(),
+            outcome: assessment.outcome,
+            limitCents,
+            shares,
+            modelCents:
+              assessment.outcome === "yes"
+                ? assessment.modelYesCents
+                : assessment.modelYesCents === null
+                  ? null
+                  : Math.round((100 - assessment.modelYesCents) * 10) / 10,
+            venueCents: limitCents,
+            edgePoints: assessment.edgePoints,
+            floorPoints: floor.points,
+            floorBound: floor.bound,
+            strategyName: strategy.name,
+            ruleNumber: match.index + 1,
+            tempId: worker.tempId,
+            rationale: assessment.rationale,
+            approveUrl: `${origin}/approve/${tokens.approveToken}`,
+            rejectUrl: `${origin}/reject/${tokens.rejectToken}`,
+            deadlineUtc: expiresAt.toISOString(),
+          });
+          await sendProposalEmail({ to: approvalEmail, ...mail });
+        }
+
 
         pendingByCondition.add(market.conditionId);
         bucketTakenThisRun.add(market.bucket);
@@ -397,7 +414,13 @@ export const runDesk = createServerFn({ method: "POST" })
         );
         bucketExposure.set(market.bucket, (bucketExposure.get(market.bucket) ?? 0) + costCents);
         proposed++;
-        record("proposed", `emailed to ${approvalEmail}; the links expire in 24 hours`, row.id);
+        record(
+          "proposed",
+          emailing
+            ? `${mode}: emailed to ${approvalEmail}; the links expire in 24 hours`
+            : `${mode}: waiting on your decision in the app; it expires in 24 hours`,
+          row.id,
+        );
       }
     }
 
@@ -406,7 +429,10 @@ export const runDesk = createServerFn({ method: "POST" })
       if (ledgerError) throw new Error(ledgerError.message);
     }
 
-    if (proposed === 0) notes.push("Nothing cleared the effective floor and the caps on this run.");
+    if (proposed === 0)
+      notes.push(
+        `Nothing cleared the effective floor and the caps on this ${mode} run. That is a result, not a silence.`,
+      );
     notes.push(`${board.priceable.length} priceable markets were read; ${board.unpriceable.length} could not be priced.`);
 
     return {
@@ -434,6 +460,9 @@ export interface ProposalRow {
   readonly orderId: string | null;
   readonly ruleNumber: number | null;
   readonly error: string | null;
+  readonly mode: StrategyMode;
+  readonly filledShares: number;
+  readonly avgFillCents: number | null;
 }
 
 export const listProposals = createServerFn({ method: "GET" })
@@ -442,7 +471,7 @@ export const listProposals = createServerFn({ method: "GET" })
     const { data, error } = await context.supabase
       .from("proposals")
       .select(
-        "id,temp_id,question,outcome,limit_cents,shares,max_loss_cents,model_cents,venue_cents,edge_points,state,created_at,decided_at,token_expires_at,decided_via,error,order_id,rule_index",
+        "id,temp_id,question,outcome,limit_cents,shares,max_loss_cents,model_cents,venue_cents,edge_points,state,created_at,decided_at,token_expires_at,decided_via,error,order_id,rule_index,mode,filled_shares,avg_fill_cents",
       )
       .order("created_at", { ascending: false })
       .limit(100);
@@ -466,5 +495,8 @@ export const listProposals = createServerFn({ method: "GET" })
       orderId: r.order_id,
       ruleNumber: r.rule_index === null ? null : r.rule_index + 1,
       error: r.error,
+      mode: r.mode === "live" ? "live" : "paper",
+      filledShares: r.filled_shares ?? 0,
+      avgFillCents: r.avg_fill_cents,
     }));
   });
