@@ -82,12 +82,13 @@ export function TopNav() {
               Sign out
             </button>
           ) : (
-            <Link
-              to="/auth"
+            <a
+              href="/auth"
               className="stencil border-2 border-line bg-lime px-2 py-2 text-[10px] hard-sm sm:px-3 sm:text-xs"
             >
               Sign in
-            </Link>
+            </a>
+
           )}
 
           <button
