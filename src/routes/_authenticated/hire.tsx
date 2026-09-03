@@ -1,0 +1,456 @@
+import { createFileRoute, Link } from "@tanstack/react-router";
+import { useCallback, useMemo, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { useServerFn } from "@tanstack/react-start";
+
+import { TempPortrait } from "@/components/TempPortrait";
+import { padTokenId } from "@/domain/token";
+import { DESK_TITLE, RANK_TITLE, type Desk } from "@/domain/events";
+import { deskGateReason, rankReaches } from "@/domain/desks";
+import { foldCareer } from "@/domain/career";
+import {
+  OWNERSHIP_METHOD,
+  SIGNING_MEANS,
+  TEMP_CHAIN_ID,
+  TEMP_CHAIN_NAME,
+  TEMP_CONTRACT,
+  TEMP_EXPLORER,
+  shortAddress,
+} from "@/domain/chain";
+import { linkWallet, listWallets, myTemps, walletChallenge } from "@/lib/chain.functions";
+import { hireTemps, listAssignments, standDown } from "@/lib/assignments.functions";
+import { useLedger } from "@/lib/ledger";
+import { cn } from "@/lib/utils";
+
+export const Route = createFileRoute("/_authenticated/hire")({
+  head: () => ({
+    meta: [
+      { title: "Hire your TEMPs — TEMP Agency" },
+      {
+        name: "description",
+        content:
+          "Connect the wallet that holds your TEMPs, read them off Robinhood Chain, hire them and post them to a desk.",
+      },
+      { property: "og:title", content: "Hire your TEMPs" },
+      {
+        property: "og:description",
+        content:
+          "Ownership is read from the contract with ownerOf. Signing proves you control the address and nothing else.",
+      },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary_large_image" },
+    ],
+  }),
+  component: HirePage,
+});
+
+const DESKS: readonly Desk[] = ["research", "paper", "copilot", "floor", "training"];
+
+interface Eip1193 {
+  request(args: { method: string; params?: unknown[] }): Promise<unknown>;
+}
+
+function injected(): Eip1193 | null {
+  const w = window as unknown as { ethereum?: Eip1193 };
+  return w.ethereum ?? null;
+}
+
+function HirePage() {
+  const { events } = useLedger();
+  const challenge = useServerFn(walletChallenge);
+  const link = useServerFn(linkWallet);
+  const wallets = useServerFn(listWallets);
+  const holdings = useServerFn(myTemps);
+  const hire = useServerFn(hireTemps);
+  const postings = useServerFn(listAssignments);
+  const stand = useServerFn(standDown);
+
+  const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [selected, setSelected] = useState<Set<number>>(new Set());
+  const [everything, setEverything] = useState(true);
+  const [oneDesk, setOneDesk] = useState<Desk>("research");
+  const [perTemp, setPerTemp] = useState<Record<number, Desk>>({});
+  const [mode, setMode] = useState<"paper" | "live">("paper");
+
+  const walletQuery = useQuery({ queryKey: ["wallets"], queryFn: () => wallets() });
+  const heldQuery = useQuery({
+    queryKey: ["held-temps"],
+    queryFn: () => holdings({ data: { refresh: false } }),
+    enabled: (walletQuery.data?.length ?? 0) > 0,
+  });
+  const postingQuery = useQuery({ queryKey: ["assignments"], queryFn: () => postings() });
+
+  const connect = useCallback(async () => {
+    setProblem(null);
+    setNotice(null);
+    const provider = injected();
+    if (!provider) {
+      setProblem(
+        "No wallet is available in this browser. Open the app in a wallet browser or install one that injects a provider.",
+      );
+      return;
+    }
+    setBusy(true);
+    try {
+      const accounts = (await provider.request({ method: "eth_requestAccounts" })) as string[];
+      const address = accounts[0];
+      if (!address) throw new Error("The wallet returned no account.");
+      const { message, nonce } = await challenge({ data: { address } });
+      const signature = (await provider.request({
+        method: "personal_sign",
+        params: [message, address],
+      })) as string;
+      await link({ data: { address, nonce, signature } });
+      setNotice(`${shortAddress(address)} verified. Reading the contract for what it holds.`);
+      await walletQuery.refetch();
+      await heldQuery.refetch();
+    } catch (e) {
+      setProblem(e instanceof Error ? e.message : "The wallet did not complete that request.");
+    } finally {
+      setBusy(false);
+    }
+  }, [challenge, link, walletQuery, heldQuery]);
+
+  const refreshChain = async () => {
+    setBusy(true);
+    setProblem(null);
+    try {
+      await holdings({ data: { refresh: true } });
+      await heldQuery.refetch();
+      setNotice("The owner map was read from the contract again.");
+    } catch (e) {
+      setProblem(e instanceof Error ? e.message : "The chain could not be read.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const held = heldQuery.data?.tokenIds ?? [];
+  const careers = useMemo(
+    () => new Map(held.map((id) => [id, foldCareer(id, events)])),
+    [held, events],
+  );
+
+  const toggle = (id: number) =>
+    setSelected((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+
+  const submit = async () => {
+    setBusy(true);
+    setProblem(null);
+    setNotice(null);
+    try {
+      const ids = [...selected];
+      if (ids.length === 0) throw new Error("Pick at least one TEMP.");
+      const messages: string[] = [];
+      if (everything) {
+        const res = await hire({ data: { tempIds: ids, desk: oneDesk, mode } });
+        messages.push(`${res.hired} hired, ${res.posted} posted.`, ...res.skipped);
+      } else {
+        for (const id of ids) {
+          const desk = perTemp[id] ?? "research";
+          const res = await hire({ data: { tempIds: [id], desk, mode } });
+          messages.push(`${padTokenId(id)}: ${res.hired} hired, ${res.posted} posted.`, ...res.skipped);
+        }
+      }
+      setNotice(messages.join(" "));
+      await postingQuery.refetch();
+    } catch (e) {
+      setProblem(e instanceof Error ? e.message : "Nothing was hired.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const connected = (walletQuery.data?.length ?? 0) > 0;
+
+  return (
+    <main className="mx-auto max-w-6xl px-4 py-6">
+      <h1 className="text-2xl">Hire your TEMPs</h1>
+      <p className="mt-2 max-w-3xl text-sm">
+        Connect the wallet that holds your TEMPs. Ownership is read from the contract on{" "}
+        {TEMP_CHAIN_NAME}, not from an indexer and not from anything you type.
+      </p>
+      <p className="mt-2 max-w-3xl font-mono text-xs text-ink-muted">{OWNERSHIP_METHOD}</p>
+      <p className="mt-1 max-w-3xl font-mono text-xs text-ink-faint">
+        Contract{" "}
+        <a
+          className="underline"
+          href={`${TEMP_EXPLORER}/address/${TEMP_CONTRACT}`}
+          target="_blank"
+          rel="noreferrer"
+        >
+          {TEMP_CONTRACT}
+        </a>{" "}
+        · chain {TEMP_CHAIN_ID}
+      </p>
+
+      {problem && (
+        <p className="mt-4 border-2 border-tie p-3 font-mono text-xs" role="alert">
+          {problem}
+        </p>
+      )}
+      {notice && (
+        <p className="mt-4 border-2 border-line bg-sunk p-3 font-mono text-xs" role="status">
+          {notice}
+        </p>
+      )}
+
+      <section className="panel mt-6 p-4">
+        <h2 className="text-xl">Wallet</h2>
+        <p className="mt-1 font-mono text-xs text-ink-muted">{SIGNING_MEANS}</p>
+        <div className="mt-3 flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => void connect()}
+            disabled={busy}
+            className="stencil border-2 border-line bg-lime px-4 py-2 hard-sm disabled:opacity-40"
+          >
+            {connected ? "Verify another wallet" : "Connect a wallet"}
+          </button>
+          {connected && (
+            <button
+              type="button"
+              onClick={() => void refreshChain()}
+              disabled={busy}
+              className="stencil border-2 border-line bg-paper px-4 py-2 hard-sm disabled:opacity-40"
+            >
+              Read the chain again
+            </button>
+          )}
+        </div>
+        <ul className="mt-3 font-mono text-xs">
+          {(walletQuery.data ?? []).map((w) => (
+            <li key={w.address}>
+              {shortAddress(w.address)} — verified {new Date(w.verifiedAt).toISOString()}
+            </li>
+          ))}
+          {!connected && <li className="text-ink-muted">No wallet verified yet.</li>}
+        </ul>
+        {heldQuery.data && (
+          <p className="mt-2 font-mono text-xs text-ink-faint">
+            Provider {heldQuery.data.provider}. Owner map read {heldQuery.data.readAtIso}
+            {heldQuery.data.cached ? " (cached, not read just now)" : " (read just now)"}.
+            {heldQuery.data.note ? ` ${heldQuery.data.note}` : ""}
+          </p>
+        )}
+      </section>
+
+      <section className="mt-8">
+        <h2 className="text-xl">What this wallet holds</h2>
+        {!connected ? (
+          <p className="mt-2 text-sm">Connect a wallet to read what it holds.</p>
+        ) : heldQuery.isLoading ? (
+          <p className="mt-2 font-mono text-xs text-ink-muted">Reading ownerOf across 2,222 ids.</p>
+        ) : heldQuery.error ? (
+          <p className="mt-2 font-mono text-xs text-tie">
+            The chain could not be read: {String(heldQuery.error)}
+          </p>
+        ) : held.length === 0 ? (
+          <p className="mt-2 text-sm">
+            This wallet holds no TEMPs.{" "}
+            <Link to="/collection" className="underline">
+              Browse the collection
+            </Link>
+            .
+          </p>
+        ) : (
+          <div className="mt-3 grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-6">
+            {held.map((id) => {
+              const career = careers.get(id);
+              const picked = selected.has(id);
+              return (
+                <button
+                  key={id}
+                  type="button"
+                  onClick={() => toggle(id)}
+                  aria-pressed={picked}
+                  className={cn(
+                    "border-2 border-line bg-paper p-2 text-left hard-sm",
+                    picked && "outline outline-2 outline-lime",
+                  )}
+                >
+                  <TempPortrait tokenId={id} />
+                  <div className="mt-2 font-mono text-xs">{padTokenId(id)}</div>
+                  <div className="stencil text-ink-muted">
+                    {career ? RANK_TITLE[career.rank] : "Intern"}
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+        )}
+      </section>
+
+      {held.length > 0 && (
+        <section className="panel mt-8 p-4">
+          <h2 className="text-xl">How they work</h2>
+          <div className="mt-3 grid gap-4 md:grid-cols-2">
+            {[
+              { on: true, title: "One agent, everything", body: "Every TEMP you picked goes to the same desk." },
+              { on: false, title: "Assign per TEMP", body: "Each TEMP gets its own desk." },
+            ].map((option) => (
+              <div
+                key={option.title}
+                className={cn("panel p-3", everything === option.on && "outline outline-2 outline-lime")}
+              >
+                <h3 className="text-base">{option.title}</h3>
+                <p className="mt-1 text-sm">{option.body}</p>
+                <button
+                  type="button"
+                  onClick={() => setEverything(option.on)}
+                  aria-pressed={everything === option.on}
+                  className={cn(
+                    "stencil mt-2 border-2 border-line px-3 py-2",
+                    everything === option.on ? "bg-lime" : "bg-paper",
+                  )}
+                >
+                  {everything === option.on ? "Selected" : "Choose this"}
+                </button>
+              </div>
+            ))}
+          </div>
+
+          {everything ? (
+            <div className="mt-4">
+              <div className="stencil text-ink-muted">Desk</div>
+              <div className="mt-2 flex flex-wrap gap-2">
+                {DESKS.map((d) => (
+                  <button
+                    key={d}
+                    type="button"
+                    onClick={() => setOneDesk(d)}
+                    aria-pressed={oneDesk === d}
+                    className={cn(
+                      "stencil border-2 border-line px-3 py-2",
+                      oneDesk === d ? "bg-lime" : "bg-paper",
+                    )}
+                  >
+                    {DESK_TITLE[d]}
+                  </button>
+                ))}
+              </div>
+              <ul className="mt-2 font-mono text-xs text-ink-muted">
+                {[...selected].map((id) => {
+                  const rank = careers.get(id)?.rank ?? "intern";
+                  const gate = rankReaches(rank, oneDesk) ? null : deskGateReason(rank, oneDesk);
+                  return (
+                    <li key={id}>
+                      {padTokenId(id)} — {gate ?? `can work ${DESK_TITLE[oneDesk]}`}
+                    </li>
+                  );
+                })}
+              </ul>
+            </div>
+          ) : (
+            <div className="mt-4 space-y-3">
+              {[...selected].map((id) => {
+                const rank = careers.get(id)?.rank ?? "intern";
+                const chosen = perTemp[id] ?? "research";
+                const gate = rankReaches(rank, chosen) ? null : deskGateReason(rank, chosen);
+                return (
+                  <div key={id} className="border-2 border-line-soft p-2">
+                    <div className="font-mono text-xs">
+                      {padTokenId(id)} · {RANK_TITLE[rank]}
+                    </div>
+                    <div className="mt-2 flex flex-wrap gap-2">
+                      {DESKS.map((d) => (
+                        <button
+                          key={d}
+                          type="button"
+                          onClick={() => setPerTemp((prev) => ({ ...prev, [id]: d }))}
+                          aria-pressed={chosen === d}
+                          className={cn(
+                            "stencil border-2 border-line px-2 py-1",
+                            chosen === d ? "bg-lime" : "bg-paper",
+                          )}
+                        >
+                          {DESK_TITLE[d]}
+                        </button>
+                      ))}
+                    </div>
+                    {gate && <p className="mt-1 font-mono text-xs text-ink-muted">{gate}</p>}
+                  </div>
+                );
+              })}
+              {selected.size === 0 && (
+                <p className="font-mono text-xs text-ink-muted">Pick a TEMP above first.</p>
+              )}
+            </div>
+          )}
+
+          <div className="mt-4">
+            <div className="stencil text-ink-muted">Book</div>
+            <div className="mt-2 flex flex-wrap gap-2">
+              {(["paper", "live"] as const).map((m) => (
+                <button
+                  key={m}
+                  type="button"
+                  onClick={() => setMode(m)}
+                  aria-pressed={mode === m}
+                  className={cn(
+                    "stencil border-2 border-line px-3 py-2",
+                    mode === m ? "bg-lime" : "bg-paper",
+                  )}
+                >
+                  {m === "paper" ? "Paper — simulated fills, real prices" : "Live — real money"}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <button
+            type="button"
+            onClick={() => void submit()}
+            disabled={busy || selected.size === 0}
+            className="stencil mt-4 border-2 border-line bg-lime px-4 py-2 hard-sm disabled:opacity-40"
+          >
+            Hire {selected.size} and post {selected.size === 1 ? "it" : "them"}
+          </button>
+          <p className="mt-2 font-mono text-xs text-ink-faint">
+            Posting lets a TEMP work. It still proposes and waits for you: nothing here places an
+            order.
+          </p>
+        </section>
+      )}
+
+      <section className="mt-8">
+        <h2 className="text-xl">Current postings</h2>
+        {(postingQuery.data ?? []).filter((a) => a.active).length === 0 ? (
+          <p className="mt-2 text-sm">No TEMP is posted to a desk.</p>
+        ) : (
+          <ul className="mt-3 border-2 border-line bg-paper">
+            {(postingQuery.data ?? [])
+              .filter((a) => a.active)
+              .map((a) => (
+                <li
+                  key={a.id}
+                  className="flex flex-wrap items-center justify-between gap-2 border-b-2 border-line-soft p-3 last:border-b-0"
+                >
+                  <span className="font-mono text-xs">
+                    {padTokenId(a.tempId)} · {DESK_TITLE[a.desk]} · {a.venue} · {a.mode}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      await stand({ data: { assignmentId: a.id } });
+                      await postingQuery.refetch();
+                    }}
+                    className="stencil border-2 border-line bg-paper px-3 py-1"
+                  >
+                    Stand down
+                  </button>
+                </li>
+              ))}
+          </ul>
+        )}
+      </section>
+    </main>
+  );
+}
