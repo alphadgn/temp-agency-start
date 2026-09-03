@@ -6,7 +6,7 @@ import { padTokenId } from "@/domain/seed";
 import { ROSTER_NOTICE, foldRoster } from "@/domain/roster";
 import { SESSION_NOTICE, useLedger } from "@/lib/ledger";
 
-export const Route = createFileRoute("/start")({
+export const Route = createFileRoute("/_authenticated/start")({
   head: () => ({
     meta: [
       { title: "Hire a TEMP — TEMP Agency" },

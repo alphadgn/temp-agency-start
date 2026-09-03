@@ -7,7 +7,7 @@ import { DEMO_TEMPS, padTokenId } from "@/domain/seed";
 import { SESSION_NOTICE, useLedger } from "@/lib/ledger";
 import { cn } from "@/lib/utils";
 
-export const Route = createFileRoute("/training")({
+export const Route = createFileRoute("/_authenticated/training")({
   head: () => ({
     meta: [
       { title: "Training — modules that pay XP against a skill" },

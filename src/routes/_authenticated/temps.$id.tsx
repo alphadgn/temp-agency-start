@@ -17,7 +17,7 @@ import { DEMO_NOW } from "@/domain/seed";
 import { rankReaches } from "@/domain/desks";
 
 
-export const Route = createFileRoute("/temps/$id")({
+export const Route = createFileRoute("/_authenticated/temps/$id")({
   loader: ({ params }) => {
     const tempId = Number(params.id);
     // Any token in the collection has a personnel file: a TEMP hired this

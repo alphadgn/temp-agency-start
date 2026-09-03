@@ -16,7 +16,7 @@ function reasonText(reason: string): string {
   return REFUSAL_LABEL[reason as RefusalReason] ?? reason;
 }
 
-export const Route = createFileRoute("/risk")({
+export const Route = createFileRoute("/_authenticated/risk")({
   head: () => ({
     meta: [
       { title: "Risk Centre — TEMP Agency" },

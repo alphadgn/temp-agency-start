@@ -8,7 +8,7 @@ import { DEMO_TEMPS, padTokenId } from "@/domain/seed";
 import { SESSION_NOTICE, useLedger } from "@/lib/ledger";
 import { cn } from "@/lib/utils";
 
-export const Route = createFileRoute("/jobs")({
+export const Route = createFileRoute("/_authenticated/jobs")({
   head: () => ({
     meta: [
       { title: "Job board — assignments for your TEMPs" },

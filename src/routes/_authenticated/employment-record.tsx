@@ -7,7 +7,7 @@ const TITLE = "Employment record — TEMP Agency";
 const DESCRIPTION =
   "Every shift, unit of work, decision, stand-aside, sealed assignment and promotion across the roster, on one append-only record.";
 
-export const Route = createFileRoute("/employment-record")({
+export const Route = createFileRoute("/_authenticated/employment-record")({
   head: () => ({
     meta: [
       { title: TITLE },

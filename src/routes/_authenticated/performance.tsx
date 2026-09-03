@@ -9,7 +9,7 @@ import { toLedgers } from "@/domain/dashboard";
 import { HistoryChart, type SeriesSpec } from "@/components/HistoryChart";
 import { cn } from "@/lib/utils";
 
-export const Route = createFileRoute("/performance")({
+export const Route = createFileRoute("/_authenticated/performance")({
   head: () => ({
     meta: [
       { title: "Performance — the money book" },

@@ -22,7 +22,7 @@ import { useReferenceNow } from "@/lib/now";
 import { stampUtc } from "@/components/EmploymentRecordTable";
 import { cn } from "@/lib/utils";
 
-export const Route = createFileRoute("/trades")({
+export const Route = createFileRoute("/_authenticated/trades")({
   head: () => ({
     meta: [
       { title: "Trades" },

@@ -18,7 +18,7 @@ import {
 import { useLedger } from "@/lib/ledger";
 import { DEMO_INSTANT_NOTE, useReferenceNow } from "@/lib/now";
 
-export const Route = createFileRoute("/competition")({
+export const Route = createFileRoute("/_authenticated/competition")({
   head: () => ({
     meta: [
       { title: "The Competition" },

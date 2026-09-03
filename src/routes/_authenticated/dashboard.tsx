@@ -7,7 +7,7 @@ import { DEMO_NOW, padTokenId } from "@/domain/seed";
 import { useLedger } from "@/lib/ledger";
 import { useBookMode } from "@/lib/mode";
 
-export const Route = createFileRoute("/dashboard")({
+export const Route = createFileRoute("/_authenticated/dashboard")({
   head: () => ({
     meta: [
       { title: "My desk — TEMP Agency" },

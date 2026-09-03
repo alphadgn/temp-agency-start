@@ -9,7 +9,7 @@ import { DEMO_TEMPS, padTokenId } from "@/domain/seed";
 import { useLedger } from "@/lib/ledger";
 import { cn } from "@/lib/utils";
 
-export const Route = createFileRoute("/floor")({
+export const Route = createFileRoute("/_authenticated/floor")({
   head: () => ({
     meta: [
       { title: "The Floor — TEMPs working to a standing mandate" },

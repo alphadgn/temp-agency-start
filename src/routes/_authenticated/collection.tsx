@@ -8,7 +8,7 @@ import { foldRoster } from "@/domain/roster";
 import { useLedger } from "@/lib/ledger";
 import { cn } from "@/lib/utils";
 
-export const Route = createFileRoute("/collection")({
+export const Route = createFileRoute("/_authenticated/collection")({
   head: () => ({
     meta: [
       { title: "Collection — 2,222 TEMPs" },

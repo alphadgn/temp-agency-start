@@ -28,7 +28,7 @@ import { useRosterPlan } from "@/lib/plan";
 import { useReferenceNow } from "@/lib/now";
 import { cn } from "@/lib/utils";
 
-export const Route = createFileRoute("/agency")({
+export const Route = createFileRoute("/_authenticated/agency")({
   head: () => ({
     meta: [
       { title: "Agency" },

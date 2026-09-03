@@ -9,7 +9,7 @@ import { SESSION_NOTICE, useLedger } from "@/lib/ledger";
 import { useBookMode } from "@/lib/mode";
 import { stampUtc } from "@/components/EmploymentRecordTable";
 
-export const Route = createFileRoute("/profile")({
+export const Route = createFileRoute("/_authenticated/profile")({
   head: () => ({
     meta: [
       { title: "Your account — TEMP Agency" },
