@@ -10,13 +10,24 @@ export const Route = createFileRoute("/api/public/cron/run-desks")({
   server: {
     handlers: {
       POST: async ({ request }) => {
-        const secret = process.env["LOVABLE_CRON_SECRET"];
         const given = request.headers.get("x-cron-secret");
-        if (!secret || !given || given !== secret) {
-          return new Response("Unauthorized", { status: 401 });
-        }
+        if (!given) return new Response("Unauthorized", { status: 401 });
 
         const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+
+        // Two accepted callers: the platform's own cron secret, and the
+        // schedule's token, which lives only in the database.
+        const platformSecret = process.env["LOVABLE_CRON_SECRET"] ?? null;
+        let allowed = platformSecret !== null && given === platformSecret;
+        if (!allowed) {
+          const { data: cfg } = await supabaseAdmin
+            .from("service_config")
+            .select("value")
+            .eq("key", "cron_token")
+            .maybeSingle();
+          allowed = cfg?.value !== undefined && given === cfg.value;
+        }
+        if (!allowed) return new Response("Unauthorized", { status: 401 });
         const { runDeskFor } = await import("@/lib/desk-run.server");
 
         const now = Date.now();
