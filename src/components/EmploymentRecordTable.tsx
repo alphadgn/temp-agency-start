@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import type { EmploymentEvent } from "@/domain/events";
-import { DESK_TITLE, RANK_TITLE } from "@/domain/events";
+import { DESK_TITLE, PROPOSAL_OUTCOME_LABEL, RANK_TITLE } from "@/domain/events";
 import { padTokenId } from "@/domain/token";
 import { formatCents } from "@/domain/financial";
 import { cn } from "@/lib/utils";
@@ -19,6 +19,13 @@ const TYPE_LABEL: Record<EmploymentEvent["type"], string> = {
   intel_published: "intel filed",
   intel_cited: "intel cited",
   financial_result: "financial result",
+  proposed: "proposed",
+  approved: "approved",
+  rejected: "rejected",
+  expired: "expired",
+  stale_price: "price moved",
+  cap_refused: "cap refused",
+  suppressed_duplicate: "duplicate suppressed",
 };
 
 const TYPE_ORDER: readonly EmploymentEvent["type"][] = [
@@ -33,6 +40,13 @@ const TYPE_ORDER: readonly EmploymentEvent["type"][] = [
   "signature",
   "intel_published",
   "intel_cited",
+  "proposed",
+  "approved",
+  "rejected",
+  "expired",
+  "stale_price",
+  "cap_refused",
+  "suppressed_duplicate",
   "financial_result",
 ];
 
@@ -114,6 +128,17 @@ function describe(event: EmploymentEvent): { what: string; reason: string | null
     case "financial_result":
       return {
         what: `${event.market} — ${event.outcome.toUpperCase()} ${event.shares} shares at ${formatCents(event.costCents)}, mark ${formatCents(event.markCents)}${event.settled ? ", settled" : ""}`,
+        reason: null,
+      };
+    case "proposed":
+    case "approved":
+    case "rejected":
+    case "expired":
+    case "stale_price":
+    case "cap_refused":
+    case "suppressed_duplicate":
+      return {
+        what: `${event.market} — proposal ${PROPOSAL_OUTCOME_LABEL[event.type]}: BUY ${event.outcome.toUpperCase()} ${event.shares} at ${formatCents(event.limitCents)}, most it can lose $${(event.maxLossCents / 100).toFixed(2)} — ${event.detail}`,
         reason: null,
       };
   }

@@ -1,0 +1,403 @@
+import { createServerFn } from "@tanstack/react-start";
+import { getRequestHeader } from "@tanstack/react-start/server";
+import { z } from "zod";
+
+import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import type { EmploymentEvent, Desk } from "@/domain/events";
+import { foldRoster } from "@/domain/roster";
+import { foldCareer } from "@/domain/career";
+import { foldFinancial } from "@/domain/financial";
+import { rankReaches } from "@/domain/desks";
+import { contextFor, edgeFloorFor, intentFrom } from "@/domain/desk";
+import { adjudicate, parseIntent } from "@/domain/supervisor";
+import { effectiveEdgeFloor, matchRule, strategyRuleSchema, type MarketFacts, type StrategyRule } from "@/domain/strategy";
+import { capBreach, sizeShares, startOfUtcDay } from "@/domain/desk-run";
+import type { Assessment } from "@/domain/pricing";
+import type { PriceableMarket } from "@/domain/board";
+
+/**
+ * The desk run. A holder presses a button; nothing here is on a schedule.
+ * Automatic running against real money is a later decision and is not made
+ * here.
+ *
+ * Every market that clears the effective floor is turned into a typed intent
+ * and passed through the same `parseIntent` and `adjudicate` the rest of the
+ * app uses. A refusal, a stand-aside and a suppressed duplicate are all
+ * written to the record; none of them is a silent skip.
+ */
+
+export interface DeskRunOutcome {
+  readonly proposed: number;
+  readonly refused: number;
+  readonly stoodAside: number;
+  readonly suppressed: number;
+  readonly capRefused: number;
+  readonly tooSmall: number;
+  readonly bookSizeSource: string;
+  readonly notes: readonly string[];
+}
+
+function factsFor(m: PriceableMarket): MarketFacts {
+  const q = m.question;
+  return {
+    symbol: q.symbol,
+    direction:
+      q.kind === "terminal"
+        ? q.direction
+        : q.kind === "barrier"
+          ? q.towards === "up"
+            ? "above"
+            : "below"
+          : null,
+    daysToExpiry: m.assessment.tYears * 365,
+    liquidityUsd: m.liquidityUsd,
+    volume24hUsd: m.volume24hUsd,
+  };
+}
+
+/** The same assessment read against the effective floor rather than the base. */
+function againstFloor(a: Assessment, floorPoints: number): Assessment {
+  if (a.edgePoints === null) return { ...a, edgeFloorPoints: floorPoints };
+  const actionable = a.edgePoints >= floorPoints;
+  return {
+    ...a,
+    edgeFloorPoints: floorPoints,
+    actionable,
+    shortfallPoints: actionable ? 0 : Math.round((floorPoints - a.edgePoints) * 10) / 10,
+  };
+}
+
+const SIX_HOURS = 6 * 60 * 60 * 1000;
+
+function rulesOf(params: unknown): StrategyRule[] {
+  const rows = (params as { rules?: unknown } | null)?.rules;
+  if (!Array.isArray(rows)) return [];
+  const out: StrategyRule[] = [];
+  for (const row of rows) {
+    const parsed = strategyRuleSchema.safeParse(row);
+    if (parsed.success) out.push(parsed.data);
+  }
+  return out;
+}
+
+function highestDesk(rank: Parameters<typeof rankReaches>[0]): Desk {
+  if (rankReaches(rank, "floor")) return "floor";
+  if (rankReaches(rank, "copilot")) return "copilot";
+  if (rankReaches(rank, "paper")) return "paper";
+  return "research";
+}
+
+export const runDesk = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((data: unknown) => z.object({}).parse(data ?? {}))
+  .handler(async ({ context }): Promise<DeskRunOutcome> => {
+    const { supabase, userId } = context;
+    const now = Date.now();
+    const notes: string[] = [];
+
+    // Fail before anything is written, not after.
+    if (!process.env["RESEND_API_KEY"]) throw new Error("Resend is not configured");
+
+    const { data: profile, error: profileError } = await supabase
+      .from("profiles")
+      .select("approval_email")
+      .eq("id", userId)
+      .maybeSingle();
+    if (profileError) throw new Error(profileError.message);
+    const approvalEmail = profile?.approval_email;
+    if (!approvalEmail) throw new Error("No approval email is on your profile");
+
+    const { data: strategyRows, error: strategyError } = await supabase
+      .from("strategies")
+      .select("id,name,params")
+      .eq("armed", true);
+    if (strategyError) throw new Error(strategyError.message);
+    const strategies = (strategyRows ?? []).map((r) => ({
+      id: r.id,
+      name: r.name,
+      rules: rulesOf(r.params),
+    }));
+    if (strategies.length === 0) {
+      return {
+        proposed: 0, refused: 0, stoodAside: 0, suppressed: 0, capRefused: 0, tooSmall: 0,
+        bookSizeSource: "no strategy armed",
+        notes: ["No strategy is armed, so the desk run has no rules to work to."],
+      };
+    }
+
+    const { data: eventRows, error: eventError } = await supabase
+      .from("employment_events")
+      .select("payload")
+      .order("at", { ascending: true });
+    if (eventError) throw new Error(eventError.message);
+    const events = (eventRows ?? []).map((r) => r.payload as unknown as EmploymentEvent);
+
+    const roster = foldRoster(events);
+    if (roster.length === 0) {
+      return {
+        proposed: 0, refused: 0, stoodAside: 0, suppressed: 0, capRefused: 0, tooSmall: 0,
+        bookSizeSource: "no roster",
+        notes: ["No TEMP is on your roster, so nothing can propose."],
+      };
+    }
+    // The most senior TEMP works the run, at the highest desk its rank reaches.
+    const ranked = roster
+      .map((r) => ({ tempId: r.tempId, career: foldCareer(r.tempId, events) }))
+      .sort((a, b) => b.career.xp - a.career.xp);
+    const worker = ranked[0]!;
+    const desk = highestDesk(worker.career.rank);
+
+    const { buildBoard } = await import("@/lib/board.server");
+    const { mintTokens, buildProposalEmail, sendProposalEmail, proposalEvent, ledgerRow, TOKEN_TTL_MS } =
+      await import("@/lib/proposals.server");
+
+    const board = await buildBoard(now);
+
+    // What is already committed, read rather than guessed.
+    const { data: liveProposals, error: liveError } = await supabase
+      .from("proposals")
+      .select("condition_id,state,created_at,decided_at,limit_cents,shares");
+    if (liveError) throw new Error(liveError.message);
+    const dayStart = startOfUtcDay(now);
+    const pendingByCondition = new Set(
+      (liveProposals ?? []).filter((p) => p.state === "pending").map((p) => p.condition_id ?? ""),
+    );
+    const recentlyDecided = new Set(
+      (liveProposals ?? [])
+        .filter((p) => p.decided_at !== null && now - Date.parse(p.decided_at) < SIX_HOURS)
+        .map((p) => p.condition_id ?? ""),
+    );
+    const openPositions =
+      (liveProposals ?? []).filter((p) => p.state === "pending" || p.state === "approved").length +
+      foldFinancial(worker.tempId, events).positions.filter((p) => !p.settled).length;
+    const spentTodayCents = (liveProposals ?? [])
+      .filter((p) => p.state === "approved" && p.decided_at !== null && Date.parse(p.decided_at) >= dayStart)
+      .reduce((s, p) => s + p.limit_cents * p.shares, 0);
+
+    const origin =
+      getRequestHeader("origin") ??
+      (getRequestHeader("host") ? `https://${getRequestHeader("host")}` : "");
+
+    const calibrated = edgeFloorFor(worker.tempId, events);
+    const ledgerInserts: ReturnType<typeof ledgerRow>[] = [];
+    let proposed = 0, refused = 0, stoodAside = 0, suppressed = 0, capRefused = 0, tooSmall = 0;
+    let bookSizeSource = "the strategy's daily cap (no wallet is connected yet)";
+
+    for (const strategy of strategies) {
+      for (const market of board.priceable) {
+        const match = matchRule(strategy.rules, factsFor(market));
+        if (!("rule" in match)) continue; // excluded by the strategy, not a decision
+        const rule = match.rule;
+
+        const floor = effectiveEdgeFloor(rule.edge_floor_points, calibrated.points);
+        const assessment = againstFloor(market.assessment, floor.points);
+        const limitCents =
+          assessment.outcome === "yes" ? market.venueYesCents : 100 - market.venueYesCents;
+        const shares = sizeShares(rule, limitCents);
+
+        const record = (type: Parameters<typeof proposalEvent>[0]["type"], detail: string, proposalId: string | null) =>
+          ledgerInserts.push(
+            ledgerRow({
+              userId,
+              event: proposalEvent({
+                type,
+                at: now,
+                tempId: worker.tempId,
+                proposalId,
+                market: market.question.text,
+                conditionId: market.conditionId,
+                outcome: assessment.outcome,
+                limitCents,
+                shares,
+                modelCents: assessment.modelYesCents,
+                venueCents: market.venueYesCents,
+                edgePoints: assessment.edgePoints,
+                edgeFloorPoints: floor.points,
+                strategyId: strategy.id,
+                ruleIndex: match.index,
+                detail,
+              }),
+            }),
+          );
+
+        const intent = intentFrom(assessment, worker.tempId, Math.max(1, shares));
+        const parsed = parseIntent(intent);
+        if (!parsed.ok) {
+          refused++;
+          record("cap_refused", parsed.reason, null);
+          continue;
+        }
+
+        const base = contextFor(worker.tempId, events, desk, now, market.question.expiryMs);
+        const ctx = {
+          ...base,
+          desk,
+          edgeFloorPoints: floor.points,
+          bookSizeUsd: rule.daily_cap_usd,
+        };
+        bookSizeSource = `the strategy's daily cap of $${rule.daily_cap_usd.toFixed(2)} (no wallet is connected yet)`;
+
+        const verdict = adjudicate(parsed.intent, ctx, now);
+        if (verdict.kind === "stood_aside") {
+          stoodAside++;
+          continue; // the supervisor's stand-aside is already recorded by the decision below
+        }
+        if (verdict.kind === "refused") {
+          refused++;
+          record("cap_refused", `supervisor refused: ${verdict.reason} — ${verdict.detail}`, null);
+          continue;
+        }
+
+        // Size against the venue's own minimum.
+        if (market.orderMinSizeShares !== null && shares < market.orderMinSizeShares) {
+          tooSmall++;
+          record(
+            "cap_refused",
+            `the venue's minimum order is ${market.orderMinSizeShares} shares and the strategy's stake buys only ${shares}`,
+            null,
+          );
+          continue;
+        }
+
+        // Never propose the same thing twice.
+        if (pendingByCondition.has(market.conditionId) || recentlyDecided.has(market.conditionId)) {
+          suppressed++;
+          record(
+            "suppressed_duplicate",
+            pendingByCondition.has(market.conditionId)
+              ? "a proposal on this market is already waiting for your decision"
+              : "this market was decided in the last 6 hours",
+            null,
+          );
+          continue;
+        }
+
+        const costCents = shares * limitCents;
+        const breach = capBreach({ rule, costCents, openPositions, spentTodayCents });
+        if (breach) {
+          capRefused++;
+          record("cap_refused", `${breach.cap}: ${breach.detail}`, null);
+          continue;
+        }
+
+        const tokens = mintTokens();
+        const expiresAt = new Date(now + TOKEN_TTL_MS);
+        const { data: row, error: insertError } = await supabase
+          .from("proposals")
+          .insert({
+            user_id: userId,
+            temp_id: worker.tempId,
+            strategy_id: strategy.id,
+            market_id: market.marketId,
+            condition_id: market.conditionId,
+            token_id: market.tokenId,
+            question: market.question.text,
+            outcome: assessment.outcome,
+            limit_cents: Math.round(limitCents),
+            shares,
+            max_loss_cents: Math.round(costCents),
+            model_cents: assessment.modelYesCents,
+            venue_cents: market.venueYesCents,
+            edge_points: assessment.edgePoints,
+            rationale: assessment.rationale,
+            state: "pending",
+            approve_token_hash: tokens.approveHash,
+            reject_token_hash: tokens.rejectHash,
+            token_expires_at: expiresAt.toISOString(),
+          })
+          .select("id")
+          .single();
+        if (insertError) throw new Error(insertError.message);
+
+        const mail = buildProposalEmail({
+          question: market.question.text,
+          expiresIso: new Date(market.question.expiryMs).toISOString(),
+          outcome: assessment.outcome,
+          limitCents,
+          shares,
+          modelCents:
+            assessment.outcome === "yes"
+              ? assessment.modelYesCents
+              : assessment.modelYesCents === null
+                ? null
+                : Math.round((100 - assessment.modelYesCents) * 10) / 10,
+          venueCents: limitCents,
+          edgePoints: assessment.edgePoints,
+          floorPoints: floor.points,
+          floorBound: floor.bound,
+          strategyName: strategy.name,
+          ruleNumber: match.index + 1,
+          tempId: worker.tempId,
+          rationale: assessment.rationale,
+          approveUrl: `${origin}/approve/${tokens.approveToken}`,
+          rejectUrl: `${origin}/reject/${tokens.rejectToken}`,
+          deadlineUtc: expiresAt.toISOString(),
+        });
+        await sendProposalEmail({ to: approvalEmail, ...mail });
+
+        pendingByCondition.add(market.conditionId);
+        proposed++;
+        record("proposed", `emailed to ${approvalEmail}; the links expire in 24 hours`, row.id);
+      }
+    }
+
+    if (ledgerInserts.length > 0) {
+      const { error: ledgerError } = await supabase.from("employment_events").insert(ledgerInserts);
+      if (ledgerError) throw new Error(ledgerError.message);
+    }
+
+    if (proposed === 0) notes.push("Nothing cleared the effective floor and the caps on this run.");
+    notes.push(`${board.priceable.length} priceable markets were read; ${board.unpriceable.length} could not be priced.`);
+
+    return { proposed, refused, stoodAside, suppressed, capRefused, tooSmall, bookSizeSource, notes };
+  });
+
+export interface ProposalRow {
+  readonly id: string;
+  readonly tempId: number;
+  readonly question: string;
+  readonly outcome: string;
+  readonly limitCents: number;
+  readonly shares: number;
+  readonly maxLossCents: number;
+  readonly modelCents: number | null;
+  readonly venueCents: number | null;
+  readonly edgePoints: number | null;
+  readonly state: string;
+  readonly createdAt: string;
+  readonly decidedAt: string | null;
+  readonly tokenExpiresAt: string | null;
+  readonly decidedVia: string | null;
+  readonly error: string | null;
+}
+
+export const listProposals = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }): Promise<ProposalRow[]> => {
+    const { data, error } = await context.supabase
+      .from("proposals")
+      .select(
+        "id,temp_id,question,outcome,limit_cents,shares,max_loss_cents,model_cents,venue_cents,edge_points,state,created_at,decided_at,token_expires_at,decided_via,error",
+      )
+      .order("created_at", { ascending: false })
+      .limit(100);
+    if (error) throw new Error(error.message);
+    return (data ?? []).map((r) => ({
+      id: r.id,
+      tempId: r.temp_id,
+      question: r.question,
+      outcome: r.outcome,
+      limitCents: r.limit_cents,
+      shares: r.shares,
+      maxLossCents: r.max_loss_cents,
+      modelCents: r.model_cents,
+      venueCents: r.venue_cents,
+      edgePoints: r.edge_points,
+      state: r.state,
+      createdAt: r.created_at,
+      decidedAt: r.decided_at,
+      tokenExpiresAt: r.token_expires_at,
+      decidedVia: r.decided_via,
+      error: r.error,
+    }));
+  });

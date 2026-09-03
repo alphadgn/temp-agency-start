@@ -27,6 +27,8 @@ import { Route as AuthenticatedStartRouteImport } from './routes/_authenticated/
 import { Route as AuthenticatedStrategyRouteImport } from './routes/_authenticated/strategy'
 import { Route as AuthenticatedTradesRouteImport } from './routes/_authenticated/trades'
 import { Route as AuthenticatedTrainingRouteImport } from './routes/_authenticated/training'
+import { Route as ApproveTokenRouteImport } from './routes/approve/$token'
+import { Route as RejectTokenRouteImport } from './routes/reject/$token'
 import { Route as AuthenticatedTempsIdRouteImport } from './routes/_authenticated/temps.$id'
 
 const IndexRoute = IndexRouteImport.update({
@@ -121,6 +123,16 @@ const AuthenticatedTrainingRoute = AuthenticatedTrainingRouteImport.update({
   path: '/training',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const ApproveTokenRoute = ApproveTokenRouteImport.update({
+  id: '/approve/$token',
+  path: '/approve/$token',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const RejectTokenRoute = RejectTokenRouteImport.update({
+  id: '/reject/$token',
+  path: '/reject/$token',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AuthenticatedTempsIdRoute = AuthenticatedTempsIdRouteImport.update({
   id: '/temps/$id',
   path: '/temps/$id',
@@ -145,6 +157,8 @@ export interface FileRoutesByFullPath {
   '/strategy': typeof AuthenticatedStrategyRoute
   '/trades': typeof AuthenticatedTradesRoute
   '/training': typeof AuthenticatedTrainingRoute
+  '/approve/$token': typeof ApproveTokenRoute
+  '/reject/$token': typeof RejectTokenRoute
   '/temps/$id': typeof AuthenticatedTempsIdRoute
 }
 export interface FileRoutesByTo {
@@ -165,6 +179,8 @@ export interface FileRoutesByTo {
   '/strategy': typeof AuthenticatedStrategyRoute
   '/trades': typeof AuthenticatedTradesRoute
   '/training': typeof AuthenticatedTrainingRoute
+  '/approve/$token': typeof ApproveTokenRoute
+  '/reject/$token': typeof RejectTokenRoute
   '/temps/$id': typeof AuthenticatedTempsIdRoute
 }
 export interface FileRoutesById {
@@ -187,6 +203,8 @@ export interface FileRoutesById {
   '/_authenticated/strategy': typeof AuthenticatedStrategyRoute
   '/_authenticated/trades': typeof AuthenticatedTradesRoute
   '/_authenticated/training': typeof AuthenticatedTrainingRoute
+  '/approve/$token': typeof ApproveTokenRoute
+  '/reject/$token': typeof RejectTokenRoute
   '/_authenticated/temps/$id': typeof AuthenticatedTempsIdRoute
 }
 export interface FileRouteTypes {
@@ -209,6 +227,8 @@ export interface FileRouteTypes {
     | '/strategy'
     | '/trades'
     | '/training'
+    | '/approve/$token'
+    | '/reject/$token'
     | '/temps/$id'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -229,6 +249,8 @@ export interface FileRouteTypes {
     | '/strategy'
     | '/trades'
     | '/training'
+    | '/approve/$token'
+    | '/reject/$token'
     | '/temps/$id'
   id:
     | '__root__'
@@ -250,6 +272,8 @@ export interface FileRouteTypes {
     | '/_authenticated/strategy'
     | '/_authenticated/trades'
     | '/_authenticated/training'
+    | '/approve/$token'
+    | '/reject/$token'
     | '/_authenticated/temps/$id'
   fileRoutesById: FileRoutesById
 }
@@ -258,6 +282,8 @@ export interface RootRouteChildren {
   AuthenticatedRouteRoute: typeof AuthenticatedRouteRouteWithChildren
   AuthRoute: typeof AuthRoute
   HowItWorksRoute: typeof HowItWorksRoute
+  ApproveTokenRoute: typeof ApproveTokenRoute
+  RejectTokenRoute: typeof RejectTokenRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -388,6 +414,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedTrainingRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/approve/$token': {
+      id: '/approve/$token'
+      path: '/approve/$token'
+      fullPath: '/approve/$token'
+      preLoaderRoute: typeof ApproveTokenRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/reject/$token': {
+      id: '/reject/$token'
+      path: '/reject/$token'
+      fullPath: '/reject/$token'
+      preLoaderRoute: typeof RejectTokenRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/_authenticated/temps/$id': {
       id: '/_authenticated/temps/$id'
       path: '/temps/$id'
@@ -442,6 +482,8 @@ const rootRouteChildren: RootRouteChildren = {
   AuthenticatedRouteRoute: AuthenticatedRouteRouteWithChildren,
   AuthRoute: AuthRoute,
   HowItWorksRoute: HowItWorksRoute,
+  ApproveTokenRoute: ApproveTokenRoute,
+  RejectTokenRoute: RejectTokenRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

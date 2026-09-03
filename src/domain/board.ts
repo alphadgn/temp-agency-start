@@ -20,6 +20,8 @@ export interface PriceableMarket {
   readonly assessment: Assessment;
   readonly liquidityUsd: number | null;
   readonly volume24hUsd: number | null;
+  /** The venue's minimum order size in shares. null when it did not say. */
+  readonly orderMinSizeShares: number | null;
 }
 
 export interface UnpriceableMarket {

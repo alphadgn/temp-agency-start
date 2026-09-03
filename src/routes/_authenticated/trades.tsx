@@ -18,6 +18,7 @@ import { buildOrderTypedData, orderDigest, typedDataRows } from "@/domain/signin
 import { liveWallet, NO_WALLET_NOTICE, SignatureRejected } from "@/lib/wallet";
 import { padTokenId } from "@/domain/token";
 import { useLedger } from "@/lib/ledger";
+import { ProposalsTable } from "@/components/ProposalsTable";
 import { useReferenceNow } from "@/lib/now";
 import { stampUtc } from "@/components/EmploymentRecordTable";
 import { cn } from "@/lib/utils";
@@ -682,6 +683,8 @@ function TradesPage() {
           )}
         </ol>
       </section>
+
+      <ProposalsTable nowMs={nowMs} />
 
       <p className="mt-8 font-mono text-[11px] text-ink-faint">
         Figures read the current book at{" "}
