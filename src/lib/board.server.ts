@@ -40,8 +40,18 @@ async function getJson(url: string): Promise<unknown> {
   return res.json();
 }
 
-/** Spot and the hourly close series, oldest first. */
-async function readFeed(symbol: FeedSymbol): Promise<PriceFeed> {
+/**
+ * Spot and the close series for one granularity, oldest first. Coinbase
+ * returns at most 300 candles, so the granularity chooses the lookback: an
+ * hourly read reaches back 12.5 days, a daily read 300 days. Pricing a
+ * four-month barrier off 12.5 days of bars is not a small error — sigma
+ * dominates barrier probability over long horizons.
+ */
+async function readFeed(
+  symbol: FeedSymbol,
+  granularity: 3600 | 21600 | 86400 = 3600,
+): Promise<PriceFeed> {
+  const horizonBars = { 3600: 24 * 365, 21600: 4 * 365, 86400: 365 } as const;
   try {
     const ticker = (await getJson(`${COINBASE}/products/${symbol}-USD/ticker`)) as {
       price?: string;
@@ -52,7 +62,7 @@ async function readFeed(symbol: FeedSymbol): Promise<PriceFeed> {
     }
 
     const raw = (await getJson(
-      `${COINBASE}/products/${symbol}-USD/candles?granularity=3600`,
+      `${COINBASE}/products/${symbol}-USD/candles?granularity=${granularity}`,
     )) as unknown;
     if (!Array.isArray(raw)) {
       return { available: false, symbol, reason: "Coinbase returned no candle series" };
@@ -68,11 +78,20 @@ async function readFeed(symbol: FeedSymbol): Promise<PriceFeed> {
       return {
         available: false,
         symbol,
-        reason: `only ${closes.length} hourly bars available, too few to measure realised volatility`,
+        reason: `only ${closes.length} bars of ${granularity}s data available, too few to measure realised volatility`,
       };
     }
 
-    return { available: true, symbol, spot, closes, barsPerYear: BARS_PER_YEAR, at: Date.now() };
+    return {
+      available: true,
+      symbol,
+      spot,
+      closes,
+      barsPerYear: horizonBars[granularity],
+      granularity,
+      lookbackDays: Math.round(((closes.length * granularity) / 86400) * 10) / 10,
+      at: Date.now(),
+    };
   } catch (e) {
     return {
       available: false,
@@ -81,6 +100,7 @@ async function readFeed(symbol: FeedSymbol): Promise<PriceFeed> {
     };
   }
 }
+
 
 
 
