@@ -115,6 +115,7 @@ export const hireTemps = createServerFn({ method: "POST" })
 
     const skipped: string[] = [];
     const inserts: { user_id: string; payload: EmploymentEvent; temp_id: number; at: string; type: string }[] = [];
+    const asRow = (i: (typeof inserts)[number]) => ({ ...i, payload: i.payload as unknown as never });
     let hired = 0;
     let posted = 0;
     const now = Date.now();
@@ -203,7 +204,7 @@ export const hireTemps = createServerFn({ method: "POST" })
     }
 
     if (inserts.length > 0) {
-      const { error } = await supabase.from("employment_events").insert(inserts);
+      const { error } = await supabase.from("employment_events").insert(inserts.map(asRow));
       if (error) throw new Error(error.message);
     }
 
@@ -243,7 +244,7 @@ export const standDown = createServerFn({ method: "POST" })
       temp_id: row.temp_id,
       at: new Date(now).toISOString(),
       type: "assignment_changed",
-      payload: event,
+      payload: event as unknown as never,
     });
     if (error) throw new Error(error.message);
     return { ok: true };

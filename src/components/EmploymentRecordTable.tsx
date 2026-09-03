@@ -7,6 +7,7 @@ import { cn } from "@/lib/utils";
 
 const TYPE_LABEL: Record<EmploymentEvent["type"], string> = {
   hired: "hired",
+  assignment_changed: "posting changed",
   clock_in: "punch in",
   clock_out: "punch out",
   work_unit: "work unit",
@@ -71,6 +72,8 @@ export function stampUtc(at: number): string {
 function describe(event: EmploymentEvent): { what: string; reason: string | null } {
   switch (event.type) {
     case "hired":
+      return { what: event.note, reason: null };
+    case "assignment_changed":
       return { what: event.note, reason: null };
     case "clock_in":
       return {
