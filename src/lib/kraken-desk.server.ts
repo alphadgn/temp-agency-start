@@ -3,6 +3,7 @@ import type { Database } from "@/integrations/supabase/types";
 import type { Desk, EmploymentEvent } from "@/domain/events";
 import { contextFor } from "@/domain/desk";
 import { adjudicate, parseIntent } from "@/domain/supervisor";
+import { checkFunds, readAccount } from "@/lib/account.server";
 import { capBreach } from "@/domain/desk-run";
 import { effectiveEdgeFloor, type StrategyMode, type StrategyRule } from "@/domain/strategy";
 import { allowlistPermits, sizeSpotOrder } from "@/domain/kraken";
@@ -106,6 +107,9 @@ export async function runKrakenPass(input: KrakenPassInput): Promise<KrakenPassO
   let capRefused = 0;
   let tooSmall = 0;
   let suppressed = 0;
+  let placedThisRun = 0;
+  let committedThisRunCents = 0;
+
   const notes: string[] = [];
 
   for (const market of board.priceable) {
@@ -217,11 +221,24 @@ export async function runKrakenPass(input: KrakenPassInput): Promise<KrakenPassO
       continue;
     }
 
+    if (!(sized.volume > 0)) {
+      tooSmall += 1;
+      record("cap_refused", "the sized order came out at nothing", null, limitCents, 0);
+      continue;
+    }
+
+    const shortfall = checkFunds(await readAccount(supabase, userId, mode), Math.round(costCents));
+    if (shortfall) {
+      capRefused += 1;
+      record("cap_refused", shortfall.detail, null, limitCents, sized.volume);
+      continue;
+    }
+
     const breach = capBreach({
       rule,
       costCents,
-      openPositions: input.openPositions,
-      spentTodayCents: input.spentTodayCents,
+      openPositions: input.openPositions + placedThisRun,
+      spentTodayCents: input.spentTodayCents + committedThisRunCents,
     });
     if (breach) {
       capRefused += 1;
@@ -272,12 +289,13 @@ export async function runKrakenPass(input: KrakenPassInput): Promise<KrakenPassO
         rule_index: index,
         venue: "kraken",
         pair: market.pairId,
-        volume: sized.volume,
         userref,
         question: `Buy ${market.pairId} spot on Kraken (${account.accountLabel})`,
         outcome: "spot",
         limit_cents: Math.round(limitCents),
-        shares: Math.max(1, Math.round(sized.volume)),
+        // Fractional. 0.0031 XBT is the order; rounding it to a whole unit
+        // would be a different trade by three orders of magnitude.
+        size: sized.volume,
         max_loss_cents: Math.round(costCents),
         model_cents: market.assessment.fairValue * 100,
         venue_cents: market.assessment.costPrice * 100,
@@ -294,6 +312,10 @@ export async function runKrakenPass(input: KrakenPassInput): Promise<KrakenPassO
       .select("id")
       .single();
     if (insertError) throw new Error(insertError.message);
+
+    // Counted against the caps for the rest of this run.
+    placedThisRun += 1;
+    committedThisRunCents += Math.round(costCents);
 
     if (input.emailing && input.approvalEmail) {
       const mail = buildProposalEmail({

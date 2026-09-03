@@ -5,6 +5,7 @@ import type { EmploymentEvent, Desk } from "@/domain/events";
 import { foldRoster } from "@/domain/roster";
 import { foldCareer } from "@/domain/career";
 import { foldFinancial } from "@/domain/financial";
+import { checkFunds, readAccount } from "@/lib/account.server";
 import { rankReaches } from "@/domain/desks";
 import { contextFor, edgeFloorFor, intentFrom, tradableAssessment } from "@/domain/desk";
 import { adjudicate, parseIntent } from "@/domain/supervisor";
@@ -202,7 +203,7 @@ export async function runDeskFor(input: RunDeskInput): Promise<DeskRunOutcome> {
     // two books never share caps, exposure or totals.
     const { data: liveProposals, error: liveError } = await supabase
       .from("proposals")
-      .select("condition_id,state,created_at,decided_at,limit_cents,shares,symbol,bucket,filled_shares,avg_fill_cents")
+      .select("condition_id,state,created_at,decided_at,limit_cents,size,symbol,bucket,filled_size,avg_fill_cents")
       .eq("user_id", userId)
       .eq("mode", mode);
 
@@ -218,24 +219,24 @@ export async function runDeskFor(input: RunDeskInput): Promise<DeskRunOutcome> {
     );
     // Resting size is not owned, but it is committed capital, so it counts.
     const liveStates = ["pending", "approved", "placing", "placed", "resting"];
-    const openPositions =
+    let openPositions =
       (liveProposals ?? []).filter((p) => liveStates.includes(p.state)).length +
-      foldFinancial(worker.tempId, events).positions.filter((p) => !p.settled).length;
-    const spentTodayCents = (liveProposals ?? [])
+      foldFinancial(worker.tempId, events, mode).positions.filter((p) => !p.settled).length;
+    let spentTodayCents = (liveProposals ?? [])
       .filter(
         (p) =>
           ["approved", "placing", "placed"].includes(p.state) &&
           p.decided_at !== null &&
           Date.parse(p.decided_at) >= dayStart,
       )
-      .reduce((s, p) => s + p.limit_cents * p.shares, 0);
+      .reduce((s, p) => s + p.limit_cents * p.size, 0);
 
     // Exposure by symbol and by bucket: owned and resting alike.
     const symbolExposure = new Map<string, number>();
     const bucketExposure = new Map<string, number>();
     for (const p of liveProposals ?? []) {
       if (!liveStates.includes(p.state)) continue;
-      const cents = p.limit_cents * p.shares;
+      const cents = p.limit_cents * p.size;
       if (p.symbol) symbolExposure.set(p.symbol, (symbolExposure.get(p.symbol) ?? 0) + cents);
       if (p.bucket) bucketExposure.set(p.bucket, (bucketExposure.get(p.bucket) ?? 0) + cents);
     }
@@ -293,7 +294,19 @@ export async function runDeskFor(input: RunDeskInput): Promise<DeskRunOutcome> {
             }),
           );
 
-        const intent = intentFrom(assessment, worker.tempId, Math.max(1, shares));
+        // The intent carries the size the strategy actually bought, never a
+        // floor of one: an order for nothing is refused, not rounded up.
+        if (shares <= 0) {
+          tooSmall++;
+          record(
+            "cap_refused",
+            `the stake of $${rule.max_stake_usd.toFixed(2)} buys nothing at ${limitCents.toFixed(1)}c`,
+            null,
+          );
+          continue;
+        }
+        const intent = intentFrom(assessment, worker.tempId, shares);
+
         const parsed = parseIntent(intent);
         if (!parsed.ok) {
           refused++;
@@ -378,6 +391,14 @@ export async function runDeskFor(input: RunDeskInput): Promise<DeskRunOutcome> {
           continue;
         }
 
+        const account = await readAccount(supabase, userId, mode);
+        const short = checkFunds(account, Math.round(costCents));
+        if (short) {
+          capRefused++;
+          record("cap_refused", short.detail, null);
+          continue;
+        }
+
         const tokens = mintTokens();
         const expiresAt = new Date(now + TOKEN_TTL_MS);
         const { data: row, error: insertError } = await supabase
@@ -393,7 +414,7 @@ export async function runDeskFor(input: RunDeskInput): Promise<DeskRunOutcome> {
             question: market.question.text,
             outcome: assessment.outcome,
             limit_cents: Math.round(limitCents),
-            shares,
+            size: shares,
             max_loss_cents: Math.round(costCents),
             model_cents: assessment.modelYesCents,
             venue_cents: market.venueYesCents,
@@ -412,6 +433,17 @@ export async function runDeskFor(input: RunDeskInput): Promise<DeskRunOutcome> {
           .select("id")
           .single();
         if (insertError) throw new Error(insertError.message);
+
+        // Everything proposed in this run counts against the caps for the
+        // rest of it. A run that checked each order against the same opening
+        // figures could propose the daily cap several times over.
+        openPositions += 1;
+        spentTodayCents += Math.round(costCents);
+        symbolExposure.set(
+          market.question.symbol,
+          (symbolExposure.get(market.question.symbol) ?? 0) + costCents,
+        );
+        bucketExposure.set(market.bucket, (bucketExposure.get(market.bucket) ?? 0) + costCents);
 
         if (emailing && approvalEmail) {
           const mail = buildProposalEmail({

@@ -109,6 +109,12 @@ export function financialResultRow(args: {
   shares: number;
   costCents: number;
   markCents: number | null;
+  settled?: boolean;
+  simulated?: boolean;
+  /** Which book. Paper and live are folded separately and never summed. */
+  mode?: "paper" | "live";
+  /** The fee actually charged. Never assumed to be nothing. */
+  feeCents?: number;
 }) {
   const event: FinancialResultEvent = {
     id: `ev-${randomBytes(8).toString("hex")}`,
@@ -121,8 +127,12 @@ export function financialResultRow(args: {
     shares: args.shares,
     costCents: args.costCents,
     markCents: args.markCents,
-    settled: false,
+    settled: args.settled ?? false,
+    simulated: args.simulated ?? args.mode === "paper",
+    mode: args.mode ?? (args.simulated ? "paper" : "live"),
+    feeCents: args.feeCents ?? 0,
   };
+
   return ledgerRow({ userId: args.userId, event });
 }
 

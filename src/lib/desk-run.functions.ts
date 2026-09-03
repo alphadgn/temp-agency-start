@@ -135,7 +135,7 @@ export const listProposals = createServerFn({ method: "GET" })
     const { data, error } = await context.supabase
       .from("proposals")
       .select(
-        "id,temp_id,question,outcome,venue,pair,volume,limit_cents,shares,max_loss_cents,model_cents,venue_cents,edge_points,state,created_at,decided_at,token_expires_at,decided_via,error,order_id,rule_index,mode,filled_shares,avg_fill_cents",
+        "id,temp_id,question,outcome,venue,pair,size,limit_cents,max_loss_cents,model_cents,venue_cents,edge_points,state,created_at,decided_at,token_expires_at,decided_via,error,order_id,rule_index,mode,filled_size,avg_fill_cents",
       )
       .order("created_at", { ascending: false })
       .limit(100);
@@ -145,11 +145,11 @@ export const listProposals = createServerFn({ method: "GET" })
       tempId: r.temp_id,
       question: r.question,
       outcome: r.outcome,
-      venue: (r as { venue?: string | null }).venue ?? "polymarket",
-      pair: (r as { pair?: string | null }).pair ?? null,
-      volume: (r as { volume?: number | null }).volume ?? null,
+      venue: r.venue,
+      pair: r.pair,
+      volume: r.venue === "kraken" ? r.size : null,
       limitCents: r.limit_cents,
-      shares: r.shares,
+      shares: r.size,
       maxLossCents: r.max_loss_cents,
       modelCents: r.model_cents,
       venueCents: r.venue_cents,
@@ -163,7 +163,7 @@ export const listProposals = createServerFn({ method: "GET" })
       ruleNumber: r.rule_index === null ? null : r.rule_index + 1,
       error: r.error,
       mode: r.mode === "live" ? "live" : "paper",
-      filledShares: r.filled_shares ?? 0,
+      filledShares: r.filled_size ?? 0,
       avgFillCents: r.avg_fill_cents,
     }));
   });

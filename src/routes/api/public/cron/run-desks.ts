@@ -14,18 +14,27 @@ export const Route = createFileRoute("/api/public/cron/run-desks")({
         if (!given) return new Response("Unauthorized", { status: 401 });
 
         const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+        const { timingSafeEqual } = await import("node:crypto");
+
+        // Constant-time: a length-or-prefix comparison leaks the secret one
+        // character at a time to anything that can measure the answer.
+        const sameSecret = (a: string, b: string) => {
+          const x = Buffer.from(a);
+          const y = Buffer.from(b);
+          return x.length === y.length && timingSafeEqual(x, y);
+        };
 
         // Two accepted callers: the platform's own cron secret, and the
         // schedule's token, which lives only in the database.
         const platformSecret = process.env["LOVABLE_CRON_SECRET"] ?? null;
-        let allowed = platformSecret !== null && given === platformSecret;
+        let allowed = platformSecret !== null && sameSecret(given, platformSecret);
         if (!allowed) {
           const { data: cfg } = await supabaseAdmin
             .from("service_config")
             .select("value")
             .eq("key", "cron_token")
             .maybeSingle();
-          allowed = cfg?.value !== undefined && given === cfg.value;
+          allowed = cfg?.value !== undefined && sameSecret(given, cfg.value);
         }
         if (!allowed) return new Response("Unauthorized", { status: 401 });
         const { runDeskFor } = await import("@/lib/desk-run.server");
@@ -45,8 +54,25 @@ export const Route = createFileRoute("/api/public/cron/run-desks")({
           return now - last >= (r.interval_minutes ?? 30) * 60_000;
         });
 
-        const results: { userId: string; proposed?: number; error?: string }[] = [];
+        const results: { userId: string; proposed?: number; error?: string; skipped?: string }[] = [];
         for (const row of due) {
+          // Claim the row before doing any work: two overlapping schedule ticks
+          // would otherwise both run the same holder's desk and propose twice.
+          // The claim only lands if last_run_at is still what we read.
+          const claimedAt = new Date().toISOString();
+          const claim = supabaseAdmin
+            .from("automation_settings")
+            .update({ last_run_at: claimedAt })
+            .eq("user_id", row.user_id);
+          const { data: claimed } = await (row.last_run_at === null
+            ? claim.is("last_run_at", null)
+            : claim.eq("last_run_at", row.last_run_at)
+          ).select("user_id");
+          if (!claimed || claimed.length === 0) {
+            results.push({ userId: row.user_id, skipped: "another run already claimed this holder" });
+            continue;
+          }
+
           try {
             const outcome = await runDeskFor({
               supabase: supabaseAdmin,
@@ -62,14 +88,11 @@ export const Route = createFileRoute("/api/public/cron/run-desks")({
               error: e instanceof Error ? e.message : "the run did not complete",
             });
           }
-          await supabaseAdmin
-            .from("automation_settings")
-            .update({ last_run_at: new Date().toISOString() })
-            .eq("user_id", row.user_id);
         }
 
         return Response.json({ checked: rows?.length ?? 0, ran: results.length, results });
       },
+
     },
   },
 });

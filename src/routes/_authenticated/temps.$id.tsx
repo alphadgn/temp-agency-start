@@ -84,7 +84,7 @@ function TempProfile() {
 
   const career = useMemo(() => foldCareer(tempId, allEvents), [tempId, allEvents]);
   const verdict = useMemo(() => evaluatePromotion(career), [career]);
-  const book = useMemo(() => foldFinancial(tempId, allEvents), [tempId, allEvents]);
+  const book = useMemo(() => foldFinancial(tempId, allEvents, "live"), [tempId, allEvents]);
   const events = useMemo(() => allEvents.filter((e) => e.tempId === tempId), [tempId, allEvents]);
   const cells = floorProgressCells(career);
   const maxSkill = Math.max(1, ...SKILLS.map((s) => career.xpBySkill[s]));
