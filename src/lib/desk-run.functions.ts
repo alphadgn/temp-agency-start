@@ -107,6 +107,9 @@ export interface ProposalRow {
   readonly tempId: number;
   readonly question: string;
   readonly outcome: string;
+  readonly venue: string;
+  readonly pair: string | null;
+  readonly volume: number | null;
   readonly limitCents: number;
   readonly shares: number;
   readonly maxLossCents: number;
@@ -132,7 +135,7 @@ export const listProposals = createServerFn({ method: "GET" })
     const { data, error } = await context.supabase
       .from("proposals")
       .select(
-        "id,temp_id,question,outcome,limit_cents,shares,max_loss_cents,model_cents,venue_cents,edge_points,state,created_at,decided_at,token_expires_at,decided_via,error,order_id,rule_index,mode,filled_shares,avg_fill_cents",
+        "id,temp_id,question,outcome,venue,pair,volume,limit_cents,shares,max_loss_cents,model_cents,venue_cents,edge_points,state,created_at,decided_at,token_expires_at,decided_via,error,order_id,rule_index,mode,filled_shares,avg_fill_cents",
       )
       .order("created_at", { ascending: false })
       .limit(100);
@@ -142,6 +145,9 @@ export const listProposals = createServerFn({ method: "GET" })
       tempId: r.temp_id,
       question: r.question,
       outcome: r.outcome,
+      venue: (r as { venue?: string | null }).venue ?? "polymarket",
+      pair: (r as { pair?: string | null }).pair ?? null,
+      volume: (r as { volume?: number | null }).volume ?? null,
       limitCents: r.limit_cents,
       shares: r.shares,
       maxLossCents: r.max_loss_cents,

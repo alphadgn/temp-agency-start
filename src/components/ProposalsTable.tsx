@@ -84,10 +84,14 @@ export function ProposalsTable({ nowMs }: { nowMs: number }) {
                   <td className="p-2">{padTokenId(p.tempId)}</td>
                   <td className="max-w-[280px] p-2">{p.question}</td>
                   <td className="p-2">
-                    BUY {p.outcome.toUpperCase()} {p.shares} @ {p.limitCents}c
+                    {p.venue === "kraken"
+                      ? `BUY ${p.volume ?? "?"} ${p.pair ?? "spot"} @ ${(p.limitCents / 100).toFixed(2)}`
+                      : `BUY ${p.outcome.toUpperCase()} ${p.shares} @ ${p.limitCents}c`}
                   </td>
                   <td className="p-2">${(p.maxLossCents / 100).toFixed(2)}</td>
-                  <td className="p-2 uppercase">{p.mode}</td>
+                  <td className="p-2 uppercase">
+                    {p.mode} · {p.venue}
+                  </td>
                   <td className="p-2">
                     {p.state === "pending"
                       ? (
