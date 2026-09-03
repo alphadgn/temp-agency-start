@@ -57,7 +57,8 @@ export function DeskRunPanel() {
           <p>
             {result.proposed} proposed · {result.refused} refused · {result.stoodAside} stood aside ·{" "}
             {result.capRefused} cap refused · {result.suppressed} duplicate suppressed ·{" "}
-            {result.tooSmall} below the venue minimum
+            {result.tooSmall} below the venue minimum ·{" "}
+            {result.concentrationSkipped} skipped as the same bet in a bucket already taken
           </p>
           <p className="mt-1 text-ink-muted">Book size used: {result.bookSizeSource}.</p>
           {result.notes.map((n) => (
