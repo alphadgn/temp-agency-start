@@ -182,7 +182,7 @@ export function buildProposalEmail(p: ProposalEmailInput): {
     `REJECT:  ${p.rejectUrl}`,
     "",
     `Each link expires ${p.deadlineUtc} — 24 hours from now — and can be used once.`,
-    "Approving does not place an order in this build; placement arrives in the next step.",
+    "APPROVE opens a page that re-prices the market and shows these terms again. Nothing is sent to the venue until you press the button on that page — link scanners open URLs before you do, so opening the link alone buys nothing. REJECT is one click and final.",
   ];
 
   const esc = (s: string) =>
@@ -209,7 +209,7 @@ export function buildProposalEmail(p: ProposalEmailInput): {
 <a href="${esc(p.rejectUrl)}" style="display:inline-block;background:#ffffff;color:#222834;border:2px solid #222834;padding:12px 20px;text-decoration:none;font-weight:bold;margin-left:8px">REJECT</a>
 </p>
 <p style="font-family:monospace;font-size:11px;color:#5d6470;word-break:break-all;margin:0">APPROVE: ${esc(p.approveUrl)}<br/>REJECT: ${esc(p.rejectUrl)}</p>
-<p style="font-family:monospace;font-size:11px;color:#5d6470">Each link expires ${esc(p.deadlineUtc)} — 24 hours from now — and can be used once. Approving does not place an order in this build; placement arrives in the next step.</p>
+<p style="font-family:monospace;font-size:11px;color:#5d6470">Each link expires ${esc(p.deadlineUtc)} — 24 hours from now — and can be used once. APPROVE re-prices and shows these terms again; nothing is sent to the venue until you press the button on that page. REJECT is one click and final.</p>
 </div></body></html>`;
 
   return { subject, text: lines.join("\n"), html };
