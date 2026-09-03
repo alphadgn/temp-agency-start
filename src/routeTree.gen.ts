@@ -31,6 +31,7 @@ import { Route as AuthenticatedWalletRouteImport } from './routes/_authenticated
 import { Route as ApproveTokenRouteImport } from './routes/approve/$token'
 import { Route as RejectTokenRouteImport } from './routes/reject/$token'
 import { Route as AuthenticatedTempsIdRouteImport } from './routes/_authenticated/temps.$id'
+import { Route as ApiPublicCronRunDesksRouteImport } from './routes/api/public/cron/run-desks'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -144,6 +145,11 @@ const AuthenticatedTempsIdRoute = AuthenticatedTempsIdRouteImport.update({
   path: '/temps/$id',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const ApiPublicCronRunDesksRoute = ApiPublicCronRunDesksRouteImport.update({
+  id: '/api/public/cron/run-desks',
+  path: '/api/public/cron/run-desks',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -167,6 +173,7 @@ export interface FileRoutesByFullPath {
   '/approve/$token': typeof ApproveTokenRoute
   '/reject/$token': typeof RejectTokenRoute
   '/temps/$id': typeof AuthenticatedTempsIdRoute
+  '/api/public/cron/run-desks': typeof ApiPublicCronRunDesksRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -190,6 +197,7 @@ export interface FileRoutesByTo {
   '/approve/$token': typeof ApproveTokenRoute
   '/reject/$token': typeof RejectTokenRoute
   '/temps/$id': typeof AuthenticatedTempsIdRoute
+  '/api/public/cron/run-desks': typeof ApiPublicCronRunDesksRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -215,6 +223,7 @@ export interface FileRoutesById {
   '/approve/$token': typeof ApproveTokenRoute
   '/reject/$token': typeof RejectTokenRoute
   '/_authenticated/temps/$id': typeof AuthenticatedTempsIdRoute
+  '/api/public/cron/run-desks': typeof ApiPublicCronRunDesksRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -240,6 +249,7 @@ export interface FileRouteTypes {
     | '/approve/$token'
     | '/reject/$token'
     | '/temps/$id'
+    | '/api/public/cron/run-desks'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -263,6 +273,7 @@ export interface FileRouteTypes {
     | '/approve/$token'
     | '/reject/$token'
     | '/temps/$id'
+    | '/api/public/cron/run-desks'
   id:
     | '__root__'
     | '/'
@@ -287,6 +298,7 @@ export interface FileRouteTypes {
     | '/approve/$token'
     | '/reject/$token'
     | '/_authenticated/temps/$id'
+    | '/api/public/cron/run-desks'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -296,6 +308,7 @@ export interface RootRouteChildren {
   HowItWorksRoute: typeof HowItWorksRoute
   ApproveTokenRoute: typeof ApproveTokenRoute
   RejectTokenRoute: typeof RejectTokenRoute
+  ApiPublicCronRunDesksRoute: typeof ApiPublicCronRunDesksRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -454,6 +467,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedTempsIdRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/api/public/cron/run-desks': {
+      id: '/api/public/cron/run-desks'
+      path: '/api/public/cron/run-desks'
+      fullPath: '/api/public/cron/run-desks'
+      preLoaderRoute: typeof ApiPublicCronRunDesksRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -505,6 +525,7 @@ const rootRouteChildren: RootRouteChildren = {
   HowItWorksRoute: HowItWorksRoute,
   ApproveTokenRoute: ApproveTokenRoute,
   RejectTokenRoute: RejectTokenRoute,
+  ApiPublicCronRunDesksRoute: ApiPublicCronRunDesksRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
