@@ -17,6 +17,7 @@ const TYPE_LABEL: Record<EmploymentEvent["type"], string> = {
   promotion_granted: "promotion",
   adjudication: "adjudication",
   signature: "signature",
+  desk_run: "desk run",
   intel_published: "intel filed",
   intel_cited: "intel cited",
   financial_result: "financial result",
@@ -75,6 +76,11 @@ function describe(event: EmploymentEvent): { what: string; reason: string | null
       return { what: event.note, reason: null };
     case "assignment_changed":
       return { what: event.note, reason: null };
+    case "desk_run":
+      return {
+        what: `${event.mode} desk run at the ${DESK_TITLE[event.desk]} desk — ${event.note}`,
+        reason: null,
+      };
     case "clock_in":
       return {
         what: `punched in at the ${DESK_TITLE[event.desk]} desk, shift ${event.shiftId}`,
