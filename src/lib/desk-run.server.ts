@@ -460,6 +460,24 @@ export async function runDeskFor(input: RunDeskInput): Promise<DeskRunOutcome> {
       }
     }
 
+    if (proposed === 0) {
+      ledgerInserts.push(
+        ledgerRow({
+          userId,
+          event: {
+            id: `desk-run-${now}-${worker.tempId}`,
+            at: now,
+            tempId: worker.tempId,
+            type: "desk_run",
+            desk,
+            mode,
+            proposed: 0,
+            note: `read ${board.priceable.length} priceable markets and proposed nothing`,
+          },
+        }),
+      );
+    }
+
     if (ledgerInserts.length > 0) {
       const { error: ledgerError } = await supabase.from("employment_events").insert(ledgerInserts);
       if (ledgerError) throw new Error(ledgerError.message);
