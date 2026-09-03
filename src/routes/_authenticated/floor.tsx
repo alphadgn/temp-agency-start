@@ -266,8 +266,10 @@ function TheFloor() {
         <h2 className="text-xl">The board right now</h2>
         <p className="mt-1 max-w-2xl text-sm text-ink-muted">
           Live Polymarket markets, priced from Coinbase spot and realised volatility at the instant
-          they were read. A market the model cannot price is listed underneath with the reason and
-          can never produce an order.
+          they were read. Edge is measured against the midpoint, but a trade is only actionable on
+          the edge that survives crossing to the ask, so both are shown. A market the model cannot
+          price, or whose book is not a market, is refused underneath with the reason and can never
+          produce an order.
         </p>
         {board.isLoading && (
           <p className="mt-2 font-mono text-xs text-ink-muted">Reading the venue.</p>
