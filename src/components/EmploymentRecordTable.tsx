@@ -26,6 +26,10 @@ const TYPE_LABEL: Record<EmploymentEvent["type"], string> = {
   stale_price: "price moved",
   cap_refused: "cap refused",
   suppressed_duplicate: "duplicate suppressed",
+  placing: "sending to venue",
+  placed: "placed",
+  failed: "venue refused",
+  unknown: "outcome unknown",
 };
 
 const TYPE_ORDER: readonly EmploymentEvent["type"][] = [

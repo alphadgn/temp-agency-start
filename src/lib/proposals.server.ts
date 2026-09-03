@@ -1,6 +1,6 @@
 import { createHash, randomBytes } from "node:crypto";
 
-import type { ProposalLifecycleEvent, ProposalOutcome } from "@/domain/events";
+import type { FinancialResultEvent, ProposalLifecycleEvent, ProposalOutcome } from "@/domain/events";
 
 /**
  * Server-only plumbing for proposals: the approval tokens, the email, and the
@@ -95,6 +95,34 @@ export function proposalEvent(args: {
     ruleIndex: args.ruleIndex,
     detail: args.detail,
   };
+}
+
+/** A fill on the record. Money only — this never touches career or XP. */
+export function financialResultRow(args: {
+  userId: string;
+  at: number;
+  tempId: number;
+  positionId: string;
+  market: string;
+  outcome: "yes" | "no";
+  shares: number;
+  costCents: number;
+  markCents: number | null;
+}) {
+  const event: FinancialResultEvent = {
+    id: `ev-${randomBytes(8).toString("hex")}`,
+    at: args.at,
+    tempId: args.tempId,
+    type: "financial_result",
+    positionId: args.positionId,
+    market: args.market,
+    outcome: args.outcome,
+    shares: args.shares,
+    costCents: args.costCents,
+    markCents: args.markCents,
+    settled: false,
+  };
+  return ledgerRow({ userId: args.userId, event });
 }
 
 /* -------------------------------------------------------------------- mail */
