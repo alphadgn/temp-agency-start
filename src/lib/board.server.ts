@@ -2,9 +2,16 @@ import { z } from "zod";
 
 import {
   BARS_PER_YEAR,
+  MAX_PLAUSIBLE_EDGE_POINTS,
+  MIN_HOURS_TO_EXPIRY,
+  REFUSAL_LABEL,
+  SATURATION_CENTS,
+  roundLimitUpToTick,
   type DeskBoard,
+  type ImplausibleEdge,
   type PriceFeed,
   type PriceableMarket,
+  type RefusalCode,
   type UnpriceableMarket,
 } from "@/domain/board";
 import { parseQuestion } from "@/domain/question-parse";
@@ -93,6 +100,7 @@ interface GammaMarket {
   liquidityNum?: number;
   volume24hr?: number;
   orderMinSize?: number;
+  orderPriceMinTickSize?: number;
 }
 
 function parseJsonArray(value: unknown): string[] | null {
@@ -138,157 +146,316 @@ async function gammaMarkets(): Promise<GammaMarket[]> {
   return out;
 }
 
-async function clobYesCents(tokenId: string): Promise<number | null> {
+export interface LiveBook {
+  readonly bidCents: number;
+  readonly askCents: number;
+  readonly midCents: number;
+  readonly spreadCents: number;
+  readonly depthUsd: number;
+}
+
+export type BookRead =
+  | { readonly ok: true; readonly book: LiveBook }
+  | { readonly ok: false; readonly code: RefusalCode; readonly reason: string };
+
+interface BookLevel {
+  price?: string;
+  size?: string;
+}
+
+const cents = (p: number) => Math.round(p * 1000) / 10;
+
+/**
+ * One read of the book per market. Polymarket's `side` on /price names the
+ * side of the BOOK, not your intention: side=buy is the best bid. Buying
+ * means crossing to the ask, so the book is read directly and both sides are
+ * carried through rather than inferred from a single price call.
+ */
+export async function clobBook(tokenId: string): Promise<BookRead> {
+  let raw: { bids?: BookLevel[]; asks?: BookLevel[]; error?: string };
   try {
-    const res = (await getJson(`${CLOB}/price?token_id=${tokenId}&side=buy`)) as { price?: string };
-    const p = Number(res.price);
-    if (!Number.isFinite(p) || p <= 0 || p >= 1) return null;
-    return Math.round(p * 1000) / 10;
-  } catch {
-    return null;
+    raw = (await getJson(`${CLOB}/book?token_id=${tokenId}`)) as typeof raw;
+  } catch (e) {
+    return {
+      ok: false,
+      code: "no_book",
+      reason: e instanceof Error ? `the venue returned no book: ${e.message}` : "the venue returned no book",
+    };
   }
+  if (raw?.error) return { ok: false, code: "no_book", reason: raw.error };
+
+  const level = (rows: BookLevel[] | undefined, pick: "max" | "min") => {
+    const parsed = (rows ?? [])
+      .map((r) => ({ price: Number(r.price), size: Number(r.size) }))
+      .filter((r) => Number.isFinite(r.price) && r.price > 0 && r.price < 1 && Number.isFinite(r.size) && r.size > 0);
+    if (parsed.length === 0) return null;
+    const best = parsed.reduce((b, r) =>
+      pick === "max" ? (r.price > b.price ? r : b) : r.price < b.price ? r : b,
+    );
+    const depth = parsed.reduce((s, r) => s + r.price * r.size, 0);
+    return { price: best.price, depth };
+  };
+
+  const bid = level(raw?.bids, "max");
+  const ask = level(raw?.asks, "min");
+  if (!bid && !ask) return { ok: false, code: "no_book", reason: "the book is empty on both sides" };
+  if (!bid || !ask) {
+    return {
+      ok: false,
+      code: "one_sided_book",
+      reason: `the book has ${bid ? "no ask side" : "no bid side"}, and one side is not a market`,
+    };
+  }
+  if (ask.price <= bid.price) {
+    return { ok: false, code: "no_book", reason: "the book crosses itself, so it cannot be read" };
+  }
+
+  const bidCents = cents(bid.price);
+  const askCents = cents(ask.price);
+  if (bidCents <= 1 || askCents >= 99) {
+    return {
+      ok: false,
+      code: "settled_price",
+      reason: `the venue prices this as settled: bid ${bidCents}c, ask ${askCents}c`,
+    };
+  }
+
+  return {
+    ok: true,
+    book: {
+      bidCents,
+      askCents,
+      midCents: Math.round(((bidCents + askCents) / 2) * 10) / 10,
+      spreadCents: Math.round((askCents - bidCents) * 10) / 10,
+      depthUsd: Math.round(bid.depth + ask.depth),
+    },
+  };
+}
+
+/** What it costs right now to BUY the named outcome, in cents. */
+export async function liveCostCents(
+  tokenId: string,
+  outcome: "yes" | "no",
+): Promise<number | null> {
+  const read = await clobBook(tokenId);
+  if (!read.ok) return null;
+  return outcome === "yes"
+    ? read.book.askCents
+    : Math.round((100 - read.book.bidCents) * 10) / 10;
 }
 
 export async function buildBoard(now: number): Promise<DeskBoard> {
+  const symbols = ["BTC", "ETH", "SOL"] as const;
+  const feedList = await Promise.all(symbols.map((s) => readFeed(s)));
+  const feeds = new Map<string, PriceFeed>(feedList.map((f) => [f.symbol, f]));
+  const feedFailures = feedList
+    .filter((f): f is Extract<PriceFeed, { available: false }> => !f.available)
+    .map((f) => ({ symbol: f.symbol, reason: f.reason }));
 
-    const symbols = ["BTC", "ETH", "SOL"] as const;
-    const feedList = await Promise.all(symbols.map((s) => readFeed(s)));
-    const feeds = new Map<string, PriceFeed>(feedList.map((f) => [f.symbol, f]));
-    const feedFailures = feedList
-      .filter((f): f is Extract<PriceFeed, { available: false }> => !f.available)
-      .map((f) => ({ symbol: f.symbol, reason: f.reason }));
+  const markets = await gammaMarkets();
+  const priceable: PriceableMarket[] = [];
+  const unpriceable: UnpriceableMarket[] = [];
+  const implausible: ImplausibleEdge[] = [];
 
-    const markets = await gammaMarkets();
-    const priceable: PriceableMarket[] = [];
-    const unpriceable: UnpriceableMarket[] = [];
+  interface Candidate {
+    readonly marketId: string;
+    readonly conditionId: string;
+    readonly tokenId: string;
+    readonly slug: string;
+    readonly question: Question;
+    readonly feed: Extract<PriceFeed, { available: true }>;
+    readonly liquidityUsd: number | null;
+    readonly volume24hUsd: number | null;
+    readonly orderMinSizeShares: number | null;
+    readonly tickCents: number | null;
+  }
+  const candidates: Candidate[] = [];
 
-    interface Candidate {
-      readonly marketId: string;
-      readonly conditionId: string;
-      readonly tokenId: string;
-      readonly slug: string;
-      readonly question: Question;
-      readonly feed: Extract<PriceFeed, { available: true }>;
-      readonly liquidityUsd: number | null;
-      readonly volume24hUsd: number | null;
-      readonly orderMinSizeShares: number | null;
+  for (const m of markets) {
+    const marketId = String(m.id ?? m.conditionId ?? "");
+    const conditionId = String(m.conditionId ?? "");
+    const text = m.question ?? "";
+    const fail = (code: RefusalCode, reason: string) =>
+      unpriceable.push({ marketId, conditionId, question: text || marketId, code, reason });
+
+    if (m.enableOrderBook === false) {
+      fail("no_book", "the venue has no order book on this market");
+      continue;
     }
-    const candidates: Candidate[] = [];
-
-    for (const m of markets) {
-      const marketId = String(m.id ?? m.conditionId ?? "");
-      const conditionId = String(m.conditionId ?? "");
-      const text = m.question ?? "";
-      const fail = (reason: string) =>
-        unpriceable.push({ marketId, conditionId, question: text || marketId, reason });
-
-      if (m.enableOrderBook === false) {
-        fail("the venue has no order book on this market");
-        continue;
-      }
-      if (m.acceptingOrders === false) {
-        fail("the venue is not accepting orders on this market");
-        continue;
-      }
-      const prices = parseJsonArray(m.outcomePrices);
-      if (!prices || prices.length < 2) {
-        fail("the venue returned no outcome prices");
-        continue;
-      }
-      const outcomes = parseJsonArray(m.outcomes) ?? [];
-      const tokens = parseJsonArray(m.clobTokenIds) ?? [];
-      const yesIndex = Math.max(
-        0,
-        outcomes.findIndex((o) => o.toLowerCase() === "yes"),
-      );
-      const tokenId = tokens[yesIndex];
-      if (!tokenId) {
-        fail("no CLOB token id for the YES outcome");
-        continue;
-      }
-
-      const parsed = parseQuestion(marketId, text, m.endDate);
-      if (!parsed.ok) {
-        fail(parsed.reason);
-        continue;
-      }
-      const question = parsed.question;
-      const feed = feeds.get(question.symbol);
-      if (!feed || !feed.available) {
-        fail(`no live ${question.symbol} price feed: ${feed?.available === false ? feed.reason : "symbol not covered"}`);
-        continue;
-      }
-      if (question.expiryMs <= now) {
-        fail("the question has already expired");
-        continue;
-      }
-
-      candidates.push({
-        marketId,
-        conditionId,
-        tokenId,
-        slug: m.slug ?? "",
-        question,
-        feed,
-        liquidityUsd: typeof m.liquidityNum === "number" ? m.liquidityNum : null,
-        volume24hUsd: typeof m.volume24hr === "number" ? m.volume24hr : null,
-        orderMinSizeShares: typeof m.orderMinSize === "number" ? m.orderMinSize : null,
-      });
+    if (m.acceptingOrders === false) {
+      fail("no_book", "the venue is not accepting orders on this market");
+      continue;
+    }
+    const outcomes = parseJsonArray(m.outcomes) ?? [];
+    const tokens = parseJsonArray(m.clobTokenIds) ?? [];
+    const yesIndex = Math.max(
+      0,
+      outcomes.findIndex((o) => o.toLowerCase() === "yes"),
+    );
+    const tokenId = tokens[yesIndex];
+    if (!tokenId) {
+      fail("no_book", "no CLOB token id for the YES outcome");
+      continue;
     }
 
-    // The live CLOB price or nothing. A stale Gamma figure is not a price this
-    // desk is allowed to act on. Read them all at once: one at a time takes
-    // longer than the board is useful for.
-    const livePrices = await Promise.all(candidates.map((c) => clobYesCents(c.tokenId)));
-
-    candidates.forEach((c, i) => {
-      const { marketId, conditionId, tokenId, question, feed } = c;
-      const fail = (reason: string) =>
-        unpriceable.push({ marketId, conditionId, question: question.text, reason });
-      const venueYesCents = livePrices[i] ?? null;
-      if (venueYesCents === null) {
-        fail("the CLOB returned no usable live price for the YES outcome");
-        return;
-      }
-
-      const sigma = realisedVolatility(feed.closes, feed.barsPerYear);
-      const assessment = assess(
-        question,
-        {
-          questionId: question.id,
-          venueYesCents,
-          spot: feed.spot,
-          closes: feed.closes,
-          barsPerYear: feed.barsPerYear,
-        },
-        now,
-        BASE_EDGE_FLOOR_POINTS,
+    const parsed = parseQuestion(marketId, text, m.endDate);
+    if (!parsed.ok) {
+      fail("unpriceable_question", parsed.reason);
+      continue;
+    }
+    const question = parsed.question;
+    const feed = feeds.get(question.symbol);
+    if (!feed || !feed.available) {
+      fail(
+        "no_feed",
+        `no live ${question.symbol} price feed: ${feed?.available === false ? feed.reason : "symbol not covered"}`,
       );
+      continue;
+    }
+    if (question.expiryMs <= now) {
+      fail("expired", "the question has already expired");
+      continue;
+    }
+    const hours = (question.expiryMs - now) / 3_600_000;
+    if (hours < MIN_HOURS_TO_EXPIRY) {
+      fail(
+        "near_expiry",
+        `${hours.toFixed(1)}h to settlement: the model reads hourly bars and cannot say anything about the next few minutes`,
+      );
+      continue;
+    }
 
-      if (assessment.modelYesCents === null) {
-        fail(assessment.rationale);
-        return;
-      }
+    const tick =
+      typeof m.orderPriceMinTickSize === "number" && m.orderPriceMinTickSize > 0
+        ? Math.round(m.orderPriceMinTickSize * 10000) / 100
+        : null;
 
-      priceable.push({
-        marketId,
-        conditionId,
-        tokenId,
-        slug: c.slug,
-        question,
-        venueYesCents,
-        spot: feed.spot,
-        sigma,
-        assessment,
-        liquidityUsd: c.liquidityUsd,
-        volume24hUsd: c.volume24hUsd,
-        orderMinSizeShares: c.orderMinSizeShares,
-      });
+    candidates.push({
+      marketId,
+      conditionId,
+      tokenId,
+      slug: m.slug ?? "",
+      question,
+      feed,
+      liquidityUsd: typeof m.liquidityNum === "number" ? m.liquidityNum : null,
+      volume24hUsd: typeof m.volume24hr === "number" ? m.volume24hr : null,
+      orderMinSizeShares: typeof m.orderMinSize === "number" ? m.orderMinSize : null,
+      tickCents: tick,
     });
+  }
 
-    priceable.sort((a, b) => (b.assessment.edgePoints ?? 0) - (a.assessment.edgePoints ?? 0));
+  // The live book or nothing. A stale Gamma figure is not a price this desk
+  // is allowed to act on, and a single /price call reads the wrong side.
+  const books = await Promise.all(candidates.map((c) => clobBook(c.tokenId)));
 
-    return { asOf: now, priceable, unpriceable, feedFailures };
+  candidates.forEach((c, i) => {
+    const { marketId, conditionId, tokenId, question, feed } = c;
+    const fail = (code: RefusalCode, reason: string) =>
+      unpriceable.push({ marketId, conditionId, question: question.text, code, reason });
+
+    const read = books[i]!;
+    if (!read.ok) {
+      fail(read.code, read.reason);
+      return;
+    }
+    const book = read.book;
+
+    const sigma = realisedVolatility(feed.closes, feed.barsPerYear);
+    const assessment = assess(
+      question,
+      {
+        questionId: question.id,
+        venueYesCents: book.midCents,
+        spot: feed.spot,
+        closes: feed.closes,
+        barsPerYear: feed.barsPerYear,
+      },
+      now,
+      BASE_EDGE_FLOOR_POINTS,
+    );
+
+    if (assessment.modelYesCents === null || assessment.edgePoints === null) {
+      fail("unpriceable_question", assessment.rationale);
+      return;
+    }
+
+    const model = assessment.modelYesCents;
+    if (model <= SATURATION_CENTS || model >= 100 - SATURATION_CENTS) {
+      fail(
+        "model_saturated",
+        `the model reads ${model.toFixed(1)}c, within ${SATURATION_CENTS}c of certainty — a certainty is not a trade`,
+      );
+      return;
+    }
+
+    const hoursToExpiry = (question.expiryMs - now) / 3_600_000;
+    if (Math.abs(assessment.edgePoints) > MAX_PLAUSIBLE_EDGE_POINTS) {
+      implausible.push({
+        marketId,
+        question: question.text,
+        modelYesCents: model,
+        midCents: book.midCents,
+        bidCents: book.bidCents,
+        askCents: book.askCents,
+        edgePoints: assessment.edgePoints,
+        hoursToExpiry,
+      });
+      fail(
+        "implausible_edge",
+        `model ${model.toFixed(1)}c against a ${book.midCents.toFixed(1)}c mid is ${assessment.edgePoints.toFixed(1)}pt: a genuine mispricing that size does not survive on a liquid market, so this is read as a data fault`,
+      );
+      return;
+    }
+
+    // What it costs to buy the assessed outcome, after crossing the spread.
+    const rawCost =
+      assessment.outcome === "yes"
+        ? book.askCents
+        : Math.round((100 - book.bidCents) * 10) / 10;
+    const costCents = roundLimitUpToTick(rawCost, c.tickCents);
+    const modelForOutcome =
+      assessment.outcome === "yes" ? model : Math.round((100 - model) * 10) / 10;
+    const crossEdgePoints = Math.round((modelForOutcome - costCents) * 10) / 10;
+
+    if (book.spreadCents >= Math.abs(assessment.edgePoints)) {
+      fail(
+        "spread_exceeds_edge",
+        `the book is ${book.spreadCents.toFixed(1)}c wide against a ${Math.abs(assessment.edgePoints).toFixed(1)}pt edge, so the spread eats the whole trade`,
+      );
+      return;
+    }
+
+    const crossingNote = `model ${modelForOutcome.toFixed(1)}c against a ${(assessment.outcome === "yes" ? book.midCents : Math.round((100 - book.midCents) * 10) / 10).toFixed(1)}c mid; the ask is ${costCents.toFixed(1)}c, so the edge after crossing the spread is ${crossEdgePoints.toFixed(1)}pt`;
+
+    priceable.push({
+      marketId,
+      conditionId,
+      tokenId,
+      slug: c.slug,
+      question,
+      venueYesCents: book.midCents,
+      book,
+      tickCents: c.tickCents,
+      costCents,
+      crossEdgePoints,
+      spot: feed.spot,
+      sigma,
+      assessment: { ...assessment, rationale: `${assessment.rationale}; ${crossingNote}` },
+      liquidityUsd: c.liquidityUsd,
+      volume24hUsd: c.volume24hUsd,
+      orderMinSizeShares: c.orderMinSizeShares,
+    });
+  });
+
+  priceable.sort((a, b) => b.crossEdgePoints - a.crossEdgePoints);
+
+  const counts = new Map<RefusalCode, number>();
+  for (const u of unpriceable) counts.set(u.code, (counts.get(u.code) ?? 0) + 1);
+  const refusalCounts = [...counts.entries()]
+    .map(([code, count]) => ({ code, label: REFUSAL_LABEL[code], count }))
+    .sort((a, b) => b.count - a.count);
+
+  return { asOf: now, priceable, unpriceable, refusalCounts, implausible, feedFailures };
 }
 
-export { readFeed, clobYesCents };
+export { readFeed };

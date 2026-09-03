@@ -133,6 +133,8 @@ function factsFor(m: PriceableMarket): MarketFacts {
     daysToExpiry: m.assessment.tYears * 365,
     liquidityUsd: m.liquidityUsd,
     volume24hUsd: m.volume24hUsd,
+    spreadCents: m.book.spreadCents,
+    depthUsd: m.book.depthUsd,
   };
 }
 
@@ -264,8 +266,10 @@ function TheFloor() {
         <h2 className="text-xl">The board right now</h2>
         <p className="mt-1 max-w-2xl text-sm text-ink-muted">
           Live Polymarket markets, priced from Coinbase spot and realised volatility at the instant
-          they were read. A market the model cannot price is listed underneath with the reason and
-          can never produce an order.
+          they were read. Edge is measured against the midpoint, but a trade is only actionable on
+          the edge that survives crossing to the ask, so both are shown. A market the model cannot
+          price, or whose book is not a market, is refused underneath with the reason and can never
+          produce an order.
         </p>
         {board.isLoading && (
           <p className="mt-2 font-mono text-xs text-ink-muted">Reading the venue.</p>
@@ -300,7 +304,7 @@ function TheFloor() {
         )}
         {filtered.rows.length > 0 && (
           <div className="mt-3 overflow-x-auto border-2 border-line">
-            <table className="w-full min-w-[46rem] border-collapse font-mono text-xs">
+            <table className="w-full min-w-[62rem] border-collapse font-mono text-xs">
               <thead className="border-b-2 border-line bg-sunk text-left">
                 <tr>
                   <th scope="col" className="p-2 font-normal">
@@ -310,13 +314,25 @@ function TheFloor() {
                     Expires
                   </th>
                   <th scope="col" className="p-2 text-right font-normal">
-                    Venue YES
+                    Model
                   </th>
                   <th scope="col" className="p-2 text-right font-normal">
-                    Model YES
+                    Bid
                   </th>
                   <th scope="col" className="p-2 text-right font-normal">
-                    Edge
+                    Mid
+                  </th>
+                  <th scope="col" className="p-2 text-right font-normal">
+                    Ask
+                  </th>
+                  <th scope="col" className="p-2 text-right font-normal">
+                    Spread
+                  </th>
+                  <th scope="col" className="p-2 text-right font-normal">
+                    Edge vs mid
+                  </th>
+                  <th scope="col" className="p-2 text-right font-normal">
+                    After crossing
                   </th>
                   <th scope="col" className="p-2 text-right font-normal">
                     Floor
@@ -345,14 +361,30 @@ function TheFloor() {
                     <td className="p-2 text-right tabular-nums">
                       {formatTimeRemaining(m.assessment.tYears)}
                     </td>
-                    <td className="p-2 text-right tabular-nums">{m.venueYesCents}c</td>
                     <td className="p-2 text-right tabular-nums">
                       {formatModelCents(m.assessment.modelYesCents)}
                     </td>
+                    <td className="p-2 text-right tabular-nums">{m.book.bidCents.toFixed(1)}c</td>
+                    <td className="p-2 text-right tabular-nums">{m.book.midCents.toFixed(1)}c</td>
+                    <td className="p-2 text-right tabular-nums">{m.book.askCents.toFixed(1)}c</td>
                     <td className="p-2 text-right tabular-nums">
+                      {m.book.spreadCents.toFixed(1)}c
+                    </td>
+                    <td className="p-2 text-right tabular-nums text-ink-muted">
                       {m.assessment.edgePoints === null
                         ? "unpriced"
                         : `${formatPoints(m.assessment.edgePoints)} on ${m.assessment.outcome.toUpperCase()}`}
+                    </td>
+                    <td
+                      className={cn(
+                        "p-2 text-right tabular-nums",
+                        m.crossEdgePoints >= floor.points ? "text-on" : "",
+                      )}
+                    >
+                      {formatPoints(m.crossEdgePoints)}
+                      <span className="block text-[10px] text-ink-faint">
+                        buy at {m.costCents.toFixed(1)}c
+                      </span>
                     </td>
                     <td className="p-2 text-right tabular-nums">
                       {formatPoints(floor.points)}
@@ -385,8 +417,15 @@ function TheFloor() {
         {board.data && board.data.unpriceable.length > 0 && (
           <details className="mt-3 border-2 border-line p-3">
             <summary className="stencil cursor-pointer text-ink-muted">
-              {board.data.unpriceable.length} market(s) the model cannot price
+              {board.data.unpriceable.length} market(s) refused: not tradable
             </summary>
+            <ul className="mt-2 border-2 border-line-soft p-2 font-mono text-[11px]">
+              {board.data.refusalCounts.map((r) => (
+                <li key={r.code}>
+                  <span className="tabular-nums">{r.count}</span> — {r.label}
+                </li>
+              ))}
+            </ul>
             <ul className="mt-2 space-y-1 font-mono text-[11px] text-ink-muted">
               {board.data.unpriceable.slice(0, 40).map((m) => (
                 <li key={m.marketId}>

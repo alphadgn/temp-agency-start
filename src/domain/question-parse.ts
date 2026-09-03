@@ -76,6 +76,38 @@ function findStrike(text: string): number | null {
   return Math.max(...all);
 }
 
+/** New York's UTC offset in hours: -4 from mid-March to early November. */
+function easternOffsetHours(ms: number): number {
+  const month = new Date(ms).getUTCMonth();
+  return month >= 2 && month <= 10 ? -4 : -5;
+}
+
+/**
+ * A settlement time written into the question text, e.g. "on September 3,
+ * 5AM ET". Returned as epoch ms on the same calendar day as the end date.
+ * null when the text names no time.
+ */
+export function settlementFromText(text: string, endMs: number): number | null {
+  const m = /\b(\d{1,2})(?::(\d{2}))?\s*(am|pm)\s*(et|est|edt|utc|gmt)\b/i.exec(text);
+  if (!m) return null;
+  const hour12 = Number(m[1]);
+  if (!Number.isFinite(hour12) || hour12 < 1 || hour12 > 12) return null;
+  const minutes = m[2] ? Number(m[2]) : 0;
+  const pm = m[3]!.toLowerCase() === "pm";
+  const hour = (hour12 % 12) + (pm ? 12 : 0);
+  const zone = m[4]!.toLowerCase();
+  const offset = zone === "utc" || zone === "gmt" ? 0 : easternOffsetHours(endMs);
+  const end = new Date(endMs);
+  const day = Date.UTC(end.getUTCFullYear(), end.getUTCMonth(), end.getUTCDate());
+  const candidate = day + (hour - offset) * 3_600_000 + minutes * 60_000;
+  // The named time can fall on the day before or after once the zone is
+  // applied; keep the reading closest to the end date the venue published.
+  const options = [candidate - 86_400_000, candidate, candidate + 86_400_000];
+  return options.reduce((best, o) =>
+    Math.abs(o - endMs) < Math.abs(best - endMs) ? o : best,
+  );
+}
+
 export function parseQuestion(
   id: string,
   text: string,
@@ -87,8 +119,12 @@ export function parseQuestion(
   const lower = text.toLowerCase();
 
   if (!endDateIso) return { ok: false, reason: "market carries no end date" };
-  const expiryMs = Date.parse(endDateIso);
-  if (!Number.isFinite(expiryMs)) return { ok: false, reason: `unreadable end date ${endDateIso}` };
+  const endMs = Date.parse(endDateIso);
+  if (!Number.isFinite(endMs)) return { ok: false, reason: `unreadable end date ${endDateIso}` };
+  // Gamma's endDate is not always the settlement instant. Where the question
+  // text names a time, prefer it; where the two disagree, take the earlier.
+  const stated = settlementFromText(text, endMs);
+  const expiryMs = stated === null ? endMs : Math.min(endMs, stated);
   const base = { id, text, symbol, expiryMs } as const;
 
   if (/\ball[- ]?time high\b|\bath\b/i.test(text)) {

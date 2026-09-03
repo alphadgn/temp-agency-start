@@ -1,7 +1,7 @@
 import { useMemo } from "react";
 import type { EmploymentEvent } from "@/domain/events";
 import { formatCents } from "@/domain/financial";
-import { contextFor, edgeFloorFor, intentFrom } from "@/domain/desk";
+import { contextFor, edgeFloorFor, intentFrom, tradableAssessment } from "@/domain/desk";
 import { adjudicate, parseIntent, type ProposalOnlyVerdict } from "@/domain/supervisor";
 import { formatModelCents, formatPoints } from "@/domain/pricing";
 import { EMPTY_BOARD, useDeskBoard } from "@/lib/board";
@@ -29,7 +29,13 @@ export function CopilotProposals({
     return (board.data?.priceable ?? [])
       .map((market, index) => {
         const shares = 60 + ((tempId + index * 7) % 5) * 30;
-        const intent = intentFrom(market.assessment, tempId, shares);
+        const assessment = tradableAssessment(
+          market.assessment,
+          market.costCents,
+          market.crossEdgePoints,
+          floor.points,
+        );
+        const intent = intentFrom(assessment, tempId, shares);
         const parsed = parseIntent(intent);
         if (!parsed.ok || parsed.intent.kind !== "buy") return null;
         const ctx = contextFor(tempId, events, "copilot", asOf, market.question.expiryMs);
@@ -37,7 +43,7 @@ export function CopilotProposals({
         if (verdict.kind !== "proposal_only") return null;
         return {
           key: market.marketId,
-          assessment: market.assessment,
+          assessment,
           verdict: verdict as ProposalOnlyVerdict,
         };
       })

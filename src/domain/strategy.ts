@@ -169,6 +169,10 @@ export interface MarketFacts {
   readonly daysToExpiry: number;
   readonly liquidityUsd: number | null;
   readonly volume24hUsd: number | null;
+  /** Best ask minus best bid, in cents. */
+  readonly spreadCents: number;
+  /** Displayed depth on both sides of the book, in dollars. */
+  readonly depthUsd: number;
 }
 
 export interface RuleMatch {
@@ -219,6 +223,14 @@ export function matchRule(
         lastReason = `24h volume $${Math.round(facts.volume24hUsd).toLocaleString("en-US")} is under the $${r.min_volume24h_usd.toLocaleString("en-US")} floor`;
         continue;
       }
+    }
+    if (facts.spreadCents > r.slippage_points) {
+      lastReason = `the book is ${facts.spreadCents.toFixed(1)}c wide, past rule ${i + 1}'s ${r.slippage_points}pt slippage tolerance`;
+      continue;
+    }
+    if (r.min_liquidity_usd > 0 && facts.depthUsd < r.min_liquidity_usd) {
+      lastReason = `displayed depth $${Math.round(facts.depthUsd).toLocaleString("en-US")} is under the $${r.min_liquidity_usd.toLocaleString("en-US")} floor`;
+      continue;
     }
     return { index: i, rule: r };
   }
