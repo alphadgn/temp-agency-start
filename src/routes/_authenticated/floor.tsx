@@ -16,6 +16,7 @@ import { foldRoster } from "@/domain/roster";
 import { useLedger } from "@/lib/ledger";
 import { cn } from "@/lib/utils";
 import { DeskRunPanel } from "@/components/DeskRunPanel";
+import { SpotBoardPanel } from "@/components/SpotBoardPanel";
 
 export const Route = createFileRoute("/_authenticated/floor")({
   head: () => ({
@@ -458,6 +459,8 @@ function TheFloor() {
           </ul>
         )}
       </section>
+
+      <SpotBoardPanel />
 
       <section className="mt-8">
         <h2 className="text-xl">Work log, The Floor only</h2>
