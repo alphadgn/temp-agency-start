@@ -202,10 +202,11 @@ export const deskBoard = createServerFn({ method: "GET" })
         continue;
       }
 
-      const live = await clobYesCents(tokenId);
-      const venueYesCents = live ?? Math.round(Number(prices[yesIndex]) * 1000) / 10;
-      if (!Number.isFinite(venueYesCents) || venueYesCents <= 0 || venueYesCents >= 100) {
-        fail("the venue price is outside the tradable range");
+      // The live CLOB price or nothing. A stale Gamma figure is not a price
+      // this desk is allowed to act on.
+      const venueYesCents = await clobYesCents(tokenId);
+      if (venueYesCents === null) {
+        fail("the CLOB returned no usable live price for the YES outcome");
         continue;
       }
 
