@@ -1,0 +1,136 @@
+import { foldCareer } from "./career";
+import { foldFinancial } from "./financial";
+import type { AdjudicationEvent, EmploymentEvent } from "./events";
+import { calibrateEdgeFloor, type Assessment, type ClosedPosition, type EdgeFloor } from "./pricing";
+import { holdingKey, type Intent, type SupervisorContext, type Verdict } from "./supervisor";
+
+/**
+ * The desk plumbing that turns a record plus an assessment into something the
+ * Risk Supervisor can adjudicate. Pure: no I/O, no clock read. The assessments
+ * themselves come from the live board, never from a fixture.
+ */
+
+const DAY = 86_400_000;
+
+/** Closed positions for calibration. Rows with no usable price are excluded. */
+export function closedPositions(
+  tempId: number,
+  events: readonly EmploymentEvent[],
+): readonly ClosedPosition[] {
+  return foldFinancial(tempId, events)
+    .positions.filter((p) => p.settled && p.markCents !== null)
+    .map((p) => ({
+      costUsd: (p.shares * p.costCents) / 100,
+      proceedsUsd: (p.shares * (p.markCents ?? 0)) / 100,
+    }));
+}
+
+/** The agent's own floor, calibrated from its own closed book. */
+export function edgeFloorFor(tempId: number, events: readonly EmploymentEvent[]): EdgeFloor {
+  return calibrateEdgeFloor(closedPositions(tempId, events));
+}
+
+/** An assessment becomes a typed intent. Nothing else can be said. */
+export function intentFrom(assessment: Assessment, tempId: number, shares: number): Intent {
+  if (!assessment.actionable || assessment.edgePoints === null) {
+    return {
+      kind: "stand_aside",
+      tempId,
+      market: assessment.question,
+      questionId: assessment.questionId,
+      shortfallPoints: assessment.shortfallPoints ?? 0,
+      rationale: assessment.rationale,
+    };
+  }
+  const limitCents =
+    assessment.outcome === "yes" ? assessment.venueYesCents : 100 - assessment.venueYesCents;
+  return {
+    kind: "buy",
+    tempId,
+    market: assessment.question,
+    questionId: assessment.questionId,
+    outcome: assessment.outcome,
+    limitCents,
+    shares,
+    edgePoints: assessment.edgePoints,
+    rationale: assessment.rationale,
+  };
+}
+
+export function contextFor(
+  tempId: number,
+  events: readonly EmploymentEvent[],
+  desk: SupervisorContext["desk"],
+  nowMs: number,
+  marketExpiryMs?: number,
+): SupervisorContext {
+  const career = foldCareer(tempId, events);
+  const floor = edgeFloorFor(tempId, events);
+  const financial = foldFinancial(tempId, events);
+  const holdings: Record<string, number> = {};
+  for (const p of financial.positions) {
+    if (p.settled) continue;
+    const key = holdingKey(p.positionId, p.outcome);
+    holdings[key] = (holdings[key] ?? 0) + p.shares;
+  }
+  return {
+    tempId,
+    rank: career.rank,
+    desk,
+    edgeFloorPoints: floor.points,
+    mandate: { drawdownBps: 400, turnoverTurns: 3 },
+    usedDrawdownBps: Math.round(400 * (career.drawdownVsMandate ?? 0)),
+    usedTurnoverTurns: Math.round(30 * (career.turnoverVsMandate ?? 0)) / 10,
+    bookSizeUsd: 25_000,
+    holdings,
+    marketSettled: false,
+    marketExpiryMs: marketExpiryMs ?? nowMs + DAY,
+  };
+}
+
+export function adjudicationEvent(
+  id: string,
+  at: number,
+  tempId: number,
+  desk: SupervisorContext["desk"],
+  market: string,
+  verdict: Verdict,
+  edgeFloorPoints: number,
+): AdjudicationEvent {
+  const intent = verdict.intent;
+  const sized = intent.kind === "buy" || intent.kind === "sell";
+  return {
+    id,
+    at,
+    tempId,
+    type: "adjudication",
+    desk,
+    market,
+    intentKind: intent.kind,
+    outcome:
+      verdict.kind === "refused"
+        ? "refused"
+        : verdict.kind === "stood_aside"
+          ? "stood_aside"
+          : verdict.kind,
+    reason: verdict.kind === "refused" ? verdict.reason : verdict.kind,
+    detail:
+      verdict.kind === "refused"
+        ? verdict.detail
+        : verdict.kind === "stood_aside"
+          ? verdict.detail
+          : verdict.note,
+    shares: sized ? intent.shares : null,
+    limitCents: sized ? intent.limitCents : null,
+    maxLossCents:
+      verdict.kind === "approved" || verdict.kind === "proposal_only"
+        ? verdict.maxLossCents
+        : sized && intent.kind === "buy"
+          ? intent.shares * intent.limitCents
+          : null,
+    edgePoints: sized ? intent.edgePoints : null,
+    edgeFloorPoints,
+  };
+}
+
+export type { Assessment };

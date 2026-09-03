@@ -1,8 +1,8 @@
 import { useMemo, useState } from "react";
 import type { EmploymentEvent } from "@/domain/events";
 import { formatCents } from "@/domain/financial";
-import { contextFor, deskAssessments, edgeFloorFor, intentFrom } from "@/domain/demo-desk";
-import { DEMO_NOW } from "@/domain/seed";
+import { contextFor, deskAssessments, edgeFloorFor, intentFrom } from "@/domain/desk";
+import { DEMO_NOW } from "@/domain/token";
 import {
   adjudicate,
   approveWithSignature,

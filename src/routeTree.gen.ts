@@ -10,55 +10,36 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
-import { Route as AgencyRouteImport } from './routes/agency'
-import { Route as CollectionRouteImport } from './routes/collection'
-import { Route as CompetitionRouteImport } from './routes/competition'
-import { Route as DashboardRouteImport } from './routes/dashboard'
-import { Route as EmploymentRecordRouteImport } from './routes/employment-record'
-import { Route as FloorRouteImport } from './routes/floor'
+import { Route as AuthenticatedRouteRouteImport } from './routes/_authenticated/route'
+import { Route as AuthRouteImport } from './routes/auth'
 import { Route as HowItWorksRouteImport } from './routes/how-it-works'
-import { Route as JobsRouteImport } from './routes/jobs'
-import { Route as PerformanceRouteImport } from './routes/performance'
-import { Route as ProfileRouteImport } from './routes/profile'
-import { Route as RiskRouteImport } from './routes/risk'
-import { Route as StartRouteImport } from './routes/start'
-import { Route as TradesRouteImport } from './routes/trades'
-import { Route as TrainingRouteImport } from './routes/training'
-import { Route as TempsIdRouteImport } from './routes/temps.$id'
+import { Route as AuthenticatedAgencyRouteImport } from './routes/_authenticated/agency'
+import { Route as AuthenticatedCollectionRouteImport } from './routes/_authenticated/collection'
+import { Route as AuthenticatedCompetitionRouteImport } from './routes/_authenticated/competition'
+import { Route as AuthenticatedDashboardRouteImport } from './routes/_authenticated/dashboard'
+import { Route as AuthenticatedEmploymentRecordRouteImport } from './routes/_authenticated/employment-record'
+import { Route as AuthenticatedFloorRouteImport } from './routes/_authenticated/floor'
+import { Route as AuthenticatedJobsRouteImport } from './routes/_authenticated/jobs'
+import { Route as AuthenticatedPerformanceRouteImport } from './routes/_authenticated/performance'
+import { Route as AuthenticatedProfileRouteImport } from './routes/_authenticated/profile'
+import { Route as AuthenticatedRiskRouteImport } from './routes/_authenticated/risk'
+import { Route as AuthenticatedStartRouteImport } from './routes/_authenticated/start'
+import { Route as AuthenticatedTradesRouteImport } from './routes/_authenticated/trades'
+import { Route as AuthenticatedTrainingRouteImport } from './routes/_authenticated/training'
+import { Route as AuthenticatedTempsIdRouteImport } from './routes/_authenticated/temps.$id'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
   getParentRoute: () => rootRouteImport,
 } as any)
-const AgencyRoute = AgencyRouteImport.update({
-  id: '/agency',
-  path: '/agency',
+const AuthenticatedRouteRoute = AuthenticatedRouteRouteImport.update({
+  id: '/_authenticated',
   getParentRoute: () => rootRouteImport,
 } as any)
-const CollectionRoute = CollectionRouteImport.update({
-  id: '/collection',
-  path: '/collection',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const CompetitionRoute = CompetitionRouteImport.update({
-  id: '/competition',
-  path: '/competition',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const DashboardRoute = DashboardRouteImport.update({
-  id: '/dashboard',
-  path: '/dashboard',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const EmploymentRecordRoute = EmploymentRecordRouteImport.update({
-  id: '/employment-record',
-  path: '/employment-record',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const FloorRoute = FloorRouteImport.update({
-  id: '/floor',
-  path: '/floor',
+const AuthRoute = AuthRouteImport.update({
+  id: '/auth',
+  path: '/auth',
   getParentRoute: () => rootRouteImport,
 } as any)
 const HowItWorksRoute = HowItWorksRouteImport.update({
@@ -66,113 +47,151 @@ const HowItWorksRoute = HowItWorksRouteImport.update({
   path: '/how-it-works',
   getParentRoute: () => rootRouteImport,
 } as any)
-const JobsRoute = JobsRouteImport.update({
+const AuthenticatedAgencyRoute = AuthenticatedAgencyRouteImport.update({
+  id: '/agency',
+  path: '/agency',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
+const AuthenticatedCollectionRoute = AuthenticatedCollectionRouteImport.update({
+  id: '/collection',
+  path: '/collection',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
+const AuthenticatedCompetitionRoute =
+  AuthenticatedCompetitionRouteImport.update({
+    id: '/competition',
+    path: '/competition',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
+const AuthenticatedDashboardRoute = AuthenticatedDashboardRouteImport.update({
+  id: '/dashboard',
+  path: '/dashboard',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
+const AuthenticatedEmploymentRecordRoute =
+  AuthenticatedEmploymentRecordRouteImport.update({
+    id: '/employment-record',
+    path: '/employment-record',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
+const AuthenticatedFloorRoute = AuthenticatedFloorRouteImport.update({
+  id: '/floor',
+  path: '/floor',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
+const AuthenticatedJobsRoute = AuthenticatedJobsRouteImport.update({
   id: '/jobs',
   path: '/jobs',
-  getParentRoute: () => rootRouteImport,
+  getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
-const PerformanceRoute = PerformanceRouteImport.update({
-  id: '/performance',
-  path: '/performance',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const ProfileRoute = ProfileRouteImport.update({
+const AuthenticatedPerformanceRoute =
+  AuthenticatedPerformanceRouteImport.update({
+    id: '/performance',
+    path: '/performance',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
+const AuthenticatedProfileRoute = AuthenticatedProfileRouteImport.update({
   id: '/profile',
   path: '/profile',
-  getParentRoute: () => rootRouteImport,
+  getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
-const RiskRoute = RiskRouteImport.update({
+const AuthenticatedRiskRoute = AuthenticatedRiskRouteImport.update({
   id: '/risk',
   path: '/risk',
-  getParentRoute: () => rootRouteImport,
+  getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
-const StartRoute = StartRouteImport.update({
+const AuthenticatedStartRoute = AuthenticatedStartRouteImport.update({
   id: '/start',
   path: '/start',
-  getParentRoute: () => rootRouteImport,
+  getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
-const TradesRoute = TradesRouteImport.update({
+const AuthenticatedTradesRoute = AuthenticatedTradesRouteImport.update({
   id: '/trades',
   path: '/trades',
-  getParentRoute: () => rootRouteImport,
+  getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
-const TrainingRoute = TrainingRouteImport.update({
+const AuthenticatedTrainingRoute = AuthenticatedTrainingRouteImport.update({
   id: '/training',
   path: '/training',
-  getParentRoute: () => rootRouteImport,
+  getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
-const TempsIdRoute = TempsIdRouteImport.update({
+const AuthenticatedTempsIdRoute = AuthenticatedTempsIdRouteImport.update({
   id: '/temps/$id',
   path: '/temps/$id',
-  getParentRoute: () => rootRouteImport,
+  getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
-  '/agency': typeof AgencyRoute
-  '/collection': typeof CollectionRoute
-  '/competition': typeof CompetitionRoute
-  '/dashboard': typeof DashboardRoute
-  '/employment-record': typeof EmploymentRecordRoute
-  '/floor': typeof FloorRoute
+  '/auth': typeof AuthRoute
   '/how-it-works': typeof HowItWorksRoute
-  '/jobs': typeof JobsRoute
-  '/performance': typeof PerformanceRoute
-  '/profile': typeof ProfileRoute
-  '/risk': typeof RiskRoute
-  '/start': typeof StartRoute
-  '/trades': typeof TradesRoute
-  '/training': typeof TrainingRoute
-  '/temps/$id': typeof TempsIdRoute
+  '/agency': typeof AuthenticatedAgencyRoute
+  '/collection': typeof AuthenticatedCollectionRoute
+  '/competition': typeof AuthenticatedCompetitionRoute
+  '/dashboard': typeof AuthenticatedDashboardRoute
+  '/employment-record': typeof AuthenticatedEmploymentRecordRoute
+  '/floor': typeof AuthenticatedFloorRoute
+  '/jobs': typeof AuthenticatedJobsRoute
+  '/performance': typeof AuthenticatedPerformanceRoute
+  '/profile': typeof AuthenticatedProfileRoute
+  '/risk': typeof AuthenticatedRiskRoute
+  '/start': typeof AuthenticatedStartRoute
+  '/trades': typeof AuthenticatedTradesRoute
+  '/training': typeof AuthenticatedTrainingRoute
+  '/temps/$id': typeof AuthenticatedTempsIdRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
-  '/agency': typeof AgencyRoute
-  '/collection': typeof CollectionRoute
-  '/competition': typeof CompetitionRoute
-  '/dashboard': typeof DashboardRoute
-  '/employment-record': typeof EmploymentRecordRoute
-  '/floor': typeof FloorRoute
+  '/auth': typeof AuthRoute
   '/how-it-works': typeof HowItWorksRoute
-  '/jobs': typeof JobsRoute
-  '/performance': typeof PerformanceRoute
-  '/profile': typeof ProfileRoute
-  '/risk': typeof RiskRoute
-  '/start': typeof StartRoute
-  '/trades': typeof TradesRoute
-  '/training': typeof TrainingRoute
-  '/temps/$id': typeof TempsIdRoute
+  '/agency': typeof AuthenticatedAgencyRoute
+  '/collection': typeof AuthenticatedCollectionRoute
+  '/competition': typeof AuthenticatedCompetitionRoute
+  '/dashboard': typeof AuthenticatedDashboardRoute
+  '/employment-record': typeof AuthenticatedEmploymentRecordRoute
+  '/floor': typeof AuthenticatedFloorRoute
+  '/jobs': typeof AuthenticatedJobsRoute
+  '/performance': typeof AuthenticatedPerformanceRoute
+  '/profile': typeof AuthenticatedProfileRoute
+  '/risk': typeof AuthenticatedRiskRoute
+  '/start': typeof AuthenticatedStartRoute
+  '/trades': typeof AuthenticatedTradesRoute
+  '/training': typeof AuthenticatedTrainingRoute
+  '/temps/$id': typeof AuthenticatedTempsIdRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
-  '/agency': typeof AgencyRoute
-  '/collection': typeof CollectionRoute
-  '/competition': typeof CompetitionRoute
-  '/dashboard': typeof DashboardRoute
-  '/employment-record': typeof EmploymentRecordRoute
-  '/floor': typeof FloorRoute
+  '/_authenticated': typeof AuthenticatedRouteRouteWithChildren
+  '/auth': typeof AuthRoute
   '/how-it-works': typeof HowItWorksRoute
-  '/jobs': typeof JobsRoute
-  '/performance': typeof PerformanceRoute
-  '/profile': typeof ProfileRoute
-  '/risk': typeof RiskRoute
-  '/start': typeof StartRoute
-  '/trades': typeof TradesRoute
-  '/training': typeof TrainingRoute
-  '/temps/$id': typeof TempsIdRoute
+  '/_authenticated/agency': typeof AuthenticatedAgencyRoute
+  '/_authenticated/collection': typeof AuthenticatedCollectionRoute
+  '/_authenticated/competition': typeof AuthenticatedCompetitionRoute
+  '/_authenticated/dashboard': typeof AuthenticatedDashboardRoute
+  '/_authenticated/employment-record': typeof AuthenticatedEmploymentRecordRoute
+  '/_authenticated/floor': typeof AuthenticatedFloorRoute
+  '/_authenticated/jobs': typeof AuthenticatedJobsRoute
+  '/_authenticated/performance': typeof AuthenticatedPerformanceRoute
+  '/_authenticated/profile': typeof AuthenticatedProfileRoute
+  '/_authenticated/risk': typeof AuthenticatedRiskRoute
+  '/_authenticated/start': typeof AuthenticatedStartRoute
+  '/_authenticated/trades': typeof AuthenticatedTradesRoute
+  '/_authenticated/training': typeof AuthenticatedTrainingRoute
+  '/_authenticated/temps/$id': typeof AuthenticatedTempsIdRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
+    | '/auth'
+    | '/how-it-works'
     | '/agency'
     | '/collection'
     | '/competition'
     | '/dashboard'
     | '/employment-record'
     | '/floor'
-    | '/how-it-works'
     | '/jobs'
     | '/performance'
     | '/profile'
@@ -184,13 +203,14 @@ export interface FileRouteTypes {
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
+    | '/auth'
+    | '/how-it-works'
     | '/agency'
     | '/collection'
     | '/competition'
     | '/dashboard'
     | '/employment-record'
     | '/floor'
-    | '/how-it-works'
     | '/jobs'
     | '/performance'
     | '/profile'
@@ -202,40 +222,30 @@ export interface FileRouteTypes {
   id:
     | '__root__'
     | '/'
-    | '/agency'
-    | '/collection'
-    | '/competition'
-    | '/dashboard'
-    | '/employment-record'
-    | '/floor'
+    | '/_authenticated'
+    | '/auth'
     | '/how-it-works'
-    | '/jobs'
-    | '/performance'
-    | '/profile'
-    | '/risk'
-    | '/start'
-    | '/trades'
-    | '/training'
-    | '/temps/$id'
+    | '/_authenticated/agency'
+    | '/_authenticated/collection'
+    | '/_authenticated/competition'
+    | '/_authenticated/dashboard'
+    | '/_authenticated/employment-record'
+    | '/_authenticated/floor'
+    | '/_authenticated/jobs'
+    | '/_authenticated/performance'
+    | '/_authenticated/profile'
+    | '/_authenticated/risk'
+    | '/_authenticated/start'
+    | '/_authenticated/trades'
+    | '/_authenticated/training'
+    | '/_authenticated/temps/$id'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
-  AgencyRoute: typeof AgencyRoute
-  CollectionRoute: typeof CollectionRoute
-  CompetitionRoute: typeof CompetitionRoute
-  DashboardRoute: typeof DashboardRoute
-  EmploymentRecordRoute: typeof EmploymentRecordRoute
-  FloorRoute: typeof FloorRoute
+  AuthenticatedRouteRoute: typeof AuthenticatedRouteRouteWithChildren
+  AuthRoute: typeof AuthRoute
   HowItWorksRoute: typeof HowItWorksRoute
-  JobsRoute: typeof JobsRoute
-  PerformanceRoute: typeof PerformanceRoute
-  ProfileRoute: typeof ProfileRoute
-  RiskRoute: typeof RiskRoute
-  StartRoute: typeof StartRoute
-  TradesRoute: typeof TradesRoute
-  TrainingRoute: typeof TrainingRoute
-  TempsIdRoute: typeof TempsIdRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -247,46 +257,18 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof IndexRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/agency': {
-      id: '/agency'
-      path: '/agency'
-      fullPath: '/agency'
-      preLoaderRoute: typeof AgencyRouteImport
+    '/_authenticated': {
+      id: '/_authenticated'
+      path: ''
+      fullPath: '/'
+      preLoaderRoute: typeof AuthenticatedRouteRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/collection': {
-      id: '/collection'
-      path: '/collection'
-      fullPath: '/collection'
-      preLoaderRoute: typeof CollectionRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/competition': {
-      id: '/competition'
-      path: '/competition'
-      fullPath: '/competition'
-      preLoaderRoute: typeof CompetitionRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/dashboard': {
-      id: '/dashboard'
-      path: '/dashboard'
-      fullPath: '/dashboard'
-      preLoaderRoute: typeof DashboardRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/employment-record': {
-      id: '/employment-record'
-      path: '/employment-record'
-      fullPath: '/employment-record'
-      preLoaderRoute: typeof EmploymentRecordRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/floor': {
-      id: '/floor'
-      path: '/floor'
-      fullPath: '/floor'
-      preLoaderRoute: typeof FloorRouteImport
+    '/auth': {
+      id: '/auth'
+      path: '/auth'
+      fullPath: '/auth'
+      preLoaderRoute: typeof AuthRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/how-it-works': {
@@ -296,82 +278,149 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof HowItWorksRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/jobs': {
-      id: '/jobs'
+    '/_authenticated/agency': {
+      id: '/_authenticated/agency'
+      path: '/agency'
+      fullPath: '/agency'
+      preLoaderRoute: typeof AuthenticatedAgencyRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/collection': {
+      id: '/_authenticated/collection'
+      path: '/collection'
+      fullPath: '/collection'
+      preLoaderRoute: typeof AuthenticatedCollectionRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/competition': {
+      id: '/_authenticated/competition'
+      path: '/competition'
+      fullPath: '/competition'
+      preLoaderRoute: typeof AuthenticatedCompetitionRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/dashboard': {
+      id: '/_authenticated/dashboard'
+      path: '/dashboard'
+      fullPath: '/dashboard'
+      preLoaderRoute: typeof AuthenticatedDashboardRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/employment-record': {
+      id: '/_authenticated/employment-record'
+      path: '/employment-record'
+      fullPath: '/employment-record'
+      preLoaderRoute: typeof AuthenticatedEmploymentRecordRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/floor': {
+      id: '/_authenticated/floor'
+      path: '/floor'
+      fullPath: '/floor'
+      preLoaderRoute: typeof AuthenticatedFloorRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/jobs': {
+      id: '/_authenticated/jobs'
       path: '/jobs'
       fullPath: '/jobs'
-      preLoaderRoute: typeof JobsRouteImport
-      parentRoute: typeof rootRouteImport
+      preLoaderRoute: typeof AuthenticatedJobsRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
     }
-    '/performance': {
-      id: '/performance'
+    '/_authenticated/performance': {
+      id: '/_authenticated/performance'
       path: '/performance'
       fullPath: '/performance'
-      preLoaderRoute: typeof PerformanceRouteImport
-      parentRoute: typeof rootRouteImport
+      preLoaderRoute: typeof AuthenticatedPerformanceRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
     }
-    '/profile': {
-      id: '/profile'
+    '/_authenticated/profile': {
+      id: '/_authenticated/profile'
       path: '/profile'
       fullPath: '/profile'
-      preLoaderRoute: typeof ProfileRouteImport
-      parentRoute: typeof rootRouteImport
+      preLoaderRoute: typeof AuthenticatedProfileRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
     }
-    '/risk': {
-      id: '/risk'
+    '/_authenticated/risk': {
+      id: '/_authenticated/risk'
       path: '/risk'
       fullPath: '/risk'
-      preLoaderRoute: typeof RiskRouteImport
-      parentRoute: typeof rootRouteImport
+      preLoaderRoute: typeof AuthenticatedRiskRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
     }
-    '/start': {
-      id: '/start'
+    '/_authenticated/start': {
+      id: '/_authenticated/start'
       path: '/start'
       fullPath: '/start'
-      preLoaderRoute: typeof StartRouteImport
-      parentRoute: typeof rootRouteImport
+      preLoaderRoute: typeof AuthenticatedStartRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
     }
-    '/trades': {
-      id: '/trades'
+    '/_authenticated/trades': {
+      id: '/_authenticated/trades'
       path: '/trades'
       fullPath: '/trades'
-      preLoaderRoute: typeof TradesRouteImport
-      parentRoute: typeof rootRouteImport
+      preLoaderRoute: typeof AuthenticatedTradesRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
     }
-    '/training': {
-      id: '/training'
+    '/_authenticated/training': {
+      id: '/_authenticated/training'
       path: '/training'
       fullPath: '/training'
-      preLoaderRoute: typeof TrainingRouteImport
-      parentRoute: typeof rootRouteImport
+      preLoaderRoute: typeof AuthenticatedTrainingRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
     }
-    '/temps/$id': {
-      id: '/temps/$id'
+    '/_authenticated/temps/$id': {
+      id: '/_authenticated/temps/$id'
       path: '/temps/$id'
       fullPath: '/temps/$id'
-      preLoaderRoute: typeof TempsIdRouteImport
-      parentRoute: typeof rootRouteImport
+      preLoaderRoute: typeof AuthenticatedTempsIdRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
     }
   }
 }
 
+interface AuthenticatedRouteRouteChildren {
+  AuthenticatedAgencyRoute: typeof AuthenticatedAgencyRoute
+  AuthenticatedCollectionRoute: typeof AuthenticatedCollectionRoute
+  AuthenticatedCompetitionRoute: typeof AuthenticatedCompetitionRoute
+  AuthenticatedDashboardRoute: typeof AuthenticatedDashboardRoute
+  AuthenticatedEmploymentRecordRoute: typeof AuthenticatedEmploymentRecordRoute
+  AuthenticatedFloorRoute: typeof AuthenticatedFloorRoute
+  AuthenticatedJobsRoute: typeof AuthenticatedJobsRoute
+  AuthenticatedPerformanceRoute: typeof AuthenticatedPerformanceRoute
+  AuthenticatedProfileRoute: typeof AuthenticatedProfileRoute
+  AuthenticatedRiskRoute: typeof AuthenticatedRiskRoute
+  AuthenticatedStartRoute: typeof AuthenticatedStartRoute
+  AuthenticatedTradesRoute: typeof AuthenticatedTradesRoute
+  AuthenticatedTrainingRoute: typeof AuthenticatedTrainingRoute
+  AuthenticatedTempsIdRoute: typeof AuthenticatedTempsIdRoute
+}
+
+const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
+  AuthenticatedAgencyRoute: AuthenticatedAgencyRoute,
+  AuthenticatedCollectionRoute: AuthenticatedCollectionRoute,
+  AuthenticatedCompetitionRoute: AuthenticatedCompetitionRoute,
+  AuthenticatedDashboardRoute: AuthenticatedDashboardRoute,
+  AuthenticatedEmploymentRecordRoute: AuthenticatedEmploymentRecordRoute,
+  AuthenticatedFloorRoute: AuthenticatedFloorRoute,
+  AuthenticatedJobsRoute: AuthenticatedJobsRoute,
+  AuthenticatedPerformanceRoute: AuthenticatedPerformanceRoute,
+  AuthenticatedProfileRoute: AuthenticatedProfileRoute,
+  AuthenticatedRiskRoute: AuthenticatedRiskRoute,
+  AuthenticatedStartRoute: AuthenticatedStartRoute,
+  AuthenticatedTradesRoute: AuthenticatedTradesRoute,
+  AuthenticatedTrainingRoute: AuthenticatedTrainingRoute,
+  AuthenticatedTempsIdRoute: AuthenticatedTempsIdRoute,
+}
+
+const AuthenticatedRouteRouteWithChildren =
+  AuthenticatedRouteRoute._addFileChildren(AuthenticatedRouteRouteChildren)
+
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
-  AgencyRoute: AgencyRoute,
-  CollectionRoute: CollectionRoute,
-  CompetitionRoute: CompetitionRoute,
-  DashboardRoute: DashboardRoute,
-  EmploymentRecordRoute: EmploymentRecordRoute,
-  FloorRoute: FloorRoute,
+  AuthenticatedRouteRoute: AuthenticatedRouteRouteWithChildren,
+  AuthRoute: AuthRoute,
   HowItWorksRoute: HowItWorksRoute,
-  JobsRoute: JobsRoute,
-  PerformanceRoute: PerformanceRoute,
-  ProfileRoute: ProfileRoute,
-  RiskRoute: RiskRoute,
-  StartRoute: StartRoute,
-  TradesRoute: TradesRoute,
-  TrainingRoute: TrainingRoute,
-  TempsIdRoute: TempsIdRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

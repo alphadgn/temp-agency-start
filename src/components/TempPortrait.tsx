@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { padTokenId, portraitUrls } from "@/domain/seed";
+import { padTokenId, portraitUrls } from "@/domain/token";
 import { cn } from "@/lib/utils";
 
 const TIMEOUT_MS = 6000;
