@@ -26,6 +26,16 @@ export const CANONICAL_HEADERS = [
   "notes",
 ] as const;
 
+/**
+ * Optional columns. Absent from a file, they default: the symbol cap to the
+ * daily cap and the bucket cap to half of it, so an existing file keeps
+ * working and still cannot put a whole day's budget into one opinion.
+ */
+export const OPTIONAL_HEADERS = [
+  "max_symbol_exposure_usd",
+  "max_bucket_exposure_usd",
+] as const;
+
 export const strategyRuleSchema = z
   .object({
     asset: z.enum(["BTC", "ETH", "SOL"]),
@@ -42,6 +52,10 @@ export const strategyRuleSchema = z
     daily_cap_usd: z.number().finite().positive(),
     slippage_points: z.number().finite().min(0).max(25),
     notes: z.string(),
+    /** Optional. Defaults to daily_cap_usd — see symbolCapUsd. */
+    max_symbol_exposure_usd: z.number().finite().positive().nullable().default(null),
+    /** Optional. Defaults to half of daily_cap_usd — see bucketCapUsd. */
+    max_bucket_exposure_usd: z.number().finite().positive().nullable().default(null),
   })
   .refine((r) => r.min_days <= r.max_days, {
     message: "min_days is greater than max_days",
@@ -128,6 +142,8 @@ function coerceRow(record: Record<string, string>): Record<string, unknown> {
     daily_cap_usd: num(record["daily_cap_usd"]),
     slippage_points: num(record["slippage_points"]),
     notes: (record["notes"] ?? "").trim(),
+    max_symbol_exposure_usd: num(record["max_symbol_exposure_usd"]),
+    max_bucket_exposure_usd: num(record["max_bucket_exposure_usd"]),
   };
 }
 
