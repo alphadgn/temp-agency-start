@@ -95,7 +95,9 @@ export function contextFor(
   const financial = foldFinancial(tempId, events);
   const holdings: Record<string, number> = {};
   for (const p of financial.positions) {
-    if (p.settled) continue;
+    // Spot holdings have no outcome leg; the sell-what-is-held rule is a
+    // prediction-market rule, so spot positions are simply not keyed here.
+    if (p.settled || p.outcome === null) continue;
     const key = holdingKey(p.positionId, p.outcome);
     holdings[key] = (holdings[key] ?? 0) + p.shares;
   }

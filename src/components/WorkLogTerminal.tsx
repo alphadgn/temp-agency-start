@@ -86,7 +86,7 @@ function line(event: EmploymentEvent): {
       };
     case "financial_result":
       return {
-        text: `financial result — ${event.market} ${event.outcome.toUpperCase()} ${event.shares} @ ${event.costCents}c, mark ${event.markCents === null ? "unpriced" : `${event.markCents}c`}`,
+        text: `financial result — ${event.market} ${(event.outcome ?? "spot").toUpperCase()} ${event.shares} @ ${event.costCents}c, mark ${event.markCents === null ? "unpriced" : `${event.markCents}c`}`,
         tone: "money",
       };
     case "proposed":
@@ -104,7 +104,7 @@ function line(event: EmploymentEvent): {
     case "failed":
     case "unknown":
       return {
-        text: `proposal ${PROPOSAL_OUTCOME_LABEL[event.type]} — ${event.market}: BUY ${event.outcome.toUpperCase()} ${event.shares} @ ${event.limitCents}c, most it can lose $${(event.maxLossCents / 100).toFixed(2)} — ${event.detail}`,
+        text: `proposal ${PROPOSAL_OUTCOME_LABEL[event.type]} — ${event.market}: BUY ${(event.outcome ?? "spot").toUpperCase()} ${event.shares} @ ${event.limitCents}c, most it can lose $${(event.maxLossCents / 100).toFixed(2)} — ${event.detail}`,
         tone:
           event.type === "approved" || event.type === "placed"
             ? "seal"

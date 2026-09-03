@@ -101,6 +101,48 @@ export type Database = {
         }
         Relationships: []
       }
+      kraken_credentials: {
+        Row: {
+          account_label: string
+          api_key: string | null
+          api_secret_enc: string | null
+          can_trade: boolean
+          connection: string
+          created_at: string
+          oauth_access_enc: string | null
+          oauth_expires_at: string | null
+          oauth_refresh_enc: string | null
+          pair_allowlist: string[] | null
+          user_id: string
+        }
+        Insert: {
+          account_label: string
+          api_key?: string | null
+          api_secret_enc?: string | null
+          can_trade?: boolean
+          connection?: string
+          created_at?: string
+          oauth_access_enc?: string | null
+          oauth_expires_at?: string | null
+          oauth_refresh_enc?: string | null
+          pair_allowlist?: string[] | null
+          user_id: string
+        }
+        Update: {
+          account_label?: string
+          api_key?: string | null
+          api_secret_enc?: string | null
+          can_trade?: boolean
+          connection?: string
+          created_at?: string
+          oauth_access_enc?: string | null
+          oauth_expires_at?: string | null
+          oauth_refresh_enc?: string | null
+          pair_allowlist?: string[] | null
+          user_id?: string
+        }
+        Relationships: []
+      }
       market_snapshots: {
         Row: {
           at: string
@@ -192,6 +234,7 @@ export type Database = {
           model_cents: number | null
           order_id: string | null
           outcome: string
+          pair: string | null
           question: string
           rationale: string | null
           reject_token_hash: string | null
@@ -204,8 +247,12 @@ export type Database = {
           token_expires_at: string | null
           token_id: string | null
           user_id: string
+          userref: number | null
+          venue: string
           venue_cents: number | null
+          venue_order_id: string | null
           venue_status: string | null
+          volume: number | null
         }
         Insert: {
           approve_token_hash?: string | null
@@ -228,6 +275,7 @@ export type Database = {
           model_cents?: number | null
           order_id?: string | null
           outcome: string
+          pair?: string | null
           question: string
           rationale?: string | null
           reject_token_hash?: string | null
@@ -240,8 +288,12 @@ export type Database = {
           token_expires_at?: string | null
           token_id?: string | null
           user_id: string
+          userref?: number | null
+          venue?: string
           venue_cents?: number | null
+          venue_order_id?: string | null
           venue_status?: string | null
+          volume?: number | null
         }
         Update: {
           approve_token_hash?: string | null
@@ -264,6 +316,7 @@ export type Database = {
           model_cents?: number | null
           order_id?: string | null
           outcome?: string
+          pair?: string | null
           question?: string
           rationale?: string | null
           reject_token_hash?: string | null
@@ -276,8 +329,12 @@ export type Database = {
           token_expires_at?: string | null
           token_id?: string | null
           user_id?: string
+          userref?: number | null
+          venue?: string
           venue_cents?: number | null
+          venue_order_id?: string | null
           venue_status?: string | null
+          volume?: number | null
         }
         Relationships: [
           {
