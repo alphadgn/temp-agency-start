@@ -19,6 +19,7 @@ import { liveWallet, NO_WALLET_NOTICE, SignatureRejected } from "@/lib/wallet";
 import { padTokenId } from "@/domain/token";
 import { useLedger } from "@/lib/ledger";
 import { ProposalsTable } from "@/components/ProposalsTable";
+import { VenueReconciliation } from "@/components/VenueReconciliation";
 import { useReferenceNow } from "@/lib/now";
 import { stampUtc } from "@/components/EmploymentRecordTable";
 import { cn } from "@/lib/utils";
@@ -406,6 +407,8 @@ function TradesPage() {
           </ul>
         </div>
       )}
+
+      <VenueReconciliation />
 
       <section className="mt-6">
         <h2 className="text-xl">Open positions</h2>

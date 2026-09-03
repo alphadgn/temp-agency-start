@@ -1,7 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 
-import { capBreach, slippageAgainst, startOfUtcDay } from "@/domain/desk-run";
+import { capBreach, concentrationBreach, slippageAgainst, startOfUtcDay } from "@/domain/desk-run";
 import { strategyRuleSchema, type StrategyRule } from "@/domain/strategy";
 
 /**
@@ -83,6 +83,9 @@ type ProposalRow = {
   edge_points: number | null;
   state: string;
   token_expires_at: string | null;
+  symbol: string | null;
+  bucket: string | null;
+  expiry_at: string | null;
 };
 
 async function loadByToken(column: "approve_token_hash" | "reject_token_hash", token: string) {
@@ -175,14 +178,22 @@ async function capsFor(p: ProposalRow, now: number) {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
   const { data: others } = await supabaseAdmin
     .from("proposals")
-    .select("state,decided_at,limit_cents,shares")
+    .select("id,state,decided_at,limit_cents,shares,symbol,bucket")
     .eq("user_id", p.user_id);
-  const live = ["approved", "placing", "placed"];
+  // Resting size is committed capital even though it is not owned yet.
+  const live = ["approved", "placing", "placed", "resting"];
   const dayStart = startOfUtcDay(now);
+  const rows = (others ?? []).filter((o) => live.includes(o.state) && o.id !== p.id);
   return {
-    openPositions: (others ?? []).filter((o) => live.includes(o.state)).length,
-    spentTodayCents: (others ?? [])
-      .filter((o) => live.includes(o.state) && o.decided_at !== null && Date.parse(o.decided_at) >= dayStart)
+    openPositions: rows.length,
+    spentTodayCents: rows
+      .filter((o) => o.decided_at !== null && Date.parse(o.decided_at) >= dayStart)
+      .reduce((s, o) => s + o.limit_cents * o.shares, 0),
+    symbolExposureCents: rows
+      .filter((o) => o.symbol !== null && o.symbol === p.symbol)
+      .reduce((s, o) => s + o.limit_cents * o.shares, 0),
+    bucketExposureCents: rows
+      .filter((o) => o.bucket !== null && o.bucket === p.bucket)
       .reduce((s, o) => s + o.limit_cents * o.shares, 0),
   };
 }
@@ -403,13 +414,21 @@ export const confirmProposal = createServerFn({ method: "POST" })
 
     /* The caps, re-checked at decision time against everything already live. */
     if (rule) {
-      const { openPositions, spentTodayCents } = await capsFor(proposal, now);
-      const breach = capBreach({
-        rule,
-        costCents: proposal.limit_cents * proposal.shares,
-        openPositions,
-        spentTodayCents,
-      });
+      const caps = await capsFor(proposal, now);
+      const { openPositions, spentTodayCents } = caps;
+      const costCents = proposal.limit_cents * proposal.shares;
+      const breach =
+        capBreach({ rule, costCents, openPositions, spentTodayCents }) ??
+        (proposal.symbol && proposal.bucket
+          ? concentrationBreach({
+              rule,
+              symbol: proposal.symbol,
+              bucket: proposal.bucket,
+              costCents,
+              symbolExposureCents: caps.symbolExposureCents,
+              bucketExposureCents: caps.bucketExposureCents,
+            })
+          : null);
       if (breach) {
         await supabaseAdmin
           .from("proposals")
@@ -528,28 +547,15 @@ export const confirmProposal = createServerFn({ method: "POST" })
         .from("proposals")
         .update({ state: "placed", order_id: result.orderId, error: null })
         .eq("id", proposal.id);
-      const detail = `order ${result.orderId} placed: BUY ${result.shares} ${proposal.outcome.toUpperCase()} at ${result.priceCents}c`;
+      const detail = `order ${result.orderId} accepted by the venue: BUY ${result.shares} ${proposal.outcome.toUpperCase()} at ${result.priceCents}c`;
       await record(proposal, "placed", Date.now(), detail);
-
-      const { financialResultRow } = await import("@/lib/proposals.server");
-      await supabaseAdmin.from("employment_events").insert(
-        financialResultRow({
-          userId: proposal.user_id,
-          at: Date.now(),
-          tempId: proposal.temp_id,
-          positionId: proposal.id,
-          market: proposal.question,
-          outcome: proposal.outcome === "no" ? "no" : "yes",
-          shares: result.shares,
-          costCents: result.priceCents,
-          markCents: liveCents,
-        }),
-      );
+      // An accepted GTC order is not a fill. The position is written when the
+      // venue says shares actually filled, and not one moment earlier.
 
       return {
         state: "placed",
-        headline: "Placed",
-        detail: `${detail}. The most this position can lose is $${((result.shares * result.priceCents) / 100).toFixed(2)}, which is exactly what it cost.`,
+        headline: "Sent to the venue",
+        detail: `${detail}. It is a resting limit order until the venue fills it — you do not own these shares yet. The most it can commit is $${((result.shares * result.priceCents) / 100).toFixed(2)}, which is exactly what it would cost.`,
         ...shape,
         liveCents,
       };

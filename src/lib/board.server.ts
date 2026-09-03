@@ -1,7 +1,7 @@
 import { z } from "zod";
 
 import {
-  BARS_PER_YEAR,
+  horizonFor,
   MAX_PLAUSIBLE_EDGE_POINTS,
   MIN_HOURS_TO_EXPIRY,
   REFUSAL_LABEL,
@@ -13,7 +13,9 @@ import {
   type PriceableMarket,
   type RefusalCode,
   type UnpriceableMarket,
+  type VolHorizon,
 } from "@/domain/board";
+import { bucketKey } from "@/domain/desk-run";
 import { parseQuestion } from "@/domain/question-parse";
 import { assess, BASE_EDGE_FLOOR_POINTS, realisedVolatility, type Question } from "@/domain/pricing";
 
@@ -40,8 +42,18 @@ async function getJson(url: string): Promise<unknown> {
   return res.json();
 }
 
-/** Spot and the hourly close series, oldest first. */
-async function readFeed(symbol: FeedSymbol): Promise<PriceFeed> {
+/**
+ * Spot and the close series for one granularity, oldest first. Coinbase
+ * returns at most 300 candles, so the granularity chooses the lookback: an
+ * hourly read reaches back 12.5 days, a daily read 300 days. Pricing a
+ * four-month barrier off 12.5 days of bars is not a small error — sigma
+ * dominates barrier probability over long horizons.
+ */
+async function readFeed(
+  symbol: FeedSymbol,
+  granularity: 3600 | 21600 | 86400 = 3600,
+): Promise<PriceFeed> {
+  const horizonBars = { 3600: 24 * 365, 21600: 4 * 365, 86400: 365 } as const;
   try {
     const ticker = (await getJson(`${COINBASE}/products/${symbol}-USD/ticker`)) as {
       price?: string;
@@ -52,7 +64,7 @@ async function readFeed(symbol: FeedSymbol): Promise<PriceFeed> {
     }
 
     const raw = (await getJson(
-      `${COINBASE}/products/${symbol}-USD/candles?granularity=3600`,
+      `${COINBASE}/products/${symbol}-USD/candles?granularity=${granularity}`,
     )) as unknown;
     if (!Array.isArray(raw)) {
       return { available: false, symbol, reason: "Coinbase returned no candle series" };
@@ -68,11 +80,20 @@ async function readFeed(symbol: FeedSymbol): Promise<PriceFeed> {
       return {
         available: false,
         symbol,
-        reason: `only ${closes.length} hourly bars available, too few to measure realised volatility`,
+        reason: `only ${closes.length} bars of ${granularity}s data available, too few to measure realised volatility`,
       };
     }
 
-    return { available: true, symbol, spot, closes, barsPerYear: BARS_PER_YEAR, at: Date.now() };
+    return {
+      available: true,
+      symbol,
+      spot,
+      closes,
+      barsPerYear: horizonBars[granularity],
+      granularity,
+      lookbackDays: Math.round(((closes.length * granularity) / 86400) * 10) / 10,
+      at: Date.now(),
+    };
   } catch (e) {
     return {
       available: false,
@@ -81,6 +102,7 @@ async function readFeed(symbol: FeedSymbol): Promise<PriceFeed> {
     };
   }
 }
+
 
 
 
@@ -245,31 +267,25 @@ export async function liveCostCents(
 }
 
 export async function buildBoard(now: number): Promise<DeskBoard> {
-  const symbols = ["BTC", "ETH", "SOL"] as const;
-  const feedList = await Promise.all(symbols.map((s) => readFeed(s)));
-  const feeds = new Map<string, PriceFeed>(feedList.map((f) => [f.symbol, f]));
-  const feedFailures = feedList
-    .filter((f): f is Extract<PriceFeed, { available: false }> => !f.available)
-    .map((f) => ({ symbol: f.symbol, reason: f.reason }));
-
   const markets = await gammaMarkets();
   const priceable: PriceableMarket[] = [];
   const unpriceable: UnpriceableMarket[] = [];
   const implausible: ImplausibleEdge[] = [];
+  const feedFailures: { symbol: string; reason: string }[] = [];
 
-  interface Candidate {
+  interface PreCandidate {
     readonly marketId: string;
     readonly conditionId: string;
     readonly tokenId: string;
     readonly slug: string;
     readonly question: Question;
-    readonly feed: Extract<PriceFeed, { available: true }>;
+    readonly horizon: VolHorizon;
     readonly liquidityUsd: number | null;
     readonly volume24hUsd: number | null;
     readonly orderMinSizeShares: number | null;
     readonly tickCents: number | null;
   }
-  const candidates: Candidate[] = [];
+  const pre: PreCandidate[] = [];
 
   for (const m of markets) {
     const marketId = String(m.id ?? m.conditionId ?? "");
@@ -304,14 +320,6 @@ export async function buildBoard(now: number): Promise<DeskBoard> {
       continue;
     }
     const question = parsed.question;
-    const feed = feeds.get(question.symbol);
-    if (!feed || !feed.available) {
-      fail(
-        "no_feed",
-        `no live ${question.symbol} price feed: ${feed?.available === false ? feed.reason : "symbol not covered"}`,
-      );
-      continue;
-    }
     if (question.expiryMs <= now) {
       fail("expired", "the question has already expired");
       continue;
@@ -330,19 +338,76 @@ export async function buildBoard(now: number): Promise<DeskBoard> {
         ? Math.round(m.orderPriceMinTickSize * 10000) / 100
         : null;
 
-    candidates.push({
+    pre.push({
       marketId,
       conditionId,
       tokenId,
       slug: m.slug ?? "",
       question,
-      feed,
+      // The volatility horizon follows the question's horizon, not the other
+      // way round: 300 candles at the chosen granularity is the lookback.
+      horizon: horizonFor(hours / 24),
       liquidityUsd: typeof m.liquidityNum === "number" ? m.liquidityNum : null,
       volume24hUsd: typeof m.volume24hr === "number" ? m.volume24hr : null,
       orderMinSizeShares: typeof m.orderMinSize === "number" ? m.orderMinSize : null,
       tickCents: tick,
     });
   }
+
+  // One read per (symbol, granularity), once for this build. Never per market.
+  const wanted = new Map<string, { symbol: FeedSymbol; granularity: 3600 | 21600 | 86400 }>();
+  for (const c of pre) {
+    const symbol = c.question.symbol as FeedSymbol;
+    wanted.set(`${symbol}:${c.horizon.granularity}`, { symbol, granularity: c.horizon.granularity });
+  }
+  const feeds = new Map<string, PriceFeed>();
+  await Promise.all(
+    [...wanted.entries()].map(async ([key, req]) => {
+      const feed = await readFeed(req.symbol, req.granularity);
+      feeds.set(key, feed);
+      if (!feed.available) {
+        feedFailures.push({
+          symbol: `${req.symbol} @ ${req.granularity}s`,
+          reason: feed.reason,
+        });
+      }
+    }),
+  );
+
+  interface Candidate extends PreCandidate {
+    readonly feed: Extract<PriceFeed, { available: true }>;
+  }
+  const candidates: Candidate[] = [];
+  for (const c of pre) {
+    const fail = (code: RefusalCode, reason: string) =>
+      unpriceable.push({
+        marketId: c.marketId,
+        conditionId: c.conditionId,
+        question: c.question.text,
+        code,
+        reason,
+      });
+    const feed = feeds.get(`${c.question.symbol}:${c.horizon.granularity}`);
+    if (!feed || !feed.available) {
+      fail(
+        "no_feed",
+        `no live ${c.question.symbol} price feed at ${c.horizon.granularity}s bars: ${feed && !feed.available ? feed.reason : "symbol not covered"}`,
+      );
+      continue;
+    }
+    // Refuse rather than stretch: a sigma measured over a window shorter than
+    // the question's own horizon is not supported by the data.
+    const daysToExpiry = (c.question.expiryMs - now) / 86_400_000;
+    if (feed.lookbackDays < daysToExpiry) {
+      fail(
+        "lookback_too_short",
+        `the question runs ${daysToExpiry.toFixed(1)} days and the longest lookback available is ${feed.lookbackDays.toFixed(1)} days of ${c.horizon.granularity}s bars — the volatility estimate would not be supported by the data`,
+      );
+      continue;
+    }
+    candidates.push({ ...c, feed });
+  }
+
 
   // The live book or nothing. A stale Gamma figure is not a price this desk
   // is allowed to act on, and a single /price call reads the wrong side.
@@ -440,6 +505,8 @@ export async function buildBoard(now: number): Promise<DeskBoard> {
       crossEdgePoints,
       spot: feed.spot,
       sigma,
+      horizon: c.horizon,
+      bucket: bucketKey(question.symbol, question.expiryMs),
       assessment: { ...assessment, rationale: `${assessment.rationale}; ${crossingNote}` },
       liquidityUsd: c.liquidityUsd,
       volume24hUsd: c.volume24hUsd,
@@ -459,3 +526,29 @@ export async function buildBoard(now: number): Promise<DeskBoard> {
 }
 
 export { readFeed };
+
+/**
+ * One market, read by condition id. Used to settle a position: only a closed
+ * market with a clean 1/0 outcome is a settlement, and that judgement is the
+ * caller's.
+ */
+export async function gammaMarketByCondition(conditionId: string): Promise<{
+  closed: boolean | null;
+  outcomes: string[] | null;
+  outcomePrices: string[] | null;
+} | null> {
+  try {
+    const raw = (await getJson(
+      `${GAMMA}/markets?condition_ids=${encodeURIComponent(conditionId)}`,
+    )) as GammaMarket[];
+    const m = Array.isArray(raw) ? raw[0] : null;
+    if (!m) return null;
+    return {
+      closed: typeof m.closed === "boolean" ? m.closed : null,
+      outcomes: parseJsonArray(m.outcomes),
+      outcomePrices: parseJsonArray(m.outcomePrices),
+    };
+  } catch {
+    return null;
+  }
+}

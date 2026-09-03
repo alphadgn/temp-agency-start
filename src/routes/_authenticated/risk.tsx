@@ -1,5 +1,8 @@
 import { useMemo, useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
+import { useQuery } from "@tanstack/react-query";
+import { useServerFn } from "@tanstack/react-start";
+import { exposureSummary } from "@/lib/reconcile.functions";
 import { foldCareer } from "@/domain/career";
 import type { AdjudicationEvent, EmploymentEvent } from "@/domain/events";
 import { DESK_TITLE, RANK_TITLE } from "@/domain/events";
@@ -105,6 +108,12 @@ function RiskPage() {
   );
 
   const board = useDeskBoard();
+  const fetchExposure = useServerFn(exposureSummary);
+  const exposure = useQuery({
+    queryKey: ["exposure"],
+    queryFn: () => fetchExposure(),
+    refetchInterval: 120_000,
+  });
   const modelRows = (board.data?.priceable ?? []).map((m) => m.assessment);
 
   return (
@@ -157,6 +166,53 @@ function RiskPage() {
           </div>
         </section>
       )}
+
+      <section className="mt-8">
+        <h2 className="text-xl">Concentration — exposure by symbol and by bucket</h2>
+        <p className="mt-1 max-w-3xl text-sm text-ink-muted">
+          A bucket is one symbol and one settlement date. Six barriers on the same BTC expiry are
+          one opinion about BTC volatility, not six edges, so they are capped together. Resting size
+          is shown apart from what is owned: an order resting at the venue commits capital but does
+          not own a share.
+        </p>
+        {exposure.isLoading ? (
+          <p className="mt-3 font-mono text-xs text-ink-muted">Reading exposure.</p>
+        ) : exposure.data && (exposure.data.bySymbol.length > 0 || exposure.data.byBucket.length > 0) ? (
+          <div className="mt-3 grid grid-cols-1 gap-[2px] border-2 border-line bg-line md:grid-cols-2">
+            {[
+              { title: "By symbol", lines: exposure.data.bySymbol },
+              { title: "By bucket", lines: exposure.data.byBucket },
+            ].map((group) => (
+              <div key={group.title} className="bg-paper p-3">
+                <h3 className="font-mono text-sm">{group.title}</h3>
+                <table className="mt-2 w-full border-collapse font-mono text-xs">
+                  <tbody>
+                    {group.lines.length === 0 ? (
+                      <tr>
+                        <td className="py-1 text-ink-muted">nothing committed</td>
+                      </tr>
+                    ) : (
+                      group.lines.map((line) => (
+                        <tr key={line.key} className="border-b-2 border-line-soft last:border-b-0">
+                          <td className="py-1">{line.label}</td>
+                          <td className="py-1 text-right tabular-nums">
+                            ${(line.ownedCents / 100).toFixed(2)} owned
+                          </td>
+                          <td className="py-1 text-right tabular-nums text-ink-muted">
+                            ${(line.restingCents / 100).toFixed(2)} resting
+                          </td>
+                        </tr>
+                      ))
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            ))}
+          </div>
+        ) : (
+          <p className="mt-3 text-sm">Nothing is committed at the venue.</p>
+        )}
+      </section>
 
       <section className="mt-8">
         <h2 className="text-xl">The rules</h2>
@@ -224,7 +280,18 @@ function RiskPage() {
                       ? "no mandate exercised yet"
                       : `${(3 * career.turnoverVsMandate).toFixed(2)} of 3.00 turns`}
                   </td>
-                  <td className="p-2 text-right tabular-nums">{formatPoints(floor.points)}</td>
+                  <td className="p-2 text-right tabular-nums">
+                    {formatPoints(floor.points)}
+                    <span className="block text-[10px] text-ink-faint">
+                      {floor.closedCount === 0
+                        ? "base floor — no closed book to calibrate from"
+                        : `calibrated from ${floor.closedCount} closed position${floor.closedCount === 1 ? "" : "s"}, base ${formatPoints(floor.basePoints)}`}
+                    </span>
+                    <span className="block text-[10px] text-ink-faint">
+                      the binding floor on the board is the greater of this and the strategy's own
+                    </span>
+                  </td>
+
                 </tr>
               ))}
             </tbody>

@@ -11,7 +11,13 @@ import { rankReaches } from "@/domain/desks";
 import { contextFor, edgeFloorFor, intentFrom, tradableAssessment } from "@/domain/desk";
 import { adjudicate, parseIntent } from "@/domain/supervisor";
 import { effectiveEdgeFloor, matchRule, strategyRuleSchema, type MarketFacts, type StrategyRule } from "@/domain/strategy";
-import { capBreach, sizeShares, startOfUtcDay } from "@/domain/desk-run";
+import {
+  bucketLabel,
+  capBreach,
+  concentrationBreach,
+  sizeShares,
+  startOfUtcDay,
+} from "@/domain/desk-run";
 import type { Assessment } from "@/domain/pricing";
 import type { PriceableMarket } from "@/domain/board";
 
@@ -33,6 +39,7 @@ export interface DeskRunOutcome {
   readonly suppressed: number;
   readonly capRefused: number;
   readonly tooSmall: number;
+  readonly concentrationSkipped: number;
   readonly bookSizeSource: string;
   readonly notes: readonly string[];
 }
@@ -110,6 +117,7 @@ export const runDesk = createServerFn({ method: "POST" })
     if (strategies.length === 0) {
       return {
         proposed: 0, refused: 0, stoodAside: 0, suppressed: 0, capRefused: 0, tooSmall: 0,
+        concentrationSkipped: 0,
         bookSizeSource: "no strategy armed",
         notes: ["No strategy is armed, so the desk run has no rules to work to."],
       };
@@ -126,6 +134,7 @@ export const runDesk = createServerFn({ method: "POST" })
     if (roster.length === 0) {
       return {
         proposed: 0, refused: 0, stoodAside: 0, suppressed: 0, capRefused: 0, tooSmall: 0,
+        concentrationSkipped: 0,
         bookSizeSource: "no roster",
         notes: ["No TEMP is on your roster, so nothing can propose."],
       };
@@ -146,7 +155,7 @@ export const runDesk = createServerFn({ method: "POST" })
     // What is already committed, read rather than guessed.
     const { data: liveProposals, error: liveError } = await supabase
       .from("proposals")
-      .select("condition_id,state,created_at,decided_at,limit_cents,shares");
+      .select("condition_id,state,created_at,decided_at,limit_cents,shares,symbol,bucket,filled_shares,avg_fill_cents");
     if (liveError) throw new Error(liveError.message);
     const dayStart = startOfUtcDay(now);
     const pendingByCondition = new Set(
@@ -157,7 +166,8 @@ export const runDesk = createServerFn({ method: "POST" })
         .filter((p) => p.decided_at !== null && now - Date.parse(p.decided_at) < SIX_HOURS)
         .map((p) => p.condition_id ?? ""),
     );
-    const liveStates = ["pending", "approved", "placing", "placed"];
+    // Resting size is not owned, but it is committed capital, so it counts.
+    const liveStates = ["pending", "approved", "placing", "placed", "resting"];
     const openPositions =
       (liveProposals ?? []).filter((p) => liveStates.includes(p.state)).length +
       foldFinancial(worker.tempId, events).positions.filter((p) => !p.settled).length;
@@ -170,6 +180,19 @@ export const runDesk = createServerFn({ method: "POST" })
       )
       .reduce((s, p) => s + p.limit_cents * p.shares, 0);
 
+    // Exposure by symbol and by bucket: owned and resting alike.
+    const symbolExposure = new Map<string, number>();
+    const bucketExposure = new Map<string, number>();
+    for (const p of liveProposals ?? []) {
+      if (!liveStates.includes(p.state)) continue;
+      const cents = p.limit_cents * p.shares;
+      if (p.symbol) symbolExposure.set(p.symbol, (symbolExposure.get(p.symbol) ?? 0) + cents);
+      if (p.bucket) bucketExposure.set(p.bucket, (bucketExposure.get(p.bucket) ?? 0) + cents);
+    }
+    // At most one proposal per bucket per run: the board is sorted by edge
+    // after crossing, so the first market in a bucket to clear is the best one.
+    const bucketTakenThisRun = new Set<string>();
+
     const origin =
       getRequestHeader("origin") ??
       (getRequestHeader("host") ? `https://${getRequestHeader("host")}` : "");
@@ -177,6 +200,7 @@ export const runDesk = createServerFn({ method: "POST" })
     const calibrated = edgeFloorFor(worker.tempId, events);
     const ledgerInserts: ReturnType<typeof ledgerRow>[] = [];
     let proposed = 0, refused = 0, stoodAside = 0, suppressed = 0, capRefused = 0, tooSmall = 0;
+    let concentrationSkipped = 0;
     let bookSizeSource = "the strategy's daily cap (no wallet is connected yet)";
 
     for (const strategy of strategies) {
@@ -260,6 +284,17 @@ export const runDesk = createServerFn({ method: "POST" })
           continue;
         }
 
+        // Six barriers on one expiry are one opinion, not six edges.
+        if (bucketTakenThisRun.has(market.bucket)) {
+          concentrationSkipped++;
+          record(
+            "concentration_skipped",
+            `a proposal on ${bucketLabel(market.bucket)} was already taken on this run at a higher edge after crossing — this is the same bet, not another one`,
+            null,
+          );
+          continue;
+        }
+
         // Never propose the same thing twice.
         if (pendingByCondition.has(market.conditionId) || recentlyDecided.has(market.conditionId)) {
           suppressed++;
@@ -278,6 +313,20 @@ export const runDesk = createServerFn({ method: "POST" })
         if (breach) {
           capRefused++;
           record("cap_refused", `${breach.cap}: ${breach.detail}`, null);
+          continue;
+        }
+
+        const concentration = concentrationBreach({
+          rule,
+          symbol: market.question.symbol,
+          bucket: market.bucket,
+          costCents,
+          symbolExposureCents: symbolExposure.get(market.question.symbol) ?? 0,
+          bucketExposureCents: bucketExposure.get(market.bucket) ?? 0,
+        });
+        if (concentration) {
+          capRefused++;
+          record("cap_refused", `${concentration.cap}: ${concentration.detail}`, null);
           continue;
         }
 
@@ -306,6 +355,9 @@ export const runDesk = createServerFn({ method: "POST" })
             approve_token_hash: tokens.approveHash,
             reject_token_hash: tokens.rejectHash,
             token_expires_at: expiresAt.toISOString(),
+            symbol: market.question.symbol,
+            bucket: market.bucket,
+            expiry_at: new Date(market.question.expiryMs).toISOString(),
           })
           .select("id")
           .single();
@@ -338,6 +390,12 @@ export const runDesk = createServerFn({ method: "POST" })
         await sendProposalEmail({ to: approvalEmail, ...mail });
 
         pendingByCondition.add(market.conditionId);
+        bucketTakenThisRun.add(market.bucket);
+        symbolExposure.set(
+          market.question.symbol,
+          (symbolExposure.get(market.question.symbol) ?? 0) + costCents,
+        );
+        bucketExposure.set(market.bucket, (bucketExposure.get(market.bucket) ?? 0) + costCents);
         proposed++;
         record("proposed", `emailed to ${approvalEmail}; the links expire in 24 hours`, row.id);
       }
@@ -351,7 +409,10 @@ export const runDesk = createServerFn({ method: "POST" })
     if (proposed === 0) notes.push("Nothing cleared the effective floor and the caps on this run.");
     notes.push(`${board.priceable.length} priceable markets were read; ${board.unpriceable.length} could not be priced.`);
 
-    return { proposed, refused, stoodAside, suppressed, capRefused, tooSmall, bookSizeSource, notes };
+    return {
+      proposed, refused, stoodAside, suppressed, capRefused, tooSmall,
+      concentrationSkipped, bookSizeSource, notes,
+    };
   });
 
 export interface ProposalRow {

@@ -236,8 +236,11 @@ export type ProposalOutcome =
   | "stale_price"
   | "cap_refused"
   | "suppressed_duplicate"
+  | "concentration_skipped"
   | "placing"
   | "placed"
+  | "resting"
+  | "filled"
   | "failed"
   | "unknown";
 
@@ -249,8 +252,11 @@ export const PROPOSAL_OUTCOME_LABEL: Record<ProposalOutcome, string> = {
   stale_price: "price moved past tolerance",
   cap_refused: "refused by a cap",
   suppressed_duplicate: "suppressed as a duplicate",
+  concentration_skipped: "skipped — the same bet is already taken in this bucket",
   placing: "sending to the venue",
   placed: "placed at the venue",
+  resting: "resting at the venue, unfilled",
+  filled: "filled at the venue",
   failed: "refused by the venue",
   unknown: "outcome unknown — check Polymarket",
 };
