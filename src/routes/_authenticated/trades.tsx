@@ -95,11 +95,15 @@ function TradesPage() {
     return rows.sort((a, b) => a.tempId - b.tempId || a.positionId.localeCompare(b.positionId));
   }, [roster, events]);
 
-  const priced = open.filter((r) => r.markCents !== null);
   const excluded = open.filter((r) => r.markCents === null);
-  const costCents = priced.reduce((s, r) => s + r.shares * r.costCents, 0);
-  const markedCents = priced.reduce((s, r) => s + r.shares * (r.markCents ?? 0), 0);
-  const unrealisedCents = markedCents - costCents;
+  // The two books are never added together. A simulated fill is paper money.
+  const books = (["paper", "live"] as const).map((book) => {
+    const rows = open.filter((r) => (r.simulated ? "paper" : "live") === book);
+    const priced = rows.filter((r) => r.markCents !== null);
+    const cost = priced.reduce((s, r) => s + r.shares * r.costCents, 0);
+    const marked = priced.reduce((s, r) => s + r.shares * (r.markCents ?? 0), 0);
+    return { book, rows, priced, cost, marked, unrealised: marked - cost };
+  });
 
   const proposals = useMemo<readonly OrderProposal[]>(
     () =>
@@ -412,21 +416,27 @@ function TradesPage() {
 
       <section className="mt-6">
         <h2 className="text-xl">Open positions</h2>
-        <div className="mt-3 grid grid-cols-1 gap-[2px] border-2 border-line bg-line sm:grid-cols-3">
-          {[
-            { label: "cost of priced positions", value: formatUsd(costCents / 100) },
-            { label: "marked value", value: formatUsd(markedCents / 100) },
-            {
-              label: "unrealised",
-              value: formatUsd(unrealisedCents / 100, true),
-            },
-          ].map((tile) => (
-            <div key={tile.label} className="bg-paper p-3">
-              <div className="stencil text-ink-muted">{tile.label}</div>
-              <div className="mt-1 font-mono text-lg tabular-nums">{tile.value}</div>
+        {books.map((b) => (
+          <div key={b.book} className="mt-3">
+            <div className="stencil text-ink-muted">
+              {b.book === "paper" ? "PAPER BOOK — simulated fills, real prices" : "LIVE BOOK — real money"}
             </div>
-          ))}
-        </div>
+            <div className="mt-1 grid grid-cols-1 gap-[2px] border-2 border-line bg-line sm:grid-cols-3">
+              {[
+                { label: "cost of priced positions", value: formatUsd(b.cost / 100) },
+                { label: "marked value", value: formatUsd(b.marked / 100) },
+                { label: "unrealised", value: formatUsd(b.unrealised / 100, true) },
+              ].map((tile) => (
+                <div key={tile.label} className="bg-paper p-3">
+                  <div className="stencil text-ink-muted">{tile.label}</div>
+                  <div className="mt-1 font-mono text-lg tabular-nums">
+                    {b.priced.length === 0 ? "no position" : tile.value}
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        ))}
 
         {open.length === 0 ? (
           <p className="mt-3 font-mono text-xs text-ink-muted">
