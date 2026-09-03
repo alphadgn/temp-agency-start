@@ -314,6 +314,9 @@ function TheFloor() {
                     Expires
                   </th>
                   <th scope="col" className="p-2 text-right font-normal">
+                    Vol window
+                  </th>
+                  <th scope="col" className="p-2 text-right font-normal">
                     Model
                   </th>
                   <th scope="col" className="p-2 text-right font-normal">
@@ -360,6 +363,16 @@ function TheFloor() {
                     </td>
                     <td className="p-2 text-right tabular-nums">
                       {formatTimeRemaining(m.assessment.tYears)}
+                    </td>
+                    <td className="p-2 text-right tabular-nums text-ink-muted">
+                      {m.horizon.lookbackDays.toFixed(0)}d
+                      <span className="block text-[10px] text-ink-faint">
+                        {m.horizon.granularity === 3600
+                          ? "1h bars"
+                          : m.horizon.granularity === 21600
+                            ? "6h bars"
+                            : "1d bars"}
+                      </span>
                     </td>
                     <td className="p-2 text-right tabular-nums">
                       {formatModelCents(m.assessment.modelYesCents)}
