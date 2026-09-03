@@ -15,6 +15,7 @@ import type { PriceableMarket } from "@/domain/board";
 import { foldRoster } from "@/domain/roster";
 import { useLedger } from "@/lib/ledger";
 import { cn } from "@/lib/utils";
+import { DeskRunPanel } from "@/components/DeskRunPanel";
 
 export const Route = createFileRoute("/_authenticated/floor")({
   head: () => ({
@@ -193,6 +194,8 @@ function TheFloor() {
         a turnover ceiling. Usage below is career data folded from the record. No profit figure
         appears on this page.
       </p>
+
+      <DeskRunPanel />
 
       <section className="mt-6">
         <h2 className="text-xl">Working to a mandate</h2>
