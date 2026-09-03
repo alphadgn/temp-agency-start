@@ -15,8 +15,20 @@ const SYMBOLS: readonly { readonly symbol: string; readonly words: readonly stri
   { symbol: "SOL", words: ["solana", "sol"] },
 ];
 
-const ABOVE_WORDS = ["above", "greater than", "higher than", "exceed", "over", "reach", "hit"];
-const BELOW_WORDS = ["below", "less than", "lower than", "under", "dip to", "fall to"];
+/**
+ * Terminal wording only. "Above $X on <date>" settles on the price at expiry,
+ * which is exactly what the model computes.
+ */
+const ABOVE_WORDS = ["above", "greater than", "higher than", "over"];
+const BELOW_WORDS = ["below", "less than", "lower than", "under"];
+
+/**
+ * Touch wording. "Reach $X by <date>" settles if the price EVER trades through
+ * the strike, not on where it closes. That is a barrier question and the model
+ * does not price barriers: pricing it as a terminal question overstates NO on
+ * every one of them. It is reported unpriceable rather than priced wrongly.
+ */
+const TOUCH_WORDS = ["reach", "hit", "dip to", "fall to", "touch", "get to", "climb to", "drop to"];
 
 export type ParseFailure = { readonly ok: false; readonly reason: string };
 export type ParseSuccess = { readonly ok: true; readonly question: Question };
@@ -65,6 +77,15 @@ export function parseQuestion(
 ): ParseResult {
   const symbol = findSymbol(text);
   if (!symbol) return { ok: false, reason: "no crypto underlying in the question text" };
+
+  const lower = text.toLowerCase();
+  const touch = TOUCH_WORDS.find((w) => lower.includes(w));
+  if (touch) {
+    return {
+      ok: false,
+      reason: `"${touch}" settles if the price ever trades through the strike, and the model prices the price at expiry, not a barrier`,
+    };
+  }
 
   const direction = findDirection(text);
   if (!direction) return { ok: false, reason: "no above/below threshold in the question text" };
