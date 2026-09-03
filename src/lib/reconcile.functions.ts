@@ -1,0 +1,291 @@
+import { createServerFn } from "@tanstack/react-start";
+
+import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+
+/**
+ * Reconciliation. Two jobs, both of which exist because the app must never
+ * claim something the venue has not said.
+ *
+ *  - reconcileOrders: a GTC order rests until it fills. Resting is not owning.
+ *    A position is written for the shares the venue reports as matched, at the
+ *    price it reports, and never at submission.
+ *  - reconcilePositions: a market that has closed with a readable outcome
+ *    settles the position; anything else is left open and said to be unread.
+ *
+ * Silence is never a fill and never a settlement.
+ */
+
+export interface OrderReconciliation {
+  readonly checked: number;
+  readonly filled: number;
+  readonly resting: number;
+  readonly cancelled: number;
+  readonly unreadable: number;
+  readonly notes: readonly string[];
+}
+
+export interface PositionReconciliation {
+  readonly checked: number;
+  readonly settled: number;
+  readonly marked: number;
+  readonly unreadable: number;
+  readonly notes: readonly string[];
+}
+
+export const reconcileOrders = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }): Promise<OrderReconciliation> => {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { loadCredentials } = await import("@/lib/credentials.server");
+    const { orderStatus } = await import("@/lib/clob.server");
+    const { liveCostCents } = await import("@/lib/board.server");
+    const { ledgerRow, proposalEvent } = await import("@/lib/proposals.server");
+    const { randomUUID } = await import("node:crypto");
+
+    const notes: string[] = [];
+    const { data: rows } = await supabaseAdmin
+      .from("proposals")
+      .select("*")
+      .eq("user_id", context.userId)
+      .in("state", ["placed", "resting"]);
+
+    const open = (rows ?? []).filter((r) => r.order_id);
+    if (open.length === 0) {
+      return { checked: 0, filled: 0, resting: 0, cancelled: 0, unreadable: 0, notes: ["No order at the venue to reconcile."] };
+    }
+
+    const stored = await loadCredentials(context.userId);
+    if (!stored) {
+      return {
+        checked: 0,
+        filled: 0,
+        resting: 0,
+        cancelled: 0,
+        unreadable: open.length,
+        notes: ["No trading credentials are stored, so the venue cannot be asked about these orders."],
+      };
+    }
+
+    let filled = 0;
+    let resting = 0;
+    let cancelled = 0;
+    let unreadable = 0;
+
+    for (const p of open) {
+      const at = new Date().toISOString();
+      const status = await orderStatus({
+        creds: stored.creds,
+        address: stored.address,
+        orderId: p.order_id as string,
+      });
+
+      if (status.kind === "unreadable") {
+        unreadable++;
+        // Leave the state exactly as it was. Stamp only that it was asked.
+        await supabaseAdmin
+          .from("proposals")
+          .update({ last_reconciled_at: at, venue_status: "unknown" })
+          .eq("id", p.id);
+        notes.push(`${p.question.slice(0, 60)}: the venue's answer could not be read — ${status.detail}`);
+        continue;
+      }
+
+      const previouslyFilled = p.filled_shares ?? 0;
+      const nowFilled = Math.round(status.filledShares);
+      const priceCents = status.priceCents > 0 ? status.priceCents : p.limit_cents;
+      const state = status.cancelled
+        ? nowFilled > 0
+          ? "filled"
+          : "failed"
+        : nowFilled >= p.shares
+          ? "filled"
+          : "resting";
+
+      await supabaseAdmin
+        .from("proposals")
+        .update({
+          state,
+          filled_shares: nowFilled,
+          avg_fill_cents: nowFilled > 0 ? priceCents : null,
+          venue_status: status.venueStatus,
+          last_reconciled_at: at,
+        })
+        .eq("id", p.id);
+
+      if (status.cancelled && nowFilled === 0) cancelled++;
+      else if (state === "filled") filled++;
+      else resting++;
+
+      if (nowFilled !== previouslyFilled) {
+        // Only filled shares are a position. Mark them to the live mid.
+        const markCents = p.token_id
+          ? await liveCostCents(p.token_id, p.outcome === "no" ? "no" : "yes")
+          : null;
+        if (nowFilled > 0) {
+          const event = {
+            id: `ev-${randomUUID()}`,
+            at: Date.now(),
+            tempId: p.temp_id,
+            type: "financial_result" as const,
+            positionId: p.id,
+            market: p.question,
+            outcome: (p.outcome === "no" ? "no" : "yes") as "yes" | "no",
+            shares: nowFilled,
+            costCents: priceCents,
+            markCents,
+            settled: false,
+          };
+          await supabaseAdmin
+            .from("employment_events")
+            .insert(ledgerRow({ userId: context.userId, event }));
+        }
+        await supabaseAdmin.from("employment_events").insert(
+          ledgerRow({
+            userId: context.userId,
+            event: proposalEvent({
+              type: nowFilled >= p.shares ? "filled" : "resting",
+              at: Date.now(),
+              tempId: p.temp_id,
+              proposalId: p.id,
+              market: p.question,
+              conditionId: p.condition_id,
+              outcome: p.outcome === "no" ? "no" : "yes",
+              limitCents: p.limit_cents,
+              shares: nowFilled,
+              modelCents: p.model_cents,
+              venueCents: p.venue_cents,
+              edgePoints: p.edge_points,
+              edgeFloorPoints: null,
+              strategyId: p.strategy_id,
+              ruleIndex: p.rule_index,
+              detail: `the venue reports ${nowFilled} of ${p.shares} shares matched at ${priceCents.toFixed(1)}c (${status.venueStatus})`,
+            }),
+          }),
+        );
+        notes.push(
+          `${p.question.slice(0, 60)}: ${nowFilled} of ${p.shares} shares filled at ${priceCents.toFixed(1)}c.`,
+        );
+      }
+    }
+
+    return { checked: open.length, filled, resting, cancelled, unreadable, notes };
+  });
+
+export const reconcilePositions = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }): Promise<PositionReconciliation> => {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { gammaMarketByCondition, liveCostCents } = await import("@/lib/board.server");
+    const { ledgerRow } = await import("@/lib/proposals.server");
+    const { randomUUID } = await import("node:crypto");
+
+    const notes: string[] = [];
+    const { data: rows } = await supabaseAdmin
+      .from("proposals")
+      .select("*")
+      .eq("user_id", context.userId)
+      .in("state", ["filled", "placed", "resting"]);
+
+    const positions = (rows ?? []).filter((r) => (r.filled_shares ?? 0) > 0);
+    if (positions.length === 0) {
+      return { checked: 0, settled: 0, marked: 0, unreadable: 0, notes: ["No filled position to value."] };
+    }
+
+    // Already-settled positions are not touched again.
+    const { data: events } = await supabaseAdmin
+      .from("employment_events")
+      .select("payload")
+      .eq("user_id", context.userId)
+      .eq("type", "financial_result");
+    const settledIds = new Set<string>();
+    for (const e of events ?? []) {
+      const payload = e.payload as { positionId?: string; settled?: boolean };
+      if (payload?.settled === true && payload.positionId) settledIds.add(payload.positionId);
+    }
+
+    let settled = 0;
+    let marked = 0;
+    let unreadable = 0;
+
+    for (const p of positions) {
+      if (settledIds.has(p.id)) continue;
+      const shares = p.filled_shares ?? 0;
+      const costCents = p.avg_fill_cents ?? p.limit_cents;
+      const outcome: "yes" | "no" = p.outcome === "no" ? "no" : "yes";
+
+      const market = p.condition_id ? await gammaMarketByCondition(p.condition_id) : null;
+      let markCents: number | null = null;
+      let isSettled = false;
+
+      if (market?.closed === true) {
+        const resolved = readResolution(market.outcomes, market.outcomePrices, outcome);
+        if (resolved === null) {
+          unreadable++;
+          notes.push(
+            `${p.question.slice(0, 60)}: the market has closed but its resolution is not readable yet — the position is left open.`,
+          );
+        } else {
+          // A share pays $1 on the winning outcome and nothing on the other.
+          markCents = resolved ? 100 : 0;
+          isSettled = true;
+        }
+      }
+
+      if (!isSettled) {
+        markCents = p.token_id ? await liveCostCents(p.token_id, outcome) : null;
+        if (markCents === null) {
+          unreadable++;
+          notes.push(`${p.question.slice(0, 60)}: no usable price, so this position is excluded from the valuation.`);
+        }
+      }
+
+      await supabaseAdmin.from("employment_events").insert(
+        ledgerRow({
+          userId: context.userId,
+          event: {
+            id: `ev-${randomUUID()}`,
+            at: Date.now(),
+            tempId: p.temp_id,
+            type: "financial_result",
+            positionId: p.id,
+            market: p.question,
+            outcome,
+            shares,
+            costCents,
+            markCents,
+            settled: isSettled,
+          },
+        }),
+      );
+      if (isSettled) {
+        settled++;
+        notes.push(
+          `${p.question.slice(0, 60)}: settled — ${outcome.toUpperCase()} paid ${markCents === 100 ? "$1.00" : "$0.00"} a share.`,
+        );
+      } else if (markCents !== null) {
+        marked++;
+      }
+    }
+
+    return { checked: positions.length, settled, marked, unreadable, notes };
+  });
+
+/**
+ * True when the holder's outcome won, false when it lost, null when the venue's
+ * answer is not clean enough to act on. Never a guess.
+ */
+function readResolution(
+  outcomes: readonly string[] | null,
+  prices: readonly string[] | null,
+  outcome: "yes" | "no",
+): boolean | null {
+  if (!outcomes || !prices || outcomes.length !== prices.length || outcomes.length === 0) return null;
+  const index = outcomes.findIndex((o) => o.toLowerCase() === outcome);
+  if (index < 0) return null;
+  const values = prices.map((p) => Number(p));
+  if (values.some((v) => !Number.isFinite(v))) return null;
+  const isOneOrZero = values.every((v) => v === 0 || v === 1);
+  if (!isOneOrZero) return null;
+  if (values.filter((v) => v === 1).length !== 1) return null;
+  return values[index] === 1;
+}
