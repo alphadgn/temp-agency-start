@@ -122,6 +122,7 @@ export async function runDeskFor(input: RunDeskInput): Promise<DeskRunOutcome> {
     const { data: strategyRows, error: strategyError } = await supabase
       .from("strategies")
       .select("id,name,params")
+      .eq("user_id", userId)
       .eq("armed", true)
       .eq("mode", mode);
     if (strategyError) throw new Error(strategyError.message);
@@ -143,6 +144,7 @@ export async function runDeskFor(input: RunDeskInput): Promise<DeskRunOutcome> {
     const { data: eventRows, error: eventError } = await supabase
       .from("employment_events")
       .select("payload")
+      .eq("user_id", userId)
       .order("at", { ascending: true });
     if (eventError) throw new Error(eventError.message);
     const events = (eventRows ?? []).map((r) => r.payload as unknown as EmploymentEvent);
@@ -201,6 +203,7 @@ export async function runDeskFor(input: RunDeskInput): Promise<DeskRunOutcome> {
     const { data: liveProposals, error: liveError } = await supabase
       .from("proposals")
       .select("condition_id,state,created_at,decided_at,limit_cents,shares,symbol,bucket,filled_shares,avg_fill_cents")
+      .eq("user_id", userId)
       .eq("mode", mode);
 
     if (liveError) throw new Error(liveError.message);
