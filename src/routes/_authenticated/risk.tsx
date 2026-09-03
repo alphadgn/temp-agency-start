@@ -1,5 +1,8 @@
 import { useMemo, useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
+import { useQuery } from "@tanstack/react-query";
+import { useServerFn } from "@tanstack/react-start";
+import { exposureSummary } from "@/lib/reconcile.functions";
 import { foldCareer } from "@/domain/career";
 import type { AdjudicationEvent, EmploymentEvent } from "@/domain/events";
 import { DESK_TITLE, RANK_TITLE } from "@/domain/events";
