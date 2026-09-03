@@ -235,7 +235,11 @@ export type ProposalOutcome =
   | "expired"
   | "stale_price"
   | "cap_refused"
-  | "suppressed_duplicate";
+  | "suppressed_duplicate"
+  | "placing"
+  | "placed"
+  | "failed"
+  | "unknown";
 
 export const PROPOSAL_OUTCOME_LABEL: Record<ProposalOutcome, string> = {
   proposed: "proposed",
@@ -245,6 +249,10 @@ export const PROPOSAL_OUTCOME_LABEL: Record<ProposalOutcome, string> = {
   stale_price: "price moved past tolerance",
   cap_refused: "refused by a cap",
   suppressed_duplicate: "suppressed as a duplicate",
+  placing: "sending to the venue",
+  placed: "placed at the venue",
+  failed: "refused by the venue",
+  unknown: "outcome unknown — check Polymarket",
 };
 
 export interface ProposalLifecycleEvent extends EventBase {
