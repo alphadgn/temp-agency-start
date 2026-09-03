@@ -121,21 +121,24 @@ function Dashboard() {
                 : `${summary.excludedPositions.length} position(s) excluded — unpriced`
             }
           />
-          <Tile
-            label="Open P&L"
-            value={signedUsd(summary.openPnlCents)}
-            note="marked, not closed"
-          />
-          <Tile
-            label="Realised P&L"
-            value={signedUsd(summary.realisedPnlCents)}
-            note="closed positions with a usable price"
-          />
-          <Tile
-            label="Total P&L"
-            value={signedUsd(summary.totalPnlCents)}
-            note={summary.marksComplete ? "open plus realised" : "cannot be totalled — unpriced"}
-          />
+          {(["paper", "live"] as const).map((book) => {
+            const b = summary.books[book];
+            const tag = book === "paper" ? "PAPER" : "LIVE";
+            return (
+              <Tile
+                key={book}
+                label={`${tag} P&L`}
+                value={b.positions === 0 ? "no position" : signedUsd(b.totalPnlCents)}
+                note={
+                  b.positions === 0
+                    ? book === "paper"
+                      ? "simulated fills, real prices"
+                      : "real money"
+                    : `${signedUsd(b.openPnlCents)} open, ${signedUsd(b.realisedPnlCents)} realised${b.marksComplete ? "" : " — some positions unpriced"}`
+                }
+              />
+            );
+          })}
           <Tile
             label="Hit rate"
             value={

@@ -9,25 +9,32 @@ import {
   EXAMPLE_CSV,
   parseStrategyCsv,
   type RejectedRow,
+  type StrategyMode,
   type StrategyRule,
 } from "@/domain/strategy";
-import { mapCsvWithAi, saveStrategy, setStrategyArmed } from "@/lib/strategy.functions";
+import {
+  mapCsvWithAi,
+  mapTextWithAi,
+  parseSpreadsheet,
+  saveStrategy,
+  setStrategyArmed,
+} from "@/lib/strategy.functions";
 import { STRATEGIES_KEY, useStrategies } from "@/lib/strategies";
 
 export const Route = createFileRoute("/_authenticated/strategy")({
   head: () => ({
     meta: [
-      { title: "Strategy — upload the rules your TEMPs work to" },
+      { title: "Strategy — write the rules your TEMPs work to" },
       {
         name: "description",
         content:
-          "Upload a CSV of trading rules, confirm every row that parsed and every row that was refused, save it, and arm it deliberately.",
+          "Type the rules in plain English, or upload a spreadsheet or CSV. Confirm every row that parsed and every row that was refused, save it, then arm it into paper or live.",
       },
       { property: "og:title", content: "Strategy — TEMP Agency" },
       {
         property: "og:description",
         content:
-          "One row is one rule. Rules are read in file order and the first matching rule governs a market. A saved strategy is inert until it is armed.",
+          "One row is one rule. Rules are read in file order and the first matching rule governs a market. A saved strategy is inert until it is armed, and it arms into paper first.",
       },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
@@ -36,14 +43,18 @@ export const Route = createFileRoute("/_authenticated/strategy")({
   component: StrategyPage,
 });
 
+type DraftSource = "csv" | "csv+ai" | "xlsx" | "xlsx+ai" | "text+ai";
+
 interface Draft {
   readonly name: string;
-  readonly source: "csv" | "csv+ai";
+  readonly source: DraftSource;
   readonly rawCsv: string;
+  readonly rawText: string | null;
   readonly rules: readonly StrategyRule[];
   readonly rejected: readonly RejectedRow[];
   readonly note: string;
 }
+
 
 function RuleTable({ rules }: { rules: readonly StrategyRule[] }) {
   return (
@@ -82,25 +93,33 @@ function StrategyPage() {
   const strategies = useStrategies();
   const queryClient = useQueryClient();
   const mapAi = useServerFn(mapCsvWithAi);
+  const mapText = useServerFn(mapTextWithAi);
+  const readSheet = useServerFn(parseSpreadsheet);
   const save = useServerFn(saveStrategy);
   const arm = useServerFn(setStrategyArmed);
 
   const [draft, setDraft] = useState<Draft | null>(null);
   const [name, setName] = useState("");
+  const [prose, setProse] = useState("");
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   async function onFile(file: File) {
     setError(null);
+    setName((n) => n || file.name.replace(/\.(csv|xlsx|xls)$/i, ""));
+    if (/\.xlsx?$/i.test(file.name)) {
+      await onSpreadsheet(file);
+      return;
+    }
     setBusy("Reading the file.");
     const text = await file.text();
-    setName((n) => n || file.name.replace(/\.csv$/i, ""));
     const parsed = parseStrategyCsv(text);
     if (parsed.headersMatch) {
       setDraft({
         name: file.name,
         source: "csv",
         rawCsv: text,
+        rawText: null,
         rules: parsed.rules,
         rejected: parsed.rejected,
         note: "Headers matched the canonical schema exactly, so nothing was interpreted.",
@@ -120,11 +139,81 @@ function StrategyPage() {
       name: file.name,
       source: "csv+ai",
       rawCsv: text,
+      rawText: null,
       rules: mapped.rules,
       rejected: mapped.rejected,
       note: "Headers did not match, so the columns were mapped by the model and then validated here. Read every row before saving.",
     });
     setBusy(null);
+  }
+
+  /**
+   * A spreadsheet is never opened in the browser. The bytes go to the server,
+   * which reads the rules sheet and applies the same validator a CSV gets.
+   */
+  async function onSpreadsheet(file: File) {
+    setBusy("Sending the workbook to the server to be read.");
+    setError(null);
+    try {
+      const bytes = new Uint8Array(await file.arrayBuffer());
+      let binary = "";
+      for (let i = 0; i < bytes.length; i += 8192) {
+        binary += String.fromCharCode(...bytes.subarray(i, i + 8192));
+      }
+      const result = await readSheet({ data: { filename: file.name, base64: btoa(binary) } });
+      if (result.error) {
+        setError(result.error);
+        setDraft(null);
+        return;
+      }
+      const canonical = CANONICAL_HEADERS.every((h) => result.headers.includes(h));
+      setDraft({
+        name: file.name,
+        source: canonical ? "xlsx" : "xlsx+ai",
+        rawCsv: [result.headers.join(","), ...result.rules.map(() => "")].join("\n").trim(),
+        rawText: null,
+        rules: result.rules,
+        rejected: result.rejected,
+        note: canonical
+          ? `Read on the server from the sheet "${result.sheet ?? ""}". Headers matched the canonical schema, so nothing was interpreted.`
+          : `Read on the server from the sheet "${result.sheet ?? ""}". Headers did not match, so the columns were mapped by the model and then validated here. Read every row before saving.`,
+      });
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "the workbook could not be read");
+      setDraft(null);
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  async function onProse() {
+    const text = prose.trim();
+    if (text.length === 0) return;
+    setBusy("Mapping what you wrote onto the schema.");
+    setError(null);
+    try {
+      const mapped = await mapText({ data: { text } });
+      if (mapped.error) {
+        setError(mapped.error);
+        setDraft(null);
+        return;
+      }
+      setName((n) => n || "Typed strategy");
+      setDraft({
+        name: "Typed strategy",
+        source: "text+ai",
+        rawCsv: "",
+        rawText: text,
+        rules: mapped.rules,
+        rejected: mapped.rejected,
+        note: "This came from what you wrote, mapped by the model and then validated here. What you wrote is stored with the strategy. Read every row before saving.",
+      });
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "the mapping failed");
+      setDraft(null);
+    } finally {
+      setBusy(null);
+    }
   }
 
   async function onSave() {
@@ -137,10 +226,12 @@ function StrategyPage() {
           name: name.trim() || draft.name,
           source: draft.source,
           rawCsv: draft.rawCsv,
+          rawText: draft.rawText,
           rules: [...draft.rules],
         },
       });
       setDraft(null);
+      setProse("");
       await queryClient.invalidateQueries({ queryKey: STRATEGIES_KEY });
     } catch (e) {
       setError(e instanceof Error ? e.message : "the save failed");
@@ -149,11 +240,11 @@ function StrategyPage() {
     }
   }
 
-  async function onArm(id: string, armed: boolean) {
-    setBusy(armed ? "Arming." : "Disarming.");
+  async function onArm(id: string, armed: boolean, mode: StrategyMode) {
+    setBusy(armed ? `Arming into ${mode}.` : "Disarming.");
     setError(null);
     try {
-      await arm({ data: { id, armed } });
+      await arm({ data: { id, armed, mode } });
       await queryClient.invalidateQueries({ queryKey: STRATEGIES_KEY });
     } catch (e) {
       setError(e instanceof Error ? e.message : "the change failed");
@@ -162,13 +253,16 @@ function StrategyPage() {
     }
   }
 
+
+
   return (
     <main className="mx-auto max-w-6xl px-4 py-6">
       <h1 className="text-2xl">Strategy</h1>
       <p className="mt-2 max-w-2xl text-sm text-ink-muted">
-        You define the strategy by uploading a CSV. One row is one rule. Rules are read in file
+        Write the strategy in plain English, or upload a spreadsheet or a CSV. All three end at the
+        same validator and the same confirmation table. One row is one rule. Rules are read in file
         order and the first rule that matches a market governs it. Nothing is saved until you press
-        Save, and a saved strategy proposes nothing until you arm it.
+        Save, and a saved strategy proposes nothing until you arm it — into paper first.
       </p>
 
       <section className="panel mt-6 p-4">
@@ -182,24 +276,53 @@ function StrategyPage() {
           the same expiry are one opinion, not six edges.
         </p>
         <label className="mt-3 block">
-          <span className="stencil text-ink-muted">CSV file</span>
+          <span className="stencil text-ink-muted">CSV or spreadsheet file</span>
           <input
             type="file"
-            accept=".csv,text/csv"
+            accept=".csv,text/csv,.xlsx,.xls,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel"
             className="mt-1 block w-full border-2 border-line bg-paper p-2 font-mono text-xs"
+
             onChange={(e) => {
               const file = e.target.files?.[0];
               if (file) void onFile(file);
             }}
           />
         </label>
+        <p className="mt-2 font-mono text-xs text-ink-muted">
+          A spreadsheet is read on the server, from a sheet named "rules" if there is one, otherwise
+          the first sheet that is not documentation. A cell holding a formula that has not been
+          calculated refuses that row rather than being guessed at.
+        </p>
         <details className="mt-3 border-2 border-line-soft p-3">
           <summary className="stencil cursor-pointer text-ink-muted">An example file</summary>
           <pre className="mt-2 overflow-x-auto font-mono text-[11px]">{EXAMPLE_CSV}</pre>
         </details>
+
+        <h2 className="mt-6 text-xl">Or write it out</h2>
+        <p className="mt-1 text-sm text-ink-muted">
+          Say what you want in your own words. It is mapped onto the same schema and shown back to
+          you before anything is saved. What you write is kept with the strategy.
+        </p>
+        <textarea
+          value={prose}
+          onChange={(e) => setProse(e.target.value)}
+          rows={5}
+          placeholder="Bitcoin thresholds one to three weeks out, at least 6 points of edge, no more than $50 a trade and $150 a day, three positions at most."
+          className="mt-2 block w-full border-2 border-line bg-paper p-2 font-mono text-xs"
+        />
+        <button
+          type="button"
+          onClick={() => void onProse()}
+          disabled={prose.trim().length === 0 || busy !== null}
+          className="stencil mt-2 border-2 border-line bg-paper px-3 py-2 text-xs hard-sm disabled:opacity-50"
+        >
+          Read what I wrote
+        </button>
+
         {busy && <p className="mt-2 font-mono text-xs text-ink-muted">{busy}</p>}
         {error && <p className="mt-2 font-mono text-xs text-tie">{error}</p>}
       </section>
+
 
       {draft && (
         <section className="panel mt-6 p-4">
@@ -298,10 +421,17 @@ function StrategyPage() {
             <article key={s.id} className="panel p-4">
               <div className="flex flex-wrap items-baseline justify-between gap-2">
                 <h3 className="text-base">{s.name}</h3>
-                <span
-                  className={`stencil border-2 border-line px-2 py-1 ${s.armed ? "bg-lime" : "bg-paper"}`}
-                >
-                  {s.armed ? "armed" : "inert"}
+                <span className="flex gap-2">
+                  <span
+                    className={`stencil border-2 border-line px-2 py-1 ${s.mode === "live" ? "bg-amber" : "bg-paper"}`}
+                  >
+                    {s.mode}
+                  </span>
+                  <span
+                    className={`stencil border-2 border-line px-2 py-1 ${s.armed ? "bg-lime" : "bg-paper"}`}
+                  >
+                    {s.armed ? "armed" : "inert"}
+                  </span>
                 </span>
               </div>
               <p className="mt-1 font-mono text-xs text-ink-muted">
@@ -309,18 +439,49 @@ function StrategyPage() {
               </p>
               <RuleTable rules={s.rules} />
               <p className="mt-3 text-sm">
-                {s.armed
-                  ? "This strategy is armed. The board is filtered through it and real orders will be proposed against real money, each one still requiring your approval."
-                  : "Arming this strategy means real orders will be proposed against real money. Nothing fills without your approval, but proposals become live work."}
+                {s.armed && s.mode === "live"
+                  ? "This strategy is armed LIVE. The board is filtered through it and real orders will be proposed against real money, each one still requiring your approval."
+                  : s.armed
+                    ? "This strategy is armed on PAPER. Real prices, the real model, the real supervisor and these same rules — only the fill is simulated, and no money moves."
+                    : "Paper uses live prices and the real supervisor and simulates only the fill. Live proposes real orders against real money; nothing fills without your approval either way."}
               </p>
-              <button
-                type="button"
-                onClick={() => void onArm(s.id, !s.armed)}
-                disabled={busy !== null}
-                className={`stencil mt-2 border-2 border-line px-3 py-2 text-xs hard-sm disabled:opacity-50 ${s.armed ? "bg-paper" : "bg-amber"}`}
-              >
-                {s.armed ? "Disarm" : "Arm this strategy"}
-              </button>
+              <div className="mt-2 flex flex-wrap gap-2">
+                {s.armed ? (
+                  <button
+                    type="button"
+                    onClick={() => void onArm(s.id, false, s.mode)}
+                    disabled={busy !== null}
+                    className="stencil border-2 border-line bg-paper px-3 py-2 text-xs hard-sm disabled:opacity-50"
+                  >
+                    Disarm
+                  </button>
+                ) : (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => void onArm(s.id, true, "paper")}
+                      disabled={busy !== null}
+                      className="stencil border-2 border-line bg-lime px-3 py-2 text-xs hard-sm disabled:opacity-50"
+                    >
+                      Arm on paper
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => void onArm(s.id, true, "live")}
+                      disabled={busy !== null}
+                      className="stencil border-2 border-line bg-amber px-3 py-2 text-xs hard-sm disabled:opacity-50"
+                    >
+                      Arm live — real money
+                    </button>
+                  </>
+                )}
+              </div>
+              {s.rawText && (
+                <details className="mt-3 border-2 border-line-soft p-3">
+                  <summary className="stencil cursor-pointer text-ink-muted">What you wrote</summary>
+                  <pre className="mt-2 whitespace-pre-wrap font-mono text-[11px]">{s.rawText}</pre>
+                </details>
+              )}
               {s.rawCsv && (
                 <details className="mt-3 border-2 border-line-soft p-3">
                   <summary className="stencil cursor-pointer text-ink-muted">
@@ -329,6 +490,7 @@ function StrategyPage() {
                   <pre className="mt-2 overflow-x-auto font-mono text-[11px]">{s.rawCsv}</pre>
                 </details>
               )}
+
             </article>
           ))}
         </div>

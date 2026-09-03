@@ -171,6 +171,9 @@ async function gammaMarkets(): Promise<GammaMarket[]> {
 export interface LiveBook {
   readonly bidCents: number;
   readonly askCents: number;
+  /** Shares displayed at the best bid and the best ask. A fill never exceeds them. */
+  readonly bidShares: number;
+  readonly askShares: number;
   readonly midCents: number;
   readonly spreadCents: number;
   readonly depthUsd: number;
@@ -215,7 +218,7 @@ export async function clobBook(tokenId: string): Promise<BookRead> {
       pick === "max" ? (r.price > b.price ? r : b) : r.price < b.price ? r : b,
     );
     const depth = parsed.reduce((s, r) => s + r.price * r.size, 0);
-    return { price: best.price, depth };
+    return { price: best.price, size: best.size, depth };
   };
 
   const bid = level(raw?.bids, "max");
@@ -247,6 +250,8 @@ export async function clobBook(tokenId: string): Promise<BookRead> {
     book: {
       bidCents,
       askCents,
+      bidShares: bid.size,
+      askShares: ask.size,
       midCents: Math.round(((bidCents + askCents) / 2) * 10) / 10,
       spreadCents: Math.round((askCents - bidCents) * 10) / 10,
       depthUsd: Math.round(bid.depth + ask.depth),
@@ -536,6 +541,8 @@ export async function gammaMarketByCondition(conditionId: string): Promise<{
   closed: boolean | null;
   outcomes: string[] | null;
   outcomePrices: string[] | null;
+  orderMinSize: number | null;
+  tickCents: number | null;
 } | null> {
   try {
     const raw = (await getJson(
@@ -543,12 +550,19 @@ export async function gammaMarketByCondition(conditionId: string): Promise<{
     )) as GammaMarket[];
     const m = Array.isArray(raw) ? raw[0] : null;
     if (!m) return null;
+    const tick =
+      typeof m.orderPriceMinTickSize === "number" && m.orderPriceMinTickSize > 0
+        ? Math.round(m.orderPriceMinTickSize * 1000) / 10
+        : null;
     return {
       closed: typeof m.closed === "boolean" ? m.closed : null,
       outcomes: parseJsonArray(m.outcomes),
       outcomePrices: parseJsonArray(m.outcomePrices),
+      orderMinSize: typeof m.orderMinSize === "number" ? m.orderMinSize : null,
+      tickCents: tick,
     };
   } catch {
     return null;
   }
 }
+

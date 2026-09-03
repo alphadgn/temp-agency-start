@@ -1,0 +1,3 @@
+asset,direction,min_days,max_days,min_liquidity_usd,min_volume24h_usd,edge_floor_points,max_stake_usd,max_shares,outcome,max_open_positions,daily_cap_usd,slippage_points,max_symbol_exposure_usd,max_bucket_exposure_usd,notes
+BTC,above,1,21,20000,5000,6,50,200,auto,3,150,3,100,50,short-dated bitcoin thresholds
+ETH,any,2,30,10000,2500,8,40,150,auto,2,100,4,80,40,ether with a wider floor

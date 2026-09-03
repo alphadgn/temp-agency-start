@@ -128,6 +128,7 @@ export type Database = {
           limit_cents: number
           market_id: string | null
           max_loss_cents: number
+          mode: string
           model_cents: number | null
           order_id: string | null
           outcome: string
@@ -163,6 +164,7 @@ export type Database = {
           limit_cents: number
           market_id?: string | null
           max_loss_cents: number
+          mode?: string
           model_cents?: number | null
           order_id?: string | null
           outcome: string
@@ -198,6 +200,7 @@ export type Database = {
           limit_cents?: number
           market_id?: string | null
           max_loss_cents?: number
+          mode?: string
           model_cents?: number | null
           order_id?: string | null
           outcome?: string
@@ -231,9 +234,11 @@ export type Database = {
           armed: boolean
           created_at: string
           id: string
+          mode: string
           name: string
           params: Json
           raw_csv: string | null
+          raw_text: string | null
           source: string
           user_id: string
         }
@@ -241,9 +246,11 @@ export type Database = {
           armed?: boolean
           created_at?: string
           id?: string
+          mode?: string
           name: string
           params?: Json
           raw_csv?: string | null
+          raw_text?: string | null
           source?: string
           user_id: string
         }
@@ -251,9 +258,11 @@ export type Database = {
           armed?: boolean
           created_at?: string
           id?: string
+          mode?: string
           name?: string
           params?: Json
           raw_csv?: string | null
+          raw_text?: string | null
           source?: string
           user_id?: string
         }
