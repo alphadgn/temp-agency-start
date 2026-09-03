@@ -80,3 +80,66 @@ export const UTC_DAY_MS = 86_400_000;
 export function startOfUtcDay(nowMs: number): number {
   return Math.floor(nowMs / UTC_DAY_MS) * UTC_DAY_MS;
 }
+
+/* ------------------------------------------------------------ concentration */
+
+/**
+ * A bucket is one (symbol, expiry date in UTC) pair. Six long-dated BTC
+ * barriers on the same expiry are not six edges: they are one opinion about
+ * BTC volatility expressed six times, and the per-trade caps would report
+ * full compliance while the whole day's budget went into it.
+ */
+export function bucketKey(symbol: string, expiryMs: number): string {
+  return `${symbol}|${new Date(expiryMs).toISOString().slice(0, 10)}`;
+}
+
+export function bucketLabel(bucket: string): string {
+  const [symbol, date] = bucket.split("|");
+  return `${symbol ?? "?"} settling ${date ?? "?"}`;
+}
+
+/** The symbol cap defaults to the daily cap: no wider by accident. */
+export function symbolCapUsd(rule: StrategyRule): number {
+  return rule.max_symbol_exposure_usd ?? rule.daily_cap_usd;
+}
+
+/** The bucket cap defaults to half the daily cap. */
+export function bucketCapUsd(rule: StrategyRule): number {
+  return rule.max_bucket_exposure_usd ?? rule.daily_cap_usd / 2;
+}
+
+export type ConcentrationBreach =
+  | { readonly cap: "max_symbol_exposure"; readonly detail: string }
+  | { readonly cap: "max_bucket_exposure"; readonly detail: string };
+
+export interface ConcentrationInputs {
+  readonly rule: StrategyRule;
+  readonly symbol: string;
+  readonly bucket: string;
+  /** shares x limit, in cents. */
+  readonly costCents: number;
+  /** Cents already committed on this symbol — owned and resting alike. */
+  readonly symbolExposureCents: number;
+  /** Cents already committed in this bucket — owned and resting alike. */
+  readonly bucketExposureCents: number;
+}
+
+export function concentrationBreach(input: ConcentrationInputs): ConcentrationBreach | null {
+  const symbolCap = Math.round(symbolCapUsd(input.rule) * 100);
+  const bucketCap = Math.round(bucketCapUsd(input.rule) * 100);
+  const symbolAfter = input.symbolExposureCents + input.costCents;
+  const bucketAfter = input.bucketExposureCents + input.costCents;
+  if (symbolAfter > symbolCap) {
+    return {
+      cap: "max_symbol_exposure",
+      detail: `$${(symbolAfter / 100).toFixed(2)} on ${input.symbol} would pass the $${symbolCapUsd(input.rule).toFixed(2)} symbol exposure cap`,
+    };
+  }
+  if (bucketAfter > bucketCap) {
+    return {
+      cap: "max_bucket_exposure",
+      detail: `$${(bucketAfter / 100).toFixed(2)} on ${bucketLabel(input.bucket)} would pass the $${bucketCapUsd(input.rule).toFixed(2)} cap for one symbol and expiry`,
+    };
+  }
+  return null;
+}
