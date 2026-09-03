@@ -5,6 +5,7 @@ import { useState } from "react";
 
 import {
   CANONICAL_HEADERS,
+  OPTIONAL_HEADERS,
   EXAMPLE_CSV,
   parseStrategyCsv,
   type RejectedRow,
@@ -174,6 +175,11 @@ function StrategyPage() {
         <h2 className="text-xl">Upload</h2>
         <p className="mt-1 font-mono text-xs text-ink-muted">
           Canonical headers: {CANONICAL_HEADERS.join(",")}
+        </p>
+        <p className="mt-1 font-mono text-xs text-ink-muted">
+          Optional: {OPTIONAL_HEADERS.join(",")}. Left out, the symbol cap is the daily cap and the
+          bucket cap is half of it. A bucket is one symbol and one settlement date — six barriers on
+          the same expiry are one opinion, not six edges.
         </p>
         <label className="mt-3 block">
           <span className="stencil text-ink-muted">CSV file</span>
