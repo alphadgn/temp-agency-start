@@ -28,6 +28,10 @@ const STATE_LABEL: Record<string, string> = {
   expired: "expired",
   stale_price: "price moved",
   cap_refused: "cap refused",
+  placing: "sending to venue",
+  placed: "placed at venue",
+  failed: "venue refused",
+  unknown: "unknown — check Polymarket",
 };
 
 /** Proposals, newest first. Read from the record, never edited in place. */
