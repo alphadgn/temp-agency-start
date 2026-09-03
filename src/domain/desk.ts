@@ -57,6 +57,32 @@ export function intentFrom(assessment: Assessment, tempId: number, shares: numbe
   };
 }
 
+/**
+ * The same assessment read against what it actually costs to buy: the ask
+ * after crossing the spread, rounded up to the tick. Edge is measured against
+ * the midpoint, but a trade is only actionable on the edge that survives the
+ * crossing, so this is the view every order path uses.
+ */
+export function tradableAssessment(
+  assessment: Assessment,
+  costCents: number,
+  crossEdgePoints: number,
+  floorPoints: number,
+): Assessment {
+  const actionable = crossEdgePoints >= floorPoints;
+  return {
+    ...assessment,
+    venueYesCents:
+      assessment.outcome === "yes"
+        ? costCents
+        : Math.round((100 - costCents) * 10) / 10,
+    edgePoints: crossEdgePoints,
+    edgeFloorPoints: floorPoints,
+    actionable,
+    shortfallPoints: actionable ? 0 : Math.round((floorPoints - crossEdgePoints) * 10) / 10,
+  };
+}
+
 export function contextFor(
   tempId: number,
   events: readonly EmploymentEvent[],
