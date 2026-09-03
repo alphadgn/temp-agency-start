@@ -16,7 +16,7 @@ import { MULTICALL3, TEMP_CONTRACT, TEMP_TOTAL_SUPPLY } from "@/domain/chain";
 export const chainClient = createPublicClient({
   chain: robinhood,
   transport: http(robinhood.rpcUrls.default.http[0], { batch: true, timeout: 20_000 }),
-  batch: { multicall: { address: MULTICALL3 as Address, wait: 16 } },
+  batch: { multicall: { wait: 16 } },
 });
 
 const ERC721_ABI = [
