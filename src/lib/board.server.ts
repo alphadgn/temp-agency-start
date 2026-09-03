@@ -526,3 +526,29 @@ export async function buildBoard(now: number): Promise<DeskBoard> {
 }
 
 export { readFeed };
+
+/**
+ * One market, read by condition id. Used to settle a position: only a closed
+ * market with a clean 1/0 outcome is a settlement, and that judgement is the
+ * caller's.
+ */
+export async function gammaMarketByCondition(conditionId: string): Promise<{
+  closed: boolean | null;
+  outcomes: string[] | null;
+  outcomePrices: string[] | null;
+} | null> {
+  try {
+    const raw = (await getJson(
+      `${GAMMA}/markets?condition_ids=${encodeURIComponent(conditionId)}`,
+    )) as GammaMarket[];
+    const m = Array.isArray(raw) ? raw[0] : null;
+    if (!m) return null;
+    return {
+      closed: typeof m.closed === "boolean" ? m.closed : null,
+      outcomes: parseJsonArray(m.outcomes),
+      outcomePrices: parseJsonArray(m.outcomePrices),
+    };
+  } catch {
+    return null;
+  }
+}
