@@ -147,11 +147,15 @@ export interface PriceFeedOk {
   readonly available: true;
   readonly symbol: string;
   readonly spot: number;
-  /** Hourly closes, oldest first. */
+  /** Closes for the requested granularity, oldest first. */
   readonly closes: readonly number[];
   readonly barsPerYear: number;
+  readonly granularity: number;
+  /** How far back the series actually reaches, in days. */
+  readonly lookbackDays: number;
   readonly at: number;
 }
+
 
 export interface PriceFeedUnavailable {
   readonly available: false;
