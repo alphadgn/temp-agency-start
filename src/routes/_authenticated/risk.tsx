@@ -280,7 +280,18 @@ function RiskPage() {
                       ? "no mandate exercised yet"
                       : `${(3 * career.turnoverVsMandate).toFixed(2)} of 3.00 turns`}
                   </td>
-                  <td className="p-2 text-right tabular-nums">{formatPoints(floor.points)}</td>
+                  <td className="p-2 text-right tabular-nums">
+                    {formatPoints(floor.points)}
+                    <span className="block text-[10px] text-ink-faint">
+                      {floor.closedCount === 0
+                        ? "base floor — no closed book to calibrate from"
+                        : `calibrated from ${floor.closedCount} closed position${floor.closedCount === 1 ? "" : "s"}, base ${formatPoints(floor.basePoints)}`}
+                    </span>
+                    <span className="block text-[10px] text-ink-faint">
+                      the binding floor on the board is the greater of this and the strategy's own
+                    </span>
+                  </td>
+
                 </tr>
               ))}
             </tbody>
