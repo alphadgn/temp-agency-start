@@ -117,6 +117,47 @@ function RiskPage() {
         working.
       </p>
 
+      {(board.data?.implausible.length ?? 0) > 0 && (
+        <section className="mt-8">
+          <h2 className="text-xl">Implausible edge — inspect, do not trade</h2>
+          <p className="mt-1 max-w-3xl text-sm text-ink-muted">
+            An edge above 25 points on a live market is a measurement fault, not a find. These
+            markets were refused outright and can never produce an order. They are listed so the
+            data behind them can be checked.
+          </p>
+          <div className="mt-3 overflow-x-auto border-2 border-line">
+            <table className="w-full min-w-[42rem] border-collapse font-mono text-xs">
+              <thead className="border-b-2 border-line bg-sunk text-left">
+                <tr>
+                  <th scope="col" className="p-2 font-normal">Question</th>
+                  <th scope="col" className="p-2 text-right font-normal">Model</th>
+                  <th scope="col" className="p-2 text-right font-normal">Bid</th>
+                  <th scope="col" className="p-2 text-right font-normal">Mid</th>
+                  <th scope="col" className="p-2 text-right font-normal">Ask</th>
+                  <th scope="col" className="p-2 text-right font-normal">Edge</th>
+                  <th scope="col" className="p-2 text-right font-normal">To expiry</th>
+                </tr>
+              </thead>
+              <tbody>
+                {board.data!.implausible.map((row) => (
+                  <tr key={row.marketId} className="border-b-2 border-line-soft last:border-b-0">
+                    <td className="p-2">{row.question}</td>
+                    <td className="p-2 text-right tabular-nums">{row.modelYesCents.toFixed(1)}c</td>
+                    <td className="p-2 text-right tabular-nums">{row.bidCents.toFixed(1)}c</td>
+                    <td className="p-2 text-right tabular-nums">{row.midCents.toFixed(1)}c</td>
+                    <td className="p-2 text-right tabular-nums">{row.askCents.toFixed(1)}c</td>
+                    <td className="p-2 text-right tabular-nums text-tie">
+                      {row.edgePoints.toFixed(1)}pt
+                    </td>
+                    <td className="p-2 text-right tabular-nums">{row.hoursToExpiry.toFixed(1)}h</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </section>
+      )}
+
       <section className="mt-8">
         <h2 className="text-xl">The rules</h2>
         <div className="mt-3 grid grid-cols-1 gap-[2px] border-2 border-line bg-line md:grid-cols-2">
