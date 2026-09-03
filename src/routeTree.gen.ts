@@ -24,6 +24,7 @@ import { Route as AuthenticatedPerformanceRouteImport } from './routes/_authenti
 import { Route as AuthenticatedProfileRouteImport } from './routes/_authenticated/profile'
 import { Route as AuthenticatedRiskRouteImport } from './routes/_authenticated/risk'
 import { Route as AuthenticatedStartRouteImport } from './routes/_authenticated/start'
+import { Route as AuthenticatedStrategyRouteImport } from './routes/_authenticated/strategy'
 import { Route as AuthenticatedTradesRouteImport } from './routes/_authenticated/trades'
 import { Route as AuthenticatedTrainingRouteImport } from './routes/_authenticated/training'
 import { Route as AuthenticatedTempsIdRouteImport } from './routes/_authenticated/temps.$id'
@@ -105,6 +106,11 @@ const AuthenticatedStartRoute = AuthenticatedStartRouteImport.update({
   path: '/start',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const AuthenticatedStrategyRoute = AuthenticatedStrategyRouteImport.update({
+  id: '/strategy',
+  path: '/strategy',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
 const AuthenticatedTradesRoute = AuthenticatedTradesRouteImport.update({
   id: '/trades',
   path: '/trades',
@@ -136,6 +142,7 @@ export interface FileRoutesByFullPath {
   '/profile': typeof AuthenticatedProfileRoute
   '/risk': typeof AuthenticatedRiskRoute
   '/start': typeof AuthenticatedStartRoute
+  '/strategy': typeof AuthenticatedStrategyRoute
   '/trades': typeof AuthenticatedTradesRoute
   '/training': typeof AuthenticatedTrainingRoute
   '/temps/$id': typeof AuthenticatedTempsIdRoute
@@ -155,6 +162,7 @@ export interface FileRoutesByTo {
   '/profile': typeof AuthenticatedProfileRoute
   '/risk': typeof AuthenticatedRiskRoute
   '/start': typeof AuthenticatedStartRoute
+  '/strategy': typeof AuthenticatedStrategyRoute
   '/trades': typeof AuthenticatedTradesRoute
   '/training': typeof AuthenticatedTrainingRoute
   '/temps/$id': typeof AuthenticatedTempsIdRoute
@@ -176,6 +184,7 @@ export interface FileRoutesById {
   '/_authenticated/profile': typeof AuthenticatedProfileRoute
   '/_authenticated/risk': typeof AuthenticatedRiskRoute
   '/_authenticated/start': typeof AuthenticatedStartRoute
+  '/_authenticated/strategy': typeof AuthenticatedStrategyRoute
   '/_authenticated/trades': typeof AuthenticatedTradesRoute
   '/_authenticated/training': typeof AuthenticatedTrainingRoute
   '/_authenticated/temps/$id': typeof AuthenticatedTempsIdRoute
@@ -197,6 +206,7 @@ export interface FileRouteTypes {
     | '/profile'
     | '/risk'
     | '/start'
+    | '/strategy'
     | '/trades'
     | '/training'
     | '/temps/$id'
@@ -216,6 +226,7 @@ export interface FileRouteTypes {
     | '/profile'
     | '/risk'
     | '/start'
+    | '/strategy'
     | '/trades'
     | '/training'
     | '/temps/$id'
@@ -236,6 +247,7 @@ export interface FileRouteTypes {
     | '/_authenticated/profile'
     | '/_authenticated/risk'
     | '/_authenticated/start'
+    | '/_authenticated/strategy'
     | '/_authenticated/trades'
     | '/_authenticated/training'
     | '/_authenticated/temps/$id'
@@ -355,6 +367,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedStartRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/strategy': {
+      id: '/_authenticated/strategy'
+      path: '/strategy'
+      fullPath: '/strategy'
+      preLoaderRoute: typeof AuthenticatedStrategyRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/trades': {
       id: '/_authenticated/trades'
       path: '/trades'
@@ -391,6 +410,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedProfileRoute: typeof AuthenticatedProfileRoute
   AuthenticatedRiskRoute: typeof AuthenticatedRiskRoute
   AuthenticatedStartRoute: typeof AuthenticatedStartRoute
+  AuthenticatedStrategyRoute: typeof AuthenticatedStrategyRoute
   AuthenticatedTradesRoute: typeof AuthenticatedTradesRoute
   AuthenticatedTrainingRoute: typeof AuthenticatedTrainingRoute
   AuthenticatedTempsIdRoute: typeof AuthenticatedTempsIdRoute
@@ -408,6 +428,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedProfileRoute: AuthenticatedProfileRoute,
   AuthenticatedRiskRoute: AuthenticatedRiskRoute,
   AuthenticatedStartRoute: AuthenticatedStartRoute,
+  AuthenticatedStrategyRoute: AuthenticatedStrategyRoute,
   AuthenticatedTradesRoute: AuthenticatedTradesRoute,
   AuthenticatedTrainingRoute: AuthenticatedTrainingRoute,
   AuthenticatedTempsIdRoute: AuthenticatedTempsIdRoute,

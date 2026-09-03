@@ -1,0 +1,255 @@
+import { z } from "zod";
+
+/**
+ * The holder's strategy. Pure: no I/O, no clock read, callers pass the time
+ * in. One row is one rule; rules are evaluated in file order and the first
+ * matching rule governs a market.
+ *
+ * Rows are validated hard and refused with a reason rather than coerced. A
+ * clamped row would be a rule the holder never wrote.
+ */
+
+export const CANONICAL_HEADERS = [
+  "asset",
+  "direction",
+  "min_days",
+  "max_days",
+  "min_liquidity_usd",
+  "min_volume24h_usd",
+  "edge_floor_points",
+  "max_stake_usd",
+  "max_shares",
+  "outcome",
+  "max_open_positions",
+  "daily_cap_usd",
+  "slippage_points",
+  "notes",
+] as const;
+
+export const strategyRuleSchema = z
+  .object({
+    asset: z.enum(["BTC", "ETH", "SOL"]),
+    direction: z.enum(["above", "below", "any"]),
+    min_days: z.number().finite().min(0),
+    max_days: z.number().finite().min(0),
+    min_liquidity_usd: z.number().finite().min(0),
+    min_volume24h_usd: z.number().finite().min(0),
+    edge_floor_points: z.number().finite().min(0).max(50),
+    max_stake_usd: z.number().finite().positive(),
+    max_shares: z.number().int().positive(),
+    outcome: z.enum(["yes", "no", "auto"]),
+    max_open_positions: z.number().int().positive(),
+    daily_cap_usd: z.number().finite().positive(),
+    slippage_points: z.number().finite().min(0).max(25),
+    notes: z.string(),
+  })
+  .refine((r) => r.min_days <= r.max_days, {
+    message: "min_days is greater than max_days",
+  });
+
+export type StrategyRule = z.infer<typeof strategyRuleSchema>;
+
+export interface RejectedRow {
+  readonly line: number;
+  readonly raw: string;
+  readonly reason: string;
+}
+
+export interface StrategyParse {
+  readonly headersMatch: boolean;
+  readonly headers: readonly string[];
+  readonly rules: readonly StrategyRule[];
+  readonly rejected: readonly RejectedRow[];
+}
+
+/** A minimal CSV reader: quoted fields, doubled quotes, no embedded newlines. */
+export function splitCsvLine(line: string): string[] {
+  const out: string[] = [];
+  let cur = "";
+  let quoted = false;
+  for (let i = 0; i < line.length; i++) {
+    const ch = line[i]!;
+    if (quoted) {
+      if (ch === '"') {
+        if (line[i + 1] === '"') {
+          cur += '"';
+          i++;
+        } else quoted = false;
+      } else cur += ch;
+    } else if (ch === '"') quoted = true;
+    else if (ch === ",") {
+      out.push(cur.trim());
+      cur = "";
+    } else cur += ch;
+  }
+  out.push(cur.trim());
+  return out;
+}
+
+function normaliseHeader(h: string): string {
+  return h.trim().toLowerCase().replace(/\s+/g, "_");
+}
+
+function num(value: string | undefined): number | null {
+  if (value === undefined) return null;
+  const cleaned = value.replace(/[$,%\s]/g, "").replace(/_/g, "");
+  if (cleaned === "") return null;
+  const n = Number(cleaned);
+  return Number.isFinite(n) ? n : null;
+}
+
+/** Validate one already-mapped row object. */
+export function validateRule(
+  raw: Record<string, unknown>,
+): { ok: true; rule: StrategyRule } | { ok: false; reason: string } {
+  const parsed = strategyRuleSchema.safeParse(raw);
+  if (parsed.success) return { ok: true, rule: parsed.data };
+  const issue = parsed.error.issues[0];
+  return {
+    ok: false,
+    reason: issue ? `${issue.path.join(".") || "row"}: ${issue.message}` : "row failed validation",
+  };
+}
+
+function coerceRow(record: Record<string, string>): Record<string, unknown> {
+  const asset = (record["asset"] ?? "").trim().toUpperCase();
+  return {
+    asset,
+    direction: (record["direction"] ?? "any").trim().toLowerCase(),
+    min_days: num(record["min_days"]),
+    max_days: num(record["max_days"]),
+    min_liquidity_usd: num(record["min_liquidity_usd"]),
+    min_volume24h_usd: num(record["min_volume24h_usd"]),
+    edge_floor_points: num(record["edge_floor_points"]),
+    max_stake_usd: num(record["max_stake_usd"]),
+    max_shares: num(record["max_shares"]),
+    outcome: (record["outcome"] ?? "auto").trim().toLowerCase(),
+    max_open_positions: num(record["max_open_positions"]),
+    daily_cap_usd: num(record["daily_cap_usd"]),
+    slippage_points: num(record["slippage_points"]),
+    notes: (record["notes"] ?? "").trim(),
+  };
+}
+
+/** Parse a CSV whose headers are the canonical ones. */
+export function parseStrategyCsv(text: string): StrategyParse {
+  const lines = text
+    .split(/\r?\n/)
+    .map((l) => l.trim())
+    .filter((l) => l.length > 0);
+  if (lines.length === 0) {
+    return { headersMatch: false, headers: [], rules: [], rejected: [] };
+  }
+  const headers = splitCsvLine(lines[0]!).map(normaliseHeader);
+  const headersMatch = CANONICAL_HEADERS.every((h) => headers.includes(h));
+
+  const rules: StrategyRule[] = [];
+  const rejected: RejectedRow[] = [];
+  if (!headersMatch) return { headersMatch, headers, rules, rejected };
+
+  for (let i = 1; i < lines.length; i++) {
+    const raw = lines[i]!;
+    const cells = splitCsvLine(raw);
+    const record: Record<string, string> = {};
+    headers.forEach((h, idx) => {
+      record[h] = cells[idx] ?? "";
+    });
+    const result = validateRule(coerceRow(record));
+    if (result.ok) rules.push(result.rule);
+    else rejected.push({ line: i + 1, raw, reason: result.reason });
+  }
+  return { headersMatch, headers, rules, rejected };
+}
+
+/** What a market has to offer a rule for the rule to govern it. */
+export interface MarketFacts {
+  readonly symbol: string;
+  /** "above" | "below" for terminal and barrier shapes; null for a corridor. */
+  readonly direction: "above" | "below" | null;
+  readonly daysToExpiry: number;
+  readonly liquidityUsd: number | null;
+  readonly volume24hUsd: number | null;
+}
+
+export interface RuleMatch {
+  readonly index: number;
+  readonly rule: StrategyRule;
+}
+
+export interface RuleMiss {
+  readonly reason: string;
+}
+
+/** The first rule in file order that governs this market, or why none do. */
+export function matchRule(
+  rules: readonly StrategyRule[],
+  facts: MarketFacts,
+): RuleMatch | RuleMiss {
+  let lastReason = "no rule in the strategy covers this market";
+  for (let i = 0; i < rules.length; i++) {
+    const r = rules[i]!;
+    if (r.asset !== facts.symbol) {
+      lastReason = `no rule covers ${facts.symbol}`;
+      continue;
+    }
+    if (r.direction !== "any" && facts.direction !== r.direction) {
+      lastReason = `rule ${i + 1} wants ${r.direction} questions`;
+      continue;
+    }
+    if (facts.daysToExpiry < r.min_days || facts.daysToExpiry > r.max_days) {
+      lastReason = `${facts.daysToExpiry.toFixed(1)}d to expiry is outside the ${r.min_days}-${r.max_days}d window`;
+      continue;
+    }
+    if (r.min_liquidity_usd > 0) {
+      if (facts.liquidityUsd === null) {
+        lastReason = "the venue reported no liquidity figure, and the rule sets a liquidity floor";
+        continue;
+      }
+      if (facts.liquidityUsd < r.min_liquidity_usd) {
+        lastReason = `liquidity $${Math.round(facts.liquidityUsd).toLocaleString("en-US")} is under the $${r.min_liquidity_usd.toLocaleString("en-US")} floor`;
+        continue;
+      }
+    }
+    if (r.min_volume24h_usd > 0) {
+      if (facts.volume24hUsd === null) {
+        lastReason = "the venue reported no 24h volume, and the rule sets a volume floor";
+        continue;
+      }
+      if (facts.volume24hUsd < r.min_volume24h_usd) {
+        lastReason = `24h volume $${Math.round(facts.volume24hUsd).toLocaleString("en-US")} is under the $${r.min_volume24h_usd.toLocaleString("en-US")} floor`;
+        continue;
+      }
+    }
+    return { index: i, rule: r };
+  }
+  return { reason: lastReason };
+}
+
+export interface EffectiveFloor {
+  readonly points: number;
+  readonly strategyPoints: number;
+  readonly calibratedPoints: number;
+  readonly bound: "strategy" | "calibrated";
+}
+
+/**
+ * The calibrated floor can only ever raise the bar. A strategy file must not
+ * be able to talk a losing book into accepting a smaller edge.
+ */
+export function effectiveEdgeFloor(
+  strategyPoints: number,
+  calibratedPoints: number,
+): EffectiveFloor {
+  const points = Math.max(strategyPoints, calibratedPoints);
+  return {
+    points,
+    strategyPoints,
+    calibratedPoints,
+    bound: calibratedPoints > strategyPoints ? "calibrated" : "strategy",
+  };
+}
+
+export const EXAMPLE_CSV = `${CANONICAL_HEADERS.join(",")}
+BTC,above,1,21,20000,5000,6,50,200,auto,3,150,3,short-dated bitcoin thresholds
+ETH,any,2,30,10000,2500,8,40,150,auto,2,100,4,ether with a wider floor
+`;

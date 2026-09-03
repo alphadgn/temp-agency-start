@@ -1,12 +1,16 @@
 import type { Question, QuestionDirection } from "./pricing";
 
 /**
- * Read a Polymarket threshold question into the shape the model prices.
+ * Read a Polymarket question into the shape the model prices.
  *
- * Only a question with a symbol, a strike, a direction and an expiry can be
- * priced. Anything else — an election, a sports line, a "which of these"
- * question — is returned as a failure with the reason. It is never coerced
- * into a shape the model would then price wrongly.
+ * Three shapes are priceable:
+ *  - terminal: "be above/below $X on <date>" — the price at expiry.
+ *  - barrier:  "reach / dip to $X by <date>" — the path ever trading through.
+ *  - corridor: "between $X and $Y" — the price at expiry, inside a band.
+ *
+ * Anything else — an election, a sports line, "up or down on <date>", "all
+ * time high by <date>" — is returned as a failure with the reason. It is
+ * never coerced into a shape the model would then price wrongly.
  */
 
 const SYMBOLS: readonly { readonly symbol: string; readonly words: readonly string[] }[] = [
@@ -15,20 +19,12 @@ const SYMBOLS: readonly { readonly symbol: string; readonly words: readonly stri
   { symbol: "SOL", words: ["solana", "sol"] },
 ];
 
-/**
- * Terminal wording only. "Above $X on <date>" settles on the price at expiry,
- * which is exactly what the model computes.
- */
 const ABOVE_WORDS = ["above", "greater than", "higher than", "over"];
 const BELOW_WORDS = ["below", "less than", "lower than", "under"];
 
-/**
- * Touch wording. "Reach $X by <date>" settles if the price EVER trades through
- * the strike, not on where it closes. That is a barrier question and the model
- * does not price barriers: pricing it as a terminal question overstates NO on
- * every one of them. It is reported unpriceable rather than priced wrongly.
- */
-const TOUCH_WORDS = ["reach", "hit", "dip to", "fall to", "touch", "get to", "climb to", "drop to"];
+/** Touch wording. The verb decides the direction, never where spot sits. */
+const TOUCH_UP_WORDS = ["reach", "hit", "touch", "get to", "climb to", "rise to"];
+const TOUCH_DOWN_WORDS = ["dip to", "fall to", "drop to", "decline to", "sink to"];
 
 export type ParseFailure = { readonly ok: false; readonly reason: string };
 export type ParseSuccess = { readonly ok: true; readonly question: Question };
@@ -53,21 +49,31 @@ function findDirection(text: string): QuestionDirection | null {
   return Math.min(...above) < Math.min(...below) ? "above" : "below";
 }
 
-/** The dollar figure the question turns on. "$92,500" or "92.5k" or "$180". */
-function findStrike(text: string): number | null {
+/**
+ * Every dollar figure in the text, in the order written. A bare year or a
+ * bare day-of-month is not a strike.
+ */
+function findStrikes(text: string): number[] {
   const re = /\$?\s*([0-9][0-9,]*(?:\.[0-9]+)?)\s*([kK])?/g;
-  let best: number | null = null;
+  const out: number[] = [];
   for (const m of text.matchAll(re)) {
     const raw = Number(m[1]!.replace(/,/g, ""));
     if (!Number.isFinite(raw)) continue;
     const value = m[2] ? raw * 1000 : raw;
-    // A bare year or day-of-month is not a strike.
-    if (!m[2] && !/\$/.test(m[0]) && value < 1900) continue;
-    if (value >= 1900 && value <= 2100 && !/\$/.test(m[0]) && !m[2]) continue;
+    const dollar = /\$/.test(m[0]);
+    if (!m[2] && !dollar && value < 1900) continue;
+    if (value >= 1900 && value <= 2100 && !dollar && !m[2]) continue;
     if (value <= 0) continue;
-    if (best === null || value > best) best = value;
+    out.push(value);
   }
-  return best;
+  return out;
+}
+
+/** The single strike a one-threshold question turns on: the largest figure. */
+function findStrike(text: string): number | null {
+  const all = findStrikes(text);
+  if (all.length === 0) return null;
+  return Math.max(...all);
 }
 
 export function parseQuestion(
@@ -79,12 +85,48 @@ export function parseQuestion(
   if (!symbol) return { ok: false, reason: "no crypto underlying in the question text" };
 
   const lower = text.toLowerCase();
-  const touch = TOUCH_WORDS.find((w) => lower.includes(w));
-  if (touch) {
+
+  if (!endDateIso) return { ok: false, reason: "market carries no end date" };
+  const expiryMs = Date.parse(endDateIso);
+  if (!Number.isFinite(expiryMs)) return { ok: false, reason: `unreadable end date ${endDateIso}` };
+  const base = { id, text, symbol, expiryMs } as const;
+
+  if (/\ball[- ]?time high\b|\bath\b/i.test(text)) {
     return {
       ok: false,
-      reason: `"${touch}" settles if the price ever trades through the strike, and the model prices the price at expiry, not a barrier`,
+      reason: "an all time high question needs the record high, which is not in the feed",
     };
+  }
+  if (/\bup or down\b/i.test(text)) {
+    return {
+      ok: false,
+      reason: "an up-or-down question needs the day's open, which is not in the feed",
+    };
+  }
+
+  // Corridor: "between $X and $Y".
+  if (/\bbetween\b/i.test(lower)) {
+    const bounds = findStrikes(text);
+    if (bounds.length < 2) {
+      return { ok: false, reason: "a between question needs two dollar bounds, and only one read" };
+    }
+    const [a, b] = [bounds[0]!, bounds[1]!];
+    const low = Math.min(a, b);
+    const high = Math.max(a, b);
+    if (!(high > low)) return { ok: false, reason: "the two bounds of the corridor are equal" };
+    return { ok: true, question: { ...base, kind: "corridor", low, high } };
+  }
+
+  // Barrier: the verb decides which way the path has to travel.
+  const up = TOUCH_UP_WORDS.find((w) => lower.includes(w));
+  const down = TOUCH_DOWN_WORDS.find((w) => lower.includes(w));
+  if (up || down) {
+    const upAt = up ? lower.indexOf(up) : Number.POSITIVE_INFINITY;
+    const downAt = down ? lower.indexOf(down) : Number.POSITIVE_INFINITY;
+    const towards: "up" | "down" = upAt <= downAt ? "up" : "down";
+    const barrier = findStrike(text);
+    if (barrier === null) return { ok: false, reason: "no dollar barrier in the question text" };
+    return { ok: true, question: { ...base, kind: "barrier", barrier, towards } };
   }
 
   const direction = findDirection(text);
@@ -93,9 +135,5 @@ export function parseQuestion(
   const strike = findStrike(text);
   if (strike === null) return { ok: false, reason: "no dollar strike in the question text" };
 
-  if (!endDateIso) return { ok: false, reason: "market carries no end date" };
-  const expiryMs = Date.parse(endDateIso);
-  if (!Number.isFinite(expiryMs)) return { ok: false, reason: `unreadable end date ${endDateIso}` };
-
-  return { ok: true, question: { id, text, symbol, strike, direction, expiryMs } };
+  return { ok: true, question: { ...base, kind: "terminal", strike, direction } };
 }

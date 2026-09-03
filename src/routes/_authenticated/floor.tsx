@@ -7,7 +7,11 @@ import { evaluatePromotion, foldCareer, type CareerRecord } from "@/domain/caree
 import { DESK_RANK_FLOOR, rankReaches, rungGap } from "@/domain/desks";
 import { padTokenId } from "@/domain/token";
 import { EMPTY_BOARD, useDeskBoard } from "@/lib/board";
-import { formatModelCents, formatPoints, formatTimeRemaining } from "@/domain/pricing";
+import { calibrateEdgeFloor, formatModelCents, formatPoints, formatTimeRemaining } from "@/domain/pricing";
+import { closedPositions } from "@/domain/desk";
+import { effectiveEdgeFloor, matchRule, type MarketFacts } from "@/domain/strategy";
+import { armedStrategy, useStrategies } from "@/lib/strategies";
+import type { PriceableMarket } from "@/domain/board";
 import { foldRoster } from "@/domain/roster";
 import { useLedger } from "@/lib/ledger";
 import { cn } from "@/lib/utils";
@@ -113,14 +117,66 @@ function FloorCard({ career, name }: { career: CareerRecord; name: string }) {
   );
 }
 
+function factsFor(m: PriceableMarket): MarketFacts {
+  const q = m.question;
+  return {
+    symbol: q.symbol,
+    direction:
+      q.kind === "terminal"
+        ? q.direction
+        : q.kind === "barrier"
+          ? q.towards === "up"
+            ? "above"
+            : "below"
+          : null,
+    daysToExpiry: m.assessment.tYears * 365,
+    liquidityUsd: m.liquidityUsd,
+    volume24hUsd: m.volume24hUsd,
+  };
+}
+
+function ShapeTag({ kind }: { kind: "terminal" | "barrier" | "corridor" }) {
+  return (
+    <span className="stencil ml-2 border-2 border-line bg-sunk px-1 py-[1px] text-[10px]">
+      {kind}
+    </span>
+  );
+}
+
 function TheFloor() {
   const { events } = useLedger();
   const board = useDeskBoard();
+  const strategies = useStrategies();
 
   const roster = useMemo(
     () => foldRoster(events).map((t) => ({ temp: t, career: foldCareer(t.tempId, events) })),
     [events],
   );
+
+  const armed = armedStrategy(strategies.data);
+
+  const calibrated = useMemo(
+    () => calibrateEdgeFloor(roster.flatMap((r) => closedPositions(r.temp.tempId, events))),
+    [roster, events],
+  );
+
+  const filtered = useMemo(() => {
+    const all = board.data?.priceable ?? [];
+    if (!armed) {
+      return {
+        rows: all.map((m) => ({ market: m, ruleIndex: null as number | null })),
+        excluded: [] as { market: PriceableMarket; reason: string }[],
+      };
+    }
+    const rows: { market: PriceableMarket; ruleIndex: number | null }[] = [];
+    const excluded: { market: PriceableMarket; reason: string }[] = [];
+    for (const m of all) {
+      const match = matchRule(armed.rules, factsFor(m));
+      if ("rule" in match) rows.push({ market: m, ruleIndex: match.index });
+      else excluded.push({ market: m, reason: match.reason });
+    }
+    return { rows, excluded };
+  }, [board.data, armed]);
 
   const onFloor = roster.filter((r) => rankReaches(r.career.rank, "floor"));
   const short = roster.filter((r) => !rankReaches(r.career.rank, "floor"));
@@ -216,10 +272,30 @@ function TheFloor() {
             The venue read failed: {board.error instanceof Error ? board.error.message : "unknown"}
           </p>
         )}
+        {armed ? (
+          <p className="mt-2 font-mono text-xs">
+            Filtered through the armed strategy <span className="underline">{armed.name}</span> —{" "}
+            {armed.rules.length} rule(s), read in file order.
+          </p>
+        ) : (
+          <p className="mt-2 font-mono text-xs text-ink-muted">
+            No strategy is armed, so the whole priceable board is shown and no rule governs any
+            market.
+          </p>
+        )}
+        <p className="mt-1 font-mono text-xs text-ink-muted">
+          Calibrated floor {formatPoints(calibrated.points)} — {calibrated.rationale}
+        </p>
         {board.data && board.data.priceable.length === 0 && (
           <p className="mt-2 font-mono text-xs text-ink-muted">{EMPTY_BOARD}</p>
         )}
-        {board.data && board.data.priceable.length > 0 && (
+        {board.data && board.data.priceable.length > 0 && filtered.rows.length === 0 && (
+          <p className="mt-2 font-mono text-xs text-ink-muted">
+            Every priceable market was excluded by the armed strategy. That is a strategy decision,
+            not a pricing failure.
+          </p>
+        )}
+        {filtered.rows.length > 0 && (
           <div className="mt-3 overflow-x-auto border-2 border-line">
             <table className="w-full min-w-[46rem] border-collapse font-mono text-xs">
               <thead className="border-b-2 border-line bg-sunk text-left">
@@ -239,12 +315,30 @@ function TheFloor() {
                   <th scope="col" className="p-2 text-right font-normal">
                     Edge
                   </th>
+                  <th scope="col" className="p-2 text-right font-normal">
+                    Floor
+                  </th>
                 </tr>
               </thead>
               <tbody>
-                {board.data.priceable.map((m) => (
+                {filtered.rows.map(({ market: m, ruleIndex }) => {
+                  const rule = ruleIndex === null ? null : armed?.rules[ruleIndex] ?? null;
+                  const floor = effectiveEdgeFloor(
+                    rule ? rule.edge_floor_points : calibrated.points,
+                    calibrated.points,
+                  );
+                  return (
                   <tr key={m.marketId} className="border-b-2 border-line-soft last:border-b-0">
-                    <td className="p-2">{m.question.text}</td>
+                    <td className="p-2">
+                      {m.question.text}
+                      <ShapeTag kind={m.question.kind} />
+                      {rule && (
+                        <span className="ml-2 text-[11px] text-ink-faint">
+                          rule {ruleIndex! + 1}
+                          {rule.notes ? ` — ${rule.notes}` : ""}
+                        </span>
+                      )}
+                    </td>
                     <td className="p-2 text-right tabular-nums">
                       {formatTimeRemaining(m.assessment.tYears)}
                     </td>
@@ -257,11 +351,33 @@ function TheFloor() {
                         ? "unpriced"
                         : `${formatPoints(m.assessment.edgePoints)} on ${m.assessment.outcome.toUpperCase()}`}
                     </td>
+                    <td className="p-2 text-right tabular-nums">
+                      {formatPoints(floor.points)}
+                      <span className="block text-[10px] text-ink-faint">
+                        strategy {formatPoints(floor.strategyPoints)} · calibrated{" "}
+                        {formatPoints(floor.calibratedPoints)} · {floor.bound} binds
+                      </span>
+                    </td>
                   </tr>
-                ))}
+                  );
+                })}
               </tbody>
             </table>
           </div>
+        )}
+        {filtered.excluded.length > 0 && (
+          <details className="mt-3 border-2 border-line p-3">
+            <summary className="stencil cursor-pointer text-ink-muted">
+              {filtered.excluded.length} market(s) excluded by the strategy, not by the model
+            </summary>
+            <ul className="mt-2 space-y-1 font-mono text-[11px] text-ink-muted">
+              {filtered.excluded.map((x) => (
+                <li key={x.market.marketId}>
+                  {x.market.question.text} — {x.reason}
+                </li>
+              ))}
+            </ul>
+          </details>
         )}
         {board.data && board.data.unpriceable.length > 0 && (
           <details className="mt-3 border-2 border-line p-3">
