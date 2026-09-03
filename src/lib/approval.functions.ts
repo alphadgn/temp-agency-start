@@ -83,6 +83,9 @@ type ProposalRow = {
   edge_points: number | null;
   state: string;
   token_expires_at: string | null;
+  symbol: string | null;
+  bucket: string | null;
+  expiry_at: string | null;
 };
 
 async function loadByToken(column: "approve_token_hash" | "reject_token_hash", token: string) {
