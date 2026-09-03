@@ -4,9 +4,8 @@ import { TempPortrait } from "@/components/TempPortrait";
 import { DESK_TITLE, RANK_TITLE } from "@/domain/events";
 import { foldCareer } from "@/domain/career";
 import { ROSTER_NOTICE, foldRoster } from "@/domain/roster";
-import { padTokenId } from "@/domain/seed";
+import { padTokenId } from "@/domain/token";
 import { SESSION_NOTICE, useLedger } from "@/lib/ledger";
-import { useBookMode } from "@/lib/mode";
 import { stampUtc } from "@/components/EmploymentRecordTable";
 
 export const Route = createFileRoute("/_authenticated/profile")({
@@ -16,12 +15,12 @@ export const Route = createFileRoute("/_authenticated/profile")({
       {
         name: "description",
         content:
-          "Your roster, your wallet state, the book mode you are in, and the standing mandates your TEMPs are working.",
+          "Your roster, your wallet state, and the standing mandates your TEMPs are working.",
       },
       { property: "og:title", content: "Your account — TEMP Agency" },
       {
         property: "og:description",
-        content: "The holder's own view: roster, wallet, mode and mandates.",
+        content: "The holder's own view: roster, wallet and mandates.",
       },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
@@ -32,7 +31,6 @@ export const Route = createFileRoute("/_authenticated/profile")({
 
 function ProfilePage() {
   const { events, appendedCount } = useLedger();
-  const { mode } = useBookMode();
 
   const roster = useMemo(
     () =>
@@ -70,12 +68,11 @@ function ProfilePage() {
             </p>
           </div>
           <div className="bg-paper p-4">
-            <div className="stencil text-ink-muted">Book mode</div>
-            <div className="mt-2 font-mono text-sm uppercase">{mode}</div>
+            <div className="stencil text-ink-muted">The book</div>
+            <div className="mt-2 font-mono text-sm uppercase">live</div>
             <p className="mt-1 text-sm text-ink-muted">
-              {mode === "demo"
-                ? "Demo book. Every figure is folded from the seeded record."
-                : "Live book. Switching mode authorises nothing on its own."}
+              There is one book: your own. Prices come from Polymarket and Coinbase at the moment
+              they are read, and nothing here is seeded.
             </p>
           </div>
           <div className="bg-paper p-4">

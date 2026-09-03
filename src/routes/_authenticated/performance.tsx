@@ -2,7 +2,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
 import { foldFinancial, formatCents, formatUsd, type PositionValuation } from "@/domain/financial";
 import { foldRoster } from "@/domain/roster";
-import { padTokenId } from "@/domain/seed";
+import { padTokenId } from "@/domain/token";
 import { useLedger } from "@/lib/ledger";
 import { combinedSeries, historySeries, type SeriesKey } from "@/domain/history";
 import { toLedgers } from "@/domain/dashboard";

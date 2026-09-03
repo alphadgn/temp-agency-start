@@ -3,9 +3,9 @@ import { useMemo } from "react";
 import { DESK_TITLE, RANK_TITLE } from "@/domain/events";
 import { foldRoster } from "@/domain/roster";
 import { deskSummary, toLedgers, type ExcludedPosition } from "@/domain/dashboard";
-import { DEMO_NOW, padTokenId } from "@/domain/seed";
+import { padTokenId } from "@/domain/token";
 import { useLedger } from "@/lib/ledger";
-import { useBookMode } from "@/lib/mode";
+import { useMountedNow } from "@/lib/now";
 
 export const Route = createFileRoute("/_authenticated/dashboard")({
   head: () => ({
@@ -71,35 +71,17 @@ function IncompleteNotice({ excluded }: { excluded: readonly ExcludedPosition[] 
 }
 
 function Dashboard() {
-  const { mode } = useBookMode();
   const { events } = useLedger();
+  const now = useMountedNow();
 
   const summary = useMemo(() => {
-    // The Demo/Live switch is the one source deciding whose figures are on
-    // screen. In Live there is no connected book, so there are no figures.
-    const sourceEvents = mode === "live" ? [] : events;
-    const roster = foldRoster(sourceEvents);
+    const roster = foldRoster(events);
     const ledgers = toLedgers(
       roster.map((r) => r.tempId),
-      sourceEvents,
+      events,
     );
-    return deskSummary(ledgers, roster, DEMO_NOW);
-  }, [mode, events]);
-
-  if (mode === "live") {
-    return (
-      <main className="mx-auto max-w-6xl px-4 py-10">
-        <h1 className="text-2xl">My desk</h1>
-        <div className="panel mt-4 max-w-xl p-5">
-          <div className="stencil text-ink-muted">Live</div>
-          <p className="mt-2 text-sm">
-            No live book is connected, so there are no figures to show. Switch to Demo to read the
-            seeded record. Switching to Live authorises nothing on its own.
-          </p>
-        </div>
-      </main>
-    );
-  }
+    return deskSummary(ledgers, roster, now ?? 0);
+  }, [events, now]);
 
   return (
     <main className="mx-auto max-w-6xl px-4 py-6">

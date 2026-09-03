@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { EmploymentRecordTable } from "@/components/EmploymentRecordTable";
-import { DEMO_TEMPS } from "@/domain/seed";
+import { foldRoster } from "@/domain/roster";
 import { SESSION_NOTICE, useLedger } from "@/lib/ledger";
 
 const TITLE = "Employment record — TEMP Agency";
@@ -23,7 +23,7 @@ export const Route = createFileRoute("/_authenticated/employment-record")({
 
 function EmploymentRecordPage() {
   const { events } = useLedger();
-  const tempIds = DEMO_TEMPS.map((t) => t.tempId);
+  const tempIds = foldRoster(events).map((t) => t.tempId);
 
   return (
     <main className="mx-auto max-w-6xl px-4 py-6">

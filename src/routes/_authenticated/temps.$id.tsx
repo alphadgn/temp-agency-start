@@ -5,7 +5,7 @@ import { EmploymentRecordTable, stampUtc } from "@/components/EmploymentRecordTa
 import { DESK_TITLE, RANK_TITLE, type Skill } from "@/domain/events";
 import { evaluatePromotion, floorProgressCells, foldCareer } from "@/domain/career";
 import { foldFinancial, formatCents, formatUsd } from "@/domain/financial";
-import { padTokenId } from "@/domain/seed";
+import { padTokenId } from "@/domain/token";
 import { COLLECTION_SIZE } from "@/domain/collection";
 import { cn } from "@/lib/utils";
 import { SESSION_NOTICE, useLedger } from "@/lib/ledger";
@@ -13,7 +13,6 @@ import { ShiftControls } from "@/components/ShiftControls";
 import { CopilotProposals } from "@/components/CopilotProposals";
 import { TempIntelSection } from "@/components/IntelBoard";
 import { useReferenceNow } from "@/lib/now";
-import { DEMO_NOW } from "@/domain/seed";
 import { rankReaches } from "@/domain/desks";
 
 
@@ -80,7 +79,7 @@ function TempProfile() {
   // is readable in Live, the fixed demo instant is what the record was folded
   // against, so freshness is judged against that and nothing is invented.
   const { now } = useReferenceNow();
-  const intelNow = now ?? DEMO_NOW;
+  const intelNow = now ?? 0;
 
 
   const career = useMemo(() => foldCareer(tempId, allEvents), [tempId, allEvents]);

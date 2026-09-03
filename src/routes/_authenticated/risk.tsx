@@ -3,8 +3,10 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { foldCareer } from "@/domain/career";
 import type { AdjudicationEvent, EmploymentEvent } from "@/domain/events";
 import { DESK_TITLE, RANK_TITLE } from "@/domain/events";
-import { DEMO_TEMPS, DEMO_NOW, padTokenId } from "@/domain/seed";
-import { deskAssessments, edgeFloorFor } from "@/domain/demo-desk";
+import { padTokenId } from "@/domain/token";
+import { foldRoster } from "@/domain/roster";
+import { edgeFloorFor } from "@/domain/desk";
+import { EMPTY_BOARD, useDeskBoard } from "@/lib/board";
 import { formatModelCents, formatPoints, formatTimeRemaining } from "@/domain/pricing";
 import { REFUSAL_LABEL, type RefusalReason } from "@/domain/supervisor";
 import { useLedger } from "@/lib/ledger";
@@ -93,7 +95,7 @@ function RiskPage() {
 
   const mandates = useMemo(
     () =>
-      DEMO_TEMPS.map((t) => {
+      foldRoster(events).map((t) => {
         const career = foldCareer(t.tempId, events);
         const floor = edgeFloorFor(t.tempId, events);
         return { temp: t, career, floor };
@@ -101,7 +103,8 @@ function RiskPage() {
     [events],
   );
 
-  const modelRows = useMemo(() => deskAssessments(DEMO_NOW, 6), []);
+  const board = useDeskBoard();
+  const modelRows = (board.data?.priceable ?? []).map((m) => m.assessment);
 
   return (
     <main className="mx-auto max-w-6xl px-4 py-10">
@@ -168,7 +171,7 @@ function RiskPage() {
                     </Link>
                   </td>
                   <td className="p-2">{RANK_TITLE[career.rank]}</td>
-                  <td className="p-2">{DESK_TITLE[career.currentDesk ?? temp.desk]}</td>
+                  <td className="p-2">{DESK_TITLE[career.currentDesk ?? "research"]}</td>
                   <td className="p-2 text-right tabular-nums">
                     {career.drawdownVsMandate === null
                       ? "no mandate exercised yet"
@@ -255,6 +258,15 @@ function RiskPage() {
             </tbody>
           </table>
         </div>
+        {modelRows.length === 0 && (
+          <p className="mt-2 font-mono text-xs text-ink-muted">
+            {board.isLoading
+              ? "Reading the venue."
+              : board.error
+                ? "The venue read failed."
+                : EMPTY_BOARD}
+          </p>
+        )}
       </section>
 
       <section className="mt-8">

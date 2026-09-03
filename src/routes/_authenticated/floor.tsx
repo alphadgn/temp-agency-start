@@ -5,7 +5,8 @@ import { TempPortrait } from "@/components/TempPortrait";
 import { DESK_TITLE, RANK_TITLE } from "@/domain/events";
 import { evaluatePromotion, foldCareer, type CareerRecord } from "@/domain/career";
 import { DESK_RANK_FLOOR, rankReaches, rungGap } from "@/domain/desks";
-import { DEMO_TEMPS, padTokenId } from "@/domain/seed";
+import { padTokenId } from "@/domain/token";
+import { foldRoster } from "@/domain/roster";
 import { useLedger } from "@/lib/ledger";
 import { cn } from "@/lib/utils";
 
@@ -114,7 +115,7 @@ function TheFloor() {
   const { events } = useLedger();
 
   const roster = useMemo(
-    () => DEMO_TEMPS.map((t) => ({ temp: t, career: foldCareer(t.tempId, events) })),
+    () => foldRoster(events).map((t) => ({ temp: t, career: foldCareer(t.tempId, events) })),
     [events],
   );
 

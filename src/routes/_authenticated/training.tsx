@@ -3,7 +3,8 @@ import { useMemo, useState } from "react";
 import { RANK_TITLE, type Skill } from "@/domain/events";
 import { foldCareer } from "@/domain/career";
 import { TRAINING_MODULES } from "@/domain/jobs";
-import { DEMO_TEMPS, padTokenId } from "@/domain/seed";
+import { padTokenId } from "@/domain/token";
+import { foldRoster } from "@/domain/roster";
 import { SESSION_NOTICE, useLedger } from "@/lib/ledger";
 import { cn } from "@/lib/utils";
 
@@ -38,9 +39,11 @@ const SKILL_LABEL: Record<Skill, string> = {
 
 function Training() {
   const { events, append, nextEventId } = useLedger();
-  const [selectedId, setSelectedId] = useState<number>(DEMO_TEMPS[0]!.tempId);
+  const roster = useMemo(() => foldRoster(events), [events]);
+  const [selectedId, setSelectedId] = useState<number | null>(null);
+  const activeId = selectedId ?? roster[0]?.tempId ?? null;
 
-  const career = useMemo(() => foldCareer(selectedId, events), [selectedId, events]);
+  const career = useMemo(() => foldCareer(activeId ?? 0, events), [activeId, events]);
 
   const completed = useMemo(() => {
     const done = new Set<string>();
@@ -51,15 +54,15 @@ function Training() {
       }
     }
     return done;
-  }, [events, selectedId]);
+  }, [events, activeId]);
 
   const complete = (moduleId: string) => {
     const module_ = TRAINING_MODULES.find((m) => m.moduleId === moduleId);
-    if (!module_) return;
+    if (!module_ || activeId === null) return;
     append({
       id: nextEventId(),
       at: Date.now(),
-      tempId: selectedId,
+      tempId: activeId,
       type: "work_unit",
       desk: "training",
       summary: `${module_.title} — training module ${module_.moduleId} completed`,
@@ -87,11 +90,11 @@ function Training() {
         <div className="mt-2 flex flex-wrap items-center gap-3">
           <select
             id="training-temp"
-            value={selectedId}
+            value={activeId ?? ""}
             onChange={(e) => setSelectedId(Number(e.target.value))}
             className="border-2 border-line bg-paper px-2 py-2 font-mono text-sm"
           >
-            {DEMO_TEMPS.map((t) => (
+            {roster.map((t) => (
               <option key={t.tempId} value={t.tempId}>
                 {padTokenId(t.tempId)} — {t.name}
               </option>

@@ -1,6 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useMemo } from "react";
-import { padTokenId } from "@/domain/seed";
+import { padTokenId } from "@/domain/token";
 import { foldRoster } from "@/domain/roster";
 import { toLedgers } from "@/domain/dashboard";
 import {
@@ -16,7 +16,7 @@ import {
   type Standing,
 } from "@/domain/season";
 import { useLedger } from "@/lib/ledger";
-import { DEMO_INSTANT_NOTE, useReferenceNow } from "@/lib/now";
+import { useReferenceNow } from "@/lib/now";
 
 export const Route = createFileRoute("/_authenticated/competition")({
   head: () => ({
@@ -168,7 +168,7 @@ function Competition() {
   // One instant for this page. In Demo it is the fixed seeded instant; in
   // Live it is the wall clock, read after mount. The windows and the
   // countdown both come from it, never from two different clocks.
-  const { now, fixed } = useReferenceNow();
+  const { now } = useReferenceNow();
 
   const roster = useMemo(() => foldRoster(events), [events]);
   const nameFor = useMemo(() => {
@@ -209,8 +209,8 @@ function Competition() {
       <main className="mx-auto max-w-6xl px-4 py-10">
         <h1 className="text-2xl">The Competition</h1>
         <p className="panel mt-4 max-w-xl p-5 text-sm">
-          Reading the clock. In Live mode the season window comes from the wall clock, which is only
-          available after this page mounts.
+          Reading the clock. The season window comes from the wall clock, which is only available
+          after this page mounts.
         </p>
       </main>
     );
@@ -226,9 +226,8 @@ function Competition() {
         stood.
       </p>
       <p className="mt-2 max-w-3xl font-mono text-xs text-ink-faint">
-        {fixed
-          ? `${DEMO_INSTANT_NOTE} The season shown is the one containing that instant, so the countdown is time left in a recorded week, not a live timer.`
-          : "Live mode. The windows and the countdown both read the wall clock."}
+        The windows and the countdown both read the same wall clock, taken once when this page
+        mounted.
       </p>
       <p className="mt-2 max-w-3xl text-sm text-ink-muted">
         Placing is decided by experience earned inside the window and nothing else. XP is awarded
@@ -243,7 +242,7 @@ function Competition() {
           <span className="font-mono text-xs text-ink-muted">
             {now === null
               ? "closes in —"
-              : `${fixed ? "time left in the recorded week" : "closes in"} ${fmtCountdown(closesIn(week.season, now))}`}
+              : `closes in ${fmtCountdown(closesIn(week.season, now))}`}
           </span>
         </div>
         <StandingsTable
