@@ -296,6 +296,12 @@ export function assessSpot(args: {
   const perBar = sigma !== null && barsPerYear > 0 ? sigma / Math.sqrt(barsPerYear) : null;
   const zScore = perBar !== null && perBar > 0 ? edgePoints / 100 / perBar : null;
 
+  // A gap smaller than one bar's own movement is noise, and standing aside is
+  // the decision.
+  if (zScore !== null && Math.abs(zScore) < 1) {
+    return { ok: false, code: "noise", reason: SPOT_REFUSAL_LABEL.noise };
+  }
+
   return {
     ok: true,
     assessment: {

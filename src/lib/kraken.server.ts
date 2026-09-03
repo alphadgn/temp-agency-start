@@ -25,8 +25,18 @@ const BASE = "https://api.kraken.com";
  */
 let lastNonce = 0n;
 
+const WALL_NS_AT_START = BigInt(Date.now()) * 1_000_000n;
+const HR_AT_START = process.hrtime.bigint();
+
+/** Epoch nanoseconds, advanced by a monotonic high-resolution clock. */
+function epochNanos(): bigint {
+  return WALL_NS_AT_START + (process.hrtime.bigint() - HR_AT_START);
+}
+
 export function nextNonce(nowNs?: bigint): string {
-  const now = nowNs ?? BigInt(Date.now()) * 1_000_000n;
+  // Nanoseconds, and strictly monotonic. Millisecond nonces collide under
+  // concurrency and Kraken answers EAPI:Invalid nonce.
+  const now = nowNs ?? epochNanos();
   const next = now > lastNonce ? now : lastNonce + 1n;
   lastNonce = next;
   return next.toString();
