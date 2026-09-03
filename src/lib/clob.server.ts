@@ -276,10 +276,16 @@ export async function placeLimitBuy(args: {
   }
 
   const text = await res.text();
-  let parsed: { success?: boolean; orderID?: string; orderId?: string; errorMsg?: string; error?: string } | null =
-    null;
+  type OrderReply = {
+    success?: boolean;
+    orderID?: string;
+    orderId?: string;
+    errorMsg?: string;
+    error?: string;
+  };
+  let parsed: OrderReply | null = null;
   try {
-    parsed = JSON.parse(text) as typeof parsed;
+    parsed = JSON.parse(text) as OrderReply;
   } catch {
     parsed = null;
   }
