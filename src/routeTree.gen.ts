@@ -19,6 +19,7 @@ import { Route as AuthenticatedCompetitionRouteImport } from './routes/_authenti
 import { Route as AuthenticatedDashboardRouteImport } from './routes/_authenticated/dashboard'
 import { Route as AuthenticatedEmploymentRecordRouteImport } from './routes/_authenticated/employment-record'
 import { Route as AuthenticatedFloorRouteImport } from './routes/_authenticated/floor'
+import { Route as AuthenticatedHireRouteImport } from './routes/_authenticated/hire'
 import { Route as AuthenticatedJobsRouteImport } from './routes/_authenticated/jobs'
 import { Route as AuthenticatedPerformanceRouteImport } from './routes/_authenticated/performance'
 import { Route as AuthenticatedProfileRouteImport } from './routes/_authenticated/profile'
@@ -82,6 +83,11 @@ const AuthenticatedEmploymentRecordRoute =
 const AuthenticatedFloorRoute = AuthenticatedFloorRouteImport.update({
   id: '/floor',
   path: '/floor',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
+const AuthenticatedHireRoute = AuthenticatedHireRouteImport.update({
+  id: '/hire',
+  path: '/hire',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
 const AuthenticatedJobsRoute = AuthenticatedJobsRouteImport.update({
@@ -161,6 +167,7 @@ export interface FileRoutesByFullPath {
   '/dashboard': typeof AuthenticatedDashboardRoute
   '/employment-record': typeof AuthenticatedEmploymentRecordRoute
   '/floor': typeof AuthenticatedFloorRoute
+  '/hire': typeof AuthenticatedHireRoute
   '/jobs': typeof AuthenticatedJobsRoute
   '/performance': typeof AuthenticatedPerformanceRoute
   '/profile': typeof AuthenticatedProfileRoute
@@ -185,6 +192,7 @@ export interface FileRoutesByTo {
   '/dashboard': typeof AuthenticatedDashboardRoute
   '/employment-record': typeof AuthenticatedEmploymentRecordRoute
   '/floor': typeof AuthenticatedFloorRoute
+  '/hire': typeof AuthenticatedHireRoute
   '/jobs': typeof AuthenticatedJobsRoute
   '/performance': typeof AuthenticatedPerformanceRoute
   '/profile': typeof AuthenticatedProfileRoute
@@ -211,6 +219,7 @@ export interface FileRoutesById {
   '/_authenticated/dashboard': typeof AuthenticatedDashboardRoute
   '/_authenticated/employment-record': typeof AuthenticatedEmploymentRecordRoute
   '/_authenticated/floor': typeof AuthenticatedFloorRoute
+  '/_authenticated/hire': typeof AuthenticatedHireRoute
   '/_authenticated/jobs': typeof AuthenticatedJobsRoute
   '/_authenticated/performance': typeof AuthenticatedPerformanceRoute
   '/_authenticated/profile': typeof AuthenticatedProfileRoute
@@ -237,6 +246,7 @@ export interface FileRouteTypes {
     | '/dashboard'
     | '/employment-record'
     | '/floor'
+    | '/hire'
     | '/jobs'
     | '/performance'
     | '/profile'
@@ -261,6 +271,7 @@ export interface FileRouteTypes {
     | '/dashboard'
     | '/employment-record'
     | '/floor'
+    | '/hire'
     | '/jobs'
     | '/performance'
     | '/profile'
@@ -286,6 +297,7 @@ export interface FileRouteTypes {
     | '/_authenticated/dashboard'
     | '/_authenticated/employment-record'
     | '/_authenticated/floor'
+    | '/_authenticated/hire'
     | '/_authenticated/jobs'
     | '/_authenticated/performance'
     | '/_authenticated/profile'
@@ -381,6 +393,13 @@ declare module '@tanstack/react-router' {
       path: '/floor'
       fullPath: '/floor'
       preLoaderRoute: typeof AuthenticatedFloorRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/hire': {
+      id: '/_authenticated/hire'
+      path: '/hire'
+      fullPath: '/hire'
+      preLoaderRoute: typeof AuthenticatedHireRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/jobs': {
@@ -484,6 +503,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedDashboardRoute: typeof AuthenticatedDashboardRoute
   AuthenticatedEmploymentRecordRoute: typeof AuthenticatedEmploymentRecordRoute
   AuthenticatedFloorRoute: typeof AuthenticatedFloorRoute
+  AuthenticatedHireRoute: typeof AuthenticatedHireRoute
   AuthenticatedJobsRoute: typeof AuthenticatedJobsRoute
   AuthenticatedPerformanceRoute: typeof AuthenticatedPerformanceRoute
   AuthenticatedProfileRoute: typeof AuthenticatedProfileRoute
@@ -503,6 +523,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedDashboardRoute: AuthenticatedDashboardRoute,
   AuthenticatedEmploymentRecordRoute: AuthenticatedEmploymentRecordRoute,
   AuthenticatedFloorRoute: AuthenticatedFloorRoute,
+  AuthenticatedHireRoute: AuthenticatedHireRoute,
   AuthenticatedJobsRoute: AuthenticatedJobsRoute,
   AuthenticatedPerformanceRoute: AuthenticatedPerformanceRoute,
   AuthenticatedProfileRoute: AuthenticatedProfileRoute,
