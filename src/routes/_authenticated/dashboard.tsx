@@ -3,6 +3,7 @@ import { useMemo } from "react";
 import { DESK_TITLE, RANK_TITLE } from "@/domain/events";
 import { foldRoster } from "@/domain/roster";
 import { deskSummary, toLedgers, type ExcludedPosition } from "@/domain/dashboard";
+import { ProposalsTable } from "@/components/ProposalsTable";
 import { padTokenId } from "@/domain/token";
 import { useLedger } from "@/lib/ledger";
 import { useMountedNow } from "@/lib/now";
