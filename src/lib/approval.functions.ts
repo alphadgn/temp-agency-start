@@ -1,6 +1,8 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 
+import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+
 import { capBreach, concentrationBreach, slippageAgainst, startOfUtcDay } from "@/domain/desk-run";
 import { strategyRuleSchema, type StrategyRule } from "@/domain/strategy";
 
@@ -208,12 +210,13 @@ async function capsFor(p: ProposalRow, now: number) {
 
 /* ------------------------------------------------------------------ reject */
 
-export const rejectProposal = createServerFn({ method: "POST" })
-  .inputValidator(tokenInput)
-  .handler(async ({ data }): Promise<DecisionResult> => {
+async function rejectCore(
+  proposal: ProposalRow | null,
+  now: number,
+  via: "link" | "app",
+): Promise<DecisionResult> {
+  {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const now = Date.now();
-    const proposal = await loadByToken("reject_token_hash", data.token);
     if (!proposal) {
       return {
         state: "unknown_token",
@@ -226,17 +229,22 @@ export const rejectProposal = createServerFn({ method: "POST" })
       return {
         state: "already_decided",
         headline: `This proposal is already ${proposal.state.replace("_", " ")}`,
-        detail: "A link can be used once. Nothing was changed.",
+        detail: "A proposal is decided once. Nothing was changed.",
         ...shapeOf(proposal),
         liveCents: null,
       };
     }
     await supabaseAdmin
       .from("proposals")
-      .update({ state: "rejected", decided_at: new Date(now).toISOString(), decided_via: "link" })
+      .update({ state: "rejected", decided_at: new Date(now).toISOString(), decided_via: via })
       .eq("id", proposal.id)
       .eq("state", "pending");
-    await record(proposal, "rejected", now, "rejected by the holder from the emailed link");
+    await record(
+      proposal,
+      "rejected",
+      now,
+      via === "app" ? "rejected by the holder in the app" : "rejected by the holder from the emailed link",
+    );
     return {
       state: "rejected",
       headline: "Rejected",
@@ -244,15 +252,19 @@ export const rejectProposal = createServerFn({ method: "POST" })
       ...shapeOf(proposal),
       liveCents: null,
     };
-  });
+  }
+}
+
+export const rejectProposal = createServerFn({ method: "POST" })
+  .inputValidator(tokenInput)
+  .handler(async ({ data }): Promise<DecisionResult> =>
+    rejectCore(await loadByToken("reject_token_hash", data.token), Date.now(), "link"),
+  );
 
 /* ------------------------------------------------------------------ review */
 
-export const reviewProposal = createServerFn({ method: "GET" })
-  .inputValidator(tokenInput)
-  .handler(async ({ data }): Promise<ReviewResult> => {
-    const now = Date.now();
-    const proposal = await loadByToken("approve_token_hash", data.token);
+async function reviewCore(proposal: ProposalRow | null, now: number): Promise<ReviewResult> {
+  {
     if (!proposal) {
       return {
         state: "unknown_token",
@@ -267,7 +279,7 @@ export const reviewProposal = createServerFn({ method: "GET" })
       return {
         state: "already_decided",
         headline: `This proposal is already ${proposal.state.replace("_", " ")}`,
-        detail: "A link can be used once. Nothing was changed.",
+        detail: "A proposal is decided once. Nothing was changed.",
         confirmable: false,
         ...shape,
         liveCents: null,
@@ -320,16 +332,24 @@ export const reviewProposal = createServerFn({ method: "GET" })
       ...shape,
       liveCents,
     };
-  });
+  }
+}
+
+export const reviewProposal = createServerFn({ method: "GET" })
+  .inputValidator(tokenInput)
+  .handler(async ({ data }): Promise<ReviewResult> =>
+    reviewCore(await loadByToken("approve_token_hash", data.token), Date.now()),
+  );
 
 /* ----------------------------------------------------------------- confirm */
 
-export const confirmProposal = createServerFn({ method: "POST" })
-  .inputValidator(tokenInput)
-  .handler(async ({ data }): Promise<DecisionResult> => {
+async function confirmCore(
+  proposal: ProposalRow | null,
+  now: number,
+  via: "link" | "app",
+): Promise<DecisionResult> {
+  {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const now = Date.now();
-    const proposal = await loadByToken("approve_token_hash", data.token);
     if (!proposal) {
       return {
         state: "unknown_token",
@@ -344,7 +364,7 @@ export const confirmProposal = createServerFn({ method: "POST" })
       return {
         state: "already_decided",
         headline: `This proposal is already ${proposal.state.replace("_", " ")}`,
-        detail: "A link can be used once. Nothing was changed.",
+        detail: "A proposal is decided once. Nothing was changed.",
         ...shape,
         liveCents: null,
       };
@@ -354,7 +374,7 @@ export const confirmProposal = createServerFn({ method: "POST" })
     if (!expiresAt || now > expiresAt) {
       await supabaseAdmin
         .from("proposals")
-        .update({ state: "expired", decided_at: new Date(now).toISOString(), decided_via: "link" })
+        .update({ state: "expired", decided_at: new Date(now).toISOString(), decided_via: via })
         .eq("id", proposal.id)
         .eq("state", "pending");
       await record(proposal, "expired", now, "the approval link expired before it was used");
@@ -378,7 +398,7 @@ export const confirmProposal = createServerFn({ method: "POST" })
         .update({
           state: "stale_price",
           decided_at: new Date(now).toISOString(),
-          decided_via: "link",
+          decided_via: via,
           error: "the venue returned no usable price at decision time",
         })
         .eq("id", proposal.id)
@@ -400,7 +420,7 @@ export const confirmProposal = createServerFn({ method: "POST" })
         .update({
           state: "stale_price",
           decided_at: new Date(now).toISOString(),
-          decided_via: "link",
+          decided_via: via,
           error: `price moved ${slip.moved.toFixed(1)}pt against you, past a ${tolerance}pt tolerance`,
         })
         .eq("id", proposal.id)
@@ -443,7 +463,7 @@ export const confirmProposal = createServerFn({ method: "POST" })
           .update({
             state: "cap_refused",
             decided_at: new Date(now).toISOString(),
-            decided_via: "link",
+            decided_via: via,
             error: `${breach.cap}: ${breach.detail}`,
           })
           .eq("id", proposal.id)
@@ -462,7 +482,7 @@ export const confirmProposal = createServerFn({ method: "POST" })
     /* Claim the proposal. One row, one transition, so a replay changes nothing. */
     const { data: claimed } = await supabaseAdmin
       .from("proposals")
-      .update({ state: "placing", decided_at: new Date(now).toISOString(), decided_via: "link" })
+      .update({ state: "placing", decided_at: new Date(now).toISOString(), decided_via: via })
       .eq("id", proposal.id)
       .eq("state", "pending")
       .select("id");
@@ -470,12 +490,17 @@ export const confirmProposal = createServerFn({ method: "POST" })
       return {
         state: "already_decided",
         headline: "This proposal was already decided",
-        detail: "A link can be used once. Nothing was changed.",
+        detail: "A proposal is decided once. Nothing was changed.",
         ...shape,
         liveCents,
       };
     }
-    await record(proposal, "approved", now, `approved by the holder at ${liveCents.toFixed(1)}c`);
+    await record(
+      proposal,
+      "approved",
+      now,
+      `approved by the holder ${via === "app" ? "in the app" : "from the emailed link"} at ${liveCents.toFixed(1)}c`,
+    );
 
     /*
      * Paper. Everything above this line already ran: the live re-price, the
@@ -606,7 +631,14 @@ export const confirmProposal = createServerFn({ method: "POST" })
       ...shape,
       liveCents,
     };
-  });
+  }
+}
+
+export const confirmProposal = createServerFn({ method: "POST" })
+  .inputValidator(tokenInput)
+  .handler(async ({ data }): Promise<DecisionResult> =>
+    confirmCore(await loadByToken("approve_token_hash", data.token), Date.now(), "link"),
+  );
 
 
 /* ------------------------------------------------------------------- paper */
@@ -699,3 +731,46 @@ async function paperFill(
     liveCents,
   };
 }
+
+
+/* ------------------------------------------------------------------ in app */
+
+/**
+ * The same decision, made in the app instead of the mailbox. It runs exactly
+ * the same review, re-price, cap and supervisor path as the emailed link — the
+ * only difference is what proved who you are. A proposal is still consumed
+ * exactly once, whichever door it came through.
+ */
+async function loadOwn(id: string, userId: string): Promise<ProposalRow | null> {
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  const { data } = await supabaseAdmin
+    .from("proposals")
+    .select("*")
+    .eq("id", id)
+    .eq("user_id", userId)
+    .maybeSingle();
+  return (data ?? null) as ProposalRow | null;
+}
+
+const idInput = (data: unknown) => z.object({ id: z.string().uuid() }).parse(data);
+
+export const reviewOwnProposal = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator(idInput)
+  .handler(async ({ data, context }): Promise<ReviewResult> =>
+    reviewCore(await loadOwn(data.id, context.userId), Date.now()),
+  );
+
+export const confirmOwnProposal = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator(idInput)
+  .handler(async ({ data, context }): Promise<DecisionResult> =>
+    confirmCore(await loadOwn(data.id, context.userId), Date.now(), "app"),
+  );
+
+export const rejectOwnProposal = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator(idInput)
+  .handler(async ({ data, context }): Promise<DecisionResult> =>
+    rejectCore(await loadOwn(data.id, context.userId), Date.now(), "app"),
+  );
