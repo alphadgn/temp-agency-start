@@ -15,7 +15,7 @@ import {
   type RefusalReason,
 } from "@/domain/supervisor";
 import { buildOrderTypedData, orderDigest, typedDataRows } from "@/domain/signing";
-import { DEMO_SIGNATURE_NOTICE, demoWallet, SignatureRejected } from "@/lib/wallet";
+import { liveWallet, NO_WALLET_NOTICE, SignatureRejected } from "@/lib/wallet";
 import { padTokenId } from "@/domain/token";
 import { useLedger } from "@/lib/ledger";
 import { useReferenceNow } from "@/lib/now";
@@ -262,7 +262,7 @@ function TradesPage() {
     }
 
     try {
-      const receipt = await demoWallet.signTypedData(typedData, at);
+      const receipt = await liveWallet.signTypedData(typedData, at);
       const approved = approveWithSignature(verdict, receipt);
       const filled = fill(approved, `${p.proposalId}-fill`);
       append({
@@ -275,7 +275,7 @@ function TradesPage() {
         state: "signed",
         digest: receipt.digest,
         demo: receipt.demo,
-        note: DEMO_SIGNATURE_NOTICE,
+        note: "signed by the holder's own wallet",
       });
       append({
         id: nextEventId(),
@@ -308,7 +308,7 @@ function TradesPage() {
         market: p.market,
         state: "rejected",
         digest: orderDigest(typedData),
-        demo: true,
+        demo: false,
         note: message,
       });
       setSignState((s) => ({ ...s, [p.proposalId]: "rejected" }));
@@ -617,8 +617,7 @@ function TradesPage() {
                     </button>
                   </div>
                   <p className="mt-2 font-mono text-[11px] text-ink-faint">
-                    {demoWallet.label}. {DEMO_SIGNATURE_NOTICE} The app holds no key and has no
-                    withdrawal path.
+                    {liveWallet.label}. {NO_WALLET_NOTICE}
                   </p>
                 </li>
               );

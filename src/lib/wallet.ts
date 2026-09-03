@@ -1,4 +1,4 @@
-import { orderDigest, type TypedData } from "@/domain/signing";
+import type { TypedData } from "@/domain/signing";
 
 /**
  * The wallet seam. One function, one job: hand a typed-data struct to the
@@ -15,7 +15,7 @@ export interface SignatureReceipt {
   readonly digest: string;
   readonly signer: string;
   readonly at: number;
-  /** True when the signature is the demo placeholder, not an authorisation. */
+  /** Always false: this app never manufactures a signature. */
   readonly demo: boolean;
 }
 
@@ -33,26 +33,6 @@ export interface WalletProvider {
 }
 
 /**
- * Demo provider. It derives a deterministic placeholder from the struct's own
- * digest. There is no key here and none is invented: the value below cannot
- * authorise anything and the UI says so.
- */
-export const demoWallet: WalletProvider = {
-  label: "Demo — no wallet connected",
-  demo: true,
-  async signTypedData(data, nowMs) {
-    const digest = orderDigest(data);
-    return {
-      signature: `${digest}${digest.slice(2)}00`,
-      digest,
-      signer: "0x0000000000000000000000000000000000000000",
-      at: nowMs,
-      demo: true,
-    };
-  },
-};
-
-/**
  * Live provider seam. Left unimplemented on purpose: this project installs no
  * wallet library and invents no key.
  */
@@ -66,5 +46,5 @@ export const liveWallet: WalletProvider = {
   },
 };
 
-export const DEMO_SIGNATURE_NOTICE =
-  "This is a demo signature. It is derived from the struct and authorises nothing.";
+export const NO_WALLET_NOTICE =
+  "No wallet provider is connected, so nothing here can be signed yet. Approval to fill arrives with the email approval path.";
