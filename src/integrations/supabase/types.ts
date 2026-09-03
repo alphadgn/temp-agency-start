@@ -113,13 +113,18 @@ export type Database = {
       proposals: {
         Row: {
           approve_token_hash: string | null
+          avg_fill_cents: number | null
+          bucket: string | null
           condition_id: string | null
           created_at: string
           decided_at: string | null
           decided_via: string | null
           edge_points: number | null
           error: string | null
+          expiry_at: string | null
+          filled_shares: number
           id: string
+          last_reconciled_at: string | null
           limit_cents: number
           market_id: string | null
           max_loss_cents: number
@@ -133,21 +138,28 @@ export type Database = {
           shares: number
           state: string
           strategy_id: string | null
+          symbol: string | null
           temp_id: number
           token_expires_at: string | null
           token_id: string | null
           user_id: string
           venue_cents: number | null
+          venue_status: string | null
         }
         Insert: {
           approve_token_hash?: string | null
+          avg_fill_cents?: number | null
+          bucket?: string | null
           condition_id?: string | null
           created_at?: string
           decided_at?: string | null
           decided_via?: string | null
           edge_points?: number | null
           error?: string | null
+          expiry_at?: string | null
+          filled_shares?: number
           id?: string
+          last_reconciled_at?: string | null
           limit_cents: number
           market_id?: string | null
           max_loss_cents: number
@@ -161,21 +173,28 @@ export type Database = {
           shares: number
           state?: string
           strategy_id?: string | null
+          symbol?: string | null
           temp_id: number
           token_expires_at?: string | null
           token_id?: string | null
           user_id: string
           venue_cents?: number | null
+          venue_status?: string | null
         }
         Update: {
           approve_token_hash?: string | null
+          avg_fill_cents?: number | null
+          bucket?: string | null
           condition_id?: string | null
           created_at?: string
           decided_at?: string | null
           decided_via?: string | null
           edge_points?: number | null
           error?: string | null
+          expiry_at?: string | null
+          filled_shares?: number
           id?: string
+          last_reconciled_at?: string | null
           limit_cents?: number
           market_id?: string | null
           max_loss_cents?: number
@@ -189,11 +208,13 @@ export type Database = {
           shares?: number
           state?: string
           strategy_id?: string | null
+          symbol?: string | null
           temp_id?: number
           token_expires_at?: string | null
           token_id?: string | null
           user_id?: string
           venue_cents?: number | null
+          venue_status?: string | null
         }
         Relationships: [
           {
