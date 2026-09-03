@@ -13,15 +13,40 @@
 
 export type QuestionDirection = "above" | "below";
 
-export interface Question {
+export type QuestionKind = "terminal" | "barrier" | "corridor";
+
+interface QuestionBase {
   readonly id: string;
   readonly text: string;
   readonly symbol: string;
-  readonly strike: number;
-  readonly direction: QuestionDirection;
   /** Epoch milliseconds at which the question settles. */
   readonly expiryMs: number;
 }
+
+/** "Be above/below $X on <date>" — settles on the price at expiry. */
+export interface TerminalQuestion extends QuestionBase {
+  readonly kind: "terminal";
+  readonly strike: number;
+  readonly direction: QuestionDirection;
+}
+
+/** "Reach / dip to $X by <date>" — settles if the path ever trades through. */
+export interface BarrierQuestion extends QuestionBase {
+  readonly kind: "barrier";
+  readonly barrier: number;
+  /** Taken from the verb, never from where spot sits today. */
+  readonly towards: "up" | "down";
+}
+
+/** "Between $X and $Y on <date>" — settles on the price at expiry. */
+export interface CorridorQuestion extends QuestionBase {
+  readonly kind: "corridor";
+  readonly low: number;
+  readonly high: number;
+}
+
+export type Question = TerminalQuestion | BarrierQuestion | CorridorQuestion;
+
 
 export interface MarketQuote {
   readonly questionId: string;
@@ -90,10 +115,68 @@ export function modelProbability(args: {
   return direction === "above" ? above : 1 - above;
 }
 
+/**
+ * Probability the path EVER touches the barrier before expiry ("reach $X by
+ * <date>"). Continuous monitoring, same drift convention as modelProbability
+ * (nu = -sigma^2/2).
+ */
+export function touchProbability(args: {
+  spot: number;
+  barrier: number;
+  sigma: number;
+  tYears: number;
+  /** From the question's wording, NOT from the sign of log(barrier/spot). */
+  towards: "up" | "down";
+}): number | null {
+  const { spot, barrier, sigma, tYears, towards } = args;
+  if (!(spot > 0) || !(barrier > 0) || !(sigma > 0) || !(tYears > 0)) return null;
+  const nu = -0.5 * sigma * sigma;
+  const b = Math.log(barrier / spot);
+  const sd = sigma * Math.sqrt(tYears);
+  if (towards === "up") {
+    if (b <= 0) return 1; // already through
+    return (
+      normalCdf((-b + nu * tYears) / sd) +
+      Math.exp((2 * nu * b) / (sigma * sigma)) * normalCdf((-b - nu * tYears) / sd)
+    );
+  }
+  if (b >= 0) return 1; // already through
+  return (
+    normalCdf((b - nu * tYears) / sd) +
+    Math.exp((2 * nu * b) / (sigma * sigma)) * normalCdf((b + nu * tYears) / sd)
+  );
+}
+
+/** P(low < S_T < high) at expiry. N(d2) is P(S_T > K), so it is a difference. */
+export function corridorProbability(args: {
+  spot: number;
+  low: number;
+  high: number;
+  sigma: number;
+  tYears: number;
+}): number | null {
+  const { spot, low, high, sigma, tYears } = args;
+  if (!(high > low)) return null;
+  const aboveLow = modelProbability({ spot, strike: low, sigma, tYears, direction: "above" });
+  const aboveHigh = modelProbability({ spot, strike: high, sigma, tYears, direction: "above" });
+  if (aboveLow === null || aboveHigh === null) return null;
+  return Math.max(0, Math.min(1, aboveLow - aboveHigh));
+}
+
 /** Cents, one decimal. A probability of 0.383 is 38.3c. */
 export function probabilityToCents(p: number): number {
   return Math.round(p * 1000) / 10;
 }
+
+function money(value: number): string {
+  return `$${value.toLocaleString("en-US", { maximumFractionDigits: 2 })}`;
+}
+
+function daysText(tYears: number): string {
+  const days = tYears * 365;
+  return days < 2 ? `${(days * 24).toFixed(0)}h` : `${days.toFixed(0)}d`;
+}
+
 
 export interface Assessment {
   readonly questionId: string;
@@ -131,16 +214,42 @@ export function assess(
 ): Assessment {
   const sigma = realisedVolatility(quote.closes, quote.barsPerYear);
   const tYears = yearsRemaining(question.expiryMs, nowMs);
-  const p =
-    sigma === null
-      ? null
-      : modelProbability({
-          spot: quote.spot,
-          strike: question.strike,
-          sigma,
-          tYears,
-          direction: question.direction,
-        });
+
+  let p: number | null = null;
+  let alreadyThrough = false;
+  if (sigma !== null) {
+    if (question.kind === "terminal") {
+      p = modelProbability({
+        spot: quote.spot,
+        strike: question.strike,
+        sigma,
+        tYears,
+        direction: question.direction,
+      });
+    } else if (question.kind === "barrier") {
+      p = touchProbability({
+        spot: quote.spot,
+        barrier: question.barrier,
+        sigma,
+        tYears,
+        towards: question.towards,
+      });
+      // Spot is already past the barrier: the venue simply has not settled it
+      // yet. That is a settlement lag, not an edge, so it gets no model price.
+      if (p === 1) {
+        alreadyThrough = true;
+        p = null;
+      }
+    } else {
+      p = corridorProbability({
+        spot: quote.spot,
+        low: question.low,
+        high: question.high,
+        sigma,
+        tYears,
+      });
+    }
+  }
   const modelYesCents = p === null ? null : probabilityToCents(p);
 
   if (modelYesCents === null) {
@@ -157,12 +266,14 @@ export function assess(
       edgeFloorPoints,
       actionable: false,
       shortfallPoints: null,
-      rationale:
-        tYears <= 0
+      rationale: alreadyThrough
+        ? "spot is already through the barrier and the venue has not settled it yet"
+        : tYears <= 0
           ? "expired: no time remaining, so the model has nothing to price"
           : "unpriced: not enough bar history to measure realised volatility",
     };
   }
+
 
   const yesEdge = Math.round((modelYesCents - quote.venueYesCents) * 10) / 10;
   const noEdge = Math.round((100 - modelYesCents - (100 - quote.venueYesCents)) * 10) / 10;
@@ -173,6 +284,13 @@ export function assess(
   const buyCents = outcome === "yes" ? quote.venueYesCents : 100 - quote.venueYesCents;
   const modelCents =
     outcome === "yes" ? modelYesCents : Math.round((100 - modelYesCents) * 10) / 10;
+
+  const shape =
+    question.kind === "barrier"
+      ? `barrier: ${modelYesCents.toFixed(1)}c to touch ${money(question.barrier)} within ${daysText(tYears)} against a venue price of ${quote.venueYesCents}c`
+      : question.kind === "corridor"
+        ? `corridor: ${modelYesCents.toFixed(1)}c to settle between ${money(question.low)} and ${money(question.high)} in ${daysText(tYears)} against a venue price of ${quote.venueYesCents}c`
+        : `terminal: ${modelYesCents.toFixed(1)}c to settle ${question.direction} ${money(question.strike)} in ${daysText(tYears)} against a venue price of ${quote.venueYesCents}c`;
 
   return {
     questionId: question.id,
@@ -188,9 +306,10 @@ export function assess(
     actionable,
     shortfallPoints: shortfall,
     rationale: actionable
-      ? `buy ${outcome.toUpperCase()} at ${buyCents}c against a model of ${modelCents}c, edge ${edgePoints.toFixed(1)}pt over a ${edgeFloorPoints.toFixed(1)}pt floor`
-      : `edge ${edgePoints.toFixed(1)}pt is ${shortfall.toFixed(1)}pt under the ${edgeFloorPoints.toFixed(1)}pt floor, stand aside`,
+      ? `${shape}; buy ${outcome.toUpperCase()} at ${buyCents}c against a model of ${modelCents}c, edge ${edgePoints.toFixed(1)}pt over a ${edgeFloorPoints.toFixed(1)}pt floor`
+      : `${shape}; edge ${edgePoints.toFixed(1)}pt is ${shortfall.toFixed(1)}pt under the ${edgeFloorPoints.toFixed(1)}pt floor, stand aside`,
   };
+
 }
 
 /** The base floor every agent starts from, in points of a cent. */
