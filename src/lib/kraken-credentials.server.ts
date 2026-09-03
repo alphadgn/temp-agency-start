@@ -35,7 +35,13 @@ export async function saveApiKey(args: {
 
   // Validated the moment it is pasted: a key that cannot read its own balance
   // is not stored at all.
-  await balances({ apiKey: args.apiKey, apiSecret: args.apiSecret });
+  const key = { apiKey: args.apiKey, apiSecret: args.apiSecret };
+  await balances(key);
+
+  // Reading funds is not permission to trade. Ask separately and store the
+  // answer, so a read-only key is never presented as one that can place.
+  const { probeTrading } = await import("@/lib/kraken.server");
+  const trading = await probeTrading(key);
 
   const { error } = await supabaseAdmin.from("kraken_credentials").upsert(
     {
@@ -44,13 +50,13 @@ export async function saveApiKey(args: {
       account_label: args.accountLabel,
       api_key: args.apiKey,
       api_secret_enc: sealToString(args.apiSecret),
-      can_trade: true,
+      can_trade: trading.canTrade,
       pair_allowlist: args.allowlist === null ? null : [...args.allowlist],
     },
     { onConflict: "user_id" },
   );
   if (error) throw new Error("The Kraken credentials could not be stored");
-  return { canTrade: true };
+  return { canTrade: trading.canTrade };
 }
 
 export async function loadKraken(userId: string): Promise<StoredKraken | null> {

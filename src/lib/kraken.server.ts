@@ -33,6 +33,26 @@ function epochNanos(): bigint {
   return WALL_NS_AT_START + (process.hrtime.bigint() - HR_AT_START);
 }
 
+/**
+ * The durable counter. A worker is stateless and short-lived, so an in-process
+ * counter resets and Kraken rejects the replay as an invalid nonce. The
+ * database holds the last value issued for this key.
+ */
+export async function nextPersistedNonce(apiKey: string): Promise<string> {
+  const floor = Number(epochNanos() / 1_000n); // microseconds: fits a float safely
+  try {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data, error } = await supabaseAdmin.rpc("next_venue_nonce", {
+      _scope: `kraken:${apiKey}`,
+      _floor: floor,
+    });
+    if (error || data === null || data === undefined) return nextNonce();
+    return String(Math.round(Number(data)));
+  } catch {
+    return nextNonce();
+  }
+}
+
 export function nextNonce(nowNs?: bigint): string {
   // Nanoseconds, and strictly monotonic. Millisecond nonces collide under
   // concurrency and Kraken answers EAPI:Invalid nonce.
@@ -95,7 +115,7 @@ export async function privatePost<T>(
   key: KrakenKey,
 ): Promise<T> {
   const uriPath = `/0/private/${endpoint}`;
-  const nonce = nextNonce();
+  const nonce = await nextPersistedNonce(key.apiKey);
   const body = new URLSearchParams({ nonce, ...fields }).toString();
   const signature = signRequest({ uriPath, nonce, body, apiSecret: key.apiSecret });
 
@@ -264,6 +284,33 @@ export async function preflightOrder(
   }
 }
 
+/**
+ * Whether this key may actually create orders. Reading a balance proves the
+ * funds permission and nothing else, so this asks the venue the question that
+ * matters, with validate=true — it places nothing.
+ */
+export async function probeTrading(key: KrakenKey): Promise<{ canTrade: boolean; detail: string }> {
+  try {
+    await privatePost("AddOrder", {
+      pair: "XXBTZUSD",
+      type: "buy",
+      ordertype: "limit",
+      // Far below any market, and validated only: nothing can rest or fill.
+      price: "1.0",
+      volume: "0.0001",
+      validate: "true",
+    }, key);
+    return { canTrade: true, detail: "the key may create orders" };
+  } catch (err) {
+    const message = err instanceof Error ? err.message : "the venue refused the check";
+    if (/permission/i.test(message)) {
+      return { canTrade: false, detail: "the key has no permission to create orders" };
+    }
+    // A rejection about the order itself still proves the permission exists.
+    return { canTrade: true, detail: message };
+  }
+}
+
 export interface PlacedOrder {
   readonly txid: string;
   readonly description: string;
@@ -286,16 +333,19 @@ export interface OrderState {
   readonly volume: number;
   readonly averagePrice: number | null;
   readonly userref: number | null;
+  /** Quote-currency fee Kraken actually charged. Never assumed to be zero. */
+  readonly feeQuote: number;
 }
 
 export async function queryOrder(txid: string, key: KrakenKey): Promise<OrderState | null> {
   const result = await privatePost<
-    Record<string, { status: string; vol: string; vol_exec: string; price: string; userref?: number }>
+    Record<string, { status: string; vol: string; vol_exec: string; price: string; fee?: string; userref?: number }>
   >("QueryOrders", { txid }, key);
   const entry = result[txid];
   if (!entry) return null;
   const avg = Number(entry.price);
   return {
+    feeQuote: Number(entry.fee ?? 0) || 0,
     status: entry.status,
     volume: Number(entry.vol),
     volumeExecuted: Number(entry.vol_exec),

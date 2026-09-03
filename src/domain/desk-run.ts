@@ -57,22 +57,27 @@ export function capBreach(input: CapInputs): CapBreach | null {
 }
 
 export interface SlippageCheck {
-  readonly moved: number;
+  /** How far the price moved against the holder, in basis points of the proposal price. */
+  readonly movedBps: number;
   readonly breached: boolean;
 }
 
 /**
- * The re-price check. Only a move AGAINST the holder counts: a cheaper price
- * than the one proposed is better terms, not worse.
+ * The re-price check, in basis points of the price that was proposed. An
+ * absolute point tolerance is meaningless across venues: 2 points is a third
+ * of a 6c prediction share and nothing at all on a $60,000 bitcoin. Only a
+ * move AGAINST the holder counts — a cheaper price is better terms.
  */
 export function slippageAgainst(
   proposedCents: number,
   liveCents: number,
-  tolerancePoints: number,
+  toleranceBps: number,
 ): SlippageCheck {
-  const moved = Math.round((liveCents - proposedCents) * 10) / 10;
-  return { moved, breached: moved > tolerancePoints };
+  if (!(proposedCents > 0)) return { movedBps: 0, breached: false };
+  const movedBps = Math.round(((liveCents - proposedCents) / proposedCents) * 10_000);
+  return { movedBps, breached: movedBps > toleranceBps };
 }
+
 
 export const UTC_DAY_MS = 86_400_000;
 

@@ -34,7 +34,9 @@ export const CANONICAL_HEADERS = [
 export const OPTIONAL_HEADERS = [
   "max_symbol_exposure_usd",
   "max_bucket_exposure_usd",
+  "slippage_bps",
 ] as const;
+
 
 export const strategyRuleSchema = z
   .object({
@@ -50,7 +52,14 @@ export const strategyRuleSchema = z
     outcome: z.enum(["yes", "no", "auto"]),
     max_open_positions: z.number().int().positive(),
     daily_cap_usd: z.number().finite().positive(),
+    /** The widest book the rule will trade through, in cents. */
     slippage_points: z.number().finite().min(0).max(25),
+    /**
+     * The re-price tolerance, in basis points of the proposal price. Optional:
+     * a file that predates it gets 50bp. Points cannot serve here — 2 points is
+     * a third of a 6c share and nothing at all on a $60,000 bitcoin.
+     */
+    slippage_bps: z.number().finite().min(0).max(2000).nullable().default(null),
     notes: z.string(),
     /** Optional. Defaults to daily_cap_usd — see symbolCapUsd. */
     max_symbol_exposure_usd: z.number().finite().positive().nullable().default(null),
@@ -156,6 +165,7 @@ function coerceRow(record: Record<string, unknown>): Record<string, unknown> {
     max_open_positions: num(t("max_open_positions")),
     daily_cap_usd: num(t("daily_cap_usd")),
     slippage_points: num(t("slippage_points")),
+    slippage_bps: num(t("slippage_bps")),
     notes: t("notes"),
     max_symbol_exposure_usd: num(t("max_symbol_exposure_usd")),
     max_bucket_exposure_usd: num(t("max_bucket_exposure_usd")),
@@ -358,7 +368,15 @@ export const TEMPLATE_HEADERS = [
   "max_open_positions",
   "daily_cap_usd",
   "slippage_points",
+  "slippage_bps",
   "max_symbol_exposure_usd",
   "max_bucket_exposure_usd",
   "notes",
 ] as const;
+
+/** The re-price tolerance a rule actually gets. 50bp when the file was silent. */
+export const DEFAULT_SLIPPAGE_BPS = 50;
+
+export function slippageBps(rule: Pick<StrategyRule, "slippage_bps"> | null): number {
+  return rule?.slippage_bps ?? DEFAULT_SLIPPAGE_BPS;
+}

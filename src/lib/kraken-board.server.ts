@@ -88,3 +88,20 @@ export async function buildSpotBoard(pairIds: readonly string[], now: number): P
   priceable.sort((a, b) => b.assessment.edgePoints - a.assessment.edgePoints);
   return { readAt: now, priceable, unpriceable };
 }
+
+/**
+ * What one unit of the pair could be SOLD for right now, in cents of quote.
+ * The bid, not the ask: a holding is worth what a buyer is offering.
+ */
+export async function spotMarkCents(pairId: string): Promise<number | null> {
+  if (!pairId) return null;
+  const specs = await assetPairs();
+  const spec = specs.get(pairId);
+  if (!spec) return null;
+  try {
+    const top = await ticker(spec);
+    return top.bid !== null && top.bid > 0 ? top.bid * 100 : null;
+  } catch {
+    return null;
+  }
+}

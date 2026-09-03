@@ -271,6 +271,22 @@ export async function liveCostCents(
     : Math.round((100 - read.book.bidCents) * 10) / 10;
 }
 
+/**
+ * What a held position could actually be SOLD for right now, in cents. A mark
+ * taken from the ask values a position at what it would cost to buy again,
+ * which is not a price anyone would pay you.
+ */
+export async function liveSellCents(
+  tokenId: string,
+  outcome: "yes" | "no",
+): Promise<number | null> {
+  const read = await clobBook(tokenId);
+  if (!read.ok) return null;
+  const cents =
+    outcome === "yes" ? read.book.bidCents : Math.round((100 - read.book.askCents) * 10) / 10;
+  return cents > 0 ? cents : null;
+}
+
 export async function buildBoard(now: number): Promise<DeskBoard> {
   const markets = await gammaMarkets();
   const priceable: PriceableMarket[] = [];

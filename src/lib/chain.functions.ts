@@ -21,21 +21,34 @@ async function nonceSecret(): Promise<string> {
   return key;
 }
 
-async function signNonce(address: string, issuedAt: number): Promise<string> {
+/**
+ * The challenge is bound to the user it was issued to as well as the address.
+ * Without the user id in the MAC, one holder's challenge could be replayed by
+ * another account to claim the same address.
+ */
+async function signNonce(address: string, issuedAt: number, userId: string): Promise<string> {
   const { createHmac } = await import("node:crypto");
   const mac = createHmac("sha256", await nonceSecret())
-    .update(`${address.toLowerCase()}:${issuedAt}`)
+    .update(`${userId}:${address.toLowerCase()}:${issuedAt}`)
     .digest("hex")
     .slice(0, 32);
   return `${issuedAt}.${mac}`;
 }
 
-async function nonceValid(address: string, nonce: string, now: number): Promise<boolean> {
+async function nonceValid(
+  address: string,
+  nonce: string,
+  now: number,
+  userId: string,
+): Promise<boolean> {
   const [issuedRaw] = nonce.split(".");
   const issuedAt = Number(issuedRaw);
   if (!Number.isFinite(issuedAt)) return false;
   if (now - issuedAt > NONCE_TTL_MS || issuedAt > now + 60_000) return false;
-  return (await signNonce(address, issuedAt)) === nonce;
+  const { timingSafeEqual } = await import("node:crypto");
+  const expected = Buffer.from(await signNonce(address, issuedAt, userId));
+  const given = Buffer.from(nonce);
+  return expected.length === given.length && timingSafeEqual(expected, given);
 }
 
 export const walletChallenge = createServerFn({ method: "POST" })
@@ -43,8 +56,8 @@ export const walletChallenge = createServerFn({ method: "POST" })
   .inputValidator((data: unknown) =>
     z.object({ address: z.string().trim().regex(ADDRESS) }).parse(data),
   )
-  .handler(async ({ data }): Promise<{ message: string; nonce: string }> => {
-    const nonce = await signNonce(data.address, Date.now());
+  .handler(async ({ data, context }): Promise<{ message: string; nonce: string }> => {
+    const nonce = await signNonce(data.address, Date.now(), context.userId);
     return { message: challengeText(data.address, nonce), nonce };
   });
 
@@ -61,7 +74,7 @@ export const linkWallet = createServerFn({ method: "POST" })
   )
   .handler(async ({ data, context }): Promise<{ address: string; verifiedAt: string }> => {
     const now = Date.now();
-    if (!(await nonceValid(data.address, data.nonce, now))) {
+    if (!(await nonceValid(data.address, data.nonce, now, context.userId))) {
       throw new Error("That challenge has expired. Ask for a new one and sign again.");
     }
     const { verifyMessage } = await import("viem");

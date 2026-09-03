@@ -150,7 +150,15 @@ export interface FinancialResultEvent extends EventBase {
   readonly settled: boolean;
   /** True on the Paper desk. A simulated fill is marked as such everywhere. */
   readonly simulated?: boolean;
+  /**
+   * Which book this belonged to. Older rows predate the field; those are read
+   * through `simulated`, which has always carried the same fact.
+   */
+  readonly mode?: "paper" | "live";
+  /** Fee actually charged on the fill, in cents. Never assumed to be zero. */
+  readonly feeCents?: number;
 }
+
 
 /**
  * A Risk Supervisor verdict. Every adjudication is appended, refusals

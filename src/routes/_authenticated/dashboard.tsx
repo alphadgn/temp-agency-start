@@ -5,6 +5,7 @@ import { DESK_TITLE, RANK_TITLE } from "@/domain/events";
 import { foldRoster } from "@/domain/roster";
 import { deskSummary, toLedgers, type ExcludedPosition } from "@/domain/dashboard";
 import { ProposalsTable } from "@/components/ProposalsTable";
+import { AccountsPanel } from "@/components/AccountsPanel";
 import { padTokenId } from "@/domain/token";
 import { useLedger } from "@/lib/ledger";
 import { useMountedNow } from "@/lib/now";
@@ -98,6 +99,10 @@ function Dashboard() {
         Every figure here is folded from the employment record in one read, so each one can be
         checked against the record it came from. Nothing on this page is stored beside it.
       </p>
+
+      <div className="mt-4">
+        <AccountsPanel />
+      </div>
 
       <div className="mt-4">
         <IncompleteNotice excluded={summary.excludedPositions} />

@@ -14,6 +14,50 @@ export type Database = {
   }
   public: {
     Tables: {
+      account_entries: {
+        Row: {
+          amount_cents: number
+          at: string
+          created_at: string
+          id: string
+          kind: string
+          mode: string
+          note: string
+          proposal_id: string | null
+          user_id: string
+        }
+        Insert: {
+          amount_cents: number
+          at?: string
+          created_at?: string
+          id?: string
+          kind: string
+          mode: string
+          note?: string
+          proposal_id?: string | null
+          user_id: string
+        }
+        Update: {
+          amount_cents?: number
+          at?: string
+          created_at?: string
+          id?: string
+          kind?: string
+          mode?: string
+          note?: string
+          proposal_id?: string | null
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "account_entries_proposal_id_fkey"
+            columns: ["proposal_id"]
+            isOneToOne: false
+            referencedRelation: "proposals"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       assignments: {
         Row: {
           active: boolean
@@ -224,7 +268,8 @@ export type Database = {
           edge_points: number | null
           error: string | null
           expiry_at: string | null
-          filled_shares: number
+          fee_cents: number
+          filled_size: number
           id: string
           last_reconciled_at: string | null
           limit_cents: number
@@ -239,7 +284,7 @@ export type Database = {
           rationale: string | null
           reject_token_hash: string | null
           rule_index: number | null
-          shares: number
+          size: number
           state: string
           strategy_id: string | null
           symbol: string | null
@@ -252,7 +297,6 @@ export type Database = {
           venue_cents: number | null
           venue_order_id: string | null
           venue_status: string | null
-          volume: number | null
         }
         Insert: {
           approve_token_hash?: string | null
@@ -265,7 +309,8 @@ export type Database = {
           edge_points?: number | null
           error?: string | null
           expiry_at?: string | null
-          filled_shares?: number
+          fee_cents?: number
+          filled_size?: number
           id?: string
           last_reconciled_at?: string | null
           limit_cents: number
@@ -280,7 +325,7 @@ export type Database = {
           rationale?: string | null
           reject_token_hash?: string | null
           rule_index?: number | null
-          shares: number
+          size: number
           state?: string
           strategy_id?: string | null
           symbol?: string | null
@@ -293,7 +338,6 @@ export type Database = {
           venue_cents?: number | null
           venue_order_id?: string | null
           venue_status?: string | null
-          volume?: number | null
         }
         Update: {
           approve_token_hash?: string | null
@@ -306,7 +350,8 @@ export type Database = {
           edge_points?: number | null
           error?: string | null
           expiry_at?: string | null
-          filled_shares?: number
+          fee_cents?: number
+          filled_size?: number
           id?: string
           last_reconciled_at?: string | null
           limit_cents?: number
@@ -321,7 +366,7 @@ export type Database = {
           rationale?: string | null
           reject_token_hash?: string | null
           rule_index?: number | null
-          shares?: number
+          size?: number
           state?: string
           strategy_id?: string | null
           symbol?: string | null
@@ -334,7 +379,6 @@ export type Database = {
           venue_cents?: number | null
           venue_order_id?: string | null
           venue_status?: string | null
-          volume?: number | null
         }
         Relationships: [
           {
@@ -403,6 +447,33 @@ export type Database = {
         }
         Relationships: []
       }
+      trading_accounts: {
+        Row: {
+          created_at: string
+          fee_rate: number
+          mode: string
+          starting_balance_cents: number
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          fee_rate?: number
+          mode: string
+          starting_balance_cents?: number
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          fee_rate?: number
+          mode?: string
+          starting_balance_cents?: number
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       trading_credentials: {
         Row: {
           clob_api_key: string | null
@@ -445,6 +516,24 @@ export type Database = {
         }
         Relationships: []
       }
+      venue_nonces: {
+        Row: {
+          last_nonce: number
+          scope: string
+          updated_at: string
+        }
+        Insert: {
+          last_nonce?: number
+          scope: string
+          updated_at?: string
+        }
+        Update: {
+          last_nonce?: number
+          scope?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
       wallet_links: {
         Row: {
           address: string
@@ -471,7 +560,10 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
-      [_ in never]: never
+      next_venue_nonce: {
+        Args: { _floor: number; _scope: string }
+        Returns: number
+      }
     }
     Enums: {
       [_ in never]: never

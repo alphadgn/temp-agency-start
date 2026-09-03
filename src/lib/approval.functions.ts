@@ -4,7 +4,8 @@ import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 
 import { capBreach, concentrationBreach, slippageAgainst, startOfUtcDay } from "@/domain/desk-run";
-import { strategyRuleSchema, type StrategyRule } from "@/domain/strategy";
+import { slippageBps, strategyRuleSchema, type StrategyRule } from "@/domain/strategy";
+import { feeForFill } from "@/domain/fees";
 
 /**
  * The approve and reject routes are public by design: the single-use token in
@@ -79,7 +80,10 @@ type ProposalRow = {
   question: string;
   outcome: string;
   limit_cents: number;
-  shares: number;
+  /** One quantity for both venues: shares on a prediction, base units on spot. */
+  size: number;
+  filled_size: number;
+  fee_cents: number;
   max_loss_cents: number;
   model_cents: number | null;
   venue_cents: number | null;
@@ -92,7 +96,6 @@ type ProposalRow = {
   mode: string | null;
   venue: string | null;
   pair: string | null;
-  volume: number | null;
   userref: number | null;
 };
 
@@ -147,7 +150,7 @@ async function record(
         outcome:
           venueOf(proposal) === "kraken" ? null : proposal.outcome === "no" ? "no" : "yes",
         limitCents: proposal.limit_cents,
-        shares: proposal.shares,
+        shares: proposal.size,
         modelCents: proposal.model_cents,
         venueCents: proposal.venue_cents,
         edgePoints: proposal.edge_points,
@@ -165,7 +168,7 @@ function shapeOf(p: ProposalRow) {
     question: p.question,
     outcome: p.outcome,
     limitCents: p.limit_cents,
-    shares: p.shares,
+    shares: p.size,
     maxLossCents: p.max_loss_cents,
   };
 }
@@ -212,7 +215,7 @@ async function capsFor(p: ProposalRow, now: number) {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
   const { data: others } = await supabaseAdmin
     .from("proposals")
-    .select("id,state,decided_at,limit_cents,shares,symbol,bucket")
+    .select("id,state,decided_at,limit_cents,size,symbol,bucket")
     .eq("user_id", p.user_id)
     .eq("mode", bookOf(p));
   // Resting size is committed capital even though it is not owned yet.
@@ -223,13 +226,13 @@ async function capsFor(p: ProposalRow, now: number) {
     openPositions: rows.length,
     spentTodayCents: rows
       .filter((o) => o.decided_at !== null && Date.parse(o.decided_at) >= dayStart)
-      .reduce((s, o) => s + o.limit_cents * o.shares, 0),
+      .reduce((s, o) => s + o.limit_cents * o.size, 0),
     symbolExposureCents: rows
       .filter((o) => o.symbol !== null && o.symbol === p.symbol)
-      .reduce((s, o) => s + o.limit_cents * o.shares, 0),
+      .reduce((s, o) => s + o.limit_cents * o.size, 0),
     bucketExposureCents: rows
       .filter((o) => o.bucket !== null && o.bucket === p.bucket)
-      .reduce((s, o) => s + o.limit_cents * o.shares, 0),
+      .reduce((s, o) => s + o.limit_cents * o.size, 0),
   };
 }
 
@@ -336,13 +339,13 @@ async function reviewCore(proposal: ProposalRow | null, now: number): Promise<Re
     }
 
     const rule = await ruleForProposal(proposal);
-    const tolerance = rule?.slippage_points ?? 0;
+    const tolerance = slippageBps(rule);
     const slip = slippageAgainst(proposal.limit_cents, liveCents, tolerance);
     if (slip.breached) {
       return {
         state: "stale_price",
         headline: "The terms changed",
-        detail: `It was ${proposal.limit_cents}c when this was proposed and it is ${liveCents.toFixed(1)}c now — ${slip.moved.toFixed(1)} points against you, past your ${tolerance} point tolerance. Nothing has been bought.`,
+        detail: `It was ${proposal.limit_cents}c when this was proposed and it is ${liveCents.toFixed(1)}c now — ${slip.movedBps}bp against you, past your ${tolerance}bp tolerance. Nothing has been bought.`,
         confirmable: false,
         ...shape,
         liveCents,
@@ -352,7 +355,7 @@ async function reviewCore(proposal: ProposalRow | null, now: number): Promise<Re
     return {
       state: "approved",
       headline: "Ready to place",
-      detail: `The venue is at ${liveCents.toFixed(1)}c, within your ${tolerance} point tolerance. Nothing has been placed yet.`,
+      detail: `The venue is at ${liveCents.toFixed(1)}c, within your ${tolerance}bp tolerance. Nothing has been placed yet.`,
       confirmable: true,
       ...shape,
       liveCents,
@@ -415,7 +418,7 @@ async function confirmCore(
     /* The re-price check: read the venue again before agreeing to anything. */
     const liveCents = await livePrice(proposal);
     const rule = await ruleForProposal(proposal);
-    const tolerance = rule?.slippage_points ?? 0;
+    const tolerance = slippageBps(rule);
 
     if (liveCents === null) {
       await supabaseAdmin
@@ -446,7 +449,7 @@ async function confirmCore(
           state: "stale_price",
           decided_at: new Date(now).toISOString(),
           decided_via: via,
-          error: `price moved ${slip.moved.toFixed(1)}pt against you, past a ${tolerance}pt tolerance`,
+          error: `price moved ${slip.movedBps}bp against you, past a ${tolerance}bp tolerance`,
         })
         .eq("id", proposal.id)
         .eq("state", "pending");
@@ -454,12 +457,12 @@ async function confirmCore(
         proposal,
         "stale_price",
         now,
-        `proposed at ${proposal.limit_cents}c, now ${liveCents.toFixed(1)}c — ${slip.moved.toFixed(1)}pt against a ${tolerance}pt tolerance`,
+        `proposed at ${proposal.limit_cents}c, now ${liveCents.toFixed(1)}c — ${slip.movedBps}bp against a ${tolerance}bp tolerance`,
       );
       return {
         state: "stale_price",
         headline: "The terms changed",
-        detail: `It was ${proposal.limit_cents}c when this was proposed and it is ${liveCents.toFixed(1)}c now — ${slip.moved.toFixed(1)} points against you, past your ${tolerance} point tolerance. Nothing was bought at terms you did not agree to.`,
+        detail: `It was ${proposal.limit_cents}c when this was proposed and it is ${liveCents.toFixed(1)}c now — ${slip.movedBps}bp against you, past your ${tolerance}bp tolerance. Nothing was bought at terms you did not agree to.`,
         ...shape,
         liveCents,
       };
@@ -469,7 +472,7 @@ async function confirmCore(
     if (rule) {
       const caps = await capsFor(proposal, now);
       const { openPositions, spentTodayCents } = caps;
-      const costCents = proposal.limit_cents * proposal.shares;
+      const costCents = proposal.limit_cents * proposal.size;
       const breach =
         capBreach({ rule, costCents, openPositions, spentTodayCents }) ??
         (proposal.symbol && proposal.bucket
@@ -504,6 +507,44 @@ async function confirmCore(
       }
     }
 
+    /*
+     * The money check. Paper has its own account and live reads custody, and
+     * an order neither can fund is refused with both numbers said out loud.
+     * Capital already reserved against resting orders is not available twice.
+     */
+    const { readAccount, checkFunds, reserve } = await import("@/lib/account.server");
+    const book = bookOf(proposal);
+    const account = await readAccount(supabaseAdmin, proposal.user_id, book);
+    const costCents = proposal.limit_cents * proposal.size;
+    const estimatedFeeCents = feeForFill({
+      venue: venueOf(proposal),
+      size: proposal.size,
+      priceCents: proposal.limit_cents,
+      rate: account.feeRate,
+    });
+    const requiredCents = Math.round(costCents + estimatedFeeCents);
+    const short = checkFunds(account, requiredCents);
+    if (short) {
+      await supabaseAdmin
+        .from("proposals")
+        .update({
+          state: "cap_refused",
+          decided_at: new Date(now).toISOString(),
+          decided_via: via,
+          error: `${short.cap}: ${short.detail}`,
+        })
+        .eq("id", proposal.id)
+        .eq("state", "pending");
+      await record(proposal, "cap_refused", now, `${short.cap}: ${short.detail}`);
+      return {
+        state: "cap_refused",
+        headline: "The account cannot fund this order",
+        detail: `${short.detail}. Nothing was bought.`,
+        ...shape,
+        liveCents,
+      };
+    }
+
     /* Claim the proposal. One row, one transition, so a replay changes nothing. */
     const { data: claimed } = await supabaseAdmin
       .from("proposals")
@@ -526,6 +567,16 @@ async function confirmCore(
       now,
       `approved by the holder ${via === "app" ? "in the app" : "from the emailed link"} at ${liveCents.toFixed(1)}c`,
     );
+
+    // Capital is withheld the moment the order is live. A resting order is not
+    // free: it is money that cannot fund a second order.
+    await reserve(supabaseAdmin, {
+      userId: proposal.user_id,
+      mode: book,
+      amountCents: requiredCents,
+      proposalId: proposal.id,
+      note: `reserved for ${proposal.size} @ ${proposal.limit_cents}c`,
+    });
 
     /*
      * Paper. Everything above this line already ran: the live re-price, the
@@ -593,7 +644,7 @@ async function confirmCore(
     }
 
     const { placeLimitBuy } = await import("@/lib/clob.server");
-    await record(proposal, "placing", Date.now(), `sending BUY ${proposal.shares} at ${proposal.limit_cents}c to the venue`);
+    await record(proposal, "placing", Date.now(), `sending BUY ${proposal.size} at ${proposal.limit_cents}c to the venue`);
 
     let result: Awaited<ReturnType<typeof placeLimitBuy>>;
     try {
@@ -602,7 +653,7 @@ async function confirmCore(
         creds: stored.creds,
         tokenId: proposal.token_id,
         limitCents: proposal.limit_cents,
-        shares: proposal.shares,
+        shares: proposal.size,
         signatureType: stored.signatureType,
         funderAddress: stored.funderAddress,
       });
@@ -709,7 +760,7 @@ async function paperFill(
   const gamma = proposal.condition_id ? await gammaMarketByCondition(proposal.condition_id) : null;
   const fill = simulateFill({
     limitCents: proposal.limit_cents,
-    shares: proposal.shares,
+    shares: proposal.size,
     book: { askCents, askShares },
     orderMinSizeShares: gamma?.orderMinSize ?? null,
     tickCents: gamma?.tickCents ?? null,
@@ -730,7 +781,7 @@ async function paperFill(
   if (fill.kind === "resting") {
     await supabaseAdmin
       .from("proposals")
-      .update({ state: "resting", filled_shares: 0, error: null, last_reconciled_at: new Date().toISOString() })
+      .update({ state: "resting", filled_size: 0, error: null, last_reconciled_at: new Date().toISOString() })
       .eq("id", proposal.id);
     await record(proposal, "placed", Date.now(), `paper: ${fill.detail}`);
     return {
@@ -742,17 +793,27 @@ async function paperFill(
     };
   }
 
-  await supabaseAdmin
-    .from("proposals")
-    .update({
-      state: fill.restingShares > 0 ? "resting" : "placed",
-      filled_shares: fill.filledShares,
-      avg_fill_cents: fill.priceCents,
-      error: null,
-      last_reconciled_at: new Date().toISOString(),
-    })
-    .eq("id", proposal.id);
-  await record(proposal, "placed", Date.now(), `paper: ${fill.detail}`);
+  const { settleFill } = await import("@/lib/settle.server");
+  const feeCents = await settleFill({
+    proposal: {
+      id: proposal.id,
+      userId: proposal.user_id,
+      tempId: proposal.temp_id,
+      question: proposal.question,
+      venue: "polymarket",
+      mode: "paper",
+      limitCents: proposal.limit_cents,
+      size: proposal.size,
+      reservedCents: null,
+    },
+    outcome: proposal.outcome === "no" ? "no" : "yes",
+    filledSize: fill.filledShares,
+    priceCents: fill.priceCents ?? proposal.limit_cents,
+    restingSize: fill.restingShares,
+    simulated: true,
+  });
+
+  await record(proposal, "placed", Date.now(), `paper: ${fill.detail}, fee $${(feeCents / 100).toFixed(2)}`);
   return {
     state: fill.restingShares > 0 ? "resting" : "placed",
     headline: "Filled on paper",
@@ -819,7 +880,7 @@ async function paperFillKraken(
 ): Promise<DecisionResult> {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
   const askCents = await krakenAskCents(proposal);
-  const volume = proposal.volume ?? 0;
+  const volume = proposal.size;
 
   if (askCents === null || volume <= 0) {
     const detail = "Kraken would not quote this pair at decision time, so no fill could be simulated";
@@ -831,7 +892,7 @@ async function paperFillKraken(
   if (askCents > proposal.limit_cents) {
     await supabaseAdmin
       .from("proposals")
-      .update({ state: "resting", filled_shares: 0, error: null, last_reconciled_at: new Date().toISOString() })
+      .update({ state: "resting", filled_size: 0, error: null, last_reconciled_at: new Date().toISOString() })
       .eq("id", proposal.id);
     const detail = `paper: the ask is ${(askCents / 100).toFixed(2)} against a limit of ${(proposal.limit_cents / 100).toFixed(2)}, so the order rests unfilled`;
     await record(proposal, "placed", Date.now(), detail);
@@ -845,38 +906,32 @@ async function paperFillKraken(
   }
 
   const costUsd = (volume * askCents) / 100;
-  await supabaseAdmin
-    .from("proposals")
-    .update({
-      state: "placed",
-      filled_shares: Math.max(1, Math.round(volume)),
-      avg_fill_cents: askCents,
-      error: null,
-      last_reconciled_at: new Date().toISOString(),
-    })
-    .eq("id", proposal.id);
-  const detail = `paper: bought ${volume} ${proposal.pair ?? "spot"} by crossing the ask at ${(askCents / 100).toFixed(2)}`;
-  await record(proposal, "placed", Date.now(), detail);
-
-  const { financialResultRow } = await import("@/lib/proposals.server");
-  await supabaseAdmin.from("employment_events").insert(
-    financialResultRow({
+  const { settleFill } = await import("@/lib/settle.server");
+  const feeCents = await settleFill({
+    proposal: {
+      id: proposal.id,
       userId: proposal.user_id,
-      at: Date.now(),
       tempId: proposal.temp_id,
-      positionId: proposal.id,
-      market: proposal.question,
-      outcome: null,
-      shares: volume,
-      costCents: askCents,
-      markCents: askCents,
-    }),
-  );
+      question: proposal.question,
+      venue: "kraken",
+      mode: "paper",
+      limitCents: proposal.limit_cents,
+      size: proposal.size,
+      reservedCents: null,
+    },
+    outcome: null,
+    filledSize: volume,
+    priceCents: askCents,
+    restingSize: 0,
+    simulated: true,
+  });
+  const detail = `paper: bought ${volume} ${proposal.pair ?? "spot"} by crossing the ask at ${(askCents / 100).toFixed(2)}`;
+  await record(proposal, "placed", Date.now(), `${detail}, fee $${(feeCents / 100).toFixed(2)}`);
 
   return {
     state: "placed",
     headline: "Filled on paper",
-    detail: `${detail}. It cost $${costUsd.toFixed(2)} of paper money, which is exactly the most it can lose.`,
+    detail: `${detail}. It cost $${costUsd.toFixed(2)} of paper money plus $${(feeCents / 100).toFixed(2)} of fee, which is exactly the most it can lose.`,
     ...shape,
     liveCents,
   };
@@ -905,7 +960,7 @@ async function placeKrakenOrder(
       "Approved, but this Kraken connection cannot place orders",
       `The connection on ${account.accountLabel} is read-only, so no order was sent.`,
     );
-  if (!proposal.pair || !proposal.volume)
+  if (!proposal.pair || !proposal.size)
     return stop("Approved, but this proposal has no pair to trade", "The pair or the volume is missing from the proposal, so no order was sent.");
 
   const permitted = allowlistPermits(account.allowlist, proposal.pair);
@@ -916,7 +971,7 @@ async function placeKrakenOrder(
 
   const req = {
     spec,
-    volume: proposal.volume,
+    volume: proposal.size,
     limitPrice: proposal.limit_cents / 100,
     userref: proposal.userref ?? Math.floor(Date.now() / 1000) % 2_000_000_000,
     accountLabel: account.accountLabel,
@@ -925,7 +980,7 @@ async function placeKrakenOrder(
   const pre = await preflightOrder(req, account.key);
   if (!pre.ok) return stop("The venue's own check refused this order", `Nothing was sent. Kraken said: ${pre.detail}`);
 
-  await record(proposal, "placing", Date.now(), `sending BUY ${proposal.volume} ${proposal.pair} at ${(proposal.limit_cents / 100).toFixed(2)} to Kraken`);
+  await record(proposal, "placing", Date.now(), `sending BUY ${proposal.size} ${proposal.pair} at ${(proposal.limit_cents / 100).toFixed(2)} to Kraken`);
 
   try {
     const placed = await placeSpotOrder(req, account.key);
@@ -933,12 +988,12 @@ async function placeKrakenOrder(
       .from("proposals")
       .update({ state: "placed", order_id: placed.txid, venue_order_id: placed.txid, error: null })
       .eq("id", proposal.id);
-    const detail = `order ${placed.txid} accepted by Kraken: BUY ${proposal.volume} ${proposal.pair} at ${(proposal.limit_cents / 100).toFixed(2)}`;
+    const detail = `order ${placed.txid} accepted by Kraken: BUY ${proposal.size} ${proposal.pair} at ${(proposal.limit_cents / 100).toFixed(2)}`;
     await record(proposal, "placed", Date.now(), detail);
     return {
       state: "placed",
       headline: "Sent to Kraken",
-      detail: `${detail}. It is a resting limit order until Kraken fills it — you do not own this yet. The most it can commit is $${((proposal.volume * proposal.limit_cents) / 100).toFixed(2)}, which is exactly what it would cost.`,
+      detail: `${detail}. It is a resting limit order until Kraken fills it — you do not own this yet. The most it can commit is $${((proposal.size * proposal.limit_cents) / 100).toFixed(2)}, which is exactly what it would cost.`,
       ...shape,
       liveCents,
     };
