@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { DecisionPage } from "@/components/DecisionPage";
-import { decideProposal } from "@/lib/approval.functions";
+import { rejectProposal } from "@/lib/approval.functions";
 
 export const Route = createFileRoute("/reject/$token")({
   head: () => ({
@@ -14,7 +14,7 @@ export const Route = createFileRoute("/reject/$token")({
       { name: "twitter:card", content: "summary" },
     ],
   }),
-  loader: ({ params }) => decideProposal({ data: { token: params.token, action: "reject" } }),
+  loader: ({ params }) => rejectProposal({ data: { token: params.token } }),
   errorComponent: () => (
     <main className="min-h-screen bg-bg px-4 py-16">
       <div className="mx-auto max-w-xl border-2 border-line bg-bg-raised p-6">

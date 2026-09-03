@@ -1,6 +1,6 @@
 import { createHash, randomBytes } from "node:crypto";
 
-import type { ProposalLifecycleEvent, ProposalOutcome } from "@/domain/events";
+import type { FinancialResultEvent, ProposalLifecycleEvent, ProposalOutcome } from "@/domain/events";
 
 /**
  * Server-only plumbing for proposals: the approval tokens, the email, and the
@@ -43,7 +43,7 @@ export function mintTokens(): TokenPair {
 
 export interface LedgerRowInput {
   readonly userId: string;
-  readonly event: ProposalLifecycleEvent;
+  readonly event: ProposalLifecycleEvent | FinancialResultEvent;
 }
 
 export function ledgerRow(input: LedgerRowInput) {
@@ -95,6 +95,34 @@ export function proposalEvent(args: {
     ruleIndex: args.ruleIndex,
     detail: args.detail,
   };
+}
+
+/** A fill on the record. Money only — this never touches career or XP. */
+export function financialResultRow(args: {
+  userId: string;
+  at: number;
+  tempId: number;
+  positionId: string;
+  market: string;
+  outcome: "yes" | "no";
+  shares: number;
+  costCents: number;
+  markCents: number | null;
+}) {
+  const event: FinancialResultEvent = {
+    id: `ev-${randomBytes(8).toString("hex")}`,
+    at: args.at,
+    tempId: args.tempId,
+    type: "financial_result",
+    positionId: args.positionId,
+    market: args.market,
+    outcome: args.outcome,
+    shares: args.shares,
+    costCents: args.costCents,
+    markCents: args.markCents,
+    settled: false,
+  };
+  return ledgerRow({ userId: args.userId, event });
 }
 
 /* -------------------------------------------------------------------- mail */
@@ -154,7 +182,7 @@ export function buildProposalEmail(p: ProposalEmailInput): {
     `REJECT:  ${p.rejectUrl}`,
     "",
     `Each link expires ${p.deadlineUtc} — 24 hours from now — and can be used once.`,
-    "Approving does not place an order in this build; placement arrives in the next step.",
+    "APPROVE opens a page that re-prices the market and shows these terms again. Nothing is sent to the venue until you press the button on that page — link scanners open URLs before you do, so opening the link alone buys nothing. REJECT is one click and final.",
   ];
 
   const esc = (s: string) =>
@@ -181,7 +209,7 @@ export function buildProposalEmail(p: ProposalEmailInput): {
 <a href="${esc(p.rejectUrl)}" style="display:inline-block;background:#ffffff;color:#222834;border:2px solid #222834;padding:12px 20px;text-decoration:none;font-weight:bold;margin-left:8px">REJECT</a>
 </p>
 <p style="font-family:monospace;font-size:11px;color:#5d6470;word-break:break-all;margin:0">APPROVE: ${esc(p.approveUrl)}<br/>REJECT: ${esc(p.rejectUrl)}</p>
-<p style="font-family:monospace;font-size:11px;color:#5d6470">Each link expires ${esc(p.deadlineUtc)} — 24 hours from now — and can be used once. Approving does not place an order in this build; placement arrives in the next step.</p>
+<p style="font-family:monospace;font-size:11px;color:#5d6470">Each link expires ${esc(p.deadlineUtc)} — 24 hours from now — and can be used once. APPROVE re-prices and shows these terms again; nothing is sent to the venue until you press the button on that page. REJECT is one click and final.</p>
 </div></body></html>`;
 
   return { subject, text: lines.join("\n"), html };

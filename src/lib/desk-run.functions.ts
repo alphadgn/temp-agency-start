@@ -167,11 +167,17 @@ export const runDesk = createServerFn({ method: "POST" })
         .filter((p) => p.decided_at !== null && now - Date.parse(p.decided_at) < SIX_HOURS)
         .map((p) => p.condition_id ?? ""),
     );
+    const liveStates = ["pending", "approved", "placing", "placed"];
     const openPositions =
-      (liveProposals ?? []).filter((p) => p.state === "pending" || p.state === "approved").length +
+      (liveProposals ?? []).filter((p) => liveStates.includes(p.state)).length +
       foldFinancial(worker.tempId, events).positions.filter((p) => !p.settled).length;
     const spentTodayCents = (liveProposals ?? [])
-      .filter((p) => p.state === "approved" && p.decided_at !== null && Date.parse(p.decided_at) >= dayStart)
+      .filter(
+        (p) =>
+          ["approved", "placing", "placed"].includes(p.state) &&
+          p.decided_at !== null &&
+          Date.parse(p.decided_at) >= dayStart,
+      )
       .reduce((s, p) => s + p.limit_cents * p.shares, 0);
 
     const origin =
@@ -288,6 +294,7 @@ export const runDesk = createServerFn({ method: "POST" })
             user_id: userId,
             temp_id: worker.tempId,
             strategy_id: strategy.id,
+            rule_index: match.index,
             market_id: market.marketId,
             condition_id: market.conditionId,
             token_id: market.tokenId,
@@ -368,6 +375,8 @@ export interface ProposalRow {
   readonly decidedAt: string | null;
   readonly tokenExpiresAt: string | null;
   readonly decidedVia: string | null;
+  readonly orderId: string | null;
+  readonly ruleNumber: number | null;
   readonly error: string | null;
 }
 
@@ -377,7 +386,7 @@ export const listProposals = createServerFn({ method: "GET" })
     const { data, error } = await context.supabase
       .from("proposals")
       .select(
-        "id,temp_id,question,outcome,limit_cents,shares,max_loss_cents,model_cents,venue_cents,edge_points,state,created_at,decided_at,token_expires_at,decided_via,error",
+        "id,temp_id,question,outcome,limit_cents,shares,max_loss_cents,model_cents,venue_cents,edge_points,state,created_at,decided_at,token_expires_at,decided_via,error,order_id,rule_index",
       )
       .order("created_at", { ascending: false })
       .limit(100);
@@ -398,6 +407,8 @@ export const listProposals = createServerFn({ method: "GET" })
       decidedAt: r.decided_at,
       tokenExpiresAt: r.token_expires_at,
       decidedVia: r.decided_via,
+      orderId: r.order_id,
+      ruleNumber: r.rule_index === null ? null : r.rule_index + 1,
       error: r.error,
     }));
   });

@@ -26,6 +26,10 @@ const TYPE_LABEL: Record<EmploymentEvent["type"], string> = {
   stale_price: "price moved",
   cap_refused: "cap refused",
   suppressed_duplicate: "duplicate suppressed",
+  placing: "sending to venue",
+  placed: "placed",
+  failed: "venue refused",
+  unknown: "outcome unknown",
 };
 
 const TYPE_ORDER: readonly EmploymentEvent["type"][] = [
@@ -137,6 +141,10 @@ function describe(event: EmploymentEvent): { what: string; reason: string | null
     case "stale_price":
     case "cap_refused":
     case "suppressed_duplicate":
+    case "placing":
+    case "placed":
+    case "failed":
+    case "unknown":
       return {
         what: `${event.market} — proposal ${PROPOSAL_OUTCOME_LABEL[event.type]}: BUY ${event.outcome.toUpperCase()} ${event.shares} at ${formatCents(event.limitCents)}, most it can lose $${(event.maxLossCents / 100).toFixed(2)} — ${event.detail}`,
         reason: null,
