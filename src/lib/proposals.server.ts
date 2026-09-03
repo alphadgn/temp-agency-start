@@ -43,7 +43,7 @@ export function mintTokens(): TokenPair {
 
 export interface LedgerRowInput {
   readonly userId: string;
-  readonly event: ProposalLifecycleEvent;
+  readonly event: ProposalLifecycleEvent | FinancialResultEvent;
 }
 
 export function ledgerRow(input: LedgerRowInput) {
