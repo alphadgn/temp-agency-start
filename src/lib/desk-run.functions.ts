@@ -167,3 +167,56 @@ export const listProposals = createServerFn({ method: "GET" })
       avgFillCents: r.avg_fill_cents,
     }));
   });
+
+
+/* ------------------------------------------------------- Kraken spot board */
+
+export interface SpotBoardRow {
+  readonly pairId: string;
+  readonly fairValue: number;
+  readonly costPrice: number;
+  readonly edgePoints: number;
+  readonly zScore: number | null;
+  readonly rationale: string;
+}
+
+export interface SpotBoardView {
+  readonly readAt: number;
+  readonly priceable: readonly SpotBoardRow[];
+  readonly unpriceable: readonly { pairId: string; reason: string }[];
+}
+
+/**
+ * The Kraken side of the board, read live. Public market data only: it needs
+ * no credentials, because reading a price is not trading.
+ */
+export const listSpotBoard = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async (): Promise<SpotBoardView> => {
+    const { buildSpotBoard, pairForAsset } = await import("@/lib/kraken-board.server");
+    const now = Date.now();
+    try {
+      const board = await buildSpotBoard(
+        ["BTC", "ETH", "SOL"].map((asset) => pairForAsset(asset)),
+        now,
+      );
+      return {
+        readAt: board.readAt,
+        priceable: board.priceable.map((m) => ({
+          pairId: m.pairId,
+          fairValue: m.assessment.fairValue,
+          costPrice: m.assessment.costPrice,
+          edgePoints: m.assessment.edgePoints,
+          zScore: m.assessment.zScore,
+          rationale: m.assessment.rationale,
+        })),
+        unpriceable: board.unpriceable.map((u) => ({ pairId: u.pairId, reason: u.reason })),
+      };
+    } catch {
+      return {
+        readAt: now,
+        priceable: [],
+        unpriceable: [{ pairId: "kraken", reason: "Kraken could not be read just now, so no spot price is shown" }],
+      };
+    }
+  });
