@@ -1,7 +1,9 @@
+import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { listProposals } from "@/lib/desk-run.functions";
 import { padTokenId } from "@/domain/token";
+import { ApprovalModal, type PendingProposal } from "@/components/ApprovalModal";
 
 function ago(fromIso: string, nowMs: number): string {
   const ms = nowMs - Date.parse(fromIso);
@@ -37,7 +39,8 @@ const STATE_LABEL: Record<string, string> = {
 /** Proposals, newest first. Read from the record, never edited in place. */
 export function ProposalsTable({ nowMs }: { nowMs: number }) {
   const fetchProposals = useServerFn(listProposals);
-  const { data, isLoading, error } = useQuery({
+  const [deciding, setDeciding] = useState<PendingProposal | null>(null);
+  const { data, isLoading, error, refetch } = useQuery({
     queryKey: ["proposals"],
     queryFn: () => fetchProposals(),
     refetchInterval: 60_000,
@@ -69,6 +72,7 @@ export function ProposalsTable({ nowMs }: { nowMs: number }) {
                 <th className="p-2 font-normal text-ink-muted">Market</th>
                 <th className="p-2 font-normal text-ink-muted">Order</th>
                 <th className="p-2 font-normal text-ink-muted">Most it can lose</th>
+                <th className="p-2 font-normal text-ink-muted">Book</th>
                 <th className="p-2 font-normal text-ink-muted">Decision</th>
               </tr>
             </thead>
@@ -83,9 +87,36 @@ export function ProposalsTable({ nowMs }: { nowMs: number }) {
                     BUY {p.outcome.toUpperCase()} {p.shares} @ {p.limitCents}c
                   </td>
                   <td className="p-2">${(p.maxLossCents / 100).toFixed(2)}</td>
+                  <td className="p-2 uppercase">{p.mode}</td>
                   <td className="p-2">
                     {p.state === "pending"
-                      ? countdown(p.tokenExpiresAt, nowMs)
+                      ? (
+                          <span className="flex flex-wrap items-center gap-2">
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setDeciding({
+                                  id: p.id,
+                                  tempId: p.tempId,
+                                  question: p.question,
+                                  outcome: p.outcome,
+                                  limitCents: p.limitCents,
+                                  shares: p.shares,
+                                  maxLossCents: p.maxLossCents,
+                                  modelCents: p.modelCents,
+                                  venueCents: p.venueCents,
+                                  edgePoints: p.edgePoints,
+                                  mode: p.mode,
+                                  tokenExpiresAt: p.tokenExpiresAt,
+                                })
+                              }
+                              className="stencil border-2 border-line bg-lime px-2 py-1"
+                            >
+                              Decide
+                            </button>
+                            <span>{countdown(p.tokenExpiresAt, nowMs)}</span>
+                          </span>
+                        )
                       : p.decidedAt
                         ? `${STATE_LABEL[p.state] ?? p.state} ${ago(p.decidedAt, nowMs)} ago${p.orderId ? ` — order ${p.orderId}` : ""}${p.error ? ` — ${p.error}` : ""}`
                         : "—"}
@@ -95,6 +126,14 @@ export function ProposalsTable({ nowMs }: { nowMs: number }) {
             </tbody>
           </table>
         </div>
+      )}
+
+      {deciding && (
+        <ApprovalModal
+          proposal={deciding}
+          onClose={() => setDeciding(null)}
+          onDecided={() => void refetch()}
+        />
       )}
     </section>
   );
