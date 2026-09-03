@@ -2,8 +2,15 @@ import { Link } from "@tanstack/react-router";
 import type { DecisionResult } from "@/lib/approval.functions";
 
 /** The plain page an approve or reject link lands on. No JavaScript required. */
-export function DecisionPage({ result }: { result: DecisionResult }) {
-  const good = result.state === "approved" || result.state === "rejected";
+export function DecisionPage({
+  result,
+  children,
+}: {
+  result: DecisionResult;
+  children?: React.ReactNode;
+}) {
+  const good =
+    result.state === "approved" || result.state === "rejected" || result.state === "placed";
   return (
     <main className="min-h-screen bg-bg px-4 py-16">
       <div className="mx-auto max-w-xl border-2 border-line bg-bg-raised p-6">
@@ -30,7 +37,11 @@ export function DecisionPage({ result }: { result: DecisionResult }) {
             </div>
             <div className="flex justify-between gap-4 py-1">
               <dt className="text-fg-muted">Most it can lose</dt>
-              <dd>${((result.maxLossCents ?? 0) / 100).toFixed(2)}</dd>
+              <dd>
+                {result.maxLossCents === null
+                  ? "unpriced"
+                  : `$${(result.maxLossCents / 100).toFixed(2)}`}
+              </dd>
             </div>
             {result.liveCents !== null ? (
               <div className="flex justify-between gap-4 py-1">
@@ -40,6 +51,8 @@ export function DecisionPage({ result }: { result: DecisionResult }) {
             ) : null}
           </dl>
         ) : null}
+
+        {children}
 
         <p className="mt-6 border-t-2 border-line pt-4 text-xs text-fg-muted">
           This page is reached with a single-use link. You can close it.{" "}
