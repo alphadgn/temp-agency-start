@@ -87,7 +87,7 @@ export function ProposalsTable({ nowMs }: { nowMs: number }) {
                     {p.state === "pending"
                       ? countdown(p.tokenExpiresAt, nowMs)
                       : p.decidedAt
-                        ? `${STATE_LABEL[p.state] ?? p.state} ${ago(p.decidedAt, nowMs)} ago${p.error ? ` — ${p.error}` : ""}`
+                        ? `${STATE_LABEL[p.state] ?? p.state} ${ago(p.decidedAt, nowMs)} ago${p.orderId ? ` — order ${p.orderId}` : ""}${p.error ? ` — ${p.error}` : ""}`
                         : "—"}
                   </td>
                 </tr>

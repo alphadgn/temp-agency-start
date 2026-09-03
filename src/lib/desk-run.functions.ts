@@ -375,6 +375,8 @@ export interface ProposalRow {
   readonly decidedAt: string | null;
   readonly tokenExpiresAt: string | null;
   readonly decidedVia: string | null;
+  readonly orderId: string | null;
+  readonly ruleNumber: number | null;
   readonly error: string | null;
 }
 
@@ -384,7 +386,7 @@ export const listProposals = createServerFn({ method: "GET" })
     const { data, error } = await context.supabase
       .from("proposals")
       .select(
-        "id,temp_id,question,outcome,limit_cents,shares,max_loss_cents,model_cents,venue_cents,edge_points,state,created_at,decided_at,token_expires_at,decided_via,error",
+        "id,temp_id,question,outcome,limit_cents,shares,max_loss_cents,model_cents,venue_cents,edge_points,state,created_at,decided_at,token_expires_at,decided_via,error,order_id,rule_index",
       )
       .order("created_at", { ascending: false })
       .limit(100);
@@ -405,6 +407,8 @@ export const listProposals = createServerFn({ method: "GET" })
       decidedAt: r.decided_at,
       tokenExpiresAt: r.token_expires_at,
       decidedVia: r.decided_via,
+      orderId: r.order_id,
+      ruleNumber: r.rule_index === null ? null : r.rule_index + 1,
       error: r.error,
     }));
   });
