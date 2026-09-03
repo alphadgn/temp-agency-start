@@ -6,6 +6,8 @@ import { DESK_TITLE, RANK_TITLE } from "@/domain/events";
 import { evaluatePromotion, foldCareer, type CareerRecord } from "@/domain/career";
 import { DESK_RANK_FLOOR, rankReaches, rungGap } from "@/domain/desks";
 import { padTokenId } from "@/domain/token";
+import { EMPTY_BOARD, useDeskBoard } from "@/lib/board";
+import { formatModelCents, formatPoints, formatTimeRemaining } from "@/domain/pricing";
 import { foldRoster } from "@/domain/roster";
 import { useLedger } from "@/lib/ledger";
 import { cn } from "@/lib/utils";
@@ -113,6 +115,7 @@ function FloorCard({ career, name }: { career: CareerRecord; name: string }) {
 
 function TheFloor() {
   const { events } = useLedger();
+  const board = useDeskBoard();
 
   const roster = useMemo(
     () => foldRoster(events).map((t) => ({ temp: t, career: foldCareer(t.tempId, events) })),
@@ -197,6 +200,93 @@ function TheFloor() {
           </div>
         </section>
       )}
+
+      <section className="mt-8">
+        <h2 className="text-xl">The board right now</h2>
+        <p className="mt-1 max-w-2xl text-sm text-ink-muted">
+          Live Polymarket markets, priced from Coinbase spot and realised volatility at the instant
+          they were read. A market the model cannot price is listed underneath with the reason and
+          can never produce an order.
+        </p>
+        {board.isLoading && (
+          <p className="mt-2 font-mono text-xs text-ink-muted">Reading the venue.</p>
+        )}
+        {board.error && (
+          <p className="mt-2 font-mono text-xs text-tie">
+            The venue read failed: {board.error instanceof Error ? board.error.message : "unknown"}
+          </p>
+        )}
+        {board.data && board.data.priceable.length === 0 && (
+          <p className="mt-2 font-mono text-xs text-ink-muted">{EMPTY_BOARD}</p>
+        )}
+        {board.data && board.data.priceable.length > 0 && (
+          <div className="mt-3 overflow-x-auto border-2 border-line">
+            <table className="w-full min-w-[46rem] border-collapse font-mono text-xs">
+              <thead className="border-b-2 border-line bg-sunk text-left">
+                <tr>
+                  <th scope="col" className="p-2 font-normal">
+                    Question
+                  </th>
+                  <th scope="col" className="p-2 text-right font-normal">
+                    Expires
+                  </th>
+                  <th scope="col" className="p-2 text-right font-normal">
+                    Venue YES
+                  </th>
+                  <th scope="col" className="p-2 text-right font-normal">
+                    Model YES
+                  </th>
+                  <th scope="col" className="p-2 text-right font-normal">
+                    Edge
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                {board.data.priceable.map((m) => (
+                  <tr key={m.marketId} className="border-b-2 border-line-soft last:border-b-0">
+                    <td className="p-2">{m.question.text}</td>
+                    <td className="p-2 text-right tabular-nums">
+                      {formatTimeRemaining(m.assessment.tYears)}
+                    </td>
+                    <td className="p-2 text-right tabular-nums">{m.venueYesCents}c</td>
+                    <td className="p-2 text-right tabular-nums">
+                      {formatModelCents(m.assessment.modelYesCents)}
+                    </td>
+                    <td className="p-2 text-right tabular-nums">
+                      {m.assessment.edgePoints === null
+                        ? "unpriced"
+                        : `${formatPoints(m.assessment.edgePoints)} on ${m.assessment.outcome.toUpperCase()}`}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+        {board.data && board.data.unpriceable.length > 0 && (
+          <details className="mt-3 border-2 border-line p-3">
+            <summary className="stencil cursor-pointer text-ink-muted">
+              {board.data.unpriceable.length} market(s) the model cannot price
+            </summary>
+            <ul className="mt-2 space-y-1 font-mono text-[11px] text-ink-muted">
+              {board.data.unpriceable.slice(0, 40).map((m) => (
+                <li key={m.marketId}>
+                  {m.question} — {m.reason}
+                </li>
+              ))}
+            </ul>
+          </details>
+        )}
+        {board.data && board.data.feedFailures.length > 0 && (
+          <ul className="mt-2 font-mono text-[11px] text-tie">
+            {board.data.feedFailures.map((f) => (
+              <li key={f.symbol}>
+                {f.symbol}: {f.reason}
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
 
       <section className="mt-8">
         <h2 className="text-xl">Work log, The Floor only</h2>
