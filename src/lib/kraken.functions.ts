@@ -49,8 +49,9 @@ export const krakenStatus = createServerFn({ method: "GET" })
       try {
         const { balances } = await import("@/lib/kraken.server");
         const held = await balances(stored.key);
-        const usd = held.get("ZUSD") ?? held.get("USD") ?? null;
-        balancesUsd = usd;
+        const raw = held["ZUSD"] ?? held["USD"] ?? null;
+        const usd = raw === null ? null : Number(raw);
+        balancesUsd = usd === null || Number.isNaN(usd) ? null : usd;
         if (usd === null) balanceDetail = "Kraken did not report a USD balance for this account.";
       } catch {
         balanceDetail = "The balance could not be read from Kraken just now, so none is shown.";
@@ -109,7 +110,8 @@ export const connectKrakenApiKey = createServerFn({ method: "POST" })
         accountLabel: data.accountLabel,
         apiKey: data.apiKey,
         apiSecret: data.apiSecret,
-        allowlist: allowlist === null ? null : (allowlist as string[]),
+        allowlist:
+          allowlist === null ? null : allowlist.map((pair) => (pair as { id: string }).id),
       });
     } catch (err) {
       return {
