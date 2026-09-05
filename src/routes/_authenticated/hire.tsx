@@ -1,9 +1,10 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useCallback, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 
 import { TempPortrait } from "@/components/TempPortrait";
+import { WalletConnect } from "@/components/WalletConnect";
 import { padTokenId } from "@/domain/token";
 import { DESK_TITLE, RANK_TITLE, type Desk } from "@/domain/events";
 import { deskGateReason, rankReaches } from "@/domain/desks";
@@ -17,7 +18,7 @@ import {
   TEMP_EXPLORER,
   shortAddress,
 } from "@/domain/chain";
-import { linkWallet, listWallets, myTemps, walletChallenge } from "@/lib/chain.functions";
+import { listWallets, myTemps } from "@/lib/chain.functions";
 import { hireTemps, listAssignments, standDown } from "@/lib/assignments.functions";
 import { useLedger } from "@/lib/ledger";
 import { cn } from "@/lib/utils";
@@ -46,19 +47,8 @@ export const Route = createFileRoute("/_authenticated/hire")({
 
 const DESKS: readonly Desk[] = ["research", "paper", "copilot", "floor", "training"];
 
-interface Eip1193 {
-  request(args: { method: string; params?: unknown[] }): Promise<unknown>;
-}
-
-function injected(): Eip1193 | null {
-  const w = window as unknown as { ethereum?: Eip1193 };
-  return w.ethereum ?? null;
-}
-
 function HirePage() {
   const { events } = useLedger();
-  const challenge = useServerFn(walletChallenge);
-  const link = useServerFn(linkWallet);
   const wallets = useServerFn(listWallets);
   const holdings = useServerFn(myTemps);
   const hire = useServerFn(hireTemps);
@@ -81,37 +71,6 @@ function HirePage() {
     enabled: (walletQuery.data?.length ?? 0) > 0,
   });
   const postingQuery = useQuery({ queryKey: ["assignments"], queryFn: () => postings() });
-
-  const connect = useCallback(async () => {
-    setProblem(null);
-    setNotice(null);
-    const provider = injected();
-    if (!provider) {
-      setProblem(
-        "No wallet is available in this browser. Open the app in a wallet browser or install one that injects a provider.",
-      );
-      return;
-    }
-    setBusy(true);
-    try {
-      const accounts = (await provider.request({ method: "eth_requestAccounts" })) as string[];
-      const address = accounts[0];
-      if (!address) throw new Error("The wallet returned no account.");
-      const { message, nonce } = await challenge({ data: { address } });
-      const signature = (await provider.request({
-        method: "personal_sign",
-        params: [message, address],
-      })) as string;
-      await link({ data: { address, nonce, signature } });
-      setNotice(`${shortAddress(address)} verified. Reading the contract for what it holds.`);
-      await walletQuery.refetch();
-      await heldQuery.refetch();
-    } catch (e) {
-      setProblem(e instanceof Error ? e.message : "The wallet did not complete that request.");
-    } finally {
-      setBusy(false);
-    }
-  }, [challenge, link, walletQuery, heldQuery]);
 
   const refreshChain = async () => {
     setBusy(true);
@@ -206,14 +165,7 @@ function HirePage() {
         <h2 className="text-xl">Wallet</h2>
         <p className="mt-1 font-mono text-xs text-ink-muted">{SIGNING_MEANS}</p>
         <div className="mt-3 flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            onClick={() => void connect()}
-            disabled={busy}
-            className="stencil border-2 border-line bg-lime px-4 py-2 hard-sm disabled:opacity-40"
-          >
-            {connected ? "Verify another wallet" : "Connect a wallet"}
-          </button>
+          <WalletConnect />
           {connected && (
             <button
               type="button"

@@ -81,6 +81,9 @@ function AuthPage() {
       <p className="mt-2 text-sm text-ink-muted">
         Your account holds your employment record and the address trade approvals are sent to.
       </p>
+      <p className="mt-1 text-sm text-ink-muted">
+        After you sign in, connect the wallet that holds your TEMPs.
+      </p>
 
       <div className="mt-6 panel">
         <div className="flex border-b-2 border-line">
