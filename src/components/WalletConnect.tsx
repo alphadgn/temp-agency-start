@@ -141,7 +141,10 @@ function useAnnouncedWallets() {
   return useMemo(() => {
     const list = Object.values(found).sort((a, b) => a.info.name.localeCompare(b.info.name));
     if (list.length > 0) return list;
-    const legacy = (window as unknown as { ethereum?: Eip1193 }).ethereum;
+    const legacy =
+      typeof window === "undefined"
+        ? null
+        : (window as unknown as { ethereum?: Eip1193 }).ethereum;
     if (!legacy) return list;
     return [
       {
