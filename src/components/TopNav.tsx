@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { useAuth } from "@/lib/auth";
+import { WalletConnect } from "@/components/WalletConnect";
 
 
 const MENU: { label: string; to: string }[] = [
@@ -19,7 +20,7 @@ const MENU: { label: string; to: string }[] = [
   { label: "Collection", to: "/collection" },
   { label: "The Competition", to: "/competition" },
   { label: "Risk", to: "/risk" },
-  { label: "Wallet", to: "/wallet" },
+  { label: "Signing key", to: "/wallet" },
   { label: "Kraken", to: "/kraken" },
   { label: "Performance", to: "/performance" },
   { label: "Employment record", to: "/employment-record" },
@@ -28,7 +29,6 @@ const MENU: { label: string; to: string }[] = [
 
 export function TopNav() {
   const { user, signOut } = useAuth();
-  const [wallet, setWallet] = useState(false);
   const [menu, setMenu] = useState(false);
   const drawerRef = useRef<HTMLElement | null>(null);
   const menuButtonRef = useRef<HTMLButtonElement | null>(null);
@@ -96,13 +96,7 @@ export function TopNav() {
 
           )}
 
-          <button
-            type="button"
-            onClick={() => setWallet((v) => !v)}
-            className="stencil border-2 border-line bg-paper px-2 py-2 text-[10px] hard-sm sm:px-3 sm:text-xs"
-          >
-            Wallet
-          </button>
+          <WalletConnect />
 
           <button
             type="button"
@@ -116,19 +110,6 @@ export function TopNav() {
           </button>
         </div>
       </div>
-
-      {wallet && (
-        <div className="mx-auto max-w-6xl px-4 pb-3">
-          <div className="panel p-4">
-            <div className="stencil text-ink-muted">Wallet</div>
-            <p className="mt-2 font-mono text-sm">No wallet is connected.</p>
-            <p className="mt-1 text-sm text-ink-muted">
-              Nothing in this app can move funds. Orders are signed one at a time by your own
-              wallet.
-            </p>
-          </div>
-        </div>
-      )}
 
       {menu && (
         <div
