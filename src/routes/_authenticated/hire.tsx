@@ -63,6 +63,7 @@ function HirePage() {
   const [oneDesk, setOneDesk] = useState<Desk>("research");
   const [perTemp, setPerTemp] = useState<Record<number, Desk>>({});
   const [mode, setMode] = useState<"paper" | "live">("paper");
+  const [venue, setVenueChoice] = useState<"polymarket" | "kraken" | "both">("both");
 
   const walletQuery = useQuery({ queryKey: ["wallets"], queryFn: () => wallets() });
   const heldQuery = useQuery({
@@ -109,12 +110,12 @@ function HirePage() {
       if (ids.length === 0) throw new Error("Pick at least one TEMP.");
       const messages: string[] = [];
       if (everything) {
-        const res = await hire({ data: { tempIds: ids, desk: oneDesk, mode } });
+        const res = await hire({ data: { tempIds: ids, desk: oneDesk, mode, venue } });
         messages.push(`${res.hired} hired, ${res.posted} posted.`, ...res.skipped);
       } else {
         for (const id of ids) {
           const desk = perTemp[id] ?? "research";
-          const res = await hire({ data: { tempIds: [id], desk, mode } });
+          const res = await hire({ data: { tempIds: [id], desk, mode, venue } });
           messages.push(`${padTokenId(id)}: ${res.hired} hired, ${res.posted} posted.`, ...res.skipped);
         }
       }
