@@ -1,0 +1,84 @@
+import { useEffect, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { useServerFn } from "@tanstack/react-start";
+
+import { getAutomation, setVenue, type VenueChoice } from "@/lib/automation.functions";
+import { cn } from "@/lib/utils";
+
+/**
+ * Which market the TEMPs work. The holder can change it at any time and the
+ * next run reads it; a switched-off venue is not even read.
+ */
+
+const CHOICES: readonly { key: VenueChoice; label: string; body: string }[] = [
+  {
+    key: "polymarket",
+    label: "Prediction market",
+    body: "Crypto threshold questions on Polymarket.",
+  },
+  { key: "kraken", label: "Kraken", body: "Spot pairs on Kraken. Buy only, no leverage." },
+  { key: "both", label: "Both", body: "Work both markets on every run." },
+];
+
+export function VenueSwitch({ className }: { className?: string }) {
+  const read = useServerFn(getAutomation);
+  const write = useServerFn(setVenue);
+  const settings = useQuery({ queryKey: ["automation"], queryFn: () => read() });
+
+  const [choice, setChoice] = useState<VenueChoice>("both");
+  const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (settings.data) setChoice(settings.data.venue);
+  }, [settings.data]);
+
+  const pick = async (next: VenueChoice) => {
+    setChoice(next);
+    setBusy(true);
+    setProblem(null);
+    try {
+      await write({ data: { venue: next } });
+      await settings.refetch();
+    } catch (e) {
+      setProblem(e instanceof Error ? e.message : "That could not be changed.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <section className={cn("panel p-4", className)}>
+      <h2 className="text-xl">Which market they trade</h2>
+      <p className="mt-1 text-sm">
+        Switch whenever you like. It takes effect on the next run, and nothing already decided
+        changes.
+      </p>
+      <div className="mt-3 flex flex-wrap gap-2">
+        {CHOICES.map((c) => (
+          <button
+            key={c.key}
+            type="button"
+            disabled={busy}
+            aria-pressed={choice === c.key}
+            onClick={() => void pick(c.key)}
+            className={cn(
+              "stencil border-2 border-line px-3 py-2 hard-sm disabled:opacity-40",
+              choice === c.key ? "bg-lime" : "bg-paper",
+            )}
+          >
+            {c.label}
+          </button>
+        ))}
+      </div>
+      <p className="mt-2 font-mono text-xs text-ink-muted">
+        {CHOICES.find((c) => c.key === choice)?.body}
+      </p>
+      {problem && (
+        <p className="mt-2 border-2 border-tie p-2 font-mono text-xs" role="alert">
+          {problem}
+        </p>
+      )}
+    </section>
+  );
+}
