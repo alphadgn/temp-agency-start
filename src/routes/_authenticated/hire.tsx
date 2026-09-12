@@ -358,6 +358,35 @@ function HirePage() {
             </div>
           </div>
 
+          <div className="mt-4">
+            <div className="stencil text-ink-muted">Market</div>
+            <div className="mt-2 flex flex-wrap gap-2">
+              {(
+                [
+                  ["polymarket", "Prediction market"],
+                  ["kraken", "Kraken spot"],
+                  ["both", "Both"],
+                ] as const
+              ).map(([key, label]) => (
+                <button
+                  key={key}
+                  type="button"
+                  onClick={() => setVenueChoice(key)}
+                  aria-pressed={venue === key}
+                  className={cn(
+                    "stencil border-2 border-line px-3 py-2",
+                    venue === key ? "bg-lime" : "bg-paper",
+                  )}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+            <p className="mt-1 font-mono text-xs text-ink-muted">
+              You can switch this at any time afterwards.
+            </p>
+          </div>
+
           <button
             type="button"
             onClick={() => void submit()}
@@ -367,8 +396,9 @@ function HirePage() {
             Hire {selected.size} and post {selected.size === 1 ? "it" : "them"}
           </button>
           <p className="mt-2 font-mono text-xs text-ink-faint">
-            Posting lets a TEMP work. It still proposes and waits for you: nothing here places an
-            order.
+            After this they work on their own, every 30 minutes. The only thing left for you is one
+            decision: when a trade is found you get a Trade or Cancel box, here and by email.
+            Nothing is ever placed without that.
           </p>
         </section>
       )}
