@@ -110,7 +110,7 @@ export function ApprovalModal({
       <div
         role="dialog"
         aria-modal="true"
-        aria-label="Decide this proposal"
+        aria-label={heading}
         className="mt-10 w-full max-w-2xl border-2 border-line bg-paper p-4 hard-sm"
         onClick={(e) => e.stopPropagation()}
       >
