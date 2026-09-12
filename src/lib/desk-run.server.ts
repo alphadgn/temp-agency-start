@@ -204,7 +204,11 @@ export async function runDeskFor(input: RunDeskInput): Promise<DeskRunOutcome> {
     const { mintTokens, buildProposalEmail, sendProposalEmail, proposalEvent, ledgerRow, TOKEN_TTL_MS } =
       await import("@/lib/proposals.server");
 
-    const board = await buildBoard(now);
+    // The holder chooses which venue is worked, and can change it whenever
+    // they like. A venue that is switched off is not read at all.
+    const board = workPolymarket
+      ? await buildBoard(now)
+      : { readAt: now, priceable: [], unpriceable: [] };
 
     // What is already committed in THIS book, read rather than guessed. The
     // two books never share caps, exposure or totals.
