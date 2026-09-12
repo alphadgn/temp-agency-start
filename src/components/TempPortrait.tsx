@@ -9,7 +9,7 @@ const TIMEOUT_MS = 30_000;
  * The frame never collapses: a failed portrait leaves the cream placeholder.
  */
 export function TempPortrait({ tokenId, className }: { tokenId: number; className?: string }) {
-  const sources = portraitUrls(tokenId);
+  const sources = [portraitProxyUrl(tokenId), ...portraitUrls(tokenId)];
   const [index, setIndex] = useState(0);
   const [loaded, setLoaded] = useState(false);
   const exhausted = index >= sources.length;
