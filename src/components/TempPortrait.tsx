@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from "react";
-import { padTokenId, portraitUrls } from "@/domain/token";
+import { padTokenId, portraitProxyUrl, portraitUrls } from "@/domain/token";
 import { cn } from "@/lib/utils";
 
-const TIMEOUT_MS = 6000;
+const TIMEOUT_MS = 30_000;
 
 /**
  * Square portrait frame. Falls through the gateway list on error or timeout.
