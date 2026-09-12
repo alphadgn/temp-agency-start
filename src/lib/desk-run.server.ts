@@ -106,6 +106,9 @@ export interface RunDeskInput {
 export async function runDeskFor(input: RunDeskInput): Promise<DeskRunOutcome> {
     const { supabase, userId, mode } = input;
     const now = input.now;
+    const venueChoice: VenueChoice = input.venue ?? "both";
+    const workPolymarket = venueChoice !== "kraken";
+    const workKraken = venueChoice !== "polymarket";
     const notes: string[] = [];
 
     // Paper needs no wallet, no credentials and no mailbox: a holder who has
