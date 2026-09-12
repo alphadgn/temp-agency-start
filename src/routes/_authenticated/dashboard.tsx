@@ -6,6 +6,7 @@ import { foldRoster } from "@/domain/roster";
 import { deskSummary, toLedgers, type ExcludedPosition } from "@/domain/dashboard";
 import { ProposalsTable } from "@/components/ProposalsTable";
 import { AccountsPanel } from "@/components/AccountsPanel";
+import { VenueSwitch } from "@/components/VenueSwitch";
 import { padTokenId } from "@/domain/token";
 import { useLedger } from "@/lib/ledger";
 import { useMountedNow } from "@/lib/now";
@@ -99,6 +100,8 @@ function Dashboard() {
         Every figure here is folded from the employment record in one read, so each one can be
         checked against the record it came from. Nothing on this page is stored beside it.
       </p>
+
+      <VenueSwitch className="mt-4" />
 
       <div className="mt-4">
         <AccountsPanel />
