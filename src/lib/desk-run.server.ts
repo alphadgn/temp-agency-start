@@ -507,30 +507,37 @@ export async function runDeskFor(input: RunDeskInput): Promise<DeskRunOutcome> {
     // ------------------------------------------------------------- Kraken
     // Same pipeline, one venue more: assessment, typed intent, parseIntent,
     // adjudicate, proposal, holder approval. Nothing here places an order.
-    const { runKrakenPass } = await import("@/lib/kraken-desk.server");
-    const kraken = await runKrakenPass({
-      supabase,
-      userId,
-      mode,
-      now,
-      origin,
-      desk,
-      worker,
-      events,
-      strategies,
-      calibratedPoints: calibrated.points,
-      openPositions,
-      spentTodayCents,
-      approvalEmail,
-      emailing,
-      ledgerInserts,
-    });
-    proposed += kraken.proposed;
-    refused += kraken.refused;
-    capRefused += kraken.capRefused;
-    tooSmall += kraken.tooSmall;
-    suppressed += kraken.suppressed;
-    for (const n of kraken.notes) notes.push(n);
+    if (workKraken) {
+      const { runKrakenPass } = await import("@/lib/kraken-desk.server");
+      const kraken = await runKrakenPass({
+        supabase,
+        userId,
+        mode,
+        now,
+        origin,
+        desk,
+        worker,
+        events,
+        strategies,
+        calibratedPoints: calibrated.points,
+        openPositions,
+        spentTodayCents,
+        approvalEmail,
+        emailing,
+        ledgerInserts,
+      });
+      proposed += kraken.proposed;
+      refused += kraken.refused;
+      capRefused += kraken.capRefused;
+      tooSmall += kraken.tooSmall;
+      suppressed += kraken.suppressed;
+      for (const n of kraken.notes) notes.push(n);
+    } else {
+      notes.push("Kraken is switched off, so no spot pair was read this run.");
+    }
+    if (!workPolymarket) {
+      notes.push("The prediction market is switched off, so no Polymarket book was read this run.");
+    }
 
 
     if (proposed === 0) {
