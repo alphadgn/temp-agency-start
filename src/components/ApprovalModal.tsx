@@ -36,10 +36,12 @@ export function ApprovalModal({
   proposal,
   onClose,
   onDecided,
+  heading = "Decide this proposal",
 }: {
   proposal: PendingProposal;
   onClose: () => void;
   onDecided: () => void;
+  heading?: string;
 }) {
   const review = useServerFn(reviewOwnProposal);
   const confirm = useServerFn(confirmOwnProposal);
