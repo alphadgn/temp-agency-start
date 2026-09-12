@@ -9,21 +9,28 @@ import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
  * app or by email, and every cap and supervisor check still applies.
  */
 
+export type VenueChoice = "polymarket" | "kraken" | "both";
+
 export interface AutomationSettings {
   readonly enabled: boolean;
   readonly intervalMinutes: number;
   readonly mode: "paper" | "live";
+  readonly venue: VenueChoice;
   readonly lastRunAtIso: string | null;
 }
 
 export const DEFAULT_INTERVAL_MINUTES = 30;
+
+function venueOf(value: unknown): VenueChoice {
+  return value === "polymarket" || value === "kraken" ? value : "both";
+}
 
 export const getAutomation = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }): Promise<AutomationSettings> => {
     const { data, error } = await context.supabase
       .from("automation_settings")
-      .select("enabled,interval_minutes,mode,last_run_at")
+      .select("enabled,interval_minutes,mode,venue,last_run_at")
       .eq("user_id", context.userId)
       .maybeSingle();
     if (error) throw new Error(error.message);
@@ -31,6 +38,7 @@ export const getAutomation = createServerFn({ method: "GET" })
       enabled: data?.enabled === true,
       intervalMinutes: data?.interval_minutes ?? DEFAULT_INTERVAL_MINUTES,
       mode: data?.mode === "live" ? "live" : "paper",
+      venue: venueOf((data as { venue?: unknown } | null)?.venue),
       lastRunAtIso: data?.last_run_at ?? null,
     };
   });
@@ -43,6 +51,7 @@ export const setAutomation = createServerFn({ method: "POST" })
         enabled: z.boolean(),
         intervalMinutes: z.number().int().min(15).max(1440).default(DEFAULT_INTERVAL_MINUTES),
         mode: z.enum(["paper", "live"]).default("paper"),
+        venue: z.enum(["polymarket", "kraken", "both"]).default("both"),
       })
       .parse(data),
   )
@@ -53,7 +62,8 @@ export const setAutomation = createServerFn({ method: "POST" })
         enabled: data.enabled,
         interval_minutes: data.intervalMinutes,
         mode: data.mode,
-      },
+        venue: data.venue,
+      } as never,
       { onConflict: "user_id" },
     );
     if (error) throw new Error(error.message);
@@ -66,6 +76,36 @@ export const setAutomation = createServerFn({ method: "POST" })
       enabled: data.enabled,
       intervalMinutes: data.intervalMinutes,
       mode: data.mode,
+      venue: data.venue,
       lastRunAtIso: row?.last_run_at ?? null,
     };
+  });
+
+/**
+ * Switch the book a TEMP works without touching anything else about the
+ * schedule. The holder can do this at any time; the next run reads it.
+ */
+export const setVenue = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((data: unknown) =>
+    z.object({ venue: z.enum(["polymarket", "kraken", "both"]) }).parse(data),
+  )
+  .handler(async ({ data, context }): Promise<{ venue: VenueChoice }> => {
+    const { data: current } = await context.supabase
+      .from("automation_settings")
+      .select("enabled,interval_minutes,mode")
+      .eq("user_id", context.userId)
+      .maybeSingle();
+    const { error } = await context.supabase.from("automation_settings").upsert(
+      {
+        user_id: context.userId,
+        enabled: current?.enabled ?? true,
+        interval_minutes: current?.interval_minutes ?? DEFAULT_INTERVAL_MINUTES,
+        mode: current?.mode ?? "paper",
+        venue: data.venue,
+      } as never,
+      { onConflict: "user_id" },
+    );
+    if (error) throw new Error(error.message);
+    return { venue: data.venue };
   });

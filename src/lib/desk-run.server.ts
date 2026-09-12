@@ -87,12 +87,16 @@ function rosterHas(roster: readonly { tempId: number }[], tempId: number): boole
   return roster.some((r) => r.tempId === tempId);
 }
 
+export type VenueChoice = "polymarket" | "kraken" | "both";
+
 export interface RunDeskInput {
   readonly supabase: SupabaseClient<Database>;
   readonly userId: string;
   readonly mode: StrategyMode;
   readonly now: number;
   readonly origin: string;
+  /** Which book the holder wants worked. They switch this whenever they like. */
+  readonly venue?: VenueChoice;
 }
 
 /**
@@ -102,6 +106,9 @@ export interface RunDeskInput {
 export async function runDeskFor(input: RunDeskInput): Promise<DeskRunOutcome> {
     const { supabase, userId, mode } = input;
     const now = input.now;
+    const venueChoice: VenueChoice = input.venue ?? "both";
+    const workPolymarket = venueChoice !== "kraken";
+    const workKraken = venueChoice !== "polymarket";
     const notes: string[] = [];
 
     // Paper needs no wallet, no credentials and no mailbox: a holder who has
@@ -197,7 +204,11 @@ export async function runDeskFor(input: RunDeskInput): Promise<DeskRunOutcome> {
     const { mintTokens, buildProposalEmail, sendProposalEmail, proposalEvent, ledgerRow, TOKEN_TTL_MS } =
       await import("@/lib/proposals.server");
 
-    const board = await buildBoard(now);
+    // The holder chooses which venue is worked, and can change it whenever
+    // they like. A venue that is switched off is not read at all.
+    const board = workPolymarket
+      ? await buildBoard(now)
+      : { readAt: now, priceable: [], unpriceable: [] };
 
     // What is already committed in THIS book, read rather than guessed. The
     // two books never share caps, exposure or totals.
@@ -496,30 +507,37 @@ export async function runDeskFor(input: RunDeskInput): Promise<DeskRunOutcome> {
     // ------------------------------------------------------------- Kraken
     // Same pipeline, one venue more: assessment, typed intent, parseIntent,
     // adjudicate, proposal, holder approval. Nothing here places an order.
-    const { runKrakenPass } = await import("@/lib/kraken-desk.server");
-    const kraken = await runKrakenPass({
-      supabase,
-      userId,
-      mode,
-      now,
-      origin,
-      desk,
-      worker,
-      events,
-      strategies,
-      calibratedPoints: calibrated.points,
-      openPositions,
-      spentTodayCents,
-      approvalEmail,
-      emailing,
-      ledgerInserts,
-    });
-    proposed += kraken.proposed;
-    refused += kraken.refused;
-    capRefused += kraken.capRefused;
-    tooSmall += kraken.tooSmall;
-    suppressed += kraken.suppressed;
-    for (const n of kraken.notes) notes.push(n);
+    if (workKraken) {
+      const { runKrakenPass } = await import("@/lib/kraken-desk.server");
+      const kraken = await runKrakenPass({
+        supabase,
+        userId,
+        mode,
+        now,
+        origin,
+        desk,
+        worker,
+        events,
+        strategies,
+        calibratedPoints: calibrated.points,
+        openPositions,
+        spentTodayCents,
+        approvalEmail,
+        emailing,
+        ledgerInserts,
+      });
+      proposed += kraken.proposed;
+      refused += kraken.refused;
+      capRefused += kraken.capRefused;
+      tooSmall += kraken.tooSmall;
+      suppressed += kraken.suppressed;
+      for (const n of kraken.notes) notes.push(n);
+    } else {
+      notes.push("Kraken is switched off, so no spot pair was read this run.");
+    }
+    if (!workPolymarket) {
+      notes.push("The prediction market is switched off, so no Polymarket book was read this run.");
+    }
 
 
     if (proposed === 0) {

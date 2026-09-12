@@ -36,10 +36,12 @@ export function ApprovalModal({
   proposal,
   onClose,
   onDecided,
+  heading = "Decide this proposal",
 }: {
   proposal: PendingProposal;
   onClose: () => void;
   onDecided: () => void;
+  heading?: string;
 }) {
   const review = useServerFn(reviewOwnProposal);
   const confirm = useServerFn(confirmOwnProposal);
@@ -108,12 +110,12 @@ export function ApprovalModal({
       <div
         role="dialog"
         aria-modal="true"
-        aria-label="Decide this proposal"
+        aria-label={heading}
         className="mt-10 w-full max-w-2xl border-2 border-line bg-paper p-4 hard-sm"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-baseline justify-between border-b-2 border-line pb-2">
-          <h2 className="text-xl">Decide this proposal</h2>
+          <h2 className="text-xl">{heading}</h2>
           <button type="button" onClick={onClose} className="stencil underline">
             Close
           </button>
@@ -172,7 +174,7 @@ export function ApprovalModal({
                   onClick={() => void act("approve")}
                   className="stencil border-2 border-line bg-lime px-4 py-2 hard-sm disabled:opacity-40"
                 >
-                  {busy ? "Working" : proposal.mode === "live" ? "Approve and place" : "Approve on paper"}
+                  {busy ? "Working" : proposal.mode === "live" ? "Trade — real money" : "Trade on paper"}
                 </button>
                 <button
                   type="button"
@@ -180,7 +182,7 @@ export function ApprovalModal({
                   onClick={() => void act("reject")}
                   className="stencil border-2 border-line bg-paper px-4 py-2 hard-sm disabled:opacity-40"
                 >
-                  Reject
+                  Cancel this trade
                 </button>
               </div>
               <p className="mt-2 font-mono text-xs text-ink-faint">

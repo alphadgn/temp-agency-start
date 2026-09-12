@@ -83,6 +83,7 @@ export const hireTemps = createServerFn({ method: "POST" })
         tempIds: z.array(z.number().int().min(1).max(2222)).min(1).max(2222),
         desk: z.enum(DESKS),
         mode: z.enum(["paper", "live"]).default("paper"),
+        venue: z.enum(["polymarket", "kraken", "both"]).default("both"),
       })
       .parse(data),
   )
@@ -175,7 +176,7 @@ export const hireTemps = createServerFn({ method: "POST" })
           user_id: userId,
           temp_id: tempId,
           job: desk,
-          venue: "polymarket",
+          venue: data.venue,
           mode: data.mode,
           active: true,
         })
@@ -190,10 +191,16 @@ export const hireTemps = createServerFn({ method: "POST" })
         type: "assignment_changed",
         assignmentId: row.id,
         desk,
-        venue: "polymarket",
+        venue: data.venue,
         mode: data.mode,
         active: true,
-        note: `posted to ${DESK_TITLE[desk]} on Polymarket, ${data.mode} book`,
+        note: `posted to ${DESK_TITLE[desk]} on ${
+          data.venue === "both"
+            ? "the prediction market and Kraken"
+            : data.venue === "kraken"
+              ? "Kraken"
+              : "the prediction market"
+        }, ${data.mode} book`,
       };
       inserts.push({
         user_id: userId,
@@ -208,6 +215,22 @@ export const hireTemps = createServerFn({ method: "POST" })
     if (inserts.length > 0) {
       const { error } = await supabase.from("employment_events").insert(inserts.map(asRow));
       if (error) throw new Error(error.message);
+    }
+
+    // Posting a TEMP puts it to work. The holder presses nothing after this:
+    // the schedule is on, it runs every 30 minutes, and it can only propose —
+    // every fill still waits for the holder to press Trade.
+    if (posted > 0) {
+      await supabase.from("automation_settings").upsert(
+        {
+          user_id: userId,
+          enabled: true,
+          interval_minutes: 30,
+          mode: data.mode,
+          venue: data.venue,
+        } as never,
+        { onConflict: "user_id" },
+      );
     }
 
     return { hired, posted, skipped };

@@ -45,7 +45,7 @@ export const Route = createFileRoute("/api/public/cron/run-desks")({
 
         const { data: rows, error } = await supabaseAdmin
           .from("automation_settings")
-          .select("user_id,interval_minutes,mode,last_run_at")
+          .select("user_id,interval_minutes,mode,venue,last_run_at")
           .eq("enabled", true);
         if (error) return new Response(error.message, { status: 500 });
 
@@ -80,6 +80,8 @@ export const Route = createFileRoute("/api/public/cron/run-desks")({
               mode: row.mode === "live" ? "live" : "paper",
               now: Date.now(),
               origin,
+              venue:
+                row.venue === "polymarket" || row.venue === "kraken" ? row.venue : "both",
             });
             results.push({ userId: row.user_id, proposed: outcome.proposed });
           } catch (e) {
