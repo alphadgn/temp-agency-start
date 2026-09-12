@@ -176,7 +176,7 @@ export const hireTemps = createServerFn({ method: "POST" })
           user_id: userId,
           temp_id: tempId,
           job: desk,
-          venue: "polymarket",
+          venue: data.venue,
           mode: data.mode,
           active: true,
         })
@@ -191,10 +191,16 @@ export const hireTemps = createServerFn({ method: "POST" })
         type: "assignment_changed",
         assignmentId: row.id,
         desk,
-        venue: "polymarket",
+        venue: data.venue,
         mode: data.mode,
         active: true,
-        note: `posted to ${DESK_TITLE[desk]} on Polymarket, ${data.mode} book`,
+        note: `posted to ${DESK_TITLE[desk]} on ${
+          data.venue === "both"
+            ? "the prediction market and Kraken"
+            : data.venue === "kraken"
+              ? "Kraken"
+              : "the prediction market"
+        }, ${data.mode} book`,
       };
       inserts.push({
         user_id: userId,
