@@ -83,6 +83,37 @@ function highestDesk(rank: Parameters<typeof rankReaches>[0]): Desk {
   if (rankReaches(rank, "paper")) return "paper";
   return "research";
 }
+function originOf(): string {
+  return (
+    getRequestHeader("origin") ??
+    (getRequestHeader("host") ? `https://${getRequestHeader("host")}` : "")
+  );
+}
+
+async function settingsFor(
+  supabase: { from: (t: string) => any },
+  userId: string,
+): Promise<{
+  enabled: boolean;
+  intervalMinutes: number;
+  mode: "paper" | "live";
+  venue: "polymarket" | "kraken" | "both";
+  lastRunAt: string | null;
+}> {
+  const { data } = await supabase
+    .from("automation_settings")
+    .select("enabled,interval_minutes,mode,venue,last_run_at")
+    .eq("user_id", userId)
+    .maybeSingle();
+  return {
+    enabled: data?.enabled === true,
+    intervalMinutes: data?.interval_minutes ?? 30,
+    mode: data?.mode === "live" ? "live" : "paper",
+    venue: data?.venue === "polymarket" || data?.venue === "kraken" ? data.venue : "both",
+    lastRunAt: data?.last_run_at ?? null,
+  };
+}
+
 export const runDesk = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((data: unknown) =>
@@ -90,16 +121,67 @@ export const runDesk = createServerFn({ method: "POST" })
   )
   .handler(async ({ data, context }): Promise<DeskRunOutcome> => {
     const { runDeskFor } = await import("@/lib/desk-run.server");
-    const origin =
-      getRequestHeader("origin") ??
-      (getRequestHeader("host") ? `https://${getRequestHeader("host")}` : "");
+    const settings = await settingsFor(context.supabase, context.userId);
     return runDeskFor({
       supabase: context.supabase,
       userId: context.userId,
       mode: data.mode,
       now: Date.now(),
-      origin,
+      origin: originOf(),
+      venue: settings.venue,
     });
+  });
+
+export interface DueRunResult {
+  readonly ran: boolean;
+  readonly reason: string;
+  readonly proposed: number;
+}
+
+/**
+ * The run the app makes on the holder's behalf while they have it open. It is
+ * the same run the schedule makes, with the same interval and the same claim
+ * on `last_run_at`, so having the app open never doubles the work. It can
+ * propose and it can never place an order.
+ */
+export const runDeskIfDue = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }): Promise<DueRunResult> => {
+    const { supabase, userId } = context;
+    const settings = await settingsFor(supabase, userId);
+    if (!settings.enabled) return { ran: false, reason: "the schedule is off", proposed: 0 };
+
+    const now = Date.now();
+    const last = settings.lastRunAt ? Date.parse(settings.lastRunAt) : 0;
+    if (now - last < settings.intervalMinutes * 60_000) {
+      return { ran: false, reason: "the next run is not due yet", proposed: 0 };
+    }
+
+    // Claim the slot before doing any work, exactly as the schedule does: two
+    // open tabs must not both run the same desk.
+    const claimedAt = new Date(now).toISOString();
+    const claim = supabase
+      .from("automation_settings")
+      .update({ last_run_at: claimedAt })
+      .eq("user_id", userId);
+    const { data: claimed } = await (settings.lastRunAt === null
+      ? claim.is("last_run_at", null)
+      : claim.eq("last_run_at", settings.lastRunAt)
+    ).select("user_id");
+    if (!claimed || claimed.length === 0) {
+      return { ran: false, reason: "another run already claimed this slot", proposed: 0 };
+    }
+
+    const { runDeskFor } = await import("@/lib/desk-run.server");
+    const outcome = await runDeskFor({
+      supabase,
+      userId,
+      mode: settings.mode,
+      now: Date.now(),
+      origin: originOf(),
+      venue: settings.venue,
+    });
+    return { ran: true, reason: "the desk worked", proposed: outcome.proposed };
   });
 
 export interface ProposalRow {
