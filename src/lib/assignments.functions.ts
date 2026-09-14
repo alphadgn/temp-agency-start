@@ -21,7 +21,7 @@ export interface AssignmentRow {
   readonly tempId: number;
   readonly desk: Desk;
   readonly venue: string;
-  readonly mode: "paper" | "live";
+  readonly mode: "live";
   readonly active: boolean;
   readonly createdAt: string;
 }
@@ -40,7 +40,7 @@ function rowOf(r: {
     tempId: r.temp_id,
     desk: (DESKS as readonly string[]).includes(r.job) ? (r.job as Desk) : "research",
     venue: r.venue,
-    mode: r.mode === "live" ? "live" : "paper",
+    mode: "live" as const,
     active: r.active,
     createdAt: r.created_at,
   };
@@ -82,7 +82,7 @@ export const hireTemps = createServerFn({ method: "POST" })
       .object({
         tempIds: z.array(z.number().int().min(1).max(2222)).min(1).max(2222),
         desk: z.enum(DESKS),
-        mode: z.enum(["paper", "live"]).default("paper"),
+        mode: z.literal("live").default("live"),
         venue: z.enum(["polymarket", "kraken", "both"]).default("both"),
       })
       .parse(data),
@@ -260,7 +260,7 @@ export const standDown = createServerFn({ method: "POST" })
       assignmentId: row.id,
       desk: (DESKS as readonly string[]).includes(row.job) ? (row.job as Desk) : "research",
       venue: "polymarket",
-      mode: row.mode === "live" ? "live" : "paper",
+      mode: "live" as const,
       active: false,
       note: "stood down by the holder",
     };
