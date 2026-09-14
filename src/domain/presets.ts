@@ -78,23 +78,23 @@ export const PRESETS: Record<PresetId, PresetShape> = {
   cautious: {
     id: "cautious",
     name: "House: Cautious",
-    summary: "Wide edge demanded, small size, at most two positions open.",
+    summary: "Widest gap demanded, $25 a trade, at most two positions open.",
     detail:
-      "Acts only on a gap of 8 points or more, stakes at most $25 a trade, holds two positions at once and spends at most $50 a day. It will stand aside most runs, and that is the point of it.",
+      "Acts on a gap of 8 points or more on a prediction market, or 2 percent from fair value on spot, stakes at most $25 a trade, holds two positions at once and spends at most $50 a day. It will stand aside most runs, and that is the point of it.",
   },
   balanced: {
     id: "balanced",
     name: "House: Balanced",
-    summary: "Six point floor, $50 a trade, three positions.",
+    summary: "A middling gap demanded, $50 a trade, three positions.",
     detail:
-      "Acts on a gap of 6 points or more, stakes at most $50 a trade, holds three positions at once and spends at most $150 a day.",
+      "Acts on a gap of 6 points or more on a prediction market, or 1.5 percent from fair value on spot, stakes at most $50 a trade, holds three positions at once and spends at most $150 a day.",
   },
   aggressive: {
     id: "aggressive",
     name: "House: Aggressive",
-    summary: "Four point floor, $100 a trade, five positions.",
+    summary: "Smallest gap accepted, $100 a trade, five positions.",
     detail:
-      "Acts on a gap of 4 points or more, stakes at most $100 a trade, holds five positions at once and spends at most $400 a day. It trades more often and loses more often.",
+      "Acts on a gap of 4 points or more on a prediction market, or 1 percent from fair value on spot, stakes at most $100 a trade, holds five positions at once and spends at most $400 a day. It trades more often and loses more often.",
   },
 };
 
