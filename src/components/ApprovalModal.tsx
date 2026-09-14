@@ -122,7 +122,7 @@ export function ApprovalModal({
         </div>
 
         <div className="stencil mt-3 text-ink-muted">
-          {proposal.mode === "live" ? "LIVE BOOK: real money" : "PAPER BOOK: simulated fill, real prices"}
+          {"REAL MONEY: your own funds at the venue"}
         </div>
         <p className="mt-1 text-sm">{proposal.question}</p>
 
@@ -174,7 +174,7 @@ export function ApprovalModal({
                   onClick={() => void act("approve")}
                   className="stencil border-2 border-line bg-lime px-4 py-2 hard-sm disabled:opacity-40"
                 >
-                  {busy ? "Working" : proposal.mode === "live" ? "Trade: real money" : "Trade on paper"}
+                  {busy ? "Working" : "Trade: real money"}
                 </button>
                 <button
                   type="button"
