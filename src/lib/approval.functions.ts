@@ -5,7 +5,7 @@ import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 
 import { capBreach, concentrationBreach, slippageAgainst, startOfUtcDay } from "@/domain/desk-run";
 import { slippageBps, strategyRuleSchema, type StrategyRule } from "@/domain/strategy";
-import { feeForFill } from "@/domain/fees";
+import { DEFAULT_TAKER_RATE, feeForFill } from "@/domain/fees";
 
 /**
  * The approve and reject routes are public by design: the single-use token in
@@ -102,11 +102,6 @@ type ProposalRow = {
 /** Which venue this proposal belongs to. Polymarket unless it says otherwise. */
 function venueOf(p: ProposalRow): "polymarket" | "kraken" {
   return p.venue === "kraken" ? "kraken" : "polymarket";
-}
-
-/** Which book a proposal belongs to. The two never share caps or totals. */
-function bookOf(p: ProposalRow): "paper" | "live" {
-  return p.mode === "live" ? "live" : "paper";
 }
 
 async function loadByToken(column: "approve_token_hash" | "reject_token_hash", token: string) {
@@ -217,7 +212,7 @@ async function capsFor(p: ProposalRow, now: number) {
     .from("proposals")
     .select("id,state,decided_at,limit_cents,size,symbol,bucket")
     .eq("user_id", p.user_id)
-    .eq("mode", bookOf(p));
+    .eq("mode", "live");
   // Resting size is committed capital even though it is not owned yet.
   const live = ["approved", "placing", "placed", "resting"];
   const dayStart = startOfUtcDay(now);
