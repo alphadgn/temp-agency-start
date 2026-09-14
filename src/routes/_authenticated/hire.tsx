@@ -121,6 +121,19 @@ function HirePage() {
       const ids = [...selected];
       if (ids.length === 0) throw new Error("Pick at least one TEMP.");
       const messages: string[] = [];
+
+      // The rules come first: a TEMP with nothing to work to cannot act.
+      if (strategyChoice === "own") {
+        if (!armedOwn) {
+          throw new Error(
+            "No strategy of yours is armed. Upload and arm one on the Strategy page, or pick a house strategy here.",
+          );
+        }
+      } else {
+        const used = await armHouse({ data: { preset: strategyChoice } });
+        messages.push(`Working to ${used.name}.`);
+      }
+
       if (everything) {
         const res = await hire({ data: { tempIds: ids, desk: oneDesk, mode, venue } });
         messages.push(`${res.hired} hired, ${res.posted} posted.`, ...res.skipped);
