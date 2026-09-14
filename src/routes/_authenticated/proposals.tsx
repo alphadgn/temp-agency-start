@@ -1,0 +1,157 @@
+import { useState } from "react";
+import { createFileRoute } from "@tanstack/react-router";
+import { useQuery } from "@tanstack/react-query";
+import { useServerFn } from "@tanstack/react-start";
+
+import { listProposals } from "@/lib/desk-run.functions";
+import { padTokenId } from "@/domain/token";
+import { ApprovalModal, type PendingProposal } from "@/components/ApprovalModal";
+import { ProposalsTable } from "@/components/ProposalsTable";
+
+export const Route = createFileRoute("/_authenticated/proposals")({
+  head: () => ({
+    meta: [
+      { title: "Proposals — TEMP Agency" },
+      {
+        name: "description",
+        content:
+          "Every proposal waiting on your decision: the venue, the pair or question, the price in cents, the size and how long the approval link has left.",
+      },
+      { property: "og:title", content: "Proposals — TEMP Agency" },
+      {
+        property: "og:description",
+        content: "Pending proposals with venue, pair, price, size and time remaining.",
+      },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
+    ],
+  }),
+  component: ProposalsPage,
+});
+
+function remaining(iso: string | null, nowMs: number): string {
+  if (!iso) return "no deadline on the record";
+  const ms = Date.parse(iso) - nowMs;
+  if (!Number.isFinite(ms)) return "no deadline on the record";
+  if (ms <= 0) return "expired";
+  const h = Math.floor(ms / 3600000);
+  const m = Math.floor((ms % 3600000) / 60000);
+  return h > 0 ? `${h}h ${m}m left` : `${m}m left`;
+}
+
+function ProposalsPage() {
+  const fetchProposals = useServerFn(listProposals);
+  const [deciding, setDeciding] = useState<PendingProposal | null>(null);
+  const nowMs = Date.now();
+
+  const { data, isLoading, error, refetch } = useQuery({
+    queryKey: ["proposals"],
+    queryFn: () => fetchProposals(),
+    refetchInterval: 30_000,
+  });
+
+  const pending = (data ?? []).filter((p) => p.state === "pending");
+
+  return (
+    <main className="mx-auto max-w-5xl px-4 py-10">
+      <p className="stencil text-fg-muted">TEMP Agency — Proposals</p>
+      <h1 className="mt-1 font-display text-3xl font-black uppercase tracking-tight">
+        Waiting on you
+      </h1>
+      <p className="mt-3 max-w-2xl text-sm text-fg-muted">
+        A proposal is a trade a TEMP has worked out and cannot place by itself. Nothing here fills
+        until you say so, here or from the emailed link. When the link expires the proposal expires
+        with it and is recorded as expired.
+      </p>
+
+      <section className="mt-8">
+        {error ? (
+          <p className="font-mono text-xs" style={{ color: "var(--color-tie)" }}>
+            The proposals could not be read:{" "}
+            {error instanceof Error ? error.message : "unknown error"}
+          </p>
+        ) : isLoading ? (
+          <p className="font-mono text-xs text-fg-muted">Reading the proposals.</p>
+        ) : pending.length === 0 ? (
+          <p className="border-2 border-line bg-bg-raised p-5 font-mono text-sm">
+            No proposal is waiting on a decision. A TEMP proposes only when an armed strategy, an
+            active assignment and a live book agree there is edge.
+          </p>
+        ) : (
+          <div className="overflow-x-auto border-2 border-line bg-bg-raised">
+            <table className="w-full min-w-[820px] border-collapse font-mono text-xs">
+              <thead>
+                <tr className="border-b-2 border-line text-left">
+                  <th className="p-2 font-normal text-fg-muted">Book</th>
+                  <th className="p-2 font-normal text-fg-muted">Venue</th>
+                  <th className="p-2 font-normal text-fg-muted">TEMP</th>
+                  <th className="p-2 font-normal text-fg-muted">Pair / market</th>
+                  <th className="p-2 font-normal text-fg-muted">Price</th>
+                  <th className="p-2 font-normal text-fg-muted">Size</th>
+                  <th className="p-2 font-normal text-fg-muted">Most it can lose</th>
+                  <th className="p-2 font-normal text-fg-muted">Time left</th>
+                  <th className="p-2 font-normal text-fg-muted">Decision</th>
+                </tr>
+              </thead>
+              <tbody>
+                {pending.map((p) => (
+                  <tr key={p.id} className="border-b-2 border-line-soft align-top last:border-b-0">
+                    <td className="p-2 uppercase">{p.mode}</td>
+                    <td className="p-2 uppercase">{p.venue}</td>
+                    <td className="p-2">{padTokenId(p.tempId)}</td>
+                    <td className="max-w-[260px] p-2">
+                      {p.venue === "kraken" ? (p.pair ?? "spot") : p.question}
+                    </td>
+                    <td className="p-2">
+                      {p.venue === "kraken"
+                        ? `$${(p.limitCents / 100).toFixed(2)}`
+                        : `${p.limitCents}c ${p.outcome.toUpperCase()}`}
+                    </td>
+                    <td className="p-2">{p.venue === "kraken" ? (p.volume ?? "?") : p.shares}</td>
+                    <td className="p-2">${(p.maxLossCents / 100).toFixed(2)}</td>
+                    <td className="p-2">{remaining(p.tokenExpiresAt, nowMs)}</td>
+                    <td className="p-2">
+                      <button
+                        type="button"
+                        className="stencil border-2 border-line bg-lime px-2 py-1"
+                        onClick={() =>
+                          setDeciding({
+                            id: p.id,
+                            tempId: p.tempId,
+                            question: p.question,
+                            outcome: p.outcome,
+                            limitCents: p.limitCents,
+                            shares: p.shares,
+                            maxLossCents: p.maxLossCents,
+                            modelCents: p.modelCents,
+                            venueCents: p.venueCents,
+                            edgePoints: p.edgePoints,
+                            mode: p.mode,
+                            tokenExpiresAt: p.tokenExpiresAt,
+                          })
+                        }
+                      >
+                        Decide
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </section>
+
+      <ProposalsTable nowMs={nowMs} />
+
+      {deciding && (
+        <ApprovalModal
+          proposal={deciding}
+          heading="Trade found"
+          onClose={() => setDeciding(null)}
+          onDecided={() => void refetch()}
+        />
+      )}
+    </main>
+  );
+}

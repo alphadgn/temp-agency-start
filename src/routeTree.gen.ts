@@ -24,6 +24,7 @@ import { Route as AuthenticatedJobsRouteImport } from './routes/_authenticated/j
 import { Route as AuthenticatedKrakenRouteImport } from './routes/_authenticated/kraken'
 import { Route as AuthenticatedPerformanceRouteImport } from './routes/_authenticated/performance'
 import { Route as AuthenticatedProfileRouteImport } from './routes/_authenticated/profile'
+import { Route as AuthenticatedProposalsRouteImport } from './routes/_authenticated/proposals'
 import { Route as AuthenticatedRiskRouteImport } from './routes/_authenticated/risk'
 import { Route as AuthenticatedStartRouteImport } from './routes/_authenticated/start'
 import { Route as AuthenticatedStrategyRouteImport } from './routes/_authenticated/strategy'
@@ -113,6 +114,11 @@ const AuthenticatedProfileRoute = AuthenticatedProfileRouteImport.update({
   path: '/profile',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const AuthenticatedProposalsRoute = AuthenticatedProposalsRouteImport.update({
+  id: '/proposals',
+  path: '/proposals',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
 const AuthenticatedRiskRoute = AuthenticatedRiskRouteImport.update({
   id: '/risk',
   path: '/risk',
@@ -184,6 +190,7 @@ export interface FileRoutesByFullPath {
   '/kraken': typeof AuthenticatedKrakenRoute
   '/performance': typeof AuthenticatedPerformanceRoute
   '/profile': typeof AuthenticatedProfileRoute
+  '/proposals': typeof AuthenticatedProposalsRoute
   '/risk': typeof AuthenticatedRiskRoute
   '/start': typeof AuthenticatedStartRoute
   '/strategy': typeof AuthenticatedStrategyRoute
@@ -211,6 +218,7 @@ export interface FileRoutesByTo {
   '/kraken': typeof AuthenticatedKrakenRoute
   '/performance': typeof AuthenticatedPerformanceRoute
   '/profile': typeof AuthenticatedProfileRoute
+  '/proposals': typeof AuthenticatedProposalsRoute
   '/risk': typeof AuthenticatedRiskRoute
   '/start': typeof AuthenticatedStartRoute
   '/strategy': typeof AuthenticatedStrategyRoute
@@ -240,6 +248,7 @@ export interface FileRoutesById {
   '/_authenticated/kraken': typeof AuthenticatedKrakenRoute
   '/_authenticated/performance': typeof AuthenticatedPerformanceRoute
   '/_authenticated/profile': typeof AuthenticatedProfileRoute
+  '/_authenticated/proposals': typeof AuthenticatedProposalsRoute
   '/_authenticated/risk': typeof AuthenticatedRiskRoute
   '/_authenticated/start': typeof AuthenticatedStartRoute
   '/_authenticated/strategy': typeof AuthenticatedStrategyRoute
@@ -269,6 +278,7 @@ export interface FileRouteTypes {
     | '/kraken'
     | '/performance'
     | '/profile'
+    | '/proposals'
     | '/risk'
     | '/start'
     | '/strategy'
@@ -296,6 +306,7 @@ export interface FileRouteTypes {
     | '/kraken'
     | '/performance'
     | '/profile'
+    | '/proposals'
     | '/risk'
     | '/start'
     | '/strategy'
@@ -324,6 +335,7 @@ export interface FileRouteTypes {
     | '/_authenticated/kraken'
     | '/_authenticated/performance'
     | '/_authenticated/profile'
+    | '/_authenticated/proposals'
     | '/_authenticated/risk'
     | '/_authenticated/start'
     | '/_authenticated/strategy'
@@ -455,6 +467,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedProfileRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/proposals': {
+      id: '/_authenticated/proposals'
+      path: '/proposals'
+      fullPath: '/proposals'
+      preLoaderRoute: typeof AuthenticatedProposalsRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/risk': {
       id: '/_authenticated/risk'
       path: '/risk'
@@ -547,6 +566,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedKrakenRoute: typeof AuthenticatedKrakenRoute
   AuthenticatedPerformanceRoute: typeof AuthenticatedPerformanceRoute
   AuthenticatedProfileRoute: typeof AuthenticatedProfileRoute
+  AuthenticatedProposalsRoute: typeof AuthenticatedProposalsRoute
   AuthenticatedRiskRoute: typeof AuthenticatedRiskRoute
   AuthenticatedStartRoute: typeof AuthenticatedStartRoute
   AuthenticatedStrategyRoute: typeof AuthenticatedStrategyRoute
@@ -568,6 +588,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedKrakenRoute: AuthenticatedKrakenRoute,
   AuthenticatedPerformanceRoute: AuthenticatedPerformanceRoute,
   AuthenticatedProfileRoute: AuthenticatedProfileRoute,
+  AuthenticatedProposalsRoute: AuthenticatedProposalsRoute,
   AuthenticatedRiskRoute: AuthenticatedRiskRoute,
   AuthenticatedStartRoute: AuthenticatedStartRoute,
   AuthenticatedStrategyRoute: AuthenticatedStrategyRoute,

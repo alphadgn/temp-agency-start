@@ -14,6 +14,7 @@ const MENU: { label: string; to: string }[] = [
   { label: "Jobs", to: "/jobs" },
   { label: "Strategy", to: "/strategy" },
 
+  { label: "Proposals", to: "/proposals" },
   { label: "Trades", to: "/trades" },
 
   { label: "Training", to: "/training" },
