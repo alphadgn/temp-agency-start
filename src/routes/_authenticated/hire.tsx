@@ -231,7 +231,10 @@ function HirePage() {
       <section className="mt-8">
         <h2 className="text-xl">What this wallet holds</h2>
         {!connected ? (
-          <p className="mt-2 text-sm">Connect a wallet to read what it holds.</p>
+          <p className="mt-2 border-2 border-line bg-sunk p-3 text-sm">
+            Step one: connect your wallet above. Your TEMPs appear here the moment it is verified,
+            read straight from the contract.
+          </p>
         ) : heldQuery.isLoading ? (
           <p className="mt-2 font-mono text-xs text-ink-muted">Reading ownerOf across 2,222 ids.</p>
         ) : heldQuery.error ? (
