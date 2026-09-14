@@ -52,8 +52,8 @@ function sigmaPerBar(window: readonly number[]): number | null {
   if (window.length < 3) return null;
   const rets: number[] = [];
   for (let i = 1; i < window.length; i++) {
-    const a = window[i - 1];
-    const b = window[i];
+    const a = window[i - 1] ?? 0;
+    const b = window[i] ?? 0;
     if (!(a > 0) || !(b > 0)) return null;
     rets.push(Math.log(b / a));
   }
@@ -78,7 +78,7 @@ export function backtestSpot(
   let open: { index: number; entry: number; target: number; edgePoints: number } | null = null;
 
   for (let i = MEAN_BARS; i < closes.length; i++) {
-    const price = closes[i];
+    const price = closes[i] ?? 0;
     if (!(price > 0)) continue;
 
     if (open) {
