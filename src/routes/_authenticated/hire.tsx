@@ -375,6 +375,48 @@ function HirePage() {
           )}
 
           <div className="mt-4">
+            <div className="stencil text-ink-muted">Rules to work to</div>
+            <div className="mt-2 grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
+              {PRESET_IDS.map((id) => (
+                <button
+                  key={id}
+                  type="button"
+                  onClick={() => setStrategyChoice(id)}
+                  aria-pressed={strategyChoice === id}
+                  className={cn(
+                    "border-2 border-line p-3 text-left hard-sm",
+                    strategyChoice === id ? "bg-lime" : "bg-paper",
+                  )}
+                >
+                  <div className="stencil">{PRESETS[id].name}</div>
+                  <p className="mt-1 font-mono text-[11px]">{PRESETS[id].summary}</p>
+                </button>
+              ))}
+              <button
+                type="button"
+                onClick={() => setStrategyChoice("own")}
+                aria-pressed={strategyChoice === "own"}
+                className={cn(
+                  "border-2 border-line p-3 text-left hard-sm",
+                  strategyChoice === "own" ? "bg-lime" : "bg-paper",
+                )}
+              >
+                <div className="stencil">My own strategy</div>
+                <p className="mt-1 font-mono text-[11px]">
+                  {armedOwn ? `Armed: ${armedOwn.name}.` : "Nothing of yours is armed yet."}
+                </p>
+              </button>
+            </div>
+            <p className="mt-1 font-mono text-xs text-ink-muted">
+              A house strategy is armed for you when you hire. To write your own, upload it on the{" "}
+              <Link to="/strategy" className="underline">
+                Strategy page
+              </Link>{" "}
+              and arm it there.
+            </p>
+          </div>
+
+          <div className="mt-4">
             <div className="stencil text-ink-muted">Market</div>
             <div className="mt-2 flex flex-wrap gap-2">
               {(
