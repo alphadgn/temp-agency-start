@@ -3,7 +3,7 @@ import { z } from "zod";
 
 import { backtestSpot, type BacktestResult } from "@/domain/backtest";
 import { DEFAULT_TAKER_RATE } from "@/domain/fees";
-import { PRESETS, PRESET_IDS, presetEdgeFloor, presetStakeUsd, type PresetId } from "@/domain/presets";
+import { PRESETS, PRESET_IDS, presetSpotFloor, presetStakeUsd, type PresetId } from "@/domain/presets";
 
 /**
  * The track record. It replays the house strategies over Kraken's own candle

@@ -5,7 +5,12 @@ import { contextFor } from "@/domain/desk";
 import { adjudicate, parseIntent } from "@/domain/supervisor";
 import { checkVenueFunds, readVenueFunds } from "@/lib/funds.server";
 import { capBreach } from "@/domain/desk-run";
-import { effectiveEdgeFloor, type StrategyMode, type StrategyRule } from "@/domain/strategy";
+import {
+  effectiveEdgeFloor,
+  spotEdgeFloorPoints,
+  type StrategyMode,
+  type StrategyRule,
+} from "@/domain/strategy";
 import { allowlistPermits, sizeSpotOrder } from "@/domain/kraken";
 import { buildSpotBoard, pairForAsset } from "@/lib/kraken-board.server";
 import { preflightOrder } from "@/lib/kraken.server";
