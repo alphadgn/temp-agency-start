@@ -35,6 +35,7 @@ export const OPTIONAL_HEADERS = [
   "max_symbol_exposure_usd",
   "max_bucket_exposure_usd",
   "slippage_bps",
+  "spot_edge_floor_points",
 ] as const;
 
 
@@ -65,6 +66,14 @@ export const strategyRuleSchema = z
     max_symbol_exposure_usd: z.number().finite().positive().nullable().default(null),
     /** Optional. Defaults to half of daily_cap_usd: see bucketCapUsd. */
     max_bucket_exposure_usd: z.number().finite().positive().nullable().default(null),
+    /**
+     * The edge floor for Kraken spot, in percent away from fair value.
+     * Optional, and it exists because the two venues do not measure the same
+     * thing: 6 points on a 50c share is a large mispricing, while 6 percent
+     * away from a twenty hour mean on bitcoin almost never happens. Absent,
+     * the spot desk falls back to a quarter of edge_floor_points.
+     */
+    spot_edge_floor_points: z.number().finite().min(0).max(25).nullable().default(null),
   })
   .refine((r) => r.min_days <= r.max_days, {
     message: "min_days is greater than max_days",
@@ -169,7 +178,15 @@ function coerceRow(record: Record<string, unknown>): Record<string, unknown> {
     notes: t("notes"),
     max_symbol_exposure_usd: num(t("max_symbol_exposure_usd")),
     max_bucket_exposure_usd: num(t("max_bucket_exposure_usd")),
+    spot_edge_floor_points: num(t("spot_edge_floor_points")),
   };
+}
+
+/** The floor the spot desk works to. See spot_edge_floor_points. */
+export function spotEdgeFloorPoints(
+  rule: Pick<StrategyRule, "edge_floor_points" | "spot_edge_floor_points">,
+): number {
+  return rule.spot_edge_floor_points ?? rule.edge_floor_points / 4;
 }
 
 /**
