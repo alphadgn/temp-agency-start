@@ -82,7 +82,6 @@ function ProposalsPage() {
             <table className="w-full min-w-[820px] border-collapse font-mono text-xs">
               <thead>
                 <tr className="border-b-2 border-line text-left">
-                  <th className="p-2 font-normal text-fg-muted">Book</th>
                   <th className="p-2 font-normal text-fg-muted">Venue</th>
                   <th className="p-2 font-normal text-fg-muted">TEMP</th>
                   <th className="p-2 font-normal text-fg-muted">Pair / market</th>
