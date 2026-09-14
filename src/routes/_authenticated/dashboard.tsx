@@ -107,6 +107,8 @@ function Dashboard() {
         <FundsPanel />
       </div>
 
+      <DeskStatusPanel className="mt-4" />
+
       <div className="mt-4">
         <IncompleteNotice excluded={summary.excludedPositions} />
       </div>
