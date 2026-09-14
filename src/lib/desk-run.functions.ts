@@ -302,3 +302,156 @@ export const listSpotBoard = createServerFn({ method: "GET" })
       };
     }
   });
+
+/**
+ * Start work immediately. It is what the Hire button calls: the schedule
+ * would otherwise wait out its interval and the holder would be told their
+ * TEMPs are working while nothing had yet been read. It claims the slot the
+ * same way, so it cannot double up with the schedule.
+ */
+export const runDeskNow = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }): Promise<DueRunResult> => {
+    const { supabase, userId } = context;
+    const settings = await settingsFor(supabase, userId);
+    if (!settings.enabled) return { ran: false, reason: "the schedule is off", proposed: 0 };
+
+    const claimedAt = new Date().toISOString();
+    const claim = supabase
+      .from("automation_settings")
+      .update({ last_run_at: claimedAt })
+      .eq("user_id", userId);
+    const { data: claimed } = await (settings.lastRunAt === null
+      ? claim.is("last_run_at", null)
+      : claim.eq("last_run_at", settings.lastRunAt)
+    ).select("user_id");
+    if (!claimed || claimed.length === 0) {
+      return { ran: false, reason: "a run is already under way", proposed: 0 };
+    }
+
+    const { runDeskFor } = await import("@/lib/desk-run.server");
+    const outcome = await runDeskFor({
+      supabase,
+      userId,
+      mode: settings.mode,
+      now: Date.now(),
+      origin: originOf(),
+      venue: settings.venue,
+    });
+    return { ran: true, reason: "the desk worked", proposed: outcome.proposed };
+  });
+
+export interface WorkerStatus {
+  readonly tempId: number;
+  readonly desk: string;
+  readonly venue: string;
+  readonly state: "working" | "waiting" | "idle";
+  readonly detail: string;
+  readonly lastRunIso: string | null;
+}
+
+export interface DeskStatus {
+  readonly enabled: boolean;
+  readonly intervalMinutes: number;
+  readonly venue: string;
+  readonly lastRunIso: string | null;
+  readonly nextRunIso: string | null;
+  readonly armedStrategy: string | null;
+  readonly pending: number;
+  readonly workers: readonly WorkerStatus[];
+  readonly activity: readonly { at: string; line: string }[];
+}
+
+/** What each TEMP is doing right now, and what the last runs actually did. */
+export const readDeskStatus = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }): Promise<DeskStatus> => {
+    const { supabase, userId } = context;
+    const settings = await settingsFor(supabase, userId);
+
+    const [{ data: posts }, { data: armed }, { data: pendingRows }, { data: log }] =
+      await Promise.all([
+        supabase
+          .from("assignments")
+          .select("temp_id,job,venue")
+          .eq("user_id", userId)
+          .eq("active", true),
+        supabase
+          .from("strategies")
+          .select("name")
+          .eq("user_id", userId)
+          .eq("armed", true)
+          .limit(1),
+        supabase
+          .from("proposals")
+          .select("id,temp_id")
+          .eq("user_id", userId)
+          .eq("state", "pending"),
+        supabase
+          .from("employment_events")
+          .select("at,temp_id,type,payload")
+          .eq("user_id", userId)
+          .order("at", { ascending: false })
+          .limit(40),
+      ]);
+
+    const armedName = armed?.[0]?.name ?? null;
+    const waiting = new Set((pendingRows ?? []).map((p) => p.temp_id as number));
+
+    const lastRunByTemp = new Map<number, string>();
+    for (const row of log ?? []) {
+      const tempId = row.temp_id as number;
+      if ((row.type === "desk_run" || row.type === "proposed") && !lastRunByTemp.has(tempId)) {
+        lastRunByTemp.set(tempId, row.at as string);
+      }
+    }
+
+    const workers: WorkerStatus[] = (posts ?? []).map((p) => {
+      const tempId = p.temp_id as number;
+      const state: WorkerStatus["state"] = waiting.has(tempId)
+        ? "waiting"
+        : settings.enabled && armedName !== null
+          ? "working"
+          : "idle";
+      const detail = waiting.has(tempId)
+        ? "a trade is on your desk for a decision"
+        : !settings.enabled
+          ? "the schedule is off, so nothing is being read"
+          : armedName === null
+            ? "no strategy is armed, so there is nothing to work to"
+            : `reading its markets every ${settings.intervalMinutes} minutes`;
+      return {
+        tempId,
+        desk: p.job as string,
+        venue: p.venue as string,
+        state,
+        detail,
+        lastRunIso: lastRunByTemp.get(tempId) ?? null,
+      };
+    });
+
+    const activity = (log ?? [])
+      .map((row) => {
+        const payload = row.payload as { note?: unknown; type?: unknown } | null;
+        const note = typeof payload?.note === "string" ? payload.note : String(row.type);
+        return { at: row.at as string, line: `#${String(row.temp_id).padStart(4, "0")} ${row.type}: ${note}` };
+      })
+      .slice(0, 25);
+
+    const nextRunIso =
+      settings.enabled && settings.lastRunAt
+        ? new Date(Date.parse(settings.lastRunAt) + settings.intervalMinutes * 60_000).toISOString()
+        : null;
+
+    return {
+      enabled: settings.enabled,
+      intervalMinutes: settings.intervalMinutes,
+      venue: settings.venue,
+      lastRunIso: settings.lastRunAt,
+      nextRunIso,
+      armedStrategy: armedName,
+      pending: pendingRows?.length ?? 0,
+      workers,
+      activity,
+    };
+  });

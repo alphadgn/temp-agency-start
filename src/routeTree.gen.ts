@@ -13,6 +13,7 @@ import { Route as IndexRouteImport } from './routes/index'
 import { Route as AuthenticatedRouteRouteImport } from './routes/_authenticated/route'
 import { Route as AuthRouteImport } from './routes/auth'
 import { Route as HowItWorksRouteImport } from './routes/how-it-works'
+import { Route as TrackRecordRouteImport } from './routes/track-record'
 import { Route as AuthenticatedAgencyRouteImport } from './routes/_authenticated/agency'
 import { Route as AuthenticatedCollectionRouteImport } from './routes/_authenticated/collection'
 import { Route as AuthenticatedCompetitionRouteImport } from './routes/_authenticated/competition'
@@ -54,6 +55,11 @@ const AuthRoute = AuthRouteImport.update({
 const HowItWorksRoute = HowItWorksRouteImport.update({
   id: '/how-it-works',
   path: '/how-it-works',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const TrackRecordRoute = TrackRecordRouteImport.update({
+  id: '/track-record',
+  path: '/track-record',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AuthenticatedAgencyRoute = AuthenticatedAgencyRouteImport.update({
@@ -179,6 +185,7 @@ export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/auth': typeof AuthRoute
   '/how-it-works': typeof HowItWorksRoute
+  '/track-record': typeof TrackRecordRoute
   '/agency': typeof AuthenticatedAgencyRoute
   '/collection': typeof AuthenticatedCollectionRoute
   '/competition': typeof AuthenticatedCompetitionRoute
@@ -207,6 +214,7 @@ export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/auth': typeof AuthRoute
   '/how-it-works': typeof HowItWorksRoute
+  '/track-record': typeof TrackRecordRoute
   '/agency': typeof AuthenticatedAgencyRoute
   '/collection': typeof AuthenticatedCollectionRoute
   '/competition': typeof AuthenticatedCompetitionRoute
@@ -237,6 +245,7 @@ export interface FileRoutesById {
   '/_authenticated': typeof AuthenticatedRouteRouteWithChildren
   '/auth': typeof AuthRoute
   '/how-it-works': typeof HowItWorksRoute
+  '/track-record': typeof TrackRecordRoute
   '/_authenticated/agency': typeof AuthenticatedAgencyRoute
   '/_authenticated/collection': typeof AuthenticatedCollectionRoute
   '/_authenticated/competition': typeof AuthenticatedCompetitionRoute
@@ -267,6 +276,7 @@ export interface FileRouteTypes {
     | '/'
     | '/auth'
     | '/how-it-works'
+    | '/track-record'
     | '/agency'
     | '/collection'
     | '/competition'
@@ -295,6 +305,7 @@ export interface FileRouteTypes {
     | '/'
     | '/auth'
     | '/how-it-works'
+    | '/track-record'
     | '/agency'
     | '/collection'
     | '/competition'
@@ -324,6 +335,7 @@ export interface FileRouteTypes {
     | '/_authenticated'
     | '/auth'
     | '/how-it-works'
+    | '/track-record'
     | '/_authenticated/agency'
     | '/_authenticated/collection'
     | '/_authenticated/competition'
@@ -354,6 +366,7 @@ export interface RootRouteChildren {
   AuthenticatedRouteRoute: typeof AuthenticatedRouteRouteWithChildren
   AuthRoute: typeof AuthRoute
   HowItWorksRoute: typeof HowItWorksRoute
+  TrackRecordRoute: typeof TrackRecordRoute
   ApproveTokenRoute: typeof ApproveTokenRoute
   RejectTokenRoute: typeof RejectTokenRoute
   ApiPublicCronRunDesksRoute: typeof ApiPublicCronRunDesksRoute
@@ -388,6 +401,13 @@ declare module '@tanstack/react-router' {
       path: '/how-it-works'
       fullPath: '/how-it-works'
       preLoaderRoute: typeof HowItWorksRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/track-record': {
+      id: '/track-record'
+      path: '/track-record'
+      fullPath: '/track-record'
+      preLoaderRoute: typeof TrackRecordRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/_authenticated/agency': {
@@ -606,6 +626,7 @@ const rootRouteChildren: RootRouteChildren = {
   AuthenticatedRouteRoute: AuthenticatedRouteRouteWithChildren,
   AuthRoute: AuthRoute,
   HowItWorksRoute: HowItWorksRoute,
+  TrackRecordRoute: TrackRecordRoute,
   ApproveTokenRoute: ApproveTokenRoute,
   RejectTokenRoute: RejectTokenRoute,
   ApiPublicCronRunDesksRoute: ApiPublicCronRunDesksRoute,

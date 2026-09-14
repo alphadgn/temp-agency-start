@@ -20,6 +20,10 @@ import {
 } from "@/domain/chain";
 import { listWallets, myTemps } from "@/lib/chain.functions";
 import { hireTemps, listAssignments, standDown } from "@/lib/assignments.functions";
+import { listStrategies, useHouseStrategy } from "@/lib/strategy.functions";
+import { runDeskNow } from "@/lib/desk-run.functions";
+import { PRESETS, PRESET_IDS, type PresetId } from "@/domain/presets";
+import { DeskStatusPanel } from "@/components/DeskStatusPanel";
 import { useLedger } from "@/lib/ledger";
 import { cn } from "@/lib/utils";
 
@@ -54,6 +58,9 @@ function HirePage() {
   const hire = useServerFn(hireTemps);
   const postings = useServerFn(listAssignments);
   const stand = useServerFn(standDown);
+  const strategies = useServerFn(listStrategies);
+  const armHouse = useServerFn(useHouseStrategy);
+  const startNow = useServerFn(runDeskNow);
 
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
@@ -64,14 +71,19 @@ function HirePage() {
   const [perTemp, setPerTemp] = useState<Record<number, Desk>>({});
   const mode = "live" as const;
   const [venue, setVenueChoice] = useState<"polymarket" | "kraken" | "both">("both");
+  const [strategyChoice, setStrategyChoice] = useState<PresetId | "own">("balanced");
+  const [hired, setHired] = useState(false);
 
   const walletQuery = useQuery({ queryKey: ["wallets"], queryFn: () => wallets() });
   const heldQuery = useQuery({
     queryKey: ["held-temps"],
     queryFn: () => holdings({ data: { refresh: false } }),
     enabled: (walletQuery.data?.length ?? 0) > 0,
+    refetchInterval: 60_000,
   });
   const postingQuery = useQuery({ queryKey: ["assignments"], queryFn: () => postings() });
+  const strategyQuery = useQuery({ queryKey: ["strategies"], queryFn: () => strategies() });
+  const armedOwn = (strategyQuery.data ?? []).find((s) => s.armed) ?? null;
 
   const refreshChain = async () => {
     setBusy(true);
@@ -109,6 +121,19 @@ function HirePage() {
       const ids = [...selected];
       if (ids.length === 0) throw new Error("Pick at least one TEMP.");
       const messages: string[] = [];
+
+      // The rules come first: a TEMP with nothing to work to cannot act.
+      if (strategyChoice === "own") {
+        if (!armedOwn) {
+          throw new Error(
+            "No strategy of yours is armed. Upload and arm one on the Strategy page, or pick a house strategy here.",
+          );
+        }
+      } else {
+        const used = await armHouse({ data: { preset: strategyChoice } });
+        messages.push(`Working to ${used.name}.`);
+      }
+
       if (everything) {
         const res = await hire({ data: { tempIds: ids, desk: oneDesk, mode, venue } });
         messages.push(`${res.hired} hired, ${res.posted} posted.`, ...res.skipped);
@@ -119,8 +144,16 @@ function HirePage() {
           messages.push(`${padTokenId(id)}: ${res.hired} hired, ${res.posted} posted.`, ...res.skipped);
         }
       }
+      // Work starts now, not at the end of the next interval.
+      const first = await startNow();
+      messages.push(
+        first.ran
+          ? `First shift worked: ${first.proposed} trade${first.proposed === 1 ? "" : "s"} found.`
+          : `First shift did not run: ${first.reason}.`,
+      );
       setNotice(messages.join(" "));
-      await postingQuery.refetch();
+      setHired(true);
+      await Promise.all([postingQuery.refetch(), strategyQuery.refetch()]);
     } catch (e) {
       setProblem(e instanceof Error ? e.message : "Nothing was hired.");
     } finally {
@@ -198,7 +231,10 @@ function HirePage() {
       <section className="mt-8">
         <h2 className="text-xl">What this wallet holds</h2>
         {!connected ? (
-          <p className="mt-2 text-sm">Connect a wallet to read what it holds.</p>
+          <p className="mt-2 border-2 border-line bg-sunk p-3 text-sm">
+            Step one: connect your wallet above. Your TEMPs appear here the moment it is verified,
+            read straight from the contract.
+          </p>
         ) : heldQuery.isLoading ? (
           <p className="mt-2 font-mono text-xs text-ink-muted">Reading ownerOf across 2,222 ids.</p>
         ) : heldQuery.error ? (
@@ -339,6 +375,48 @@ function HirePage() {
           )}
 
           <div className="mt-4">
+            <div className="stencil text-ink-muted">Rules to work to</div>
+            <div className="mt-2 grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
+              {PRESET_IDS.map((id) => (
+                <button
+                  key={id}
+                  type="button"
+                  onClick={() => setStrategyChoice(id)}
+                  aria-pressed={strategyChoice === id}
+                  className={cn(
+                    "border-2 border-line p-3 text-left hard-sm",
+                    strategyChoice === id ? "bg-lime" : "bg-paper",
+                  )}
+                >
+                  <div className="stencil">{PRESETS[id].name}</div>
+                  <p className="mt-1 font-mono text-[11px]">{PRESETS[id].summary}</p>
+                </button>
+              ))}
+              <button
+                type="button"
+                onClick={() => setStrategyChoice("own")}
+                aria-pressed={strategyChoice === "own"}
+                className={cn(
+                  "border-2 border-line p-3 text-left hard-sm",
+                  strategyChoice === "own" ? "bg-lime" : "bg-paper",
+                )}
+              >
+                <div className="stencil">My own strategy</div>
+                <p className="mt-1 font-mono text-[11px]">
+                  {armedOwn ? `Armed: ${armedOwn.name}.` : "Nothing of yours is armed yet."}
+                </p>
+              </button>
+            </div>
+            <p className="mt-1 font-mono text-xs text-ink-muted">
+              A house strategy is armed for you when you hire. To write your own, upload it on the{" "}
+              <Link to="/strategy" className="underline">
+                Strategy page
+              </Link>{" "}
+              and arm it there.
+            </p>
+          </div>
+
+          <div className="mt-4">
             <div className="stencil text-ink-muted">Market</div>
             <div className="mt-2 flex flex-wrap gap-2">
               {(
@@ -381,6 +459,10 @@ function HirePage() {
             Nothing is ever placed without that.
           </p>
         </section>
+      )}
+
+      {(hired || (postingQuery.data ?? []).some((a) => a.active)) && (
+        <DeskStatusPanel className="mt-8" />
       )}
 
       <section className="mt-8">

@@ -365,3 +365,45 @@ export const setStrategyArmed = createServerFn({ method: "POST" })
     if (error) throw new Error(error.message);
     return { armed: data.armed, mode: data.mode };
   });
+
+/**
+ * The house strategy. A holder who does not want to write rules picks one of
+ * three, and it is stored as the file it would have been and armed at once.
+ * The rows are visible on the strategy page like any other file.
+ */
+export const useHouseStrategy = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((data: unknown) =>
+    z.object({ preset: z.enum(["cautious", "balanced", "aggressive"]) }).parse(data),
+  )
+  .handler(async ({ data, context }): Promise<{ id: string; name: string }> => {
+    const { PRESETS, presetCsv, presetRules } = await import("@/domain/presets");
+    const shape = PRESETS[data.preset];
+
+    const { data: row, error } = await context.supabase
+      .from("strategies")
+      .insert({
+        user_id: context.userId,
+        name: shape.name,
+        source: "house",
+        raw_csv: presetCsv(data.preset),
+        raw_text: shape.detail,
+        params: { rules: presetRules(data.preset), preset: data.preset } as never,
+        armed: true,
+        mode: "live",
+      })
+      .select("id")
+      .single();
+    if (error) throw new Error(error.message);
+
+    // One strategy is armed at a time: the others stand down.
+    const { error: clearError } = await context.supabase
+      .from("strategies")
+      .update({ armed: false })
+      .eq("user_id", context.userId)
+      .eq("armed", true)
+      .neq("id", row.id);
+    if (clearError) throw new Error(clearError.message);
+
+    return { id: row.id, name: shape.name };
+  });

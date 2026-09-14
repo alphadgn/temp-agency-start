@@ -5,7 +5,12 @@ import { contextFor } from "@/domain/desk";
 import { adjudicate, parseIntent } from "@/domain/supervisor";
 import { checkVenueFunds, readVenueFunds } from "@/lib/funds.server";
 import { capBreach } from "@/domain/desk-run";
-import { effectiveEdgeFloor, type StrategyMode, type StrategyRule } from "@/domain/strategy";
+import {
+  effectiveEdgeFloor,
+  spotEdgeFloorPoints,
+  type StrategyMode,
+  type StrategyRule,
+} from "@/domain/strategy";
 import { allowlistPermits, sizeSpotOrder } from "@/domain/kraken";
 import { buildSpotBoard, pairForAsset } from "@/lib/kraken-board.server";
 import { preflightOrder } from "@/lib/kraken.server";
@@ -116,7 +121,8 @@ export async function runKrakenPass(input: KrakenPassInput): Promise<KrakenPassO
     const entry = wanted.get(market.pairId);
     if (!entry) continue;
     const { strategy, rule, index } = entry;
-    const floor = effectiveEdgeFloor(rule.edge_floor_points, input.calibratedPoints);
+    // Spot is measured against a mean, not a share price: its own floor applies.
+    const floor = effectiveEdgeFloor(spotEdgeFloorPoints(rule), input.calibratedPoints);
 
     const record = (
       type: Parameters<typeof proposalEvent>[0]["type"],

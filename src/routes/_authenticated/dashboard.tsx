@@ -6,6 +6,7 @@ import { foldRoster } from "@/domain/roster";
 import { deskSummary, toLedgers, type ExcludedPosition } from "@/domain/dashboard";
 import { ProposalsTable } from "@/components/ProposalsTable";
 import { FundsPanel } from "@/components/FundsPanel";
+import { DeskStatusPanel } from "@/components/DeskStatusPanel";
 import { VenueSwitch } from "@/components/VenueSwitch";
 import { padTokenId } from "@/domain/token";
 import { useLedger } from "@/lib/ledger";
@@ -106,6 +107,8 @@ function Dashboard() {
       <div className="mt-4">
         <FundsPanel />
       </div>
+
+      <DeskStatusPanel className="mt-4" />
 
       <div className="mt-4">
         <IncompleteNotice excluded={summary.excludedPositions} />
