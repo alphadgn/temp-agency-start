@@ -96,7 +96,6 @@ function ProposalsPage() {
               <tbody>
                 {pending.map((p) => (
                   <tr key={p.id} className="border-b-2 border-line-soft align-top last:border-b-0">
-                    <td className="p-2 uppercase">{p.mode}</td>
                     <td className="p-2 uppercase">{p.venue}</td>
                     <td className="p-2">{padTokenId(p.tempId)}</td>
                     <td className="max-w-[260px] p-2">

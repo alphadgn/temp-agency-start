@@ -90,7 +90,7 @@ export function ProposalsTable({ nowMs }: { nowMs: number }) {
                   </td>
                   <td className="p-2">${(p.maxLossCents / 100).toFixed(2)}</td>
                   <td className="p-2 uppercase">
-                    {p.mode} · {p.venue}
+                    {p.venue}
                   </td>
                   <td className="p-2">
                     {p.state === "pending"
