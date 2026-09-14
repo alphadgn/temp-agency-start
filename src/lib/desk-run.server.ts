@@ -232,7 +232,7 @@ export async function runDeskFor(input: RunDeskInput): Promise<DeskRunOutcome> {
     const liveStates = ["pending", "approved", "placing", "placed", "resting"];
     let openPositions =
       (liveProposals ?? []).filter((p) => liveStates.includes(p.state)).length +
-      foldFinancial(worker.tempId, events, mode).positions.filter((p) => !p.settled).length;
+      foldFinancial(worker.tempId, events).positions.filter((p) => !p.settled).length;
     let spentTodayCents = (liveProposals ?? [])
       .filter(
         (p) =>

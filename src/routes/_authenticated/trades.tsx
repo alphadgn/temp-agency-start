@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { foldCareer } from "@/domain/career";
-import { foldBooks, formatCents, formatUsd } from "@/domain/financial";
+import { foldFinancial, formatCents, formatUsd } from "@/domain/financial";
 import { foldRoster } from "@/domain/roster";
 import { DESK_TITLE, type Desk, type EmploymentEvent } from "@/domain/events";
 import { copilotProposals, type OrderProposal } from "@/domain/proposal";
@@ -76,8 +76,8 @@ function TradesPage() {
     const rows: OpenRow[] = [];
     for (const entry of roster) {
       const career = foldCareer(entry.tempId, events);
-      const books = foldBooks(entry.tempId, events);
-      for (const p of [...books.paper.positions, ...books.live.positions]) {
+      const book = foldFinancial(entry.tempId, events);
+      for (const p of book.positions) {
         if (p.settled || p.outcome === null) continue;
         rows.push({
           tempId: entry.tempId,

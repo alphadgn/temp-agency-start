@@ -119,7 +119,7 @@ function PerformancePage() {
 
   const model = useMemo(() => {
     const tempIds = foldRoster(events).map((r) => r.tempId);
-    const books = tempIds.map((id) => foldFinancial(id, events, "live"));
+    const books = tempIds.map((id) => foldFinancial(id, events));
 
     const rows: Row[] = books.flatMap((b) => b.positions.map((p) => ({ ...p, tempId: b.tempId })));
 

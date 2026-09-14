@@ -1,5 +1,5 @@
 import { evaluatePromotion, foldCareer, type CareerRecord } from "./career";
-import { foldBooks } from "./financial";
+import { foldFinancial } from "./financial";
 import type { Desk, EmploymentEvent, Ledger, Rank } from "./events";
 import { copilotProposals, type OrderProposal } from "./proposal";
 import type { RosterEntry } from "./roster";
@@ -83,8 +83,7 @@ function rowFor(
   ledger: Ledger,
 ): { row: DeskTempRow; career: CareerRecord; excluded: ExcludedPosition[] } {
   const career = foldCareer(entry.tempId, ledger.events);
-  const books = foldBooks(entry.tempId, ledger.events);
-  const book = { positions: [...books.paper.positions, ...books.live.positions] };
+  const book = foldFinancial(entry.tempId, ledger.events);
   const excluded: ExcludedPosition[] = book.positions
     .filter((p) => p.markCents === null)
     .map((p) => ({ positionId: p.positionId, market: p.market, settled: p.settled }));
@@ -160,8 +159,7 @@ export function deskSummary(
     temps.push(row);
     excludedPositions.push(...excluded);
 
-    const both = foldBooks(entry.tempId, ledger.events);
-    const book = { positions: [...both.paper.positions, ...both.live.positions] };
+    const book = foldFinancial(entry.tempId, ledger.events);
     if (book.positions.some((p) => !p.settled)) booksHeld += 1;
 
     for (const p of book.positions) {
