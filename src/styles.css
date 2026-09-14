@@ -108,6 +108,15 @@
     -webkit-font-smoothing: antialiased;
   }
 
+  :where(a, button, select, summary, label[for], [role="button"], [role="link"]) {
+    cursor: pointer;
+  }
+
+  :where(button, select, [role="button"]):disabled,
+  [aria-disabled="true"] {
+    cursor: not-allowed;
+  }
+
   h1,
   h2,
   h3,
