@@ -126,7 +126,6 @@ function ProposalsPage() {
                             modelCents: p.modelCents,
                             venueCents: p.venueCents,
                             edgePoints: p.edgePoints,
-                            mode: p.mode,
                             tokenExpiresAt: p.tokenExpiresAt,
                           })
                         }

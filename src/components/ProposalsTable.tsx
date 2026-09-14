@@ -110,7 +110,6 @@ export function ProposalsTable({ nowMs }: { nowMs: number }) {
                                   modelCents: p.modelCents,
                                   venueCents: p.venueCents,
                                   edgePoints: p.edgePoints,
-                                  mode: p.mode,
                                   tokenExpiresAt: p.tokenExpiresAt,
                                 })
                               }
