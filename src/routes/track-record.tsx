@@ -78,8 +78,8 @@ function TrackRecordPage() {
                   <dd className="tabular-nums">${run.maxDrawdownUsd.toFixed(2)}</dd>
                   <dt className="text-ink-muted">Stake a trade</dt>
                   <dd className="tabular-nums">${run.stakeUsd.toFixed(2)}</dd>
-                  <dt className="text-ink-muted">Edge demanded</dt>
-                  <dd className="tabular-nums">{run.edgeFloorPoints} points</dd>
+                  <dt className="text-ink-muted">Gap demanded</dt>
+                  <dd className="tabular-nums">{run.edgeFloorPoints}% from fair value</dd>
                 </dl>
 
                 <table className="mt-3 w-full border-collapse text-left font-mono text-[11px]">
