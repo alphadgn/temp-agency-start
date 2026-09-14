@@ -29,21 +29,21 @@ export function FundsPanel() {
   const rows = query.data ?? [];
 
   return (
-    <section className="border-2 border-line bg-bg-raised p-5">
-      <h2 className="stencil text-fg-muted">Funds</h2>
+    <section className="border-2 border-line bg-paper p-5">
+      <h2 className="stencil text-ink-muted">Funds</h2>
       {query.isLoading ? (
         <p className="mt-3 font-mono text-sm">Reading the venues.</p>
       ) : (
         <div className="mt-3 grid gap-px bg-line sm:grid-cols-2">
           {rows.map((f) => (
-            <div key={f.venue} className="bg-bg-raised p-4">
-              <p className="stencil text-fg-muted">{LABEL[f.venue]}</p>
+            <div key={f.venue} className="bg-paper p-4">
+              <p className="stencil text-ink-muted">{LABEL[f.venue]}</p>
               {f.balanceUsd === null ? (
                 <>
                   <p className="mt-1 font-mono text-2xl font-bold">
                     {f.connected ? "unknown" : "not connected"}
                   </p>
-                  <p className="mt-1 font-mono text-xs text-fg-muted">{f.reason}</p>
+                  <p className="mt-1 font-mono text-xs text-ink-muted">{f.reason}</p>
                   <Link
                     to={SETUP[f.venue].to}
                     className="stencil mt-3 inline-block border-2 border-line px-3 py-2"
@@ -54,7 +54,7 @@ export function FundsPanel() {
               ) : (
                 <>
                   <p className="mt-1 font-mono text-2xl font-bold">{usd(f.balanceUsd)}</p>
-                  <p className="mt-1 font-mono text-xs text-fg-muted">
+                  <p className="mt-1 font-mono text-xs text-ink-muted">
                     {usd(f.availableUsd ?? 0)} free to spend, {usd(f.committedUsd)} promised to
                     orders already waiting
                   </p>
@@ -64,7 +64,7 @@ export function FundsPanel() {
           ))}
         </div>
       )}
-      <p className="mt-3 text-xs text-fg-muted">
+      <p className="mt-3 text-xs text-ink-muted">
         Every figure is read from the venue at the moment you load this page. A TEMP can only
         propose a trade the free balance covers.
       </p>
