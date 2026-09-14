@@ -71,6 +71,8 @@ function HirePage() {
   const [perTemp, setPerTemp] = useState<Record<number, Desk>>({});
   const mode = "live" as const;
   const [venue, setVenueChoice] = useState<"polymarket" | "kraken" | "both">("both");
+  const [strategyChoice, setStrategyChoice] = useState<PresetId | "own">("balanced");
+  const [hired, setHired] = useState(false);
 
   const walletQuery = useQuery({ queryKey: ["wallets"], queryFn: () => wallets() });
   const heldQuery = useQuery({
