@@ -180,7 +180,7 @@ export const reconcileOrders = createServerFn({ method: "POST" })
     }
 
 
-    return { checked: open.length + paper.checked, filled, resting, cancelled, unreadable, notes };
+    return { checked: open.length + kraken.checked, filled, resting, cancelled, unreadable, notes };
   });
 
 export const reconcilePositions = createServerFn({ method: "POST" })
