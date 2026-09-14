@@ -96,14 +96,14 @@ function TradesPage() {
   }, [roster, events]);
 
   const excluded = open.filter((r) => r.markCents === null);
-  // The two books are never added together. A simulated fill is paper money.
-  const books = (["paper", "live"] as const).map((book) => {
-    const rows = open.filter((r) => (r.simulated ? "paper" : "live") === book);
+  // One book: every position was bought with the holder's own money.
+  const books = [((): { book: string; rows: typeof open; priced: typeof open; cost: number; marked: number; unrealised: number } => {
+    const rows = open;
     const priced = rows.filter((r) => r.markCents !== null);
     const cost = priced.reduce((s, r) => s + r.shares * r.costCents, 0);
     const marked = priced.reduce((s, r) => s + r.shares * (r.markCents ?? 0), 0);
-    return { book, rows, priced, cost, marked, unrealised: marked - cost };
-  });
+    return { book: "live", rows, priced, cost, marked, unrealised: marked - cost };
+  })()];
 
   const proposals = useMemo<readonly OrderProposal[]>(
     () =>
@@ -419,7 +419,7 @@ function TradesPage() {
         {books.map((b) => (
           <div key={b.book} className="mt-3">
             <div className="stencil text-ink-muted">
-              {b.book === "paper" ? "PAPER BOOK: simulated fills, real prices" : "LIVE BOOK: real money"}
+              REAL MONEY: your own funds at the venue
             </div>
             <div className="mt-1 grid grid-cols-1 gap-[2px] border-2 border-line bg-line sm:grid-cols-3">
               {[

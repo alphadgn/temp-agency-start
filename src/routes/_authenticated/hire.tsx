@@ -62,7 +62,7 @@ function HirePage() {
   const [everything, setEverything] = useState(true);
   const [oneDesk, setOneDesk] = useState<Desk>("research");
   const [perTemp, setPerTemp] = useState<Record<number, Desk>>({});
-  const [mode, setMode] = useState<"paper" | "live">("paper");
+  const mode = "live" as const;
   const [venue, setVenueChoice] = useState<"polymarket" | "kraken" | "both">("both");
 
   const walletQuery = useQuery({ queryKey: ["wallets"], queryFn: () => wallets() });
@@ -337,26 +337,6 @@ function HirePage() {
               )}
             </div>
           )}
-
-          <div className="mt-4">
-            <div className="stencil text-ink-muted">Book</div>
-            <div className="mt-2 flex flex-wrap gap-2">
-              {(["paper", "live"] as const).map((m) => (
-                <button
-                  key={m}
-                  type="button"
-                  onClick={() => setMode(m)}
-                  aria-pressed={mode === m}
-                  className={cn(
-                    "stencil border-2 border-line px-3 py-2",
-                    mode === m ? "bg-lime" : "bg-paper",
-                  )}
-                >
-                  {m === "paper" ? "Paper: simulated fills, real prices" : "Live: real money"}
-                </button>
-              ))}
-            </div>
-          </div>
 
           <div className="mt-4">
             <div className="stencil text-ink-muted">Market</div>
