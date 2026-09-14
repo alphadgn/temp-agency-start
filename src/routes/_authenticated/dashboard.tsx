@@ -6,6 +6,7 @@ import { foldRoster } from "@/domain/roster";
 import { deskSummary, toLedgers, type ExcludedPosition } from "@/domain/dashboard";
 import { ProposalsTable } from "@/components/ProposalsTable";
 import { FundsPanel } from "@/components/FundsPanel";
+import { DeskStatusPanel } from "@/components/DeskStatusPanel";
 import { VenueSwitch } from "@/components/VenueSwitch";
 import { padTokenId } from "@/domain/token";
 import { useLedger } from "@/lib/ledger";
