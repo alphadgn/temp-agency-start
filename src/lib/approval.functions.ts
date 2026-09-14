@@ -508,22 +508,21 @@ async function confirmCore(
     }
 
     /*
-     * The money check. Paper has its own account and live reads custody, and
-     * an order neither can fund is refused with both numbers said out loud.
-     * Capital already reserved against resting orders is not available twice.
+     * The money check, against the venue's own balance. Money already promised
+     * to this holder's resting orders is not available a second time, and a
+     * balance that cannot be read funds nothing.
      */
-    const { readAccount, checkFunds, reserve } = await import("@/lib/account.server");
-    const book = bookOf(proposal);
-    const account = await readAccount(supabaseAdmin, proposal.user_id, book);
+    const { readVenueFunds, checkVenueFunds } = await import("@/lib/funds.server");
+    const funds = await readVenueFunds(supabaseAdmin, proposal.user_id, venueOf(proposal));
     const costCents = proposal.limit_cents * proposal.size;
     const estimatedFeeCents = feeForFill({
       venue: venueOf(proposal),
       size: proposal.size,
       priceCents: proposal.limit_cents,
-      rate: account.feeRate,
+      rate: DEFAULT_TAKER_RATE,
     });
     const requiredCents = Math.round(costCents + estimatedFeeCents);
-    const short = checkFunds(account, requiredCents);
+    const short = checkVenueFunds(funds, requiredCents);
     if (short) {
       await supabaseAdmin
         .from("proposals")
