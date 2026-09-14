@@ -116,7 +116,8 @@ export async function runKrakenPass(input: KrakenPassInput): Promise<KrakenPassO
     const entry = wanted.get(market.pairId);
     if (!entry) continue;
     const { strategy, rule, index } = entry;
-    const floor = effectiveEdgeFloor(rule.edge_floor_points, input.calibratedPoints);
+    // Spot is measured against a mean, not a share price: its own floor applies.
+    const floor = effectiveEdgeFloor(spotEdgeFloorPoints(rule), input.calibratedPoints);
 
     const record = (
       type: Parameters<typeof proposalEvent>[0]["type"],
