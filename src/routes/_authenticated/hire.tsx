@@ -76,6 +76,8 @@ function HirePage() {
     enabled: (walletQuery.data?.length ?? 0) > 0,
   });
   const postingQuery = useQuery({ queryKey: ["assignments"], queryFn: () => postings() });
+  const strategyQuery = useQuery({ queryKey: ["strategies"], queryFn: () => strategies() });
+  const armedOwn = (strategyQuery.data ?? []).find((s) => s.armed) ?? null;
 
   const refreshChain = async () => {
     setBusy(true);
