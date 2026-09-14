@@ -79,6 +79,7 @@ function HirePage() {
     queryKey: ["held-temps"],
     queryFn: () => holdings({ data: { refresh: false } }),
     enabled: (walletQuery.data?.length ?? 0) > 0,
+    refetchInterval: 60_000,
   });
   const postingQuery = useQuery({ queryKey: ["assignments"], queryFn: () => postings() });
   const strategyQuery = useQuery({ queryKey: ["strategies"], queryFn: () => strategies() });
