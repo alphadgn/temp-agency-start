@@ -5,7 +5,7 @@ import { DESK_TITLE, RANK_TITLE } from "@/domain/events";
 import { foldRoster } from "@/domain/roster";
 import { deskSummary, toLedgers, type ExcludedPosition } from "@/domain/dashboard";
 import { ProposalsTable } from "@/components/ProposalsTable";
-import { AccountsPanel } from "@/components/AccountsPanel";
+import { FundsPanel } from "@/components/FundsPanel";
 import { VenueSwitch } from "@/components/VenueSwitch";
 import { padTokenId } from "@/domain/token";
 import { useLedger } from "@/lib/ledger";
@@ -104,7 +104,7 @@ function Dashboard() {
       <VenueSwitch className="mt-4" />
 
       <div className="mt-4">
-        <AccountsPanel />
+        <FundsPanel />
       </div>
 
       <div className="mt-4">
