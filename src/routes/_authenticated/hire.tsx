@@ -144,8 +144,16 @@ function HirePage() {
           messages.push(`${padTokenId(id)}: ${res.hired} hired, ${res.posted} posted.`, ...res.skipped);
         }
       }
+      // Work starts now, not at the end of the next interval.
+      const first = await startNow();
+      messages.push(
+        first.ran
+          ? `First shift worked: ${first.proposed} trade${first.proposed === 1 ? "" : "s"} found.`
+          : `First shift did not run: ${first.reason}.`,
+      );
       setNotice(messages.join(" "));
-      await postingQuery.refetch();
+      setHired(true);
+      await Promise.all([postingQuery.refetch(), strategyQuery.refetch()]);
     } catch (e) {
       setProblem(e instanceof Error ? e.message : "Nothing was hired.");
     } finally {
