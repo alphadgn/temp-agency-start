@@ -77,7 +77,7 @@ export const Route = createFileRoute("/api/public/cron/run-desks")({
             const outcome = await runDeskFor({
               supabase: supabaseAdmin,
               userId: row.user_id,
-              mode: row.mode === "live" ? "live" : "paper",
+              mode: "live",
               now: Date.now(),
               origin,
               venue:

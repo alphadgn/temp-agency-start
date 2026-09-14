@@ -277,7 +277,7 @@ function PerformancePage() {
       <section className="mt-6">
         <h2 className="text-xl">Positions</h2>
         <p className="mt-1 font-mono text-xs text-ink-muted">
-          {model.simulated} of {model.rows.length} row(s) are Paper desk fills and are simulated.
+          {model.simulated} of {model.rows.length} row(s) are Shadow Desk entries and were never placed.
         </p>
         <div className="mt-3 overflow-x-auto border-2 border-line bg-paper">
           <table className="w-full min-w-[54rem] border-collapse text-left">

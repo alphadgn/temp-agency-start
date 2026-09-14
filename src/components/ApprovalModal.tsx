@@ -28,7 +28,6 @@ export interface PendingProposal {
   readonly modelCents: number | null;
   readonly venueCents: number | null;
   readonly edgePoints: number | null;
-  readonly mode: "paper" | "live";
   readonly tokenExpiresAt: string | null;
 }
 
