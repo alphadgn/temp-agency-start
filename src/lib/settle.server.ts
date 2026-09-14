@@ -76,7 +76,6 @@ export async function settleFill(input: SettleInput): Promise<number> {
         markCents: input.markCents === undefined ? input.priceCents : input.markCents,
         settled: input.settled ?? false,
         simulated: input.simulated,
-        mode: p.mode,
         feeCents: Math.round(feeCents),
       }),
     );
