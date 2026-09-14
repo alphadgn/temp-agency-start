@@ -2,7 +2,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
 import { DESK_TITLE, RANK_TITLE } from "@/domain/events";
 import { foldCareer } from "@/domain/career";
-import { foldBooks } from "@/domain/financial";
+import { foldFinancial } from "@/domain/financial";
 import { foldRoster } from "@/domain/roster";
 import { JOBS } from "@/domain/jobs";
 import { padTokenId } from "@/domain/token";
@@ -64,8 +64,8 @@ function AgencyPage() {
     () =>
       foldRoster(events).map((entry) => {
         const career = foldCareer(entry.tempId, events);
-        const books = foldBooks(entry.tempId, events);
-        const openPositions = [...books.paper.positions, ...books.live.positions].filter((p) => !p.settled).length;
+        const book = foldFinancial(entry.tempId, events);
+        const openPositions = book.positions.filter((p) => !p.settled).length;
         const onAssignment = events.some(
           (e) => e.tempId === entry.tempId && e.type === "assignment_given",
         );

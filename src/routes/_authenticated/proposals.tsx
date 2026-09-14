@@ -82,7 +82,6 @@ function ProposalsPage() {
             <table className="w-full min-w-[820px] border-collapse font-mono text-xs">
               <thead>
                 <tr className="border-b-2 border-line text-left">
-                  <th className="p-2 font-normal text-fg-muted">Book</th>
                   <th className="p-2 font-normal text-fg-muted">Venue</th>
                   <th className="p-2 font-normal text-fg-muted">TEMP</th>
                   <th className="p-2 font-normal text-fg-muted">Pair / market</th>
@@ -96,7 +95,6 @@ function ProposalsPage() {
               <tbody>
                 {pending.map((p) => (
                   <tr key={p.id} className="border-b-2 border-line-soft align-top last:border-b-0">
-                    <td className="p-2 uppercase">{p.mode}</td>
                     <td className="p-2 uppercase">{p.venue}</td>
                     <td className="p-2">{padTokenId(p.tempId)}</td>
                     <td className="max-w-[260px] p-2">
@@ -126,7 +124,6 @@ function ProposalsPage() {
                             modelCents: p.modelCents,
                             venueCents: p.venueCents,
                             edgePoints: p.edgePoints,
-                            mode: p.mode,
                             tokenExpiresAt: p.tokenExpiresAt,
                           })
                         }

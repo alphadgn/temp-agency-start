@@ -292,7 +292,7 @@ export const listStrategies = createServerFn({ method: "GET" })
       name: r.name,
       source: r.source,
       armed: r.armed,
-      mode: r.mode === "live" ? "live" : "paper",
+      mode: "live" as const,
       createdAt: r.created_at,
       rawCsv: r.raw_csv,
       rawText: r.raw_text,
@@ -325,7 +325,7 @@ export const saveStrategy = createServerFn({ method: "POST" })
         params: { rules: data.rules },
         armed: false,
         // A new strategy is paper. Live is a separate, deliberate act.
-        mode: "paper",
+        mode: "live",
       })
       .select("id")
       .single();
@@ -344,7 +344,7 @@ export const setStrategyArmed = createServerFn({ method: "POST" })
       .object({
         id: z.string().uuid(),
         armed: z.boolean(),
-        mode: z.enum(["paper", "live"]),
+        mode: z.literal("live"),
       })
       .parse(data),
   )

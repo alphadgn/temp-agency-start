@@ -38,7 +38,7 @@ export const DEFAULT_PLAN: RosterPlan = {
 export const ROLE_TITLE: Record<AgentRole, string> = {
   auto: "Whatever it is qualified for",
   research: "Research desk",
-  paper: "Paper desk",
+  paper: "Shadow Desk",
   copilot: "Copilot desk",
   floor: "The Floor",
   training: "Training",

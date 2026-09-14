@@ -1,12 +1,10 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/integrations/supabase/types";
-import { feeForFill } from "@/domain/fees";
+import { DEFAULT_TAKER_RATE, feeForFill } from "@/domain/fees";
 
 /**
- * One settlement path for both books. A paper fill and a live fill produce
- * exactly the same receipt: the same journal entries, the same proposal
- * state, the same ledger event: because a paper book that is bookkept
- * differently from the live one is not a rehearsal, it is a different game.
+ * One settlement path. Every fill is real money at a real venue, so there is
+ * one receipt: the same proposal state and the same ledger event every time.
  */
 
 export interface SettleProposal {
@@ -15,11 +13,8 @@ export interface SettleProposal {
   readonly tempId: number;
   readonly question: string;
   readonly venue: "polymarket" | "kraken";
-  readonly mode: "paper" | "live";
   readonly limitCents: number;
   readonly size: number;
-  /** Cents still reserved against this order, when the caller knows it. */
-  readonly reservedCents: number | null;
 }
 
 export interface SettleInput {
@@ -30,7 +25,7 @@ export interface SettleInput {
   /** What is still working at the venue. Its reservation is not released. */
   readonly restingSize: number;
   readonly simulated: boolean;
-  /** The venue's own fee, when it reported one. Paper computes its own. */
+  /** The venue's own fee, when it reported one. */
   readonly venueFeeCents?: number | null;
   readonly settled?: boolean;
   readonly markCents?: number | null;
@@ -43,56 +38,17 @@ export interface SettleInput {
 export async function settleFill(input: SettleInput): Promise<number> {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
   const supabase = supabaseAdmin as SupabaseClient<Database>;
-  const { readAccount, postEntry, release } = await import("@/lib/account.server");
   const { financialResultRow } = await import("@/lib/proposals.server");
 
   const p = input.proposal;
-  const account = await readAccount(supabase, p.userId, p.mode);
   const feeCents =
     input.venueFeeCents ??
     feeForFill({
       venue: p.venue,
       size: input.filledSize,
       priceCents: input.priceCents,
-      rate: account.feeRate,
+      rate: DEFAULT_TAKER_RATE,
     });
-  const costCents = input.filledSize * input.priceCents;
-
-  // Release what was withheld for the part that is no longer working, then
-  // pay for what actually filled. Reserving and spending are separate facts.
-  const reserved = p.reservedCents ?? Math.round(p.limitCents * p.size);
-  const stillWorkingCents = Math.round(input.restingSize * p.limitCents);
-  const toRelease = Math.max(0, reserved - stillWorkingCents);
-  if (toRelease > 0) {
-    await release(supabase, {
-      userId: p.userId,
-      mode: p.mode,
-      amountCents: toRelease,
-      proposalId: p.id,
-      note: `released on fill of ${input.filledSize} @ ${input.priceCents}c`,
-    });
-  }
-
-  if (input.filledSize > 0) {
-    await postEntry(supabase, {
-      userId: p.userId,
-      mode: p.mode,
-      kind: "debit",
-      amountCents: -Math.round(costCents),
-      note: `bought ${input.filledSize} @ ${input.priceCents}c on ${p.venue}`,
-      proposalId: p.id,
-    });
-    if (feeCents > 0) {
-      await postEntry(supabase, {
-        userId: p.userId,
-        mode: p.mode,
-        kind: "fee",
-        amountCents: -Math.round(feeCents),
-        note: `${p.venue} fee on ${input.filledSize} @ ${input.priceCents}c`,
-        proposalId: p.id,
-      });
-    }
-  }
 
   await supabase
     .from("proposals")
@@ -120,7 +76,6 @@ export async function settleFill(input: SettleInput): Promise<number> {
         markCents: input.markCents === undefined ? input.priceCents : input.markCents,
         settled: input.settled ?? false,
         simulated: input.simulated,
-        mode: p.mode,
         feeCents: Math.round(feeCents),
       }),
     );

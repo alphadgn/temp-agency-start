@@ -76,7 +76,6 @@ export function TradeWatch() {
       modelCents: waiting.modelCents,
       venueCents: waiting.venueCents,
       edgePoints: waiting.edgePoints,
-      mode: waiting.mode,
       tokenExpiresAt: waiting.tokenExpiresAt,
     });
   }, [pending.data, open, dismissed]);

@@ -96,7 +96,7 @@ async function settingsFor(
 ): Promise<{
   enabled: boolean;
   intervalMinutes: number;
-  mode: "paper" | "live";
+  mode: "live";
   venue: "polymarket" | "kraken" | "both";
   lastRunAt: string | null;
 }> {
@@ -108,7 +108,7 @@ async function settingsFor(
   return {
     enabled: data?.enabled === true,
     intervalMinutes: data?.interval_minutes ?? 30,
-    mode: data?.mode === "live" ? "live" : "paper",
+    mode: "live" as const,
     venue: data?.venue === "polymarket" || data?.venue === "kraken" ? data.venue : "both",
     lastRunAt: data?.last_run_at ?? null,
   };
@@ -117,7 +117,7 @@ async function settingsFor(
 export const runDesk = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((data: unknown) =>
-    z.object({ mode: z.enum(["paper", "live"]).default("paper") }).parse(data ?? {}),
+    z.object({ mode: z.literal("live").default("live") }).parse(data ?? {}),
   )
   .handler(async ({ data, context }): Promise<DeskRunOutcome> => {
     const { runDeskFor } = await import("@/lib/desk-run.server");
@@ -244,7 +244,7 @@ export const listProposals = createServerFn({ method: "GET" })
       orderId: r.order_id,
       ruleNumber: r.rule_index === null ? null : r.rule_index + 1,
       error: r.error,
-      mode: r.mode === "live" ? "live" : "paper",
+      mode: "live" as const,
       filledShares: r.filled_size ?? 0,
       avgFillCents: r.avg_fill_cents,
     }));

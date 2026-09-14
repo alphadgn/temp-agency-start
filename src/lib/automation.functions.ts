@@ -14,7 +14,7 @@ export type VenueChoice = "polymarket" | "kraken" | "both";
 export interface AutomationSettings {
   readonly enabled: boolean;
   readonly intervalMinutes: number;
-  readonly mode: "paper" | "live";
+  readonly mode: "live";
   readonly venue: VenueChoice;
   readonly lastRunAtIso: string | null;
 }
@@ -37,7 +37,7 @@ export const getAutomation = createServerFn({ method: "GET" })
     return {
       enabled: data?.enabled === true,
       intervalMinutes: data?.interval_minutes ?? DEFAULT_INTERVAL_MINUTES,
-      mode: data?.mode === "live" ? "live" : "paper",
+      mode: "live" as const,
       venue: venueOf((data as { venue?: unknown } | null)?.venue),
       lastRunAtIso: data?.last_run_at ?? null,
     };
@@ -50,7 +50,7 @@ export const setAutomation = createServerFn({ method: "POST" })
       .object({
         enabled: z.boolean(),
         intervalMinutes: z.number().int().min(15).max(1440).default(DEFAULT_INTERVAL_MINUTES),
-        mode: z.enum(["paper", "live"]).default("paper"),
+        mode: z.literal("live").default("live"),
         venue: z.enum(["polymarket", "kraken", "both"]).default("both"),
       })
       .parse(data),
@@ -101,7 +101,7 @@ export const setVenue = createServerFn({ method: "POST" })
         user_id: context.userId,
         enabled: current?.enabled ?? true,
         interval_minutes: current?.interval_minutes ?? DEFAULT_INTERVAL_MINUTES,
-        mode: current?.mode ?? "paper",
+        mode: "live",
         venue: data.venue,
       } as never,
       { onConflict: "user_id" },

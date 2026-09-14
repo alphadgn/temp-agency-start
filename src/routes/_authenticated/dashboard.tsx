@@ -5,7 +5,7 @@ import { DESK_TITLE, RANK_TITLE } from "@/domain/events";
 import { foldRoster } from "@/domain/roster";
 import { deskSummary, toLedgers, type ExcludedPosition } from "@/domain/dashboard";
 import { ProposalsTable } from "@/components/ProposalsTable";
-import { AccountsPanel } from "@/components/AccountsPanel";
+import { FundsPanel } from "@/components/FundsPanel";
 import { VenueSwitch } from "@/components/VenueSwitch";
 import { padTokenId } from "@/domain/token";
 import { useLedger } from "@/lib/ledger";
@@ -104,7 +104,7 @@ function Dashboard() {
       <VenueSwitch className="mt-4" />
 
       <div className="mt-4">
-        <AccountsPanel />
+        <FundsPanel />
       </div>
 
       <div className="mt-4">
@@ -137,24 +137,15 @@ function Dashboard() {
                 : `${summary.excludedPositions.length} position(s) excluded: unpriced`
             }
           />
-          {(["paper", "live"] as const).map((book) => {
-            const b = summary.books[book];
-            const tag = book === "paper" ? "PAPER" : "LIVE";
-            return (
-              <Tile
-                key={book}
-                label={`${tag} P&L`}
-                value={b.positions === 0 ? "no position" : signedUsd(b.totalPnlCents)}
-                note={
-                  b.positions === 0
-                    ? book === "paper"
-                      ? "simulated fills, real prices"
-                      : "real money"
-                    : `${signedUsd(b.openPnlCents)} open, ${signedUsd(b.realisedPnlCents)} realised${b.marksComplete ? "" : ": some positions unpriced"}`
-                }
-              />
-            );
-          })}
+          <Tile
+            label="P&L"
+            value={summary.book.positions === 0 ? "no position" : signedUsd(summary.book.totalPnlCents)}
+            note={
+              summary.book.positions === 0
+                ? "real money at the venue"
+                : `${signedUsd(summary.book.openPnlCents)} open, ${signedUsd(summary.book.realisedPnlCents)} realised${summary.book.marksComplete ? "" : ": some positions unpriced"}`
+            }
+          />
           <Tile
             label="Hit rate"
             value={

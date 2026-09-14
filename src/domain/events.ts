@@ -30,7 +30,7 @@ export type Desk = "research" | "paper" | "copilot" | "floor" | "training";
 
 export const DESK_TITLE: Record<Desk, string> = {
   research: "Research",
-  paper: "Paper",
+  paper: "Shadow Desk",
   copilot: "Copilot",
   floor: "The Floor",
   training: "Training",

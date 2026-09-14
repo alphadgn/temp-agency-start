@@ -5,7 +5,7 @@ import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 
 import { capBreach, concentrationBreach, slippageAgainst, startOfUtcDay } from "@/domain/desk-run";
 import { slippageBps, strategyRuleSchema, type StrategyRule } from "@/domain/strategy";
-import { feeForFill } from "@/domain/fees";
+import { DEFAULT_TAKER_RATE, feeForFill } from "@/domain/fees";
 
 /**
  * The approve and reject routes are public by design: the single-use token in
@@ -102,11 +102,6 @@ type ProposalRow = {
 /** Which venue this proposal belongs to. Polymarket unless it says otherwise. */
 function venueOf(p: ProposalRow): "polymarket" | "kraken" {
   return p.venue === "kraken" ? "kraken" : "polymarket";
-}
-
-/** Which book a proposal belongs to. The two never share caps or totals. */
-function bookOf(p: ProposalRow): "paper" | "live" {
-  return p.mode === "live" ? "live" : "paper";
 }
 
 async function loadByToken(column: "approve_token_hash" | "reject_token_hash", token: string) {
@@ -217,7 +212,7 @@ async function capsFor(p: ProposalRow, now: number) {
     .from("proposals")
     .select("id,state,decided_at,limit_cents,size,symbol,bucket")
     .eq("user_id", p.user_id)
-    .eq("mode", bookOf(p));
+    .eq("mode", "live");
   // Resting size is committed capital even though it is not owned yet.
   const live = ["approved", "placing", "placed", "resting"];
   const dayStart = startOfUtcDay(now);
@@ -508,22 +503,21 @@ async function confirmCore(
     }
 
     /*
-     * The money check. Paper has its own account and live reads custody, and
-     * an order neither can fund is refused with both numbers said out loud.
-     * Capital already reserved against resting orders is not available twice.
+     * The money check, against the venue's own balance. Money already promised
+     * to this holder's resting orders is not available a second time, and a
+     * balance that cannot be read funds nothing.
      */
-    const { readAccount, checkFunds, reserve } = await import("@/lib/account.server");
-    const book = bookOf(proposal);
-    const account = await readAccount(supabaseAdmin, proposal.user_id, book);
+    const { readVenueFunds, checkVenueFunds } = await import("@/lib/funds.server");
+    const funds = await readVenueFunds(supabaseAdmin, proposal.user_id, venueOf(proposal));
     const costCents = proposal.limit_cents * proposal.size;
     const estimatedFeeCents = feeForFill({
       venue: venueOf(proposal),
       size: proposal.size,
       priceCents: proposal.limit_cents,
-      rate: account.feeRate,
+      rate: DEFAULT_TAKER_RATE,
     });
     const requiredCents = Math.round(costCents + estimatedFeeCents);
-    const short = checkFunds(account, requiredCents);
+    const short = checkVenueFunds(funds, requiredCents);
     if (short) {
       await supabaseAdmin
         .from("proposals")
@@ -568,25 +562,9 @@ async function confirmCore(
       `approved by the holder ${via === "app" ? "in the app" : "from the emailed link"} at ${liveCents.toFixed(1)}c`,
     );
 
-    // Capital is withheld the moment the order is live. A resting order is not
-    // free: it is money that cannot fund a second order.
-    await reserve(supabaseAdmin, {
-      userId: proposal.user_id,
-      mode: book,
-      amountCents: requiredCents,
-      proposalId: proposal.id,
-      note: `reserved for ${proposal.size} @ ${proposal.limit_cents}c`,
-    });
+    // A resting order is money that cannot fund a second order: it is counted
+    // as promised from the moment it is approved until it fills or dies.
 
-    /*
-     * Paper. Everything above this line already ran: the live re-price, the
-     * caps, the supervisor's rule. Only the fill is simulated, and it is
-     * simulated pessimistically: at the ask, capped at the size the book was
-     * actually showing, resting when the limit is under the ask.
-     */
-    if (bookOf(proposal) === "paper") {
-      return paperFill(proposal, shape, liveCents);
-    }
 
     /* The gates, all of them, before the key is ever read. */
     const { data: profile } = await supabaseAdmin
@@ -720,110 +698,6 @@ export const confirmProposal = createServerFn({ method: "POST" })
   );
 
 
-/* ------------------------------------------------------------------- paper */
-
-/**
- * Simulate the fill of an already-approved paper order. No wallet, no
- * credentials, no `trading_enabled`: but no flattery either.
- */
-async function paperFill(
-  proposal: ProposalRow,
-  shape: ReturnType<typeof shapeOf>,
-  liveCents: number,
-): Promise<DecisionResult> {
-  if (venueOf(proposal) === "kraken") return paperFillKraken(proposal, shape, liveCents);
-
-  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-  const { clobBook, gammaMarketByCondition } = await import("@/lib/board.server");
-  const { simulateFill } = await import("@/domain/paper-fill");
-
-  if (!proposal.token_id) {
-    const detail = "the venue token for this market is not on the proposal, so no fill could be simulated";
-    await supabaseAdmin.from("proposals").update({ state: "approved", error: detail }).eq("id", proposal.id);
-    await record(proposal, "failed", Date.now(), detail);
-    return { state: "approved", headline: "Approved on paper, but there is nothing to fill against", detail, ...shape, liveCents };
-  }
-
-  const read = await clobBook(proposal.token_id);
-  if (!read.ok) {
-    const detail = `the book could not be read at decision time: ${read.reason}`;
-    await supabaseAdmin.from("proposals").update({ state: "approved", error: detail }).eq("id", proposal.id);
-    await record(proposal, "failed", Date.now(), detail);
-    return { state: "approved", headline: "Approved on paper, but the book could not be read", detail, ...shape, liveCents };
-  }
-
-  // Buying NO takes the YES bid side, so the depth that matters is that side's.
-  const yes = proposal.outcome !== "no";
-  const askCents = yes ? read.book.askCents : Math.round((100 - read.book.bidCents) * 10) / 10;
-  const askShares = yes ? read.book.askShares : read.book.bidShares;
-
-  const gamma = proposal.condition_id ? await gammaMarketByCondition(proposal.condition_id) : null;
-  const fill = simulateFill({
-    limitCents: proposal.limit_cents,
-    shares: proposal.size,
-    book: { askCents, askShares },
-    orderMinSizeShares: gamma?.orderMinSize ?? null,
-    tickCents: gamma?.tickCents ?? null,
-  });
-
-  if (fill.kind === "refused") {
-    await supabaseAdmin.from("proposals").update({ state: "failed", error: fill.reason }).eq("id", proposal.id);
-    await record(proposal, "failed", Date.now(), `paper: ${fill.reason}`);
-    return {
-      state: "failed",
-      headline: "The venue's own rules refused this order",
-      detail: `Nothing was filled, on paper or anywhere else: ${fill.reason}.`,
-      ...shape,
-      liveCents,
-    };
-  }
-
-  if (fill.kind === "resting") {
-    await supabaseAdmin
-      .from("proposals")
-      .update({ state: "resting", filled_size: 0, error: null, last_reconciled_at: new Date().toISOString() })
-      .eq("id", proposal.id);
-    await record(proposal, "placed", Date.now(), `paper: ${fill.detail}`);
-    return {
-      state: "resting",
-      headline: "Resting on paper: nothing filled",
-      detail: `${fill.detail}. Most resting orders expire unfilled, which is exactly what happens at the venue.`,
-      ...shape,
-      liveCents,
-    };
-  }
-
-  const { settleFill } = await import("@/lib/settle.server");
-  const feeCents = await settleFill({
-    proposal: {
-      id: proposal.id,
-      userId: proposal.user_id,
-      tempId: proposal.temp_id,
-      question: proposal.question,
-      venue: "polymarket",
-      mode: "paper",
-      limitCents: proposal.limit_cents,
-      size: proposal.size,
-      reservedCents: null,
-    },
-    outcome: proposal.outcome === "no" ? "no" : "yes",
-    filledSize: fill.filledShares,
-    priceCents: fill.priceCents ?? proposal.limit_cents,
-    restingSize: fill.restingShares,
-    simulated: true,
-  });
-
-  await record(proposal, "placed", Date.now(), `paper: ${fill.detail}, fee $${(feeCents / 100).toFixed(2)}`);
-  return {
-    state: fill.restingShares > 0 ? "resting" : "placed",
-    headline: "Filled on paper",
-    detail: `${fill.detail}. It cost $${((fill.filledShares * (fill.priceCents ?? 0)) / 100).toFixed(2)} of paper money, which is exactly the most it can lose.`,
-    ...shape,
-    liveCents,
-  };
-}
-
-
 /* ------------------------------------------------------------------ in app */
 
 /**
@@ -868,74 +742,6 @@ export const rejectOwnProposal = createServerFn({ method: "POST" })
 
 
 /* ------------------------------------------------------------------ Kraken */
-
-/**
- * A paper Kraken order fills at the book and never at the mid: it crosses the
- * ask, and a limit under the ask rests instead of pretending to trade.
- */
-async function paperFillKraken(
-  proposal: ProposalRow,
-  shape: ReturnType<typeof shapeOf>,
-  liveCents: number,
-): Promise<DecisionResult> {
-  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-  const askCents = await krakenAskCents(proposal);
-  const volume = proposal.size;
-
-  if (askCents === null || volume <= 0) {
-    const detail = "Kraken would not quote this pair at decision time, so no fill could be simulated";
-    await supabaseAdmin.from("proposals").update({ state: "approved", error: detail }).eq("id", proposal.id);
-    await record(proposal, "failed", Date.now(), detail);
-    return { state: "approved", headline: "Approved on paper, but there was nothing to fill against", detail, ...shape, liveCents };
-  }
-
-  if (askCents > proposal.limit_cents) {
-    await supabaseAdmin
-      .from("proposals")
-      .update({ state: "resting", filled_size: 0, error: null, last_reconciled_at: new Date().toISOString() })
-      .eq("id", proposal.id);
-    const detail = `paper: the ask is ${(askCents / 100).toFixed(2)} against a limit of ${(proposal.limit_cents / 100).toFixed(2)}, so the order rests unfilled`;
-    await record(proposal, "placed", Date.now(), detail);
-    return {
-      state: "resting",
-      headline: "Resting on paper: nothing filled",
-      detail: `${detail}. Most resting orders expire unfilled, which is exactly what happens at the venue.`,
-      ...shape,
-      liveCents,
-    };
-  }
-
-  const costUsd = (volume * askCents) / 100;
-  const { settleFill } = await import("@/lib/settle.server");
-  const feeCents = await settleFill({
-    proposal: {
-      id: proposal.id,
-      userId: proposal.user_id,
-      tempId: proposal.temp_id,
-      question: proposal.question,
-      venue: "kraken",
-      mode: "paper",
-      limitCents: proposal.limit_cents,
-      size: proposal.size,
-      reservedCents: null,
-    },
-    outcome: null,
-    filledSize: volume,
-    priceCents: askCents,
-    restingSize: 0,
-    simulated: true,
-  });
-  const detail = `paper: bought ${volume} ${proposal.pair ?? "spot"} by crossing the ask at ${(askCents / 100).toFixed(2)}`;
-  await record(proposal, "placed", Date.now(), `${detail}, fee $${(feeCents / 100).toFixed(2)}`);
-
-  return {
-    state: "placed",
-    headline: "Filled on paper",
-    detail: `${detail}. It cost $${costUsd.toFixed(2)} of paper money plus $${(feeCents / 100).toFixed(2)} of fee, which is exactly the most it can lose.`,
-    ...shape,
-    liveCents,
-  };
-}
 
 /**
  * Live Kraken placement. Buy-only, limit-only, no leverage and no

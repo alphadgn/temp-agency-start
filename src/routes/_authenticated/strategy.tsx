@@ -28,13 +28,13 @@ export const Route = createFileRoute("/_authenticated/strategy")({
       {
         name: "description",
         content:
-          "Type the rules in plain English, or upload a spreadsheet or CSV. Confirm every row that parsed and every row that was refused, save it, then arm it into paper or live.",
+          "Type the rules in plain English, or upload a spreadsheet or CSV. Confirm every row that parsed and every row that was refused, save it, then arm it.",
       },
       { property: "og:title", content: "Strategy: TEMP Agency" },
       {
         property: "og:description",
         content:
-          "One row is one rule. Rules are read in file order and the first matching rule governs a market. A saved strategy is inert until it is armed, and it arms into paper first.",
+          "One row is one rule. Rules are read in file order and the first matching rule governs a market. A saved strategy is inert until it is armed.",
       },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
@@ -262,7 +262,7 @@ function StrategyPage() {
         Write the strategy in plain English, or upload a spreadsheet or a CSV. All three end at the
         same validator and the same confirmation table. One row is one rule. Rules are read in file
         order and the first rule that matches a market governs it. Nothing is saved until you press
-        Save, and a saved strategy proposes nothing until you arm it: into paper first.
+        Save, and a saved strategy proposes nothing until you arm it.
       </p>
 
       <section className="panel mt-6 p-4">
@@ -439,11 +439,9 @@ function StrategyPage() {
               </p>
               <RuleTable rules={s.rules} />
               <p className="mt-3 text-sm">
-                {s.armed && s.mode === "live"
-                  ? "This strategy is armed LIVE. The board is filtered through it and real orders will be proposed against real money, each one still requiring your approval."
-                  : s.armed
-                    ? "This strategy is armed on PAPER. Real prices, the real model, the real supervisor and these same rules: only the fill is simulated, and no money moves."
-                    : "Paper uses live prices and the real supervisor and simulates only the fill. Live proposes real orders against real money; nothing fills without your approval either way."}
+                {s.armed
+                  ? "This strategy is armed. The board is filtered through it and real orders will be proposed against your own money, each one still requiring your approval."
+                  : "A saved strategy proposes nothing until you arm it. Once armed it proposes real orders against real money, and nothing fills without your approval."}
               </p>
               <div className="mt-2 flex flex-wrap gap-2">
                 {s.armed ? (
@@ -457,14 +455,6 @@ function StrategyPage() {
                   </button>
                 ) : (
                   <>
-                    <button
-                      type="button"
-                      onClick={() => void onArm(s.id, true, "paper")}
-                      disabled={busy !== null}
-                      className="stencil border-2 border-line bg-lime px-3 py-2 text-xs hard-sm disabled:opacity-50"
-                    >
-                      Arm on paper
-                    </button>
                     <button
                       type="button"
                       onClick={() => void onArm(s.id, true, "live")}

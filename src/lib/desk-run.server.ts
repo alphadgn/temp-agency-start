@@ -5,7 +5,7 @@ import type { EmploymentEvent, Desk } from "@/domain/events";
 import { foldRoster } from "@/domain/roster";
 import { foldCareer } from "@/domain/career";
 import { foldFinancial } from "@/domain/financial";
-import { checkFunds, readAccount } from "@/lib/account.server";
+import { checkVenueFunds, readVenueFunds } from "@/lib/funds.server";
 import { rankReaches } from "@/domain/desks";
 import { contextFor, edgeFloorFor, intentFrom, tradableAssessment } from "@/domain/desk";
 import { adjudicate, parseIntent } from "@/domain/supervisor";
@@ -232,7 +232,7 @@ export async function runDeskFor(input: RunDeskInput): Promise<DeskRunOutcome> {
     const liveStates = ["pending", "approved", "placing", "placed", "resting"];
     let openPositions =
       (liveProposals ?? []).filter((p) => liveStates.includes(p.state)).length +
-      foldFinancial(worker.tempId, events, mode).positions.filter((p) => !p.settled).length;
+      foldFinancial(worker.tempId, events).positions.filter((p) => !p.settled).length;
     let spentTodayCents = (liveProposals ?? [])
       .filter(
         (p) =>
@@ -402,8 +402,8 @@ export async function runDeskFor(input: RunDeskInput): Promise<DeskRunOutcome> {
           continue;
         }
 
-        const account = await readAccount(supabase, userId, mode);
-        const short = checkFunds(account, Math.round(costCents));
+        const funds = await readVenueFunds(supabase, userId, "polymarket");
+        const short = checkVenueFunds(funds, Math.round(costCents));
         if (short) {
           capRefused++;
           record("cap_refused", short.detail, null);

@@ -21,8 +21,6 @@ export interface PositionValuation {
 
 export interface FinancialRecord {
   readonly tempId: number;
-  /** Which book these figures belong to. Paper and live never mix. */
-  readonly mode: "paper" | "live";
   /** Dollars paid for open positions. */
   readonly costBasisUsd: number;
   /** Dollars of open positions that could be valued. */
@@ -45,25 +43,17 @@ function isFinancial(e: EmploymentEvent): e is FinancialResultEvent {
   return e.type === "financial_result";
 }
 
-/** Older rows carry only `simulated`; it has always said the same thing. */
-function bookOf(e: FinancialResultEvent): "paper" | "live" {
-  return e.mode ?? (e.simulated === true ? "paper" : "live");
-}
-
 /**
- * Paper and live are two accounts, not one with a flag. Folding them together
- * produced a book the live account could never have afforded, so the book is
- * an argument and there is no default.
+ * One book, folded from the record. There is no practice account: every
+ * position here was bought with the holder's own money at a real venue.
  */
 export function foldFinancial(
   tempId: number,
   events: readonly EmploymentEvent[],
-  mode: "paper" | "live",
 ): FinancialRecord {
   const rows = [...events]
     .filter((e) => e.tempId === tempId)
     .filter(isFinancial)
-    .filter((e) => bookOf(e) === mode)
     .sort((a, b) => a.at - b.at);
 
 
@@ -140,7 +130,6 @@ export function foldFinancial(
 
   return {
     tempId,
-    mode,
     feesUsd,
     costBasisUsd,
 
@@ -164,19 +153,4 @@ export function formatUsd(usd: number | null, signed = false): string {
   if (usd === null) return "unpriced";
   const sign = signed && usd > 0 ? "+" : usd < 0 ? "-" : "";
   return `${sign}$${Math.abs(usd).toFixed(2)}`;
-}
-
-/**
- * Both books, folded separately and handed back side by side. Nothing here
- * sums them: a paper dollar and a live dollar are not the same dollar, and a
- * total that mixed them would be a number about nothing.
- */
-export function foldBooks(
-  tempId: number,
-  events: readonly EmploymentEvent[],
-): { readonly paper: FinancialRecord; readonly live: FinancialRecord } {
-  return {
-    paper: foldFinancial(tempId, events, "paper"),
-    live: foldFinancial(tempId, events, "live"),
-  };
 }

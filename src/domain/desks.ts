@@ -19,7 +19,7 @@ export const DESK_ORDER: readonly Desk[] = ["research", "paper", "copilot", "flo
 
 export const DESK_BRIEF: Record<Desk, string> = {
   research: "Forms views and records decisions. Places nothing.",
-  paper: "Takes positions against the paper book. Every fill is simulated.",
+  paper: "Shadows the book: sizes and times a position without placing it.",
   copilot: "Proposes an order and waits. Only your signature completes it.",
   floor: "Works to a standing mandate you set, inside a drawdown and turnover ceiling.",
   training: "Modules that pay XP against a named skill. Never produces a position.",

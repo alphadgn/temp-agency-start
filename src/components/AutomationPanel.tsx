@@ -30,7 +30,6 @@ export function AutomationPanel() {
 
   const [enabled, setEnabled] = useState(false);
   const [minutes, setMinutes] = useState(30);
-  const [mode, setMode] = useState<"paper" | "live">("paper");
   const [saving, setSaving] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
 
@@ -38,10 +37,9 @@ export function AutomationPanel() {
     if (!settings.data) return;
     setEnabled(settings.data.enabled);
     setMinutes(settings.data.intervalMinutes);
-    setMode(settings.data.mode);
   }, [settings.data]);
 
-  const save = async (next: { enabled: boolean; intervalMinutes: number; mode: "paper" | "live" }) => {
+  const save = async (next: { enabled: boolean; intervalMinutes: number }) => {
     setSaving(true);
     setProblem(null);
     try {
@@ -77,7 +75,7 @@ export function AutomationPanel() {
             onClick={() => {
               const next = !enabled;
               setEnabled(next);
-              void save({ enabled: next, intervalMinutes: minutes, mode });
+              void save({ enabled: next, intervalMinutes: minutes });
             }}
             aria-pressed={enabled}
             className={cn(
@@ -97,7 +95,7 @@ export function AutomationPanel() {
             onChange={(e) => {
               const next = Number(e.target.value);
               setMinutes(next);
-              void save({ enabled, intervalMinutes: next, mode });
+              void save({ enabled, intervalMinutes: next });
             }}
             className="border-2 border-line bg-paper px-2 py-2 font-mono text-sm"
           >
@@ -108,24 +106,6 @@ export function AutomationPanel() {
             ))}
           </select>
 
-          {(["paper", "live"] as const).map((m) => (
-            <button
-              key={m}
-              type="button"
-              disabled={saving}
-              onClick={() => {
-                setMode(m);
-                void save({ enabled, intervalMinutes: minutes, mode: m });
-              }}
-              aria-pressed={mode === m}
-              className={cn(
-                "stencil border-2 border-line px-3 py-2",
-                mode === m ? "bg-lime" : "bg-paper",
-              )}
-            >
-              {m}
-            </button>
-          ))}
         </div>
 
         <p className="mt-2 font-mono text-xs text-ink-muted">

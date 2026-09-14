@@ -58,7 +58,7 @@ function Home() {
   );
 
   const purse = useMemo(() => {
-    const books = foldRoster(events).map((t) => foldFinancial(t.tempId, events, "live"));
+    const books = foldRoster(events).map((t) => foldFinancial(t.tempId, events));
     return {
       costBasisUsd: books.reduce((s, b) => s + b.costBasisUsd, 0),
       markedValueUsd: books.reduce((s, b) => s + b.markedValueUsd, 0),

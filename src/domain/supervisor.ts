@@ -351,7 +351,7 @@ export function adjudicate(intent: Intent, ctx: SupervisorContext, nowMs: number
     ...shared,
     note:
       ctx.desk === "paper"
-        ? "Paper desk: cleared. The fill is simulated."
+        ? "Shadow Desk: cleared. The decision is recorded, not placed."
         : "The Floor: cleared inside the standing mandate.",
   };
 }

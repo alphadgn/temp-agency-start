@@ -16,9 +16,8 @@ const DAY = 86_400_000;
 export function closedPositions(
   tempId: number,
   events: readonly EmploymentEvent[],
-  mode: "paper" | "live" = "live",
 ): readonly ClosedPosition[] {
-  return foldFinancial(tempId, events, mode)
+  return foldFinancial(tempId, events)
     .positions.filter((p) => p.settled && p.markCents !== null)
     .map((p) => ({
       costUsd: (p.shares * p.costCents) / 100,
@@ -30,9 +29,8 @@ export function closedPositions(
 export function edgeFloorFor(
   tempId: number,
   events: readonly EmploymentEvent[],
-  mode: "paper" | "live" = "live",
 ): EdgeFloor {
-  return calibrateEdgeFloor(closedPositions(tempId, events, mode));
+  return calibrateEdgeFloor(closedPositions(tempId, events));
 }
 
 /** An assessment becomes a typed intent. Nothing else can be said. */
@@ -94,11 +92,10 @@ export function contextFor(
   desk: SupervisorContext["desk"],
   nowMs: number,
   marketExpiryMs?: number,
-  mode: "paper" | "live" = "live",
 ): SupervisorContext {
   const career = foldCareer(tempId, events);
-  const floor = edgeFloorFor(tempId, events, mode);
-  const financial = foldFinancial(tempId, events, mode);
+  const floor = edgeFloorFor(tempId, events);
+  const financial = foldFinancial(tempId, events);
   const holdings: Record<string, number> = {};
   for (const p of financial.positions) {
     // Spot holdings have no outcome leg; the sell-what-is-held rule is a

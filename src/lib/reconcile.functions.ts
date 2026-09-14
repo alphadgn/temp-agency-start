@@ -49,14 +49,6 @@ export const reconcileOrders = createServerFn({ method: "POST" })
       .eq("user_id", context.userId)
       .in("state", ["placed", "resting"]);
 
-    // Paper first: it needs no credentials, so it runs for a holder who has
-    // connected nothing at all.
-    const paper = await reconcilePaperOrders(
-      context.userId,
-      (rows ?? []).filter((r) => r.mode !== "live") as unknown as PaperOrderRow[],
-    );
-    notes.push(...paper.notes);
-
     // Kraken lives at another venue and answers to another API, but the rule
     // is identical: placed is not filled, and only what Kraken reports as
     // executed becomes a position.
@@ -71,12 +63,12 @@ export const reconcileOrders = createServerFn({ method: "POST" })
     );
     if (open.length === 0) {
       return {
-        checked: paper.checked + kraken.checked,
-        filled: paper.filled + kraken.filled,
-        resting: paper.resting + kraken.resting,
+        checked: kraken.checked,
+        filled: kraken.filled,
+        resting: kraken.resting,
         cancelled: kraken.cancelled,
         unreadable: kraken.unreadable,
-        notes: notes.length > 0 ? notes : ["No order to reconcile, on either book."],
+        notes: notes.length > 0 ? notes : ["No order to reconcile."],
       };
     }
 
@@ -92,8 +84,8 @@ export const reconcileOrders = createServerFn({ method: "POST" })
       };
     }
 
-    let filled = paper.filled + kraken.filled;
-    let resting = paper.resting + kraken.resting;
+    let filled = kraken.filled;
+    let resting = kraken.resting;
     let cancelled = kraken.cancelled;
     let unreadable = kraken.unreadable;
 
@@ -140,10 +132,8 @@ export const reconcileOrders = createServerFn({ method: "POST" })
             tempId: p.temp_id,
             question: p.question,
             venue: "polymarket",
-            mode: "live",
             limitCents: p.limit_cents,
             size: p.size,
-            reservedCents: null,
           },
           outcome,
           filledSize: nowFilled,
@@ -188,165 +178,8 @@ export const reconcileOrders = createServerFn({ method: "POST" })
     }
 
 
-    return { checked: open.length + paper.checked, filled, resting, cancelled, unreadable, notes };
+    return { checked: open.length + kraken.checked, filled, resting, cancelled, unreadable, notes };
   });
-
-/**
- * Paper orders. There is no venue to ask, so the book is read instead: a
- * resting limit fills only if the ask has actually come down to it, and only
- * for the size the book is showing. Nothing is filled at the mid, and an
- * order whose market has expired unfilled simply expired: which is what
- * happens to most of them.
- */
-interface PaperOrderRow {
-  id: string;
-  temp_id: number;
-  question: string;
-  outcome: string;
-  token_id: string | null;
-  condition_id: string | null;
-  limit_cents: number;
-  size: number;
-  filled_size: number | null;
-  avg_fill_cents: number | null;
-  model_cents: number | null;
-  venue_cents: number | null;
-  edge_points: number | null;
-  strategy_id: string | null;
-  rule_index: number | null;
-  expiry_at: string | null;
-}
-
-async function reconcilePaperOrders(
-  userId: string,
-  rows: readonly PaperOrderRow[],
-): Promise<{ checked: number; filled: number; resting: number; notes: string[] }> {
-  const notes: string[] = [];
-  const outstanding = rows.filter((r) => (r.filled_size ?? 0) < r.size && r.token_id);
-  if (outstanding.length === 0) return { checked: 0, filled: 0, resting: 0, notes };
-
-  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-  const { clobBook, gammaMarketByCondition } = await import("@/lib/board.server");
-  const { simulateFill } = await import("@/domain/paper-fill");
-  const { ledgerRow, proposalEvent } = await import("@/lib/proposals.server");
-  const { randomUUID } = await import("node:crypto");
-
-  let filled = 0;
-  let resting = 0;
-
-  for (const p of outstanding) {
-    const at = new Date().toISOString();
-    const expiryMs = p.expiry_at ? Date.parse(p.expiry_at) : NaN;
-    if (Number.isFinite(expiryMs) && Date.now() > expiryMs) {
-      await supabaseAdmin
-        .from("proposals")
-        .update({ state: "expired", venue_status: "paper_expired", last_reconciled_at: at })
-        .eq("id", p.id);
-      notes.push(`${p.question.slice(0, 60)}: paper order expired unfilled at settlement.`);
-      continue;
-    }
-
-    const read = await clobBook(p.token_id as string);
-    if (!read.ok) {
-      await supabaseAdmin
-        .from("proposals")
-        .update({ last_reconciled_at: at, venue_status: "paper_no_book" })
-        .eq("id", p.id);
-      notes.push(`${p.question.slice(0, 60)}: no readable book, so the paper order is left exactly as it was.`);
-      continue;
-    }
-    const yes = p.outcome !== "no";
-    const askCents = yes ? read.book.askCents : Math.round((100 - read.book.bidCents) * 10) / 10;
-    const askShares = yes ? read.book.askShares : read.book.bidShares;
-    const remaining = p.size - (p.filled_size ?? 0);
-
-    const gamma = p.condition_id ? await gammaMarketByCondition(p.condition_id) : null;
-    const fill = simulateFill({
-      limitCents: p.limit_cents,
-      shares: remaining,
-      book: { askCents, askShares },
-      orderMinSizeShares: gamma?.orderMinSize ?? null,
-      tickCents: gamma?.tickCents ?? null,
-    });
-
-    if (fill.kind !== "filled") {
-      resting++;
-      await supabaseAdmin
-        .from("proposals")
-        .update({ state: "resting", last_reconciled_at: at, venue_status: "paper_resting" })
-        .eq("id", p.id);
-      continue;
-    }
-
-    const previous = p.filled_size ?? 0;
-    const priceCents = fill.priceCents;
-    const nowFilled = previous + fill.filledShares;
-    const done = nowFilled >= p.size;
-    // Blended cost: earlier fills happened at their own ask, not this one.
-    const avg =
-      previous > 0 && p.avg_fill_cents !== null
-        ? Math.round(((previous * p.avg_fill_cents + fill.filledShares * priceCents) / nowFilled) * 10) / 10
-        : priceCents;
-
-    await supabaseAdmin
-      .from("proposals")
-      .update({
-        state: done ? "filled" : "resting",
-        filled_size: nowFilled,
-        avg_fill_cents: avg,
-        venue_status: done ? "paper_filled" : "paper_partial",
-        last_reconciled_at: at,
-      })
-      .eq("id", p.id);
-
-    await supabaseAdmin.from("employment_events").insert(
-      ledgerRow({
-        userId,
-        event: {
-          id: `ev-${randomUUID()}`,
-          at: Date.now(),
-          tempId: p.temp_id,
-          type: "financial_result" as const,
-          positionId: p.id,
-          market: p.question,
-          outcome: (p.outcome === "no" ? "no" : "yes") as "yes" | "no",
-          shares: nowFilled,
-          costCents: avg,
-          markCents: yes ? read.book.midCents : Math.round((100 - read.book.midCents) * 10) / 10,
-          settled: false,
-          simulated: true,
-        },
-      }),
-    );
-    await supabaseAdmin.from("employment_events").insert(
-      ledgerRow({
-        userId,
-        event: proposalEvent({
-          type: done ? "filled" : "resting",
-          at: Date.now(),
-          tempId: p.temp_id,
-          proposalId: p.id,
-          market: p.question,
-          conditionId: p.condition_id,
-          outcome: p.outcome === "no" ? "no" : "yes",
-          limitCents: p.limit_cents,
-          shares: nowFilled,
-          modelCents: p.model_cents,
-          venueCents: p.venue_cents,
-          edgePoints: p.edge_points,
-          edgeFloorPoints: null,
-          strategyId: p.strategy_id,
-          ruleIndex: p.rule_index,
-          detail: `paper: ${fill.detail}`,
-        }),
-      }),
-    );
-    filled++;
-    notes.push(`${p.question.slice(0, 60)}: paper: ${fill.detail}.`);
-  }
-
-  return { checked: outstanding.length, filled, resting, notes };
-}
 
 export const reconcilePositions = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
@@ -618,10 +451,8 @@ async function reconcileKrakenOrders(
           tempId: row["temp_id"] as number,
           question,
           venue: "kraken",
-          mode: "live",
           limitCents: Number(row["limit_cents"] ?? 0),
           size: Number(row["size"] ?? 0),
-          reservedCents: null,
         },
         outcome: null,
         filledSize: executed,
