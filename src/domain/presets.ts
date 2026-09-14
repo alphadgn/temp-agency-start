@@ -28,6 +28,8 @@ interface Knobs {
   readonly openPositions: number;
   readonly dailyCap: number;
   readonly slippagePoints: number;
+  /** The spot floor, in percent away from a twenty bar mean. */
+  readonly spotFloor: number;
 }
 
 const KNOBS: Record<PresetId, Knobs> = {
@@ -42,6 +44,7 @@ const KNOBS: Record<PresetId, Knobs> = {
     openPositions: 2,
     dailyCap: 50,
     slippagePoints: 2,
+    spotFloor: 2,
   },
   balanced: {
     minDays: 1,
@@ -54,6 +57,7 @@ const KNOBS: Record<PresetId, Knobs> = {
     openPositions: 3,
     dailyCap: 150,
     slippagePoints: 3,
+    spotFloor: 1.5,
   },
   aggressive: {
     minDays: 0,
@@ -66,6 +70,7 @@ const KNOBS: Record<PresetId, Knobs> = {
     openPositions: 5,
     dailyCap: 400,
     slippagePoints: 5,
+    spotFloor: 1,
   },
 };
 
@@ -115,6 +120,7 @@ export function presetRules(id: PresetId): StrategyRule[] {
     notes: `${PRESETS[id].name}: ${asset}`,
     max_symbol_exposure_usd: null,
     max_bucket_exposure_usd: null,
+    spot_edge_floor_points: k.spotFloor,
   }));
 }
 
@@ -139,6 +145,10 @@ export function presetCsv(id: PresetId): string {
     ].join(","),
   );
   return `${CANONICAL_HEADERS.join(",")}\n${rows.join("\n")}\n`;
+}
+
+export function presetSpotFloor(id: PresetId): number {
+  return KNOBS[id].spotFloor;
 }
 
 export function presetEdgeFloor(id: PresetId): number {
