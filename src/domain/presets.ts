@@ -142,9 +142,10 @@ export function presetCsv(id: PresetId): string {
       r.daily_cap_usd,
       r.slippage_points,
       r.notes,
+      r.spot_edge_floor_points ?? "",
     ].join(","),
   );
-  return `${CANONICAL_HEADERS.join(",")}\n${rows.join("\n")}\n`;
+  return `${[...CANONICAL_HEADERS, "spot_edge_floor_points"].join(",")}\n${rows.join("\n")}\n`;
 }
 
 export function presetSpotFloor(id: PresetId): number {
