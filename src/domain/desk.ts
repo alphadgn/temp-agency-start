@@ -29,9 +29,8 @@ export function closedPositions(
 export function edgeFloorFor(
   tempId: number,
   events: readonly EmploymentEvent[],
-  mode: "paper" | "live" = "live",
 ): EdgeFloor {
-  return calibrateEdgeFloor(closedPositions(tempId, events, mode));
+  return calibrateEdgeFloor(closedPositions(tempId, events));
 }
 
 /** An assessment becomes a typed intent. Nothing else can be said. */
