@@ -137,7 +137,7 @@ export async function tempsHeldBy(address: string, refresh: boolean): Promise<He
     readAtMs: map.readAtMs,
     cached: before !== null && before === map.readAtMs,
     note: mismatch
-      ? `The contract says this address holds ${balance}, and this read found ${tokenIds.length}. The owner map is from ${new Date(map.readAtMs).toISOString()} — refresh it to read the chain again.`
+      ? `The contract says this address holds ${balance}, and this read found ${tokenIds.length}. The owner map is from ${new Date(map.readAtMs).toISOString()}: refresh it to read the chain again.`
       : null,
   };
 }

@@ -80,7 +80,7 @@ export function simulateFill(input: PaperFillInput): PaperFill {
       filledShares: 0,
       restingShares: shares,
       priceCents: null,
-      detail: `the limit is ${limitCents}c and the ask is ${book.askCents}c, so nothing matched — all ${shares} shares are resting and will fill only if the ask comes down to the limit`,
+      detail: `the limit is ${limitCents}c and the ask is ${book.askCents}c, so nothing matched: all ${shares} shares are resting and will fill only if the ask comes down to the limit`,
     };
   }
 
@@ -105,6 +105,6 @@ export function simulateFill(input: PaperFillInput): PaperFill {
     detail:
       restingShares === 0
         ? `all ${filledShares} shares crossed at the ask of ${book.askCents}c`
-        : `${filledShares} of ${shares} shares crossed at the ask of ${book.askCents}c — that is all the book was showing at that price — and ${restingShares} are resting`,
+        : `${filledShares} of ${shares} shares crossed at the ask of ${book.askCents}c: that is all the book was showing at that price: and ${restingShares} are resting`,
   };
 }

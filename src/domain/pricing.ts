@@ -23,14 +23,14 @@ interface QuestionBase {
   readonly expiryMs: number;
 }
 
-/** "Be above/below $X on <date>" — settles on the price at expiry. */
+/** "Be above/below $X on <date>": settles on the price at expiry. */
 export interface TerminalQuestion extends QuestionBase {
   readonly kind: "terminal";
   readonly strike: number;
   readonly direction: QuestionDirection;
 }
 
-/** "Reach / dip to $X by <date>" — settles if the path ever trades through. */
+/** "Reach / dip to $X by <date>": settles if the path ever trades through. */
 export interface BarrierQuestion extends QuestionBase {
   readonly kind: "barrier";
   readonly barrier: number;
@@ -38,7 +38,7 @@ export interface BarrierQuestion extends QuestionBase {
   readonly towards: "up" | "down";
 }
 
-/** "Between $X and $Y on <date>" — settles on the price at expiry. */
+/** "Between $X and $Y on <date>": settles on the price at expiry. */
 export interface CorridorQuestion extends QuestionBase {
   readonly kind: "corridor";
   readonly low: number;

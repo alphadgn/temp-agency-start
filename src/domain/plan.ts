@@ -5,7 +5,7 @@ import { RANK_ORDER, type Desk, type Rank } from "./events";
  * How the holder wants the agency run. This is holder configuration, not an
  * employment event: it is never written to the ledger.
  *
- * Pure. No I/O, no clock read — the caller passes the instant that stamps an
+ * Pure. No I/O, no clock read: the caller passes the instant that stamps an
  * authority agreement.
  */
 
@@ -92,7 +92,7 @@ export type IdleReason =
 
 export const IDLE_TEXT: Record<IdleReason["kind"], string> = {
   on_assignment: "on assignment",
-  holding_position: "holding a live position — it watches the trade before it does anything else",
+  holding_position: "holding a live position: it watches the trade before it does anything else",
   awaiting_holder: "waiting on you: the info policy is set to ask",
   no_job_at_rank: "no job on the board is open at its rank",
   idle: "idle, with a job available",
@@ -140,7 +140,7 @@ export function idleReason(
 
 /**
  * The only way to change trade authority. While authorityAgreedAt is null,
- * tradeAuthority cannot be autonomous — enforced here, so it holds whatever
+ * tradeAuthority cannot be autonomous: enforced here, so it holds whatever
  * the UI does.
  */
 export function setTradeAuthority(

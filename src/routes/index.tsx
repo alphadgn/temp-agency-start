@@ -15,13 +15,13 @@ import { cn } from "@/lib/utils";
 export const Route = createFileRoute("/")({
   head: () => ({
     meta: [
-      { title: "TEMP Agency — the work record of 2,222 digital workers" },
+      { title: "TEMP Agency: the work record of 2,222 digital workers" },
       {
         name: "description",
         content:
           "Hire a TEMP, give it assignments, and read every shift, decision and stand-aside on an append-only employment record.",
       },
-      { property: "og:title", content: "TEMP Agency — the work record" },
+      { property: "og:title", content: "TEMP Agency: the work record" },
       {
         property: "og:description",
         content:
@@ -71,7 +71,7 @@ function Home() {
     .filter((r) => r.career.onShift)
     .map((r) => ({
       tempId: r.career.tempId,
-      text: `on shift at the ${DESK_TITLE[r.career.currentDesk ?? "research"]} desk — ${r.career.unitsOfWork} units of work, ${r.career.decisionsRecorded} decisions, ${r.career.standAsides} stand-asides`,
+      text: `on shift at the ${DESK_TITLE[r.career.currentDesk ?? "research"]} desk: ${r.career.unitsOfWork} units of work, ${r.career.decisionsRecorded} decisions, ${r.career.standAsides} stand-asides`,
     }));
 
   const totals = roster.reduce(
@@ -104,7 +104,7 @@ function Home() {
             note={
               purse.complete
                 ? "every open position has a usable price"
-                : `valuation incomplete — ${purse.unpriced} position(s) excluded, no usable price`
+                : `valuation incomplete: ${purse.unpriced} position(s) excluded, no usable price`
             }
           />
         </div>
@@ -189,7 +189,7 @@ function Home() {
           then comparing that price to what the venue charges.
         </p>
         <p className="mt-2 text-sm">
-          It starts on Research with no ability to trade. Rank is earned from logged work alone —
+          It starts on Research with no ability to trade. Rank is earned from logged work alone -
           units of work, decision coverage, drawdown and turnover against its mandate. Profit never
           contributes. Longer explanations are on{" "}
           <Link to="/how-it-works" className="underline">

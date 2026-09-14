@@ -33,7 +33,7 @@ export const Route = createFileRoute("/_authenticated/trades")({
         content:
           "What the roster holds and what it has done: open positions, proposals awaiting your signature, every adjudication on the record, and the mandate each Floor TEMP is working inside.",
       },
-      { property: "og:title", content: "Trades — the live book" },
+      { property: "og:title", content: "Trades: the live book" },
       {
         property: "og:description",
         content:
@@ -187,7 +187,7 @@ function TradesPage() {
     );
 
     if (verdict.kind === "refused") {
-      setNotice(`Close refused — ${reasonText(verdict.reason)}: ${verdict.detail}`);
+      setNotice(`Close refused: ${reasonText(verdict.reason)}: ${verdict.detail}`);
       return;
     }
     if (verdict.kind === "proposal_only") {
@@ -260,7 +260,7 @@ function TradesPage() {
     if (verdict.kind !== "proposal_only") {
       setNotice(
         verdict.kind === "refused"
-          ? `Refused — ${reasonText(verdict.reason)}: ${verdict.detail}`
+          ? `Refused: ${reasonText(verdict.reason)}: ${verdict.detail}`
           : "The supervisor did not clear this to propose.",
       );
       setSignState((s) => ({ ...s, [p.proposalId]: "rejected" }));
@@ -357,18 +357,18 @@ function TradesPage() {
         return {
           text:
             event.outcome === "refused"
-              ? `REFUSED — ${event.market}: ${reasonText(event.reason)} — ${event.detail}`
-              : `supervisor ${event.outcome.replace("_", " ")} — ${event.market}: ${event.detail}`,
+              ? `REFUSED: ${event.market}: ${reasonText(event.reason)}: ${event.detail}`
+              : `supervisor ${event.outcome.replace("_", " ")}: ${event.market}: ${event.detail}`,
           refused: event.outcome === "refused",
         };
       case "signature":
         return {
-          text: `signature ${event.state} — ${event.market}, digest ${event.digest.slice(0, 18)}…${event.demo ? " (demo signature, not a real authorisation)" : ""}`,
+          text: `signature ${event.state}: ${event.market}, digest ${event.digest.slice(0, 18)}…${event.demo ? " (demo signature, not a real authorisation)" : ""}`,
           refused: false,
         };
       case "financial_result":
         return {
-          text: `${event.settled ? "closed" : "filled"} — ${event.market} ${(event.outcome ?? "spot").toUpperCase()} ${event.shares} at ${formatCents(event.costCents)}, mark ${event.markCents === null ? "unpriced" : formatCents(event.markCents)}${event.simulated ? " (SIMULATED)" : ""}`,
+          text: `${event.settled ? "closed" : "filled"}: ${event.market} ${(event.outcome ?? "spot").toUpperCase()} ${event.shares} at ${formatCents(event.costCents)}, mark ${event.markCents === null ? "unpriced" : formatCents(event.markCents)}${event.simulated ? " (SIMULATED)" : ""}`,
           refused: false,
         };
       default:
@@ -419,7 +419,7 @@ function TradesPage() {
         {books.map((b) => (
           <div key={b.book} className="mt-3">
             <div className="stencil text-ink-muted">
-              {b.book === "paper" ? "PAPER BOOK — simulated fills, real prices" : "LIVE BOOK — real money"}
+              {b.book === "paper" ? "PAPER BOOK: simulated fills, real prices" : "LIVE BOOK: real money"}
             </div>
             <div className="mt-1 grid grid-cols-1 gap-[2px] border-2 border-line bg-line sm:grid-cols-3">
               {[
@@ -577,7 +577,7 @@ function TradesPage() {
                     · raised {stampUtc(p.at)}
                   </p>
                   <p className="mt-2 font-mono text-xs">
-                    The most this can lose is exactly {formatUsd((p.shares * p.limitCents) / 100)} —{" "}
+                    The most this can lose is exactly {formatUsd((p.shares * p.limitCents) / 100)} -{" "}
                     {p.shares} shares at {formatCents(p.limitCents)}. There is no borrowing and no
                     shorting here, so that figure is the cost, not an estimate.
                   </p>

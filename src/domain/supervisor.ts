@@ -23,7 +23,7 @@ import { rankReaches } from "./desks";
  * already held, stand aside.
  *
  * There is no withdrawal, transfer, borrow, short or free-form variant. Those
- * are not refused by a rule — they are unsayable in this type.
+ * are not refused by a rule: they are unsayable in this type.
  */
 export const intentSchema = z.discriminatedUnion("kind", [
   z.object({
@@ -52,7 +52,7 @@ export const intentSchema = z.discriminatedUnion("kind", [
   /**
    * A spot buy at Kraken. Same pipeline, one venue more: it is parsed and
    * adjudicated by exactly the code below. Deliberately no `leverage`, no
-   * `margin` and no sell-short variant — on spot the worst case is the cost,
+   * `margin` and no sell-short variant: on spot the worst case is the cost,
    * and that is the sentence the approval email makes.
    */
   z.object({
@@ -96,7 +96,7 @@ export function parseIntent(raw: unknown): ParseResult {
   return {
     ok: false,
     reason: first
-      ? `malformed intent: ${first.path.join(".") || "root"} — ${first.message}`
+      ? `malformed intent: ${first.path.join(".") || "root"}: ${first.message}`
       : "malformed intent",
   };
 }
@@ -215,8 +215,8 @@ function refuse(
 }
 
 /**
- * Step 4. Every rule returns a named reason on refusal, and every verdict —
- * refusals included — is meant to be appended to the record by the caller.
+ * Step 4. Every rule returns a named reason on refusal, and every verdict -
+ * refusals included: is meant to be appended to the record by the caller.
  */
 export function adjudicate(intent: Intent, ctx: SupervisorContext, nowMs: number): Verdict {
   if (intent.kind === "stand_aside") {

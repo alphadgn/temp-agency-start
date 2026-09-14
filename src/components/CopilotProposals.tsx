@@ -58,7 +58,7 @@ export function CopilotProposals({
         price for one size; the most it can lose is exactly what it costs.
       </p>
       <p className="mt-1 font-mono text-xs text-ink-faint">
-        Calibrated edge floor {formatPoints(floor.points)} — {floor.rationale}
+        Calibrated edge floor {formatPoints(floor.points)}: {floor.rationale}
       </p>
 
       {proposals.length === 0 ? (

@@ -66,7 +66,7 @@ export interface SlippageCheck {
  * The re-price check, in basis points of the price that was proposed. An
  * absolute point tolerance is meaningless across venues: 2 points is a third
  * of a 6c prediction share and nothing at all on a $60,000 bitcoin. Only a
- * move AGAINST the holder counts — a cheaper price is better terms.
+ * move AGAINST the holder counts: a cheaper price is better terms.
  */
 export function slippageAgainst(
   proposedCents: number,
@@ -123,9 +123,9 @@ export interface ConcentrationInputs {
   readonly bucket: string;
   /** shares x limit, in cents. */
   readonly costCents: number;
-  /** Cents already committed on this symbol — owned and resting alike. */
+  /** Cents already committed on this symbol: owned and resting alike. */
   readonly symbolExposureCents: number;
-  /** Cents already committed in this bucket — owned and resting alike. */
+  /** Cents already committed in this bucket: owned and resting alike. */
   readonly bucketExposureCents: number;
 }
 

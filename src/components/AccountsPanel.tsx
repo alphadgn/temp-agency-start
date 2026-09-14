@@ -58,7 +58,7 @@ export function AccountsPanel() {
       )}
       <p className="mt-3 text-xs text-fg-muted">
         The live balance is custody, not an allowance. Paper starts at $10,000 and runs out the same
-        way live money does — that is the whole point of it.
+        way live money does: that is the whole point of it.
       </p>
     </section>
   );

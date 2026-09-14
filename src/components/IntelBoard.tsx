@@ -40,7 +40,7 @@ function NoteCard({ note, nowMs }: { note: IntelNote; nowMs: number }) {
         <dt className="text-ink-muted">confidence</dt>
         <dd className="text-right tabular-nums">
           {note.confidence.toFixed(2)}
-          {counted ? "" : " — under the bar, excluded from the lean"}
+          {counted ? "" : ": under the bar, excluded from the lean"}
         </dd>
         <dt className="text-ink-muted">basis</dt>
         <dd className="text-right">{BASIS_TITLE[note.basis]}</dd>
@@ -62,7 +62,7 @@ function NoteCard({ note, nowMs }: { note: IntelNote; nowMs: number }) {
       <p className="mt-2 font-mono text-[11px] text-ink-faint">
         {note.citedAt === null || note.citedBy === null
           ? "Not used yet. Filing pays nothing; the author earns only when a trader uses it."
-          : `Used by ${padTokenId(note.citedBy)} at ${stampUtc(note.citedAt)} — +${INTEL.citationXp} xp to the author, paid once.`}
+          : `Used by ${padTokenId(note.citedBy)} at ${stampUtc(note.citedAt)}: +${INTEL.citationXp} xp to the author, paid once.`}
       </p>
     </li>
   );
@@ -154,7 +154,7 @@ export function TempIntelSection({
       <h2 className="text-lg">Intel</h2>
       <p className="mt-1 max-w-3xl text-sm text-ink-muted">
         Filed notes carry no XP. This TEMP earns {INTEL.citationXp} xp the first time a trader uses
-        one — filing is not the achievement, being useful to a trader is.
+        one: filing is not the achievement, being useful to a trader is.
       </p>
       <p className="mt-1 font-mono text-xs text-ink-faint">
         {notes.length} filed, {cited.length} used. An expired note leaves the board and stays on the

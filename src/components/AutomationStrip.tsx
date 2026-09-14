@@ -15,7 +15,7 @@ export function AutomationStrip({
     <div className="border-b-2 border-line bg-sunk">
       <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-2">
         <span className="stencil text-ink-muted">
-          Automation — {statuses.length} TEMPs on shift, {events.length} events on the record
+          Automation: {statuses.length} TEMPs on shift, {events.length} events on the record
         </span>
         <button
           type="button"

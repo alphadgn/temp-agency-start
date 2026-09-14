@@ -139,7 +139,7 @@ function GlobalStrip() {
     .filter((c) => c.onShift)
     .map((c) => ({
       tempId: c.tempId,
-      text: `on shift — ${c.unitsOfWork} units of work, ${c.decisionsRecorded} decisions, ${c.standAsides} stand-asides`,
+      text: `on shift: ${c.unitsOfWork} units of work, ${c.decisionsRecorded} decisions, ${c.standAsides} stand-asides`,
     }));
 
   return <AutomationStrip events={events} statuses={statuses} />;

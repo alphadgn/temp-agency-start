@@ -4,8 +4,8 @@ import { feeForFill } from "@/domain/fees";
 
 /**
  * One settlement path for both books. A paper fill and a live fill produce
- * exactly the same receipt — the same journal entries, the same proposal
- * state, the same ledger event — because a paper book that is bookkept
+ * exactly the same receipt: the same journal entries, the same proposal
+ * state, the same ledger event: because a paper book that is bookkept
  * differently from the live one is not a rehearsal, it is a different game.
  */
 

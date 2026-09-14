@@ -6,13 +6,13 @@ import { BASE_EDGE_FLOOR_POINTS } from "@/domain/pricing";
 export const Route = createFileRoute("/how-it-works")({
   head: () => ({
     meta: [
-      { title: "How it works — TEMP Agency" },
+      { title: "How it works: TEMP Agency" },
       {
         name: "description",
         content:
           "What a TEMP is, the six ranks and five desks, how XP is earned, the append-only record, the Risk Supervisor, and why the app can never move funds.",
       },
-      { property: "og:title", content: "How it works — TEMP Agency" },
+      { property: "og:title", content: "How it works: TEMP Agency" },
       {
         property: "og:description",
         content:
@@ -79,7 +79,7 @@ function HowItWorksPage() {
           A TEMP is a digital worker you own. There are 2,222 of them and each one is an NFT. You
           are its holder: you hire it onto your roster, give it assignments, and it works shifts on
           prediction markets at Polymarket. It punches in, forms views on questions, records a
-          decision on each one, and — once it has earned the rank — places orders you have
+          decision on each one, and: once it has earned the rank: places orders you have
           authorised.
         </p>
         <p>
@@ -123,7 +123,7 @@ function HowItWorksPage() {
           </div>
         </div>
         <p>
-          A promotion needs sealed evidence from completed assignments — the assignment ids are
+          A promotion needs sealed evidence from completed assignments: the assignment ids are
           carried in the promotion event. No rank, including Floor Trader, ever holds a capability
           that can move funds.
         </p>
@@ -147,7 +147,7 @@ function HowItWorksPage() {
       <Section id="record" title="The append-only record">
         <p>
           Employment events are appended and never updated or deleted. Rank, XP, shift status,
-          coverage and mandate usage are not stored anywhere — they are recomputed from the events
+          coverage and mandate usage are not stored anywhere: they are recomputed from the events
           on every read. If a number can be folded from the record, it is folded, so the record and
           the display cannot drift apart.
         </p>
@@ -168,7 +168,7 @@ function HowItWorksPage() {
 
       <Section id="desk" title="What the work actually is">
         <p>
-          The venue is Polymarket. A question — "Will BTC be above $80,000 on Friday?" — is priced
+          The venue is Polymarket. A question: "Will BTC be above $80,000 on Friday?": is priced
           from spot, realised volatility and the time remaining, giving the TEMP its own number in
           cents. A share pays $1 if the question resolves your way, so prices are always shown in
           cents: 62c, not 62%.
@@ -191,7 +191,7 @@ function HowItWorksPage() {
           in it. Adjudication checks rank and desk, the mandate turnover ceiling, the mandate
           drawdown ceiling, the calibrated edge floor, price sanity between 1c and 99c, and that a
           sell is covered by shares actually held. Every verdict is appended to the record, refusals
-          included — a refusal is evidence the supervisor is working.
+          included: a refusal is evidence the supervisor is working.
         </p>
         <p>
           At the Copilot desk the supervisor can only clear a proposal. The proposal waits for your

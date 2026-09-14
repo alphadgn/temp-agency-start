@@ -6,7 +6,7 @@ import { useAuth } from "@/lib/auth";
 
 /**
  * The employment record. Append-only: the only operation is insert. There is
- * no update path and no delete path — the database refuses both, because the
+ * no update path and no delete path: the database refuses both, because the
  * table grants SELECT and INSERT and nothing else.
  *
  * Nothing is seeded. A new account has an empty record, and that is the

@@ -7,8 +7,8 @@ import { listProposals, runDeskIfDue } from "@/lib/desk-run.functions";
 
 /**
  * Once a TEMP is hired and posted, the holder presses nothing. This keeps the
- * desk working while the app is open — the same run the schedule makes, with
- * the same claim on the slot so two tabs never double it — and puts the first
+ * desk working while the app is open: the same run the schedule makes, with
+ * the same claim on the slot so two tabs never double it: and puts the first
  * proposal waiting on a decision straight in front of them.
  *
  * It can propose. It can never place an order: the only way a fill happens is

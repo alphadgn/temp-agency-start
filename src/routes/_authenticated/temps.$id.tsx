@@ -27,10 +27,10 @@ export const Route = createFileRoute("/_authenticated/temps/$id")({
   head: ({ loaderData }) => {
     if (!loaderData) {
       return {
-        meta: [{ title: "Unavailable — TEMP Agency" }, { name: "robots", content: "noindex" }],
+        meta: [{ title: "Unavailable: TEMP Agency" }, { name: "robots", content: "noindex" }],
       };
     }
-    const title = `TEMP ${padTokenId(loaderData.tempId)} — personnel file`;
+    const title = `TEMP ${padTokenId(loaderData.tempId)}: personnel file`;
     const description = `Employment record for TEMP ${padTokenId(loaderData.tempId)}: shifts, decisions, stand-asides, sealed assignments and promotion evidence.`;
     return {
       meta: [
@@ -141,7 +141,7 @@ function TempProfile() {
             <div className="stencil text-ink-muted">Open assignments</div>
             {career.openAssignments.map((a) => (
               <div key={a.assignmentId}>
-                {a.title} — {DESK_TITLE[a.desk]} desk, {a.decisionsRequired} decisions required
+                {a.title}: {DESK_TITLE[a.desk]} desk, {a.decisionsRequired} decisions required
                 {a.mandateDrawdownBps > 0
                   ? `, mandate ${a.mandateDrawdownBps}bp drawdown and ${a.mandateTurnoverTurns} turns`
                   : ", no mandate"}
@@ -162,7 +162,7 @@ function TempProfile() {
         <p className="mt-1 font-mono text-sm">
           {verdict.promotable ? (
             <span className="text-on">
-              Promotable now — every requirement for{" "}
+              Promotable now: every requirement for{" "}
               {verdict.nextRank ? RANK_TITLE[verdict.nextRank] : "the next rung"} is met.
             </span>
           ) : verdict.nextRank ? (
@@ -230,7 +230,7 @@ function TempProfile() {
 
 
       <section className="mt-8 border-2 border-line bg-sunk p-4">
-        <h2 className="text-lg">Money — kept off the career record</h2>
+        <h2 className="text-lg">Money: kept off the career record</h2>
         <p className="mt-1 text-sm text-ink-muted">
           Nothing in this panel contributes to XP, rank or promotion. It is folded separately from
           the same events.

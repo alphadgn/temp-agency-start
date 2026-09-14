@@ -37,7 +37,7 @@ export interface WalletProvider {
  * wallet library and invents no key.
  */
 export const liveWallet: WalletProvider = {
-  label: "Live — wallet provider not connected",
+  label: "Live: wallet provider not connected",
   demo: false,
   async signTypedData() {
     throw new Error(

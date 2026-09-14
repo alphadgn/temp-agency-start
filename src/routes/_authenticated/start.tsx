@@ -9,7 +9,7 @@ import { SESSION_NOTICE, useLedger } from "@/lib/ledger";
 export const Route = createFileRoute("/_authenticated/start")({
   head: () => ({
     meta: [
-      { title: "Hire a TEMP — TEMP Agency" },
+      { title: "Hire a TEMP: TEMP Agency" },
       {
         name: "description",
         content:
@@ -45,7 +45,7 @@ function StartPage() {
       tempId: tokenId,
       type: "hired",
       startingRank: "intern",
-      note: `hired onto the roster as an Intern on the Research desk — ownership not verified on-chain`,
+      note: `hired onto the roster as an Intern on the Research desk: ownership not verified on-chain`,
     });
     setLastHired(tokenId);
   };

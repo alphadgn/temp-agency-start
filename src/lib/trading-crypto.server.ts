@@ -4,7 +4,7 @@ import { createCipheriv, createDecipheriv, createHash, randomBytes } from "node:
  * AES-256-GCM for the one secret this app holds: the signing key.
  *
  * Nothing here logs, throws or returns plaintext. There is no fallback to
- * storing a key unencrypted — if the encryption key is missing, every write
+ * storing a key unencrypted: if the encryption key is missing, every write
  * and every signing attempt fails loudly and nothing is stored.
  */
 

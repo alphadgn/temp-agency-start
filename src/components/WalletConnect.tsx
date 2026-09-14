@@ -685,7 +685,7 @@ export function WalletConnect({ className }: { className?: string }) {
                             {w.info.icon ? (
                               <img src={w.info.icon} alt="" className="h-6 w-6" />
                             ) : (
-                              <Monogram name={w.info.name} colour="#222834" />
+                              <Monogram name={w.info.name} />
                             )}
                             <span className="font-mono text-xs">{w.info.name}</span>
                             {flow.phase === "connecting" && flow.wallet?.info.rdns === w.info.rdns && (

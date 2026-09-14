@@ -56,14 +56,14 @@ export const strategyRuleSchema = z
     slippage_points: z.number().finite().min(0).max(25),
     /**
      * The re-price tolerance, in basis points of the proposal price. Optional:
-     * a file that predates it gets 50bp. Points cannot serve here — 2 points is
+     * a file that predates it gets 50bp. Points cannot serve here: 2 points is
      * a third of a 6c share and nothing at all on a $60,000 bitcoin.
      */
     slippage_bps: z.number().finite().min(0).max(2000).nullable().default(null),
     notes: z.string(),
-    /** Optional. Defaults to daily_cap_usd — see symbolCapUsd. */
+    /** Optional. Defaults to daily_cap_usd: see symbolCapUsd. */
     max_symbol_exposure_usd: z.number().finite().positive().nullable().default(null),
-    /** Optional. Defaults to half of daily_cap_usd — see bucketCapUsd. */
+    /** Optional. Defaults to half of daily_cap_usd: see bucketCapUsd. */
     max_bucket_exposure_usd: z.number().finite().positive().nullable().default(null),
   })
   .refine((r) => r.min_days <= r.max_days, {
@@ -174,8 +174,8 @@ function coerceRow(record: Record<string, unknown>): Record<string, unknown> {
 
 /**
  * One row of any of the three formats, before validation. `problem` is set by
- * a reader that already knows the row cannot be trusted — an unevaluated
- * formula cell, say — and the row is refused with that reason rather than
+ * a reader that already knows the row cannot be trusted: an unevaluated
+ * formula cell, say: and the row is refused with that reason rather than
  * guessed at.
  */
 export interface RawStrategyRow {
@@ -342,7 +342,7 @@ ETH,any,2,30,10000,2500,8,40,150,auto,2,100,4,ether with a wider floor
 
 /**
  * Which book a strategy works in. Paper is the same live prices, the same
- * model, the same supervisor and the same rules — only the fill is simulated.
+ * model, the same supervisor and the same rules: only the fill is simulated.
  * A new strategy is paper; live is a separate, deliberate act.
  */
 export type StrategyMode = "paper" | "live";

@@ -26,7 +26,7 @@ import { cn } from "@/lib/utils";
 export const Route = createFileRoute("/_authenticated/hire")({
   head: () => ({
     meta: [
-      { title: "Hire your TEMPs — TEMP Agency" },
+      { title: "Hire your TEMPs: TEMP Agency" },
       {
         name: "description",
         content:
@@ -181,7 +181,7 @@ function HirePage() {
         <ul className="mt-3 font-mono text-xs">
           {(walletQuery.data ?? []).map((w) => (
             <li key={w.address}>
-              {shortAddress(w.address)} — verified {new Date(w.verifiedAt).toISOString()}
+              {shortAddress(w.address)}: verified {new Date(w.verifiedAt).toISOString()}
             </li>
           ))}
           {!connected && <li className="text-ink-muted">No wallet verified yet.</li>}
@@ -295,7 +295,7 @@ function HirePage() {
                   const gate = rankReaches(rank, oneDesk) ? null : deskGateReason(rank, oneDesk);
                   return (
                     <li key={id}>
-                      {padTokenId(id)} — {gate ?? `can work ${DESK_TITLE[oneDesk]}`}
+                      {padTokenId(id)}: {gate ?? `can work ${DESK_TITLE[oneDesk]}`}
                     </li>
                   );
                 })}
@@ -352,7 +352,7 @@ function HirePage() {
                     mode === m ? "bg-lime" : "bg-paper",
                   )}
                 >
-                  {m === "paper" ? "Paper — simulated fills, real prices" : "Live — real money"}
+                  {m === "paper" ? "Paper: simulated fills, real prices" : "Live: real money"}
                 </button>
               ))}
             </div>

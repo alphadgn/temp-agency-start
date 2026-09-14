@@ -12,8 +12,8 @@ import {
 import type { RejectedRow, StrategyMode, StrategyRule } from "@/domain/strategy";
 
 /**
- * The strategy read/write path. Three formats — a CSV, a spreadsheet, and
- * plain English — all end at one validator (`rulesFromRows`) and one
+ * The strategy read/write path. Three formats: a CSV, a spreadsheet, and
+ * plain English: all end at one validator (`rulesFromRows`) and one
  * confirmation step in the UI. The AI gateway is only ever used to MAP a
  * holder's words or columns onto the canonical schema; nothing it returns is
  * trusted, and nothing reaches the database without an explicit save.
@@ -56,7 +56,7 @@ async function mapWithGateway(prompt: string): Promise<AiMapping> {
       }),
     });
     if (res.status === 429) {
-      return { rules: [], rejected: [], error: "the AI gateway is rate limited — try again shortly" };
+      return { rules: [], rejected: [], error: "the AI gateway is rate limited: try again shortly" };
     }
     if (res.status === 402) {
       return { rules: [], rejected: [], error: "this workspace has no AI credits left" };
@@ -121,7 +121,7 @@ export const mapTextWithAi = createServerFn({ method: "POST" })
       [
         "A trader has described a strategy in plain English. Map it onto a fixed schema.",
         SCHEMA_BRIEF,
-        "Produce one object per distinct rule the trader described. Do not fill in caps or floors the trader did not state — omit a rule you cannot complete rather than inventing a number.",
+        "Produce one object per distinct rule the trader described. Do not fill in caps or floors the trader did not state: omit a rule you cannot complete rather than inventing a number.",
         "",
         "What they wrote:",
         data.text.slice(0, 20_000),

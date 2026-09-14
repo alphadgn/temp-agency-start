@@ -3,7 +3,7 @@ import { EmploymentRecordTable } from "@/components/EmploymentRecordTable";
 import { foldRoster } from "@/domain/roster";
 import { SESSION_NOTICE, useLedger } from "@/lib/ledger";
 
-const TITLE = "Employment record — TEMP Agency";
+const TITLE = "Employment record: TEMP Agency";
 const DESCRIPTION =
   "Every shift, unit of work, decision, stand-aside, sealed assignment and promotion across the roster, on one append-only record.";
 
@@ -30,7 +30,7 @@ function EmploymentRecordPage() {
       <h1 className="text-2xl">Employment record</h1>
       <p className="mt-2 max-w-2xl text-sm text-ink-muted">
         The whole roster, newest last. Every line is an event that was appended when it happened and
-        has never been rewritten. Filter it, but nothing is summarised away — each row you see is
+        has never been rewritten. Filter it, but nothing is summarised away: each row you see is
         one entry on the record.
       </p>
 

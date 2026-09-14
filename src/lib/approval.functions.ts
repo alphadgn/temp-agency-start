@@ -173,7 +173,7 @@ function shapeOf(p: ProposalRow) {
   };
 }
 
-/** The rule that produced this proposal — not rule zero. */
+/** The rule that produced this proposal: not rule zero. */
 async function ruleForProposal(p: ProposalRow): Promise<StrategyRule | null> {
   if (!p.strategy_id) return null;
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
@@ -331,7 +331,7 @@ async function reviewCore(proposal: ProposalRow | null, now: number): Promise<Re
         state: "stale_price",
         headline: "The venue has no usable price right now",
         detail:
-          "Nothing has been bought and nothing has been changed. A price that cannot be read is not a price to trade against — reload this page to try again.",
+          "Nothing has been bought and nothing has been changed. A price that cannot be read is not a price to trade against: reload this page to try again.",
         confirmable: false,
         ...shape,
         liveCents: null,
@@ -345,7 +345,7 @@ async function reviewCore(proposal: ProposalRow | null, now: number): Promise<Re
       return {
         state: "stale_price",
         headline: "The terms changed",
-        detail: `It was ${proposal.limit_cents}c when this was proposed and it is ${liveCents.toFixed(1)}c now — ${slip.movedBps}bp against you, past your ${tolerance}bp tolerance. Nothing has been bought.`,
+        detail: `It was ${proposal.limit_cents}c when this was proposed and it is ${liveCents.toFixed(1)}c now: ${slip.movedBps}bp against you, past your ${tolerance}bp tolerance. Nothing has been bought.`,
         confirmable: false,
         ...shape,
         liveCents,
@@ -457,12 +457,12 @@ async function confirmCore(
         proposal,
         "stale_price",
         now,
-        `proposed at ${proposal.limit_cents}c, now ${liveCents.toFixed(1)}c — ${slip.movedBps}bp against a ${tolerance}bp tolerance`,
+        `proposed at ${proposal.limit_cents}c, now ${liveCents.toFixed(1)}c: ${slip.movedBps}bp against a ${tolerance}bp tolerance`,
       );
       return {
         state: "stale_price",
         headline: "The terms changed",
-        detail: `It was ${proposal.limit_cents}c when this was proposed and it is ${liveCents.toFixed(1)}c now — ${slip.movedBps}bp against you, past your ${tolerance}bp tolerance. Nothing was bought at terms you did not agree to.`,
+        detail: `It was ${proposal.limit_cents}c when this was proposed and it is ${liveCents.toFixed(1)}c now: ${slip.movedBps}bp against you, past your ${tolerance}bp tolerance. Nothing was bought at terms you did not agree to.`,
         ...shape,
         liveCents,
       };
@@ -581,7 +581,7 @@ async function confirmCore(
     /*
      * Paper. Everything above this line already ran: the live re-price, the
      * caps, the supervisor's rule. Only the fill is simulated, and it is
-     * simulated pessimistically — at the ask, capped at the size the book was
+     * simulated pessimistically: at the ask, capped at the size the book was
      * actually showing, resting when the limit is under the ask.
      */
     if (bookOf(proposal) === "paper") {
@@ -677,7 +677,7 @@ async function confirmCore(
       return {
         state: "placed",
         headline: "Sent to the venue",
-        detail: `${detail}. It is a resting limit order until the venue fills it — you do not own these shares yet. The most it can commit is $${((result.shares * result.priceCents) / 100).toFixed(2)}, which is exactly what it would cost.`,
+        detail: `${detail}. It is a resting limit order until the venue fills it: you do not own these shares yet. The most it can commit is $${((result.shares * result.priceCents) / 100).toFixed(2)}, which is exactly what it would cost.`,
         ...shape,
         liveCents,
       };
@@ -706,7 +706,7 @@ async function confirmCore(
     return {
       state: "unknown",
       headline: "The outcome of this order is unknown",
-      detail: `${result.detail}. This app will not claim a fill it cannot read — check your open orders on Polymarket before doing anything else.`,
+      detail: `${result.detail}. This app will not claim a fill it cannot read: check your open orders on Polymarket before doing anything else.`,
       ...shape,
       liveCents,
     };
@@ -724,7 +724,7 @@ export const confirmProposal = createServerFn({ method: "POST" })
 
 /**
  * Simulate the fill of an already-approved paper order. No wallet, no
- * credentials, no `trading_enabled` — but no flattery either.
+ * credentials, no `trading_enabled`: but no flattery either.
  */
 async function paperFill(
   proposal: ProposalRow,
@@ -786,7 +786,7 @@ async function paperFill(
     await record(proposal, "placed", Date.now(), `paper: ${fill.detail}`);
     return {
       state: "resting",
-      headline: "Resting on paper — nothing filled",
+      headline: "Resting on paper: nothing filled",
       detail: `${fill.detail}. Most resting orders expire unfilled, which is exactly what happens at the venue.`,
       ...shape,
       liveCents,
@@ -828,7 +828,7 @@ async function paperFill(
 
 /**
  * The same decision, made in the app instead of the mailbox. It runs exactly
- * the same review, re-price, cap and supervisor path as the emailed link — the
+ * the same review, re-price, cap and supervisor path as the emailed link: the
  * only difference is what proved who you are. A proposal is still consumed
  * exactly once, whichever door it came through.
  */
@@ -898,7 +898,7 @@ async function paperFillKraken(
     await record(proposal, "placed", Date.now(), detail);
     return {
       state: "resting",
-      headline: "Resting on paper — nothing filled",
+      headline: "Resting on paper: nothing filled",
       detail: `${detail}. Most resting orders expire unfilled, which is exactly what happens at the venue.`,
       ...shape,
       liveCents,
@@ -993,7 +993,7 @@ async function placeKrakenOrder(
     return {
       state: "placed",
       headline: "Sent to Kraken",
-      detail: `${detail}. It is a resting limit order until Kraken fills it — you do not own this yet. The most it can commit is $${((proposal.size * proposal.limit_cents) / 100).toFixed(2)}, which is exactly what it would cost.`,
+      detail: `${detail}. It is a resting limit order until Kraken fills it: you do not own this yet. The most it can commit is $${((proposal.size * proposal.limit_cents) / 100).toFixed(2)}, which is exactly what it would cost.`,
       ...shape,
       liveCents,
     };
@@ -1004,7 +1004,7 @@ async function placeKrakenOrder(
     return {
       state: "unknown",
       headline: "The outcome of this order is unknown",
-      detail: `${detail}. This app will not claim a fill it cannot read — check your open orders on Kraken before doing anything else.`,
+      detail: `${detail}. This app will not claim a fill it cannot read: check your open orders on Kraken before doing anything else.`,
       ...shape,
       liveCents,
     };

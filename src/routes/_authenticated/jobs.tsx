@@ -12,13 +12,13 @@ import { cn } from "@/lib/utils";
 export const Route = createFileRoute("/_authenticated/jobs")({
   head: () => ({
     meta: [
-      { title: "Job board — assignments for your TEMPs" },
+      { title: "Job board: assignments for your TEMPs" },
       {
         name: "description",
         content:
           "Assignments across Research, Paper, Copilot, The Floor and Training. Each states its rank floor, decisions required, mandate ceilings and the XP it pays.",
       },
-      { property: "og:title", content: "Job board — TEMP Agency" },
+      { property: "og:title", content: "Job board: TEMP Agency" },
       {
         property: "og:description",
         content:
@@ -89,7 +89,7 @@ function JobBoard() {
           >
             {roster.map((t) => (
               <option key={t.tempId} value={t.tempId}>
-                {padTokenId(t.tempId)} — {t.name}
+                {padTokenId(t.tempId)}: {t.name}
               </option>
             ))}
           </select>
@@ -115,7 +115,7 @@ function JobBoard() {
             <ul className="mt-1 font-mono text-xs">
               {career.openAssignments.map((a) => (
                 <li key={a.assignmentId}>
-                  {a.title} — {DESK_TITLE[a.desk]}, {a.decisionsRequired} decisions required
+                  {a.title}: {DESK_TITLE[a.desk]}, {a.decisionsRequired} decisions required
                 </li>
               ))}
             </ul>

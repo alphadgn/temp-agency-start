@@ -11,13 +11,13 @@ import { stampUtc } from "@/components/EmploymentRecordTable";
 export const Route = createFileRoute("/_authenticated/profile")({
   head: () => ({
     meta: [
-      { title: "Your account — TEMP Agency" },
+      { title: "Your account: TEMP Agency" },
       {
         name: "description",
         content:
           "Your roster, your wallet state, and the standing mandates your TEMPs are working.",
       },
-      { property: "og:title", content: "Your account — TEMP Agency" },
+      { property: "og:title", content: "Your account: TEMP Agency" },
       {
         property: "og:description",
         content: "The holder's own view: roster, wallet and mandates.",
@@ -50,7 +50,7 @@ function ProfilePage() {
       <h1 className="text-2xl">Your account</h1>
       <p className="mt-2 max-w-3xl text-sm">
         This is the holder's page: who you employ, what you have signed with, and what mandates you
-        have set. No profit or loss figure appears here — money lives on{" "}
+        have set. No profit or loss figure appears here: money lives on{" "}
         <Link to="/performance" className="underline">
           Performance
         </Link>

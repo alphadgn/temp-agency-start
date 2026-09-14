@@ -78,7 +78,7 @@ function describe(event: EmploymentEvent): { what: string; reason: string | null
       return { what: event.note, reason: null };
     case "desk_run":
       return {
-        what: `${event.mode} desk run at the ${DESK_TITLE[event.desk]} desk — ${event.note}`,
+        what: `${event.mode} desk run at the ${DESK_TITLE[event.desk]} desk: ${event.note}`,
         reason: null,
       };
     case "clock_in":
@@ -94,25 +94,25 @@ function describe(event: EmploymentEvent): { what: string; reason: string | null
     case "work_unit":
       return {
         what: event.summary,
-        reason: `+${event.xp.amount} xp (${event.xp.skill}) — ${event.xp.reason}`,
+        reason: `+${event.xp.amount} xp (${event.xp.skill}): ${event.xp.reason}`,
       };
     case "decision":
       return {
         what:
           event.stance === "stand_aside"
-            ? `stood aside on ${event.market} — venue ${formatCents(event.venueCents)}, model ${formatCents(event.modelCents)}, edge ${Math.abs(event.edgePoints).toFixed(1)}pt under the ${event.edgeFloorPoints}pt floor`
-            : `${event.stance === "buy_yes" ? "BUY YES" : "BUY NO"} on ${event.market} — venue ${formatCents(event.venueCents)}, model ${formatCents(event.modelCents)}, edge ${Math.abs(event.edgePoints).toFixed(1)}pt against a ${event.edgeFloorPoints}pt floor`,
-        reason: `+${event.xp.amount} xp (${event.xp.skill}) — ${event.xp.reason}`,
+            ? `stood aside on ${event.market}: venue ${formatCents(event.venueCents)}, model ${formatCents(event.modelCents)}, edge ${Math.abs(event.edgePoints).toFixed(1)}pt under the ${event.edgeFloorPoints}pt floor`
+            : `${event.stance === "buy_yes" ? "BUY YES" : "BUY NO"} on ${event.market}: venue ${formatCents(event.venueCents)}, model ${formatCents(event.modelCents)}, edge ${Math.abs(event.edgePoints).toFixed(1)}pt against a ${event.edgeFloorPoints}pt floor`,
+        reason: `+${event.xp.amount} xp (${event.xp.skill}): ${event.xp.reason}`,
       };
     case "assignment_given":
       return {
-        what: `${event.title} assigned to the ${DESK_TITLE[event.desk]} desk — ${event.decisionsRequired} decisions required, mandate ${event.mandateDrawdownBps}bp drawdown and ${event.mandateTurnoverTurns} turns`,
+        what: `${event.title} assigned to the ${DESK_TITLE[event.desk]} desk: ${event.decisionsRequired} decisions required, mandate ${event.mandateDrawdownBps}bp drawdown and ${event.mandateTurnoverTurns} turns`,
         reason: `pays ${event.xpOnSeal} xp (${event.xpSkill}) once sealed`,
       };
     case "assignment_sealed":
       return {
-        what: `${event.title} sealed — ${event.decisionsRecorded} of ${event.decisionsRequired} decisions recorded, drawdown ${event.peakDrawdownBps}bp of ${event.mandateDrawdownBps}bp mandate, turnover ${event.turnoverTurns} of ${event.mandateTurnoverTurns} turns`,
-        reason: `+${event.xp.amount} xp (${event.xp.skill}) — ${event.xp.reason}`,
+        what: `${event.title} sealed: ${event.decisionsRecorded} of ${event.decisionsRequired} decisions recorded, drawdown ${event.peakDrawdownBps}bp of ${event.mandateDrawdownBps}bp mandate, turnover ${event.turnoverTurns} of ${event.mandateTurnoverTurns} turns`,
+        reason: `+${event.xp.amount} xp (${event.xp.skill}): ${event.xp.reason}`,
       };
     case "promotion_granted":
       return {
@@ -125,28 +125,28 @@ function describe(event: EmploymentEvent): { what: string; reason: string | null
           ? ""
           : `, worst case exactly $${(event.maxLossCents / 100).toFixed(2)}`;
       return {
-        what: `${event.market} — supervisor ${event.outcome.replace("_", " ")}: ${event.detail}${worst}`,
+        what: `${event.market}: supervisor ${event.outcome.replace("_", " ")}: ${event.detail}${worst}`,
         reason: event.outcome === "refused" ? `refused: ${event.reason}` : null,
       };
     }
     case "signature":
       return {
-        what: `${event.market} — holder ${event.state} the order, digest ${event.digest.slice(0, 18)}…${event.demo ? " (demo signature, not a real authorisation)" : ""}`,
+        what: `${event.market}: holder ${event.state} the order, digest ${event.digest.slice(0, 18)}…${event.demo ? " (demo signature, not a real authorisation)" : ""}`,
         reason: null,
       };
     case "intel_published":
       return {
-        what: `filed intel on ${event.question} — ${event.stance} at ${event.confidence.toFixed(2)}, basis ${event.basis.replace("_", " ")}: ${event.note}`,
-        reason: "no xp for filing — a note earns only when a trader uses it",
+        what: `filed intel on ${event.question}: ${event.stance} at ${event.confidence.toFixed(2)}, basis ${event.basis.replace("_", " ")}: ${event.note}`,
+        reason: "no xp for filing: a note earns only when a trader uses it",
       };
     case "intel_cited":
       return {
         what: `note ${event.noteId} on ${event.question} was used by ${padTokenId(event.citedBy)}`,
-        reason: `+${event.xp.amount} xp (${event.xp.skill}) — ${event.xp.reason}`,
+        reason: `+${event.xp.amount} xp (${event.xp.skill}): ${event.xp.reason}`,
       };
     case "financial_result":
       return {
-        what: `${event.market} — ${(event.outcome ?? "spot").toUpperCase()} ${event.shares} at ${formatCents(event.costCents)}, mark ${formatCents(event.markCents)}${event.settled ? ", settled" : ""}`,
+        what: `${event.market}: ${(event.outcome ?? "spot").toUpperCase()} ${event.shares} at ${formatCents(event.costCents)}, mark ${formatCents(event.markCents)}${event.settled ? ", settled" : ""}`,
         reason: null,
       };
     case "proposed":
@@ -164,7 +164,7 @@ function describe(event: EmploymentEvent): { what: string; reason: string | null
     case "failed":
     case "unknown":
       return {
-        what: `${event.market} — proposal ${PROPOSAL_OUTCOME_LABEL[event.type]}: BUY ${(event.outcome ?? "spot").toUpperCase()} ${event.shares} at ${formatCents(event.limitCents)}, most it can lose $${(event.maxLossCents / 100).toFixed(2)} — ${event.detail}`,
+        what: `${event.market}: proposal ${PROPOSAL_OUTCOME_LABEL[event.type]}: BUY ${(event.outcome ?? "spot").toUpperCase()} ${event.shares} at ${formatCents(event.limitCents)}, most it can lose $${(event.maxLossCents / 100).toFixed(2)}: ${event.detail}`,
         reason: null,
       };
   }
@@ -243,7 +243,7 @@ export function EmploymentRecordTable({
 
       <p className="mt-3 font-mono text-xs text-ink-muted">
         {rows.length} of {events.length} events on the record, newest last. Entries are appended
-        only — none of them can be edited or deleted.
+        only: none of them can be edited or deleted.
       </p>
 
       <div className="mt-2 overflow-x-auto border-2 border-line bg-paper">

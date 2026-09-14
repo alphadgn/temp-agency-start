@@ -15,7 +15,7 @@ export const OWNERSHIP_METHOD =
   "Ownership is read from the contract: balanceOf first, then ownerOf across ids 1 to 2222, batched through Multicall3. A revert means the token is not held.";
 
 export const SIGNING_MEANS =
-  "Signing proves you control this address. It does not prove ownership of anything — the TEMPs below are read from the contract itself.";
+  "Signing proves you control this address. It does not prove ownership of anything: the TEMPs below are read from the contract itself.";
 
 export function shortAddress(address: string): string {
   return address.length > 12 ? `${address.slice(0, 6)}…${address.slice(-4)}` : address;
@@ -27,7 +27,7 @@ export function sameAddress(a: string | null, b: string | null): boolean {
 
 export function challengeText(address: string, nonce: string): string {
   return [
-    "TEMP Agency — prove you control this address.",
+    "TEMP Agency: prove you control this address.",
     "",
     `Address: ${address}`,
     `Chain: ${TEMP_CHAIN_NAME} (${TEMP_CHAIN_ID})`,

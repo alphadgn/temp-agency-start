@@ -26,7 +26,7 @@ export function useReferenceNow(): ReferenceNow {
   return { now: wall };
 }
 
-/** The instant, once. No ticking — for pages that only need a reference point. */
+/** The instant, once. No ticking: for pages that only need a reference point. */
 export function useMountedNow(): number | null {
   const [wall, setWall] = useState<number | null>(null);
   useEffect(() => setWall(Date.now()), []);

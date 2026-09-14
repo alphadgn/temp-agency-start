@@ -4,12 +4,12 @@ import type { Question, QuestionDirection } from "./pricing";
  * Read a Polymarket question into the shape the model prices.
  *
  * Three shapes are priceable:
- *  - terminal: "be above/below $X on <date>" — the price at expiry.
- *  - barrier:  "reach / dip to $X by <date>" — the path ever trading through.
- *  - corridor: "between $X and $Y" — the price at expiry, inside a band.
+ *  - terminal: "be above/below $X on <date>": the price at expiry.
+ *  - barrier:  "reach / dip to $X by <date>": the path ever trading through.
+ *  - corridor: "between $X and $Y": the price at expiry, inside a band.
  *
- * Anything else — an election, a sports line, "up or down on <date>", "all
- * time high by <date>" — is returned as a failure with the reason. It is
+ * Anything else: an election, a sports line, "up or down on <date>", "all
+ * time high by <date>": is returned as a failure with the reason. It is
  * never coerced into a shape the model would then price wrongly.
  */
 

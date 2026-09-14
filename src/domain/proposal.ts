@@ -30,7 +30,7 @@ function isDecision(event: EmploymentEvent): event is DecisionEvent {
 
 /**
  * Build the proposals a Copilot TEMP is waiting on: its actionable decisions
- * at the Copilot desk, newest first. Pure — the caller passes the events.
+ * at the Copilot desk, newest first. Pure: the caller passes the events.
  */
 export function copilotProposals(
   tempId: number,

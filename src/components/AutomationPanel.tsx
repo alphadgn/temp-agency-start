@@ -65,7 +65,7 @@ export function AutomationPanel() {
       <h2 className="text-xl">Working on their own</h2>
       <p className="mt-1 max-w-3xl text-sm">
         With the schedule on, posted TEMPs work without you: they read the venue, price it, and put
-        proposals to you. They can never place an order — every fill still needs your approval, in
+        proposals to you. They can never place an order: every fill still needs your approval, in
         the app or from the emailed link.
       </p>
 

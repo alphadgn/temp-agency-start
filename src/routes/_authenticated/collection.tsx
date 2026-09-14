@@ -11,13 +11,13 @@ import { cn } from "@/lib/utils";
 export const Route = createFileRoute("/_authenticated/collection")({
   head: () => ({
     meta: [
-      { title: "Collection — 2,222 TEMPs" },
+      { title: "Collection: 2,222 TEMPs" },
       {
         name: "description",
         content:
           "Every issued TEMP, one page at a time. Open a token to read the traits its metadata actually carries.",
       },
-      { property: "og:title", content: "Collection — 2,222 TEMPs" },
+      { property: "og:title", content: "Collection: 2,222 TEMPs" },
       {
         property: "og:description",
         content: "Browse the issued collection and see which TEMPs are on your roster.",
@@ -133,7 +133,7 @@ function CollectionPage() {
           Previous
         </button>
         <span className="font-mono text-xs">
-          page {page + 1} of {PAGES} — {padTokenId(ids[0] ?? 1)} to{" "}
+          page {page + 1} of {PAGES}: {padTokenId(ids[0] ?? 1)} to{" "}
           {padTokenId(ids[ids.length - 1] ?? 1)}
         </span>
         <button

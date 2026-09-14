@@ -287,7 +287,7 @@ export async function preflightOrder(
 /**
  * Whether this key may actually create orders. Reading a balance proves the
  * funds permission and nothing else, so this asks the venue the question that
- * matters, with validate=true — it places nothing.
+ * matters, with validate=true: it places nothing.
  */
 export async function probeTrading(key: KrakenKey): Promise<{ canTrade: boolean; detail: string }> {
   try {

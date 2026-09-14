@@ -1,6 +1,6 @@
 /**
  * EIP-712 typed data for one order: one market, one outcome, one price, one
- * size, one expiry, one nonce. Pure construction — no key, no custody, no
+ * size, one expiry, one nonce. Pure construction: no key, no custody, no
  * transfer, no withdrawal. Signing itself is a request to the holder's own
  * wallet (see src/lib/wallet.ts).
  */
