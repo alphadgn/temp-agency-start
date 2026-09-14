@@ -461,6 +461,10 @@ function HirePage() {
         </section>
       )}
 
+      {(hired || (postingQuery.data ?? []).some((a) => a.active)) && (
+        <DeskStatusPanel className="mt-8" />
+      )}
+
       <section className="mt-8">
         <h2 className="text-xl">Current postings</h2>
         {(postingQuery.data ?? []).filter((a) => a.active).length === 0 ? (
