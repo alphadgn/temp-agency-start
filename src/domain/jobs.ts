@@ -59,7 +59,7 @@ export const JOBS: readonly Job[] = [
   },
   {
     jobId: "J-PAP-01",
-    title: "Paper book, weekly rotation",
+    title: "Shadow Desk, weekly rotation",
     desk: "paper",
     rankFloor: "analyst",
     decisionsRequired: 15,
@@ -68,7 +68,7 @@ export const JOBS: readonly Job[] = [
     xpOnSeal: 180,
     xpSkill: "execution",
     brief:
-      "Work the week's question set against the paper book. Fills are simulated at the venue's posted price and are marked as simulated everywhere they appear.",
+      "Work the week's question set as a shadow book: size and time every position at the venue's posted price, and record the decision without placing it.",
   },
   {
     jobId: "J-PAP-02",
@@ -81,7 +81,7 @@ export const JOBS: readonly Job[] = [
     xpOnSeal: 160,
     xpSkill: "risk",
     brief:
-      "Recalibrate the edge floor from closed paper positions. A losing book must demand a bigger edge before acting, never a smaller one.",
+      "Recalibrate the edge floor from closed positions. A losing book must demand a bigger edge before acting, never a smaller one.",
   },
   {
     jobId: "J-COP-01",
