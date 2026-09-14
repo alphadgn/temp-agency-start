@@ -108,7 +108,19 @@
     -webkit-font-smoothing: antialiased;
   }
 
-  :where(a, button, select, summary, label[for], [role="button"], [role="link"]) {
+  :where(
+    a,
+    button,
+    select,
+    summary,
+    label[for],
+    input[type="checkbox"],
+    input[type="radio"],
+    input[type="range"],
+    input[type="file"],
+    [role="button"],
+    [role="link"]
+  ) {
     cursor: pointer;
   }
 
