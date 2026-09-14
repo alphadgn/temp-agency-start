@@ -58,6 +58,9 @@ function HirePage() {
   const hire = useServerFn(hireTemps);
   const postings = useServerFn(listAssignments);
   const stand = useServerFn(standDown);
+  const strategies = useServerFn(listStrategies);
+  const armHouse = useServerFn(useHouseStrategy);
+  const startNow = useServerFn(runDeskNow);
 
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
