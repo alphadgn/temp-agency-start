@@ -49,8 +49,8 @@ export interface DeskSummary {
   readonly promotable: number;
   /** TEMPs holding at least one open position. */
   readonly booksHeld: number;
-  /** Paper and live are never summed. Each is folded on its own. */
-  readonly books: { readonly paper: BookPnl; readonly live: BookPnl };
+  /** One book: every position was bought with the holder's own money. */
+  readonly book: BookPnl;
 
   readonly costBasisCents: number;
   /** Only positions with a usable mark contribute. */
@@ -128,10 +128,7 @@ export function deskSummary(
   let onShift = 0;
   let promotable = 0;
   let booksHeld = 0;
-  const split: Record<"paper" | "live", { open: number; openCost: number; realised: number; openUnpriced: number; settledUnpriced: number; positions: number }> = {
-    paper: { open: 0, openCost: 0, realised: 0, openUnpriced: 0, settledUnpriced: 0, positions: 0 },
-    live: { open: 0, openCost: 0, realised: 0, openUnpriced: 0, settledUnpriced: 0, positions: 0 },
-  };
+  const s = { open: 0, openCost: 0, realised: 0, openUnpriced: 0, settledUnpriced: 0, positions: 0 };
   let costBasisCents = 0;
   let markedValueCents = 0;
   let realisedCents = 0;
@@ -163,7 +160,6 @@ export function deskSummary(
     if (book.positions.some((p) => !p.settled)) booksHeld += 1;
 
     for (const p of book.positions) {
-      const s = split[p.simulated ? "paper" : "live"];
       s.positions += 1;
       if (p.settled) {
         if (p.markCents === null) s.settledUnpriced += 1;
@@ -213,10 +209,7 @@ export function deskSummary(
     onShift,
     promotable,
     booksHeld,
-    books: {
-      paper: bookPnl(split.paper),
-      live: bookPnl(split.live),
-    },
+    book: bookPnl(s),
     costBasisCents: Math.round(costBasisCents),
     markedValueCents: Math.round(markedValueCents),
     openPnlCents,
