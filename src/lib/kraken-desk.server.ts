@@ -3,7 +3,7 @@ import type { Database } from "@/integrations/supabase/types";
 import type { Desk, EmploymentEvent } from "@/domain/events";
 import { contextFor } from "@/domain/desk";
 import { adjudicate, parseIntent } from "@/domain/supervisor";
-import { checkFunds, readAccount } from "@/lib/account.server";
+import { checkVenueFunds, readVenueFunds } from "@/lib/funds.server";
 import { capBreach } from "@/domain/desk-run";
 import { effectiveEdgeFloor, type StrategyMode, type StrategyRule } from "@/domain/strategy";
 import { allowlistPermits, sizeSpotOrder } from "@/domain/kraken";
@@ -227,7 +227,10 @@ export async function runKrakenPass(input: KrakenPassInput): Promise<KrakenPassO
       continue;
     }
 
-    const shortfall = checkFunds(await readAccount(supabase, userId, mode), Math.round(costCents));
+    const shortfall = checkVenueFunds(
+      await readVenueFunds(supabase, userId, "kraken"),
+      Math.round(costCents),
+    );
     if (shortfall) {
       capRefused += 1;
       record("cap_refused", shortfall.detail, null, limitCents, sized.volume);
