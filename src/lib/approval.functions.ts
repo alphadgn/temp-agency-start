@@ -567,25 +567,9 @@ async function confirmCore(
       `approved by the holder ${via === "app" ? "in the app" : "from the emailed link"} at ${liveCents.toFixed(1)}c`,
     );
 
-    // Capital is withheld the moment the order is live. A resting order is not
-    // free: it is money that cannot fund a second order.
-    await reserve(supabaseAdmin, {
-      userId: proposal.user_id,
-      mode: book,
-      amountCents: requiredCents,
-      proposalId: proposal.id,
-      note: `reserved for ${proposal.size} @ ${proposal.limit_cents}c`,
-    });
+    // A resting order is money that cannot fund a second order: it is counted
+    // as promised from the moment it is approved until it fills or dies.
 
-    /*
-     * Paper. Everything above this line already ran: the live re-price, the
-     * caps, the supervisor's rule. Only the fill is simulated, and it is
-     * simulated pessimistically: at the ask, capped at the size the book was
-     * actually showing, resting when the limit is under the ask.
-     */
-    if (bookOf(proposal) === "paper") {
-      return paperFill(proposal, shape, liveCents);
-    }
 
     /* The gates, all of them, before the key is ever read. */
     const { data: profile } = await supabaseAdmin
