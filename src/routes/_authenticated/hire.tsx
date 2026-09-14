@@ -20,6 +20,10 @@ import {
 } from "@/domain/chain";
 import { listWallets, myTemps } from "@/lib/chain.functions";
 import { hireTemps, listAssignments, standDown } from "@/lib/assignments.functions";
+import { listStrategies, useHouseStrategy } from "@/lib/strategy.functions";
+import { runDeskNow } from "@/lib/desk-run.functions";
+import { PRESETS, PRESET_IDS, type PresetId } from "@/domain/presets";
+import { DeskStatusPanel } from "@/components/DeskStatusPanel";
 import { useLedger } from "@/lib/ledger";
 import { cn } from "@/lib/utils";
 
