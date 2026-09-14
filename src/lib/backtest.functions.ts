@@ -37,7 +37,7 @@ export interface TrackRecord {
   readonly problem: string | null;
 }
 
-const PAIRS = ["BTC/USD", "ETH/USD", "SOL/USD"] as const;
+const PAIRS = ["XBT/USD", "ETH/USD", "SOL/USD"] as const;
 
 export const readTrackRecord = createServerFn({ method: "GET" })
   .inputValidator((data: unknown) =>
@@ -66,7 +66,7 @@ export const readTrackRecord = createServerFn({ method: "GET" })
 
     const runs: PresetRun[] = PRESET_IDS.map((id) => {
       const stakeUsd = presetStakeUsd(id);
-      const edgeFloorPoints = presetEdgeFloor(id);
+      const edgeFloorPoints = presetSpotFloor(id);
       const pairs = series.map((s) =>
         backtestSpot(s.pair, s.closes, {
           edgeFloorPoints,
