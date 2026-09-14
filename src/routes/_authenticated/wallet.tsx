@@ -14,13 +14,13 @@ import {
 export const Route = createFileRoute("/_authenticated/wallet")({
   head: () => ({
     meta: [
-      { title: "Wallet — TEMP Agency" },
+      { title: "Wallet: TEMP Agency" },
       {
         name: "description",
         content:
           "The signing key that places approved orders on Polymarket: address, collateral, allowance, and the switch that turns trading off.",
       },
-      { property: "og:title", content: "Wallet — TEMP Agency" },
+      { property: "og:title", content: "Wallet: TEMP Agency" },
       {
         property: "og:description",
         content: "The signing key is encrypted at rest, never shown again, and can only sign orders.",
@@ -51,7 +51,7 @@ function WalletPage() {
 
   return (
     <main className="mx-auto max-w-3xl px-4 py-10">
-      <p className="stencil text-fg-muted">TEMP Agency — wallet</p>
+      <p className="stencil text-fg-muted">TEMP Agency: wallet</p>
       <h1 className="mt-1 font-display text-3xl font-black uppercase tracking-tight">The signing key</h1>
       <p className="mt-3 max-w-2xl text-sm text-fg-muted">
         Approval by email means the server signs the order, so it must hold a key. It is encrypted at
@@ -113,7 +113,7 @@ function WalletPage() {
             <p className="stencil text-fg-muted">{data.connected ? "Replace the key" : "Store a key"}</p>
             <p className="mt-2 text-sm text-fg-muted">
               Paste a Polygon private key once. It is encrypted immediately, and this page will never
-              show it again — not in a field, not in a response, not in a log.
+              show it again: not in a field, not in a response, not in a log.
             </p>
             <label className="mt-3 block font-mono text-xs text-fg-muted" htmlFor="pk">
               Private key (64 hex characters)

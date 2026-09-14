@@ -8,13 +8,13 @@ import { connectKrakenApiKey, disconnectKraken, krakenStatus } from "@/lib/krake
 export const Route = createFileRoute("/_authenticated/kraken")({
   head: () => ({
     meta: [
-      { title: "Kraken — TEMP Agency" },
+      { title: "Kraken: TEMP Agency" },
       {
         name: "description",
         content:
           "Connect a Kraken spot account: named scope, pair allowlist, encrypted credentials, and limit orders that still need the same approval as every other trade.",
       },
-      { property: "og:title", content: "Kraken — TEMP Agency" },
+      { property: "og:title", content: "Kraken: TEMP Agency" },
       {
         property: "og:description",
         content: "Spot only. Limit only. No leverage, no margin, no implicit master account.",
@@ -46,7 +46,7 @@ function KrakenPage() {
 
   return (
     <main className="mx-auto max-w-3xl px-4 py-10">
-      <p className="stencil text-fg-muted">TEMP Agency — Kraken</p>
+      <p className="stencil text-fg-muted">TEMP Agency: Kraken</p>
       <h1 className="mt-1 font-display text-3xl font-black uppercase tracking-tight">Kraken spot</h1>
       <p className="mt-3 max-w-2xl text-sm text-fg-muted">
         Spot only. Limit orders only. This app never sends leverage and never sends reduce_only, which
@@ -71,9 +71,9 @@ function KrakenPage() {
             <p>
               Pairs:{" "}
               {data.allowlist === null
-                ? "unrestricted — any listed spot pair is permitted"
+                ? "unrestricted: any listed spot pair is permitted"
                 : data.allowlist.length === 0
-                  ? "no pair is permitted — the allowlist is empty, which is not the same as unrestricted"
+                  ? "no pair is permitted: the allowlist is empty, which is not the same as unrestricted"
                   : data.allowlist.join(", ")}
             </p>
             <p>
@@ -139,7 +139,7 @@ function KrakenPage() {
                 className="mt-1 w-full border-2 border-line bg-bg px-3 py-2 font-mono text-sm"
                 value={allowlist}
                 onChange={(e) => setAllowlist(e.target.value)}
-                placeholder="BTC/USD, ETH/USD — leave blank for unrestricted"
+                placeholder="BTC/USD, ETH/USD: leave blank for unrestricted"
               />
               <span className="mt-1 block text-xs text-fg-muted">
                 Blank means unrestricted. It is not the same as an empty restriction, which permits

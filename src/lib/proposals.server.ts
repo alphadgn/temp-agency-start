@@ -8,7 +8,7 @@ import type { FinancialResultEvent, DeskRunEvent, ProposalLifecycleEvent, Propos
  *
  * The tokens are the only credential on the approve and reject routes, so
  * only their SHA-256 hashes are stored. The raw tokens exist in the email and
- * nowhere else — not in the database, not in a log, not in a response body.
+ * nowhere else: not in the database, not in a log, not in a response body.
  */
 
 export const TOKEN_TTL_MS = 24 * 60 * 60 * 1000;
@@ -97,7 +97,7 @@ export function proposalEvent(args: {
   };
 }
 
-/** A fill on the record. Money only — this never touches career or XP. */
+/** A fill on the record. Money only: this never touches career or XP. */
 export function financialResultRow(args: {
   userId: string;
   at: number;
@@ -177,14 +177,14 @@ export function buildProposalEmail(p: ProposalEmailInput): {
 } {
   const maxLoss = money(p.shares * p.limitCents);
   const side = p.outcome === null ? `BUY ${p.unitLabel ?? "SPOT"}` : `BUY ${p.outcome.toUpperCase()}`;
-  const subject = `${side} ${p.shares} @ ${p.limitCents.toFixed(1)}c — ${p.question.slice(0, 80)}`;
+  const subject = `${side} ${p.shares} @ ${p.limitCents.toFixed(1)}c: ${p.question.slice(0, 80)}`;
 
   const lines = [
     p.question,
     p.expiresIso ? `Market expires ${p.expiresIso}` : "Market expiry not stated by the venue",
     "",
     `${side} ${p.shares} shares at a limit of ${p.limitCents.toFixed(1)}c.`,
-    `The most this can lose is ${maxLoss} — shares times limit. There is no leverage, so that is the whole risk.`,
+    `The most this can lose is ${maxLoss}: shares times limit. There is no leverage, so that is the whole risk.`,
     "",
     `Model ${cents(p.modelCents)} against a venue price of ${cents(p.venueCents)}.`,
     `Edge ${p.edgePoints === null ? "unpriced" : `${p.edgePoints.toFixed(1)}pt`}, over a floor of ${p.floorPoints.toFixed(1)}pt (${p.floorBound} bound).`,
@@ -196,8 +196,8 @@ export function buildProposalEmail(p: ProposalEmailInput): {
     `APPROVE: ${p.approveUrl}`,
     `REJECT:  ${p.rejectUrl}`,
     "",
-    `Each link expires ${p.deadlineUtc} — 24 hours from now — and can be used once.`,
-    "APPROVE opens a page that re-prices the market and shows these terms again. Nothing is sent to the venue until you press the button on that page — link scanners open URLs before you do, so opening the link alone buys nothing. REJECT is one click and final.",
+    `Each link expires ${p.deadlineUtc}: 24 hours from now: and can be used once.`,
+    "APPROVE opens a page that re-prices the market and shows these terms again. Nothing is sent to the venue until you press the button on that page: link scanners open URLs before you do, so opening the link alone buys nothing. REJECT is one click and final.",
   ];
 
   const esc = (s: string) =>
@@ -205,11 +205,11 @@ export function buildProposalEmail(p: ProposalEmailInput): {
 
   const html = `<!doctype html><html><body style="margin:0;background:#ffffff;font-family:Helvetica,Arial,sans-serif;color:#222834">
 <div style="max-width:600px;margin:0 auto;padding:24px;border:2px solid #222834">
-<div style="font-size:11px;letter-spacing:2px;text-transform:uppercase">TEMP Agency — proposal awaiting your decision</div>
+<div style="font-size:11px;letter-spacing:2px;text-transform:uppercase">TEMP Agency: proposal awaiting your decision</div>
 <h1 style="font-size:18px;margin:16px 0 4px 0">${esc(p.question)}</h1>
 <div style="font-family:monospace;font-size:12px;color:#5d6470">${esc(p.expiresIso ? `market expires ${p.expiresIso}` : "market expiry not stated by the venue")}</div>
 <p style="font-family:monospace;font-size:14px;margin:16px 0 4px 0"><strong>${side} ${p.shares} @ ${p.limitCents.toFixed(1)}c</strong></p>
-<p style="font-family:monospace;font-size:13px;margin:0">The most it can lose is <strong>${maxLoss}</strong> — shares times limit, which is the whole risk.</p>
+<p style="font-family:monospace;font-size:13px;margin:0">The most it can lose is <strong>${maxLoss}</strong>: shares times limit, which is the whole risk.</p>
 <table style="font-family:monospace;font-size:12px;margin:16px 0;border-collapse:collapse">
 <tr><td style="padding:2px 12px 2px 0;color:#5d6470">Model</td><td>${cents(p.modelCents)}</td></tr>
 <tr><td style="padding:2px 12px 2px 0;color:#5d6470">Venue</td><td>${cents(p.venueCents)}</td></tr>
@@ -224,7 +224,7 @@ export function buildProposalEmail(p: ProposalEmailInput): {
 <a href="${esc(p.rejectUrl)}" style="display:inline-block;background:#ffffff;color:#222834;border:2px solid #222834;padding:12px 20px;text-decoration:none;font-weight:bold;margin-left:8px">REJECT</a>
 </p>
 <p style="font-family:monospace;font-size:11px;color:#5d6470;word-break:break-all;margin:0">APPROVE: ${esc(p.approveUrl)}<br/>REJECT: ${esc(p.rejectUrl)}</p>
-<p style="font-family:monospace;font-size:11px;color:#5d6470">Each link expires ${esc(p.deadlineUtc)} — 24 hours from now — and can be used once. APPROVE re-prices and shows these terms again; nothing is sent to the venue until you press the button on that page. REJECT is one click and final.</p>
+<p style="font-family:monospace;font-size:11px;color:#5d6470">Each link expires ${esc(p.deadlineUtc)}: 24 hours from now: and can be used once. APPROVE re-prices and shows these terms again; nothing is sent to the venue until you press the button on that page. REJECT is one click and final.</p>
 </div></body></html>`;
 
   return { subject, text: lines.join("\n"), html };

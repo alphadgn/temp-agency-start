@@ -201,7 +201,7 @@ export async function runKrakenPass(input: KrakenPassInput): Promise<KrakenPassO
       refused += 1;
       record(
         "cap_refused",
-        `supervisor refused: ${verdict.reason} — ${verdict.detail}`,
+        `supervisor refused: ${verdict.reason}: ${verdict.detail}`,
         null,
         limitCents,
         sized.volume,
@@ -319,7 +319,7 @@ export async function runKrakenPass(input: KrakenPassInput): Promise<KrakenPassO
 
     if (input.emailing && input.approvalEmail) {
       const mail = buildProposalEmail({
-        question: `Buy ${market.pairId} spot on Kraken — account ${account.accountLabel}`,
+        question: `Buy ${market.pairId} spot on Kraken: account ${account.accountLabel}`,
         expiresIso: null,
         outcome: null,
         unitLabel: market.pairId,

@@ -5,10 +5,10 @@ import { rejectProposal } from "@/lib/approval.functions";
 export const Route = createFileRoute("/reject/$token")({
   head: () => ({
     meta: [
-      { title: "Reject a proposal — TEMP Agency" },
+      { title: "Reject a proposal: TEMP Agency" },
       { name: "description", content: "The result of rejecting a trade proposal from your emailed link." },
       { name: "robots", content: "noindex" },
-      { property: "og:title", content: "Reject a proposal — TEMP Agency" },
+      { property: "og:title", content: "Reject a proposal: TEMP Agency" },
       { property: "og:description", content: "The result of rejecting a trade proposal from your emailed link." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },

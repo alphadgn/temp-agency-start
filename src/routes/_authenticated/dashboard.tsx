@@ -14,13 +14,13 @@ import { useMountedNow } from "@/lib/now";
 export const Route = createFileRoute("/_authenticated/dashboard")({
   head: () => ({
     meta: [
-      { title: "My desk — TEMP Agency" },
+      { title: "My desk: TEMP Agency" },
       {
         name: "description",
         content:
           "Your roster, your open books and the proposals waiting on your signature, every figure folded from the employment record in one read.",
       },
-      { property: "og:title", content: "My desk — TEMP Agency" },
+      { property: "og:title", content: "My desk: TEMP Agency" },
       {
         property: "og:description",
         content: "One read, one source: roster, valuation and proposals folded from the record.",
@@ -134,7 +134,7 @@ function Dashboard() {
             note={
               summary.marksComplete
                 ? "every position has a usable price"
-                : `${summary.excludedPositions.length} position(s) excluded — unpriced`
+                : `${summary.excludedPositions.length} position(s) excluded: unpriced`
             }
           />
           {(["paper", "live"] as const).map((book) => {
@@ -150,7 +150,7 @@ function Dashboard() {
                     ? book === "paper"
                       ? "simulated fills, real prices"
                       : "real money"
-                    : `${signedUsd(b.openPnlCents)} open, ${signedUsd(b.realisedPnlCents)} realised${b.marksComplete ? "" : " — some positions unpriced"}`
+                    : `${signedUsd(b.openPnlCents)} open, ${signedUsd(b.realisedPnlCents)} realised${b.marksComplete ? "" : ": some positions unpriced"}`
                 }
               />
             );

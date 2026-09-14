@@ -137,7 +137,7 @@ export const hireTemps = createServerFn({ method: "POST" })
           tempId,
           type: "hired",
           startingRank: "intern",
-          note: `hired from ${owner} on Robinhood Chain — ownership read with ownerOf`,
+          note: `hired from ${owner} on Robinhood Chain: ownership read with ownerOf`,
         };
         inserts.push({
           user_id: userId,
@@ -159,7 +159,7 @@ export const hireTemps = createServerFn({ method: "POST" })
       let desk: Desk = data.desk;
       if (!rankReaches(career.rank, desk)) {
         skipped.push(
-          `TEMP ${tempId}: ${deskGateReason(career.rank, desk) ?? `it cannot work ${DESK_TITLE[desk]} yet`} — posted to Research instead.`,
+          `TEMP ${tempId}: ${deskGateReason(career.rank, desk) ?? `it cannot work ${DESK_TITLE[desk]} yet`}: posted to Research instead.`,
         );
         desk = "research";
       }
@@ -218,7 +218,7 @@ export const hireTemps = createServerFn({ method: "POST" })
     }
 
     // Posting a TEMP puts it to work. The holder presses nothing after this:
-    // the schedule is on, it runs every 30 minutes, and it can only propose —
+    // the schedule is on, it runs every 30 minutes, and it can only propose -
     // every fill still waits for the holder to press Trade.
     if (posted > 0) {
       await supabase.from("automation_settings").upsert(

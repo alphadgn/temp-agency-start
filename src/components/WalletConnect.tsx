@@ -7,6 +7,13 @@ import { useAuth } from "@/lib/auth";
 import { shortAddress } from "@/domain/chain";
 import { linkWallet, listWallets, unlinkWallet, walletChallenge } from "@/lib/chain.functions";
 import { cn } from "@/lib/utils";
+import metamaskIcon from "@/assets/wallets/metamask.png";
+import rabbyIcon from "@/assets/wallets/rabby.png";
+import rainbowIcon from "@/assets/wallets/rainbow.png";
+import coinbaseIcon from "@/assets/wallets/coinbase.png";
+import phantomIcon from "@/assets/wallets/phantom.png";
+import trustWalletIcon from "@/assets/wallets/trust-wallet.png";
+import okxIcon from "@/assets/wallets/okx.png";
 
 /**
  * Wallet connect, EIP-6963 plus personal_sign, and nothing else. No wallet
@@ -45,34 +52,39 @@ const NO_AUTHORITY =
 /** Wallets we can name, with a published deep-link format for handhelds. */
 const RECOMMENDED: readonly {
   name: string;
-  colour: string;
+  icon: string;
+  installUrl: string;
   link: (url: URL) => string | null;
 }[] = [
   {
     name: "MetaMask",
-    colour: "#e2761b",
+    icon: metamaskIcon,
+    installUrl: "https://metamask.io/download/",
     link: (u) => `https://metamask.app.link/dapp/${u.host}${u.pathname}`,
   },
-  { name: "Rabby", colour: "#7084ff", link: () => null },
-  { name: "Rainbow", colour: "#0e76fd", link: () => null },
+  { name: "Rabby Wallet", icon: rabbyIcon, installUrl: "https://rabby.io/", link: () => null },
+  { name: "Rainbow", icon: rainbowIcon, installUrl: "https://rainbow.me/", link: () => null },
   {
     name: "Coinbase Wallet",
-    colour: "#0052ff",
+    icon: coinbaseIcon,
+    installUrl: "https://www.coinbase.com/wallet/downloads",
     link: (u) => `https://go.cb-w.com/dapp?cb_url=${encodeURIComponent(u.href)}`,
   },
   {
     name: "Phantom",
-    colour: "#ab9ff2",
+    icon: phantomIcon,
+    installUrl: "https://phantom.com/download",
     link: (u) =>
       `https://phantom.app/ul/browse/${encodeURIComponent(u.href)}?ref=${encodeURIComponent(u.origin)}`,
   },
   {
-    name: "Trust",
-    colour: "#3375bb",
+    name: "Trust Wallet",
+    icon: trustWalletIcon,
+    installUrl: "https://trustwallet.com/download",
     link: (u) =>
       `https://link.trustwallet.com/open_url?coin_id=60&url=${encodeURIComponent(u.href)}`,
   },
-  { name: "OKX", colour: "#222834", link: () => null },
+  { name: "OKX Wallet", icon: okxIcon, installUrl: "https://www.okx.com/web3", link: () => null },
 ];
 
 function isHandheld(): boolean {
@@ -673,7 +685,7 @@ export function WalletConnect({ className }: { className?: string }) {
                             {w.info.icon ? (
                               <img src={w.info.icon} alt="" className="h-6 w-6" />
                             ) : (
-                              <Monogram name={w.info.name} colour="#222834" />
+                              <Monogram name={w.info.name} />
                             )}
                             <span className="font-mono text-xs">{w.info.name}</span>
                             {flow.phase === "connecting" && flow.wallet?.info.rdns === w.info.rdns && (
@@ -698,14 +710,23 @@ export function WalletConnect({ className }: { className?: string }) {
                         return (
                           <li key={r.name}>
                             <div className="flex items-center gap-3 border-2 border-line-soft bg-paper px-3 py-3">
-                              <Monogram name={r.name} colour={r.colour} />
+                              <img src={r.icon} alt="" className="h-8 w-8 object-contain" />
                               <span className="font-mono text-xs">{r.name}</span>
-                              {href && (
+                              {href ? (
                                 <a
                                   href={href}
-                                  className="stencil ml-auto border-2 border-line bg-paper px-2 py-1"
+                                  className="stencil ml-auto border-2 border-line bg-paper px-2 py-1 hard-sm"
                                 >
                                   Open
+                                </a>
+                              ) : (
+                                <a
+                                  href={r.installUrl}
+                                  target="_blank"
+                                  rel="noreferrer"
+                                  className="stencil ml-auto px-2 py-1 underline decoration-2 underline-offset-4"
+                                >
+                                  Install ↗
                                 </a>
                               )}
                             </div>
@@ -728,12 +749,11 @@ export function WalletConnect({ className }: { className?: string }) {
   );
 }
 
-function Monogram({ name, colour }: { name: string; colour: string }) {
+function Monogram({ name }: { name: string }) {
   return (
     <span
       aria-hidden
-      className="flex h-6 w-6 items-center justify-center border-2 border-line font-mono text-xs text-background"
-      style={{ background: colour }}
+      className="flex h-8 w-8 items-center justify-center border-2 border-line bg-ink font-mono text-xs text-background"
     >
       {name.trim().charAt(0).toUpperCase()}
     </span>

@@ -11,13 +11,13 @@ import { ProposalsTable } from "@/components/ProposalsTable";
 export const Route = createFileRoute("/_authenticated/proposals")({
   head: () => ({
     meta: [
-      { title: "Proposals — TEMP Agency" },
+      { title: "Proposals: TEMP Agency" },
       {
         name: "description",
         content:
           "Every proposal waiting on your decision: the venue, the pair or question, the price in cents, the size and how long the approval link has left.",
       },
-      { property: "og:title", content: "Proposals — TEMP Agency" },
+      { property: "og:title", content: "Proposals: TEMP Agency" },
       {
         property: "og:description",
         content: "Pending proposals with venue, pair, price, size and time remaining.",
@@ -54,7 +54,7 @@ function ProposalsPage() {
 
   return (
     <main className="mx-auto max-w-5xl px-4 py-10">
-      <p className="stencil text-fg-muted">TEMP Agency — Proposals</p>
+      <p className="stencil text-fg-muted">TEMP Agency: Proposals</p>
       <h1 className="mt-1 font-display text-3xl font-black uppercase tracking-tight">
         Waiting on you
       </h1>

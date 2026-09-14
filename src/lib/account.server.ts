@@ -116,7 +116,7 @@ export async function postEntry(supabase: DB, input: PostEntryInput): Promise<vo
 }
 
 /**
- * Reset the paper book. It does not erase the journal — nothing here ever
+ * Reset the paper book. It does not erase the journal: nothing here ever
  * does. It posts the correcting entry that brings the balance back to the
  * opening figure, so the record still says what happened.
  */

@@ -12,13 +12,13 @@ import { cn } from "@/lib/utils";
 export const Route = createFileRoute("/_authenticated/performance")({
   head: () => ({
     meta: [
-      { title: "Performance — the money book" },
+      { title: "Performance: the money book" },
       {
         name: "description",
         content:
           "Realised and unrealised P&L folded from the record. Positions with no usable price are excluded and named, never valued at a guess.",
       },
-      { property: "og:title", content: "Performance — the money book" },
+      { property: "og:title", content: "Performance: the money book" },
       {
         property: "og:description",
         content: "Cost basis, marked value, the position table and the equity curve.",
@@ -180,7 +180,7 @@ function PerformancePage() {
             note={
               model.unpricedOpen.length === 0
                 ? "every open position has a usable price"
-                : `${model.unpricedOpen.length} open position(s) excluded — no usable price`
+                : `${model.unpricedOpen.length} open position(s) excluded: no usable price`
             }
           />
           <Tile
@@ -227,7 +227,7 @@ function PerformancePage() {
         <p className="mt-1 max-w-3xl font-mono text-xs text-ink-muted">
           The same events folded a second time, keeping the running total at every point. A mark
           exists where an event moved the total and nowhere else: the line is a step function drawn
-          straight between marks, not a resampled curve. Career and money never share an axis — one
+          straight between marks, not a resampled curve. Career and money never share an axis: one
           series is plotted at a time.
         </p>
 
@@ -334,7 +334,7 @@ function PerformancePage() {
                       row.unrealisedUsd === null && "text-ink-muted",
                     )}
                   >
-                    {row.settled ? "—" : formatUsd(row.unrealisedUsd, true)}
+                    {row.settled ? "-" : formatUsd(row.unrealisedUsd, true)}
                   </td>
                 </tr>
               ))}

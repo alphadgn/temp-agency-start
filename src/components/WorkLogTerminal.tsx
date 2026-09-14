@@ -16,77 +16,77 @@ function line(event: EmploymentEvent): {
 } {
   switch (event.type) {
     case "hired":
-      return { text: `hired — ${event.note}`, tone: "seal" };
+      return { text: `hired: ${event.note}`, tone: "seal" };
     case "assignment_changed":
-      return { text: `posting — ${event.note}`, tone: "normal" };
+      return { text: `posting: ${event.note}`, tone: "normal" };
     case "desk_run":
-      return { text: `desk run — ${event.mode}: ${event.note}`, tone: "aside" };
+      return { text: `desk run: ${event.mode}: ${event.note}`, tone: "aside" };
     case "clock_in":
       return {
-        text: `punch in — ${DESK_TITLE[event.desk]} desk, shift ${event.shiftId}`,
+        text: `punch in: ${DESK_TITLE[event.desk]} desk, shift ${event.shiftId}`,
         tone: "normal",
       };
     case "clock_out":
       return {
-        text: `punch out — ${DESK_TITLE[event.desk]} desk, shift ${event.shiftId}`,
+        text: `punch out: ${DESK_TITLE[event.desk]} desk, shift ${event.shiftId}`,
         tone: "normal",
       };
     case "work_unit":
       return {
-        text: `work unit — ${event.summary} (+${event.xp.amount} xp, ${event.xp.skill})`,
+        text: `work unit: ${event.summary} (+${event.xp.amount} xp, ${event.xp.skill})`,
         tone: "normal",
       };
     case "decision":
       return event.stance === "stand_aside"
         ? {
-            text: `stand aside — ${event.market}: venue ${event.venueCents}c, model ${event.modelCents}c, ${event.rationale}`,
+            text: `stand aside: ${event.market}: venue ${event.venueCents}c, model ${event.modelCents}c, ${event.rationale}`,
             tone: "aside",
           }
         : {
-            text: `decision ${event.stance === "buy_yes" ? "BUY YES" : "BUY NO"} — ${event.market}: venue ${event.venueCents}c, model ${event.modelCents}c, edge ${Math.abs(event.edgePoints).toFixed(1)}pt`,
+            text: `decision ${event.stance === "buy_yes" ? "BUY YES" : "BUY NO"}: ${event.market}: venue ${event.venueCents}c, model ${event.modelCents}c, edge ${Math.abs(event.edgePoints).toFixed(1)}pt`,
             tone: "normal",
           };
     case "assignment_given":
       return {
-        text: `assignment given — ${event.title}: ${DESK_TITLE[event.desk]} desk, ${event.decisionsRequired} decisions required, pays ${event.xpOnSeal} xp on seal`,
+        text: `assignment given: ${event.title}: ${DESK_TITLE[event.desk]} desk, ${event.decisionsRequired} decisions required, pays ${event.xpOnSeal} xp on seal`,
         tone: "seal",
       };
     case "assignment_sealed":
       return {
-        text: `assignment sealed — ${event.title}: ${event.decisionsRecorded}/${event.decisionsRequired} decisions, drawdown ${event.peakDrawdownBps}bp of ${event.mandateDrawdownBps}bp mandate`,
+        text: `assignment sealed: ${event.title}: ${event.decisionsRecorded}/${event.decisionsRequired} decisions, drawdown ${event.peakDrawdownBps}bp of ${event.mandateDrawdownBps}bp mandate`,
         tone: "seal",
       };
     case "promotion_granted":
       return {
-        text: `promotion — ${event.from} to ${event.to}, evidence ${event.evidence.join(", ")}`,
+        text: `promotion: ${event.from} to ${event.to}, evidence ${event.evidence.join(", ")}`,
         tone: "seal",
       };
     case "adjudication":
       return {
         text:
           event.outcome === "refused"
-            ? `supervisor REFUSED — ${event.market}: ${event.reason} — ${event.detail}`
-            : `supervisor ${event.outcome.replace("_", " ")} — ${event.market}: ${event.detail}`,
+            ? `supervisor REFUSED: ${event.market}: ${event.reason}: ${event.detail}`
+            : `supervisor ${event.outcome.replace("_", " ")}: ${event.market}: ${event.detail}`,
         tone: event.outcome === "refused" ? "refusal" : "seal",
       };
     case "signature":
       return {
-        text: `signature ${event.state} — ${event.market}: digest ${event.digest.slice(0, 18)}…${event.demo ? " (demo signature, not a real authorisation)" : ""}`,
+        text: `signature ${event.state}: ${event.market}: digest ${event.digest.slice(0, 18)}…${event.demo ? " (demo signature, not a real authorisation)" : ""}`,
         tone: "seal",
       };
     case "intel_published":
       return {
-        text: `intel filed — ${event.question}: ${event.stance} at ${event.confidence.toFixed(2)} on ${event.basis.replace("_", " ")} — ${event.note} (no xp for filing)`,
+        text: `intel filed: ${event.question}: ${event.stance} at ${event.confidence.toFixed(2)} on ${event.basis.replace("_", " ")}: ${event.note} (no xp for filing)`,
         tone: "normal",
       };
     case "intel_cited":
       return {
-        text: `intel cited — ${padTokenId(event.citedBy)} used note ${event.noteId} on ${event.question} (+${event.xp.amount} xp, ${event.xp.skill})`,
+        text: `intel cited: ${padTokenId(event.citedBy)} used note ${event.noteId} on ${event.question} (+${event.xp.amount} xp, ${event.xp.skill})`,
         tone: "seal",
       };
     case "financial_result":
       return {
-        text: `financial result — ${event.market} ${(event.outcome ?? "spot").toUpperCase()} ${event.shares} @ ${event.costCents}c, mark ${event.markCents === null ? "unpriced" : `${event.markCents}c`}`,
+        text: `financial result: ${event.market} ${(event.outcome ?? "spot").toUpperCase()} ${event.shares} @ ${event.costCents}c, mark ${event.markCents === null ? "unpriced" : `${event.markCents}c`}`,
         tone: "money",
       };
     case "proposed":
@@ -104,7 +104,7 @@ function line(event: EmploymentEvent): {
     case "failed":
     case "unknown":
       return {
-        text: `proposal ${PROPOSAL_OUTCOME_LABEL[event.type]} — ${event.market}: BUY ${(event.outcome ?? "spot").toUpperCase()} ${event.shares} @ ${event.limitCents}c, most it can lose $${(event.maxLossCents / 100).toFixed(2)} — ${event.detail}`,
+        text: `proposal ${PROPOSAL_OUTCOME_LABEL[event.type]}: ${event.market}: BUY ${(event.outcome ?? "spot").toUpperCase()} ${event.shares} @ ${event.limitCents}c, most it can lose $${(event.maxLossCents / 100).toFixed(2)}: ${event.detail}`,
         tone:
           event.type === "approved" || event.type === "placed"
             ? "seal"
@@ -147,7 +147,7 @@ export function WorkLogTerminal({
       )}
     >
       <div className="flex items-center justify-between border-b-2 border-terminal-line px-3 py-2">
-        <span className="stencil text-terminal-foreground">work log — newest last</span>
+        <span className="stencil text-terminal-foreground">work log: newest last</span>
         <span className="stencil text-terminal-foreground/60">{rows.length} lines</span>
       </div>
 

@@ -12,7 +12,7 @@
  *    before this file existed. A single TEMP is a complete agent.
  * 2. Intel never creates a trade. It widens an entry window the price action
  *    already justified, or it vetoes one. No quantity of agreeing notes moves
- *    anything above the edge floor — the same refusal the floor already makes.
+ *    anything above the edge floor: the same refusal the floor already makes.
  * 3. Notes go stale. A view on a market is a statement about a moment; an
  *    expired note is dropped rather than quietly reused.
  *
@@ -299,7 +299,7 @@ export function applyIntel(input: {
 /**
  * Rebuild the board from the record. The record is the source: an
  * `intel_published` event is the note, an `intel_cited` event is its one
- * citation. Expired notes are not on the board — their events stay on the
+ * citation. Expired notes are not on the board: their events stay on the
  * Employment Record forever, because nothing is ever removed from it.
  */
 export function boardFromRecord(events: readonly EmploymentEvent[], nowMs: number): IntelBoard {
@@ -356,7 +356,7 @@ export function timeLeftLabel(note: IntelNote, nowMs: number): string {
 }
 
 export const INTEL_NOTICE =
-  "The board is optional. With nothing on it the trader behaves exactly as it did before this file existed. Intel widens an entry the price action already justified, or vetoes one — it can never make a signal out of nothing, and no quantity of agreeing notes moves anything above the edge floor.";
+  "The board is optional. With nothing on it the trader behaves exactly as it did before this file existed. Intel widens an entry the price action already justified, or vetoes one: it can never make a signal out of nothing, and no quantity of agreeing notes moves anything above the edge floor.";
 
 export const INTEL_CACHE_NOTICE =
   "The board is a cache, not a record. Every note was written to its author's Employment Record first; this is the readable index over the unexpired ones. An expired note leaves the board and stays on the record.";

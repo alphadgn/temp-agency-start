@@ -14,7 +14,7 @@ export function DecisionPage({
   return (
     <main className="min-h-screen bg-bg px-4 py-16">
       <div className="mx-auto max-w-xl border-2 border-line bg-bg-raised p-6">
-        <p className="stencil text-fg-muted">TEMP Agency — decision</p>
+        <p className="stencil text-fg-muted">TEMP Agency: decision</p>
         <h1
           className="mt-2 font-display text-2xl font-black uppercase tracking-tight"
           style={{ color: good ? undefined : "var(--color-tie)" }}

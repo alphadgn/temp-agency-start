@@ -25,13 +25,13 @@ function reasonText(reason: string): string {
 export const Route = createFileRoute("/_authenticated/risk")({
   head: () => ({
     meta: [
-      { title: "Risk Centre — TEMP Agency" },
+      { title: "Risk Centre: TEMP Agency" },
       {
         name: "description",
         content:
-          "The Risk Supervisor's rules, each mandate's ceilings and usage, and every adjudication on the record — approvals, proposals and refusals with their stated reasons.",
+          "The Risk Supervisor's rules, each mandate's ceilings and usage, and every adjudication on the record: approvals, proposals and refusals with their stated reasons.",
       },
-      { property: "og:title", content: "Risk Centre — TEMP Agency" },
+      { property: "og:title", content: "Risk Centre: TEMP Agency" },
       {
         property: "og:description",
         content:
@@ -128,7 +128,7 @@ function RiskPage() {
 
       {(board.data?.implausible.length ?? 0) > 0 && (
         <section className="mt-8">
-          <h2 className="text-xl">Implausible edge — inspect, do not trade</h2>
+          <h2 className="text-xl">Implausible edge: inspect, do not trade</h2>
           <p className="mt-1 max-w-3xl text-sm text-ink-muted">
             An edge above 25 points on a live market is a measurement fault, not a find. These
             markets were refused outright and can never produce an order. They are listed so the
@@ -168,7 +168,7 @@ function RiskPage() {
       )}
 
       <section className="mt-8">
-        <h2 className="text-xl">Concentration — exposure by symbol and by bucket</h2>
+        <h2 className="text-xl">Concentration: exposure by symbol and by bucket</h2>
         <p className="mt-1 max-w-3xl text-sm text-ink-muted">
           A bucket is one symbol and one settlement date. Six barriers on the same BTC expiry are
           one opinion about BTC volatility, not six edges, so they are capped together. Resting size
@@ -226,7 +226,7 @@ function RiskPage() {
         </div>
         <p className="mt-2 font-mono text-xs text-ink-faint">
           There is no withdrawal rule because there is no withdrawal intent. The intent union can
-          say buy, sell what is held, or stand aside — nothing else is expressible.
+          say buy, sell what is held, or stand aside: nothing else is expressible.
         </p>
       </section>
 
@@ -284,7 +284,7 @@ function RiskPage() {
                     {formatPoints(floor.points)}
                     <span className="block text-[10px] text-ink-faint">
                       {floor.closedCount === 0
-                        ? "base floor — no closed book to calibrate from"
+                        ? "base floor: no closed book to calibrate from"
                         : `calibrated from ${floor.closedCount} closed position${floor.closedCount === 1 ? "" : "s"}, base ${formatPoints(floor.basePoints)}`}
                     </span>
                     <span className="block text-[10px] text-ink-faint">
@@ -447,8 +447,8 @@ function RiskPage() {
                     </td>
                     <td className="p-2">
                       {a.shares === null || a.limitCents === null
-                        ? `${a.intentKind.replace("_", " ")} — ${a.market}`
-                        : `${a.intentKind.toUpperCase()} ${a.shares} @ ${a.limitCents}c — ${a.market}`}
+                        ? `${a.intentKind.replace("_", " ")}: ${a.market}`
+                        : `${a.intentKind.toUpperCase()} ${a.shares} @ ${a.limitCents}c: ${a.market}`}
                     </td>
                     <td className="p-2 text-right tabular-nums">
                       {a.maxLossCents === null

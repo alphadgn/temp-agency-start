@@ -3,8 +3,8 @@
  *
  * Spot only. There is no leverage, no margin, no futures and no perpetual in
  * this file or anywhere downstream of it, and the reason matters: without
- * leverage the sentence in the approval email — "the most this can lose is
- * exactly what it cost" — is a fact rather than an estimate.
+ * leverage the sentence in the approval email: "the most this can lose is
+ * exactly what it cost": is a fact rather than an estimate.
  */
 
 /* --------------------------------------------------------- pair canonicals */
@@ -12,7 +12,7 @@
 /**
  * Kraken calls Bitcoin XBT. `BTC/USD`, `btcusd`, `XXBTZUSD` and `XBT-USD` are
  * one market, and the permission check must never be able to disagree with the
- * fills, so everything — allowlist, proposal, order, reconciliation — goes
+ * fills, so everything: allowlist, proposal, order, reconciliation: goes
  * through this one grammar.
  */
 const ASSET_ALIASES: Readonly<Record<string, string>> = {
@@ -54,7 +54,7 @@ export interface CanonicalPair {
 
 /**
  * Parse any of the spellings a holder or the venue might use. Returns null
- * when the text is not a pair — never a guess.
+ * when the text is not a pair: never a guess.
  */
 export function canonicalPair(raw: string): CanonicalPair | null {
   const text = raw.trim().toUpperCase().replace(/\s+/g, "");
@@ -117,7 +117,7 @@ export function allowlistPermits(list: PairAllowlist, pair: string): AllowlistVe
     return {
       allowed: false,
       detail:
-        "a pair restriction is set and it permits nothing — that is not the same as having no restriction",
+        "a pair restriction is set and it permits nothing: that is not the same as having no restriction",
     };
   }
   const hit = list.some((entry) => samePair(entry, canon.id));
@@ -212,7 +212,7 @@ export function sizeSpotOrder(args: {
  *
  * Fair value is the mean of the last `MEAN_BARS` closes. Edge is the gap
  * between that mean and what it actually costs to buy right now, stated as a
- * percentage of the cost — one point is one percent of the notional, which is
+ * percentage of the cost: one point is one percent of the notional, which is
  * the same unit the Polymarket path uses (one point of a one-dollar payoff).
  *
  * A gap that is small next to the pair's own realised volatility is noise, not
@@ -254,7 +254,7 @@ export type SpotRefusal =
 export const SPOT_REFUSAL_LABEL: Record<SpotRefusal, string> = {
   no_feed: "no candle series for the pair",
   no_book: "no order book at the venue",
-  one_sided_book: "one-sided book — a single side is not a market",
+  one_sided_book: "one-sided book: a single side is not a market",
   lookback_too_short: `fewer than ${MEAN_BARS} closes, so the mean is not supported by the data`,
   implausible_edge: `gap above ${MAX_PLAUSIBLE_SPOT_POINTS} points: treated as a measurement fault, not a find`,
   noise: "the gap is inside one standard deviation of the pair's own noise",

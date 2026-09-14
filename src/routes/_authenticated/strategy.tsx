@@ -24,13 +24,13 @@ import { STRATEGIES_KEY, useStrategies } from "@/lib/strategies";
 export const Route = createFileRoute("/_authenticated/strategy")({
   head: () => ({
     meta: [
-      { title: "Strategy — write the rules your TEMPs work to" },
+      { title: "Strategy: write the rules your TEMPs work to" },
       {
         name: "description",
         content:
           "Type the rules in plain English, or upload a spreadsheet or CSV. Confirm every row that parsed and every row that was refused, save it, then arm it into paper or live.",
       },
-      { property: "og:title", content: "Strategy — TEMP Agency" },
+      { property: "og:title", content: "Strategy: TEMP Agency" },
       {
         property: "og:description",
         content:
@@ -262,7 +262,7 @@ function StrategyPage() {
         Write the strategy in plain English, or upload a spreadsheet or a CSV. All three end at the
         same validator and the same confirmation table. One row is one rule. Rules are read in file
         order and the first rule that matches a market governs it. Nothing is saved until you press
-        Save, and a saved strategy proposes nothing until you arm it — into paper first.
+        Save, and a saved strategy proposes nothing until you arm it: into paper first.
       </p>
 
       <section className="panel mt-6 p-4">
@@ -272,7 +272,7 @@ function StrategyPage() {
         </p>
         <p className="mt-1 font-mono text-xs text-ink-muted">
           Optional: {OPTIONAL_HEADERS.join(",")}. Left out, the symbol cap is the daily cap and the
-          bucket cap is half of it. A bucket is one symbol and one settlement date — six barriers on
+          bucket cap is half of it. A bucket is one symbol and one settlement date: six barriers on
           the same expiry are one opinion, not six edges.
         </p>
         <label className="mt-3 block">
@@ -442,7 +442,7 @@ function StrategyPage() {
                 {s.armed && s.mode === "live"
                   ? "This strategy is armed LIVE. The board is filtered through it and real orders will be proposed against real money, each one still requiring your approval."
                   : s.armed
-                    ? "This strategy is armed on PAPER. Real prices, the real model, the real supervisor and these same rules — only the fill is simulated, and no money moves."
+                    ? "This strategy is armed on PAPER. Real prices, the real model, the real supervisor and these same rules: only the fill is simulated, and no money moves."
                     : "Paper uses live prices and the real supervisor and simulates only the fill. Live proposes real orders against real money; nothing fills without your approval either way."}
               </p>
               <div className="mt-2 flex flex-wrap gap-2">
@@ -471,7 +471,7 @@ function StrategyPage() {
                       disabled={busy !== null}
                       className="stencil border-2 border-line bg-amber px-3 py-2 text-xs hard-sm disabled:opacity-50"
                     >
-                      Arm live — real money
+                      Arm live: real money
                     </button>
                   </>
                 )}

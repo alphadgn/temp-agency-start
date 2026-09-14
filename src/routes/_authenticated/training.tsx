@@ -11,13 +11,13 @@ import { cn } from "@/lib/utils";
 export const Route = createFileRoute("/_authenticated/training")({
   head: () => ({
     meta: [
-      { title: "Training — modules that pay XP against a skill" },
+      { title: "Training: modules that pay XP against a skill" },
       {
         name: "description",
         content:
           "Training is open to every rank. Completing a module appends a work unit with its XP reason. No module ever produces a position.",
       },
-      { property: "og:title", content: "Training — TEMP Agency" },
+      { property: "og:title", content: "Training: TEMP Agency" },
       {
         property: "og:description",
         content:
@@ -65,7 +65,7 @@ function Training() {
       tempId: activeId,
       type: "work_unit",
       desk: "training",
-      summary: `${module_.title} — training module ${module_.moduleId} completed`,
+      summary: `${module_.title}: training module ${module_.moduleId} completed`,
       xp: {
         amount: module_.xp,
         reason: `training module ${module_.moduleId} completed`,
@@ -96,7 +96,7 @@ function Training() {
           >
             {roster.map((t) => (
               <option key={t.tempId} value={t.tempId}>
-                {padTokenId(t.tempId)} — {t.name}
+                {padTokenId(t.tempId)}: {t.name}
               </option>
             ))}
           </select>

@@ -63,7 +63,7 @@ export function SpotBoardPanel() {
         <ul className="mt-2 space-y-1 font-mono text-[11px] text-ink-muted">
           {data.unpriceable.map((u) => (
             <li key={u.pairId}>
-              {u.pairId} — {u.reason}
+              {u.pairId}: {u.reason}
             </li>
           ))}
         </ul>

@@ -38,7 +38,7 @@ export const Route = createFileRoute("/_authenticated/agency")({
         content:
           "How you want the agency run: solo or team, what an agent does when it needs information, and who signs orders and promotions.",
       },
-      { property: "og:title", content: "Agency — how the roster is run" },
+      { property: "og:title", content: "Agency: how the roster is run" },
       {
         property: "og:description",
         content:
@@ -130,7 +130,7 @@ function AgencyPage() {
           <h3 className="text-base">When a solo agent needs information</h3>
           <p className="mt-2 max-w-3xl text-sm">
             A solo agent holds one assignment, so the research that would tell it what to do is work
-            only it can go and do — and doing it means not trading.
+            only it can go and do: and doing it means not trading.
           </p>
           <div className="mt-3 grid gap-3 sm:grid-cols-2">
             {(["ask", "auto"] as const).map((policy: InfoPolicy) => (
@@ -271,7 +271,7 @@ function AgencyPage() {
                     }}
                     className="stencil border-2 border-line bg-lime px-3 py-2"
                   >
-                    I understand — give the signature in advance
+                    I understand: give the signature in advance
                   </button>
                   <button
                     type="button"
@@ -346,7 +346,7 @@ function AgencyPage() {
               )}
               {a.reason.kind === "no_job_at_rank" && (
                 <p className="mt-1 font-mono text-[11px] text-ink-faint">
-                  {RANK_TITLE[a.reason.rank]} — it goes back to working the ladder.
+                  {RANK_TITLE[a.reason.rank]}: it goes back to working the ladder.
                 </p>
               )}
             </div>

@@ -23,16 +23,16 @@ export type RefusalCode =
 
 export const REFUSAL_LABEL: Record<RefusalCode, string> = {
   no_book: "no order book at the venue",
-  one_sided_book: "one-sided book — a single side is not a market",
+  one_sided_book: "one-sided book: a single side is not a market",
   settled_price: "the venue prices it as settled (bid at or under 1c, ask at or over 99c)",
   spread_exceeds_edge: "the spread is wider than the edge, so there is nothing to win",
-  near_expiry: "under 2 hours to settlement — hourly bars say nothing about the next few minutes",
+  near_expiry: "under 2 hours to settlement: hourly bars say nothing about the next few minutes",
   model_saturated: "the model output is within 2c of certainty",
   implausible_edge: "edge above 25 points: treated as a measurement fault, not a find",
   unpriceable_question: "the model cannot price this question shape",
   no_feed: "no live price feed for the underlying",
   lookback_too_short:
-    "the volatility lookback is shorter than the question's horizon — the estimate is not supported by the data",
+    "the volatility lookback is shorter than the question's horizon: the estimate is not supported by the data",
   expired: "the question has already settled",
 };
 

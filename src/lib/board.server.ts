@@ -46,7 +46,7 @@ async function getJson(url: string): Promise<unknown> {
  * Spot and the close series for one granularity, oldest first. Coinbase
  * returns at most 300 candles, so the granularity chooses the lookback: an
  * hourly read reaches back 12.5 days, a daily read 300 days. Pricing a
- * four-month barrier off 12.5 days of bars is not a small error — sigma
+ * four-month barrier off 12.5 days of bars is not a small error: sigma
  * dominates barrier probability over long horizons.
  */
 async function readFeed(
@@ -422,7 +422,7 @@ export async function buildBoard(now: number): Promise<DeskBoard> {
     if (feed.lookbackDays < daysToExpiry) {
       fail(
         "lookback_too_short",
-        `the question runs ${daysToExpiry.toFixed(1)} days and the longest lookback available is ${feed.lookbackDays.toFixed(1)} days of ${c.horizon.granularity}s bars — the volatility estimate would not be supported by the data`,
+        `the question runs ${daysToExpiry.toFixed(1)} days and the longest lookback available is ${feed.lookbackDays.toFixed(1)} days of ${c.horizon.granularity}s bars: the volatility estimate would not be supported by the data`,
       );
       continue;
     }
@@ -469,7 +469,7 @@ export async function buildBoard(now: number): Promise<DeskBoard> {
     if (model <= SATURATION_CENTS || model >= 100 - SATURATION_CENTS) {
       fail(
         "model_saturated",
-        `the model reads ${model.toFixed(1)}c, within ${SATURATION_CENTS}c of certainty — a certainty is not a trade`,
+        `the model reads ${model.toFixed(1)}c, within ${SATURATION_CENTS}c of certainty: a certainty is not a trade`,
       );
       return;
     }

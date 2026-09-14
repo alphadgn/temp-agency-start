@@ -287,13 +287,13 @@ export const PROPOSAL_OUTCOME_LABEL: Record<ProposalOutcome, string> = {
   stale_price: "price moved past tolerance",
   cap_refused: "refused by a cap",
   suppressed_duplicate: "suppressed as a duplicate",
-  concentration_skipped: "skipped — the same bet is already taken in this bucket",
+  concentration_skipped: "skipped: the same bet is already taken in this bucket",
   placing: "sending to the venue",
   placed: "placed at the venue",
   resting: "resting at the venue, unfilled",
   filled: "filled at the venue",
   failed: "refused by the venue",
-  unknown: "outcome unknown — check Polymarket",
+  unknown: "outcome unknown: check Polymarket",
 };
 
 export interface ProposalLifecycleEvent extends EventBase {

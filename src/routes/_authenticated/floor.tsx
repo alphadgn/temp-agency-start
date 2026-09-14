@@ -21,13 +21,13 @@ import { SpotBoardPanel } from "@/components/SpotBoardPanel";
 export const Route = createFileRoute("/_authenticated/floor")({
   head: () => ({
     meta: [
-      { title: "The Floor — TEMPs working to a standing mandate" },
+      { title: "The Floor: TEMPs working to a standing mandate" },
       {
         name: "description",
         content:
           "The L4 desk: every TEMP working to a standing mandate, its drawdown and turnover ceilings, and how much of each it has used.",
       },
-      { property: "og:title", content: "The Floor — TEMP Agency" },
+      { property: "og:title", content: "The Floor: TEMP Agency" },
       {
         property: "og:description",
         content:
@@ -109,7 +109,7 @@ function FloorCard({ career, name }: { career: CareerRecord; name: string }) {
           <div className="stencil text-ink-muted">Standing mandate</div>
           {career.openAssignments.map((a) => (
             <div key={a.assignmentId}>
-              {a.title} — {a.mandateDrawdownBps}bp drawdown, {a.mandateTurnoverTurns} turns,{" "}
+              {a.title}: {a.mandateDrawdownBps}bp drawdown, {a.mandateTurnoverTurns} turns,{" "}
               {a.decisionsRequired} decisions required
             </div>
           ))}
@@ -248,7 +248,7 @@ function TheFloor() {
                         <li key={req.label} className={req.met ? "text-on" : "text-ink-muted"}>
                           <span aria-hidden="true">{req.met ? "[x]" : "[ ]"}</span>{" "}
                           <span className="sr-only">{req.met ? "met:" : "not met:"}</span>
-                          {req.label} — {req.detail}
+                          {req.label}: {req.detail}
                         </li>
                       ))}
                     </ul>
@@ -282,7 +282,7 @@ function TheFloor() {
         )}
         {armed ? (
           <p className="mt-2 font-mono text-xs">
-            Filtered through the armed strategy <span className="underline">{armed.name}</span> —{" "}
+            Filtered through the armed strategy <span className="underline">{armed.name}</span> -{" "}
             {armed.rules.length} rule(s), read in file order.
           </p>
         ) : (
@@ -292,7 +292,7 @@ function TheFloor() {
           </p>
         )}
         <p className="mt-1 font-mono text-xs text-ink-muted">
-          Calibrated floor {formatPoints(calibrated.points)} — {calibrated.rationale}
+          Calibrated floor {formatPoints(calibrated.points)}: {calibrated.rationale}
         </p>
         {board.data && board.data.priceable.length === 0 && (
           <p className="mt-2 font-mono text-xs text-ink-muted">{EMPTY_BOARD}</p>
@@ -358,7 +358,7 @@ function TheFloor() {
                       {rule && (
                         <span className="ml-2 text-[11px] text-ink-faint">
                           rule {ruleIndex! + 1}
-                          {rule.notes ? ` — ${rule.notes}` : ""}
+                          {rule.notes ? `: ${rule.notes}` : ""}
                         </span>
                       )}
                     </td>
@@ -422,7 +422,7 @@ function TheFloor() {
             <ul className="mt-2 space-y-1 font-mono text-[11px] text-ink-muted">
               {filtered.excluded.map((x) => (
                 <li key={x.market.marketId}>
-                  {x.market.question.text} — {x.reason}
+                  {x.market.question.text}: {x.reason}
                 </li>
               ))}
             </ul>
@@ -436,14 +436,14 @@ function TheFloor() {
             <ul className="mt-2 border-2 border-line-soft p-2 font-mono text-[11px]">
               {board.data.refusalCounts.map((r) => (
                 <li key={r.code}>
-                  <span className="tabular-nums">{r.count}</span> — {r.label}
+                  <span className="tabular-nums">{r.count}</span>: {r.label}
                 </li>
               ))}
             </ul>
             <ul className="mt-2 space-y-1 font-mono text-[11px] text-ink-muted">
               {board.data.unpriceable.slice(0, 40).map((m) => (
                 <li key={m.marketId}>
-                  {m.question} — {m.reason}
+                  {m.question}: {m.reason}
                 </li>
               ))}
             </ul>

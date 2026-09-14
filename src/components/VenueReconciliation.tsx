@@ -12,7 +12,7 @@ import {
 
 /**
  * What the venue actually says. An order sent GTC rests until it fills, and
- * resting is not owning — the two are never shown as the same thing here.
+ * resting is not owning: the two are never shown as the same thing here.
  * When the venue cannot be read the state is left alone and said to be
  * unknown; a fill is never inferred from silence.
  */
@@ -74,7 +74,7 @@ export function VenueReconciliation() {
       </div>
       <p className="mt-1 max-w-3xl text-sm text-ink-muted">
         An order goes in good-til-cancelled, so it can rest at the venue indefinitely. Resting size
-        is not a position — it is capital committed to an order nobody has filled. Only shares the
+        is not a position: it is capital committed to an order nobody has filled. Only shares the
         venue reports as matched are owned, and only those are written to the record.
       </p>
 
@@ -95,7 +95,7 @@ export function VenueReconciliation() {
                 <li key={r.id} className="border-b-2 border-line-soft py-1 last:border-b-0">
                   {r.question}
                   <span className="block text-ink-muted">
-                    BUY {r.outcome.toUpperCase()} {r.shares} @ {r.limitCents}c — committed $
+                    BUY {r.outcome.toUpperCase()} {r.shares} @ {r.limitCents}c: committed $
                     {(r.maxLossCents / 100).toFixed(2)}, owned nothing yet
                   </span>
                 </li>

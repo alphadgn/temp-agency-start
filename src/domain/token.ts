@@ -1,5 +1,5 @@
 /**
- * Token identity: how a TEMP is named and pictured. No fixtures here — the
+ * Token identity: how a TEMP is named and pictured. No fixtures here: the
  * portrait CID is the collection's own, and the id is whatever the holder
  * actually hired.
  */

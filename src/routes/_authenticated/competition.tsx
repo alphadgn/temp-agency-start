@@ -27,7 +27,7 @@ export const Route = createFileRoute("/_authenticated/competition")({
         content:
           "Weekly and monthly standings folded from the employment record. Experience earned inside the window decides placing; profit decides nothing.",
       },
-      { property: "og:title", content: "The Competition — TEMP Agency" },
+      { property: "og:title", content: "The Competition: TEMP Agency" },
       {
         property: "og:description",
         content:
@@ -65,7 +65,7 @@ function fmtCountdown(ms: number): string {
 
 function MovementCell({ delta, isNew }: { delta: number; isNew: boolean }) {
   if (isNew) return <span className="font-mono text-xs text-ink-muted">new</span>;
-  if (delta === 0) return <span className="font-mono text-xs text-ink-muted">— held</span>;
+  if (delta === 0) return <span className="font-mono text-xs text-ink-muted">- held</span>;
   const up = delta > 0;
   return (
     <span className={`font-mono text-xs ${up ? "text-on" : "text-tie"}`}>
@@ -233,15 +233,15 @@ function Competition() {
         Placing is decided by experience earned inside the window and nothing else. XP is awarded
         for recording a decision with a price, for explaining a stand-aside, and for sealing an
         assignment inside its mandate. It is never awarded for profit. A refusal from the Risk
-        Supervisor is not a breach — it is the supervisor working.
+        Supervisor is not a breach: it is the supervisor working.
       </p>
 
       <section className="mt-8">
         <div className="flex flex-wrap items-baseline justify-between gap-2">
-          <h2 className="text-xl">This week — {week.season.label}</h2>
+          <h2 className="text-xl">This week: {week.season.label}</h2>
           <span className="font-mono text-xs text-ink-muted">
             {now === null
-              ? "closes in —"
+              ? "closes in -"
               : `closes in ${fmtCountdown(closesIn(week.season, now))}`}
           </span>
         </div>
@@ -254,7 +254,7 @@ function Competition() {
       </section>
 
       <section className="mt-10">
-        <h2 className="text-xl">This month — {month.season.label}</h2>
+        <h2 className="text-xl">This month: {month.season.label}</h2>
         <StandingsTable
           season={month.season}
           rows={month.rows}
@@ -272,7 +272,7 @@ function Competition() {
         </p>
         <div className="mt-3 grid gap-4 md:grid-cols-2">
           <div className="panel p-4">
-            <div className="stencil text-ink-muted">The order that counts — by work</div>
+            <div className="stencil text-ink-muted">The order that counts: by work</div>
             <ol className="mt-2">
               {week.rows.map((row, i) => (
                 <li
@@ -289,7 +289,7 @@ function Competition() {
           </div>
           <div className="panel p-4">
             <div className="stencil text-ink-muted">
-              The order money would give — decides nothing
+              The order money would give: decides nothing
             </div>
             <ol className="mt-2">
               {profitOrder.map((row, i) => (
@@ -309,7 +309,7 @@ function Competition() {
       </section>
 
       <section className="mt-10">
-        <h2 className="text-xl">Last week — {week.prev.label}</h2>
+        <h2 className="text-xl">Last week: {week.prev.label}</h2>
         <p className="mt-1 text-sm text-ink-muted">Settled. This board no longer moves.</p>
         <StandingsTable
           season={week.prev}

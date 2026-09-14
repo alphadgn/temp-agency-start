@@ -7,7 +7,7 @@ import { ApprovalModal, type PendingProposal } from "@/components/ApprovalModal"
 
 function ago(fromIso: string, nowMs: number): string {
   const ms = nowMs - Date.parse(fromIso);
-  if (!Number.isFinite(ms) || ms < 0) return "—";
+  if (!Number.isFinite(ms) || ms < 0) return "-";
   const m = Math.floor(ms / 60000);
   if (m < 60) return `${m}m`;
   const h = Math.floor(m / 60);
@@ -33,7 +33,7 @@ const STATE_LABEL: Record<string, string> = {
   placing: "sending to venue",
   placed: "placed at venue",
   failed: "venue refused",
-  unknown: "unknown — check Polymarket",
+  unknown: "unknown: check Polymarket",
 };
 
 /** Proposals, newest first. Read from the record, never edited in place. */
@@ -122,8 +122,8 @@ export function ProposalsTable({ nowMs }: { nowMs: number }) {
                           </span>
                         )
                       : p.decidedAt
-                        ? `${STATE_LABEL[p.state] ?? p.state} ${ago(p.decidedAt, nowMs)} ago${p.orderId ? ` — order ${p.orderId}` : ""}${p.error ? ` — ${p.error}` : ""}`
-                        : "—"}
+                        ? `${STATE_LABEL[p.state] ?? p.state} ${ago(p.decidedAt, nowMs)} ago${p.orderId ? `: order ${p.orderId}` : ""}${p.error ? `: ${p.error}` : ""}`
+                        : "-"}
                   </td>
                 </tr>
               ))}

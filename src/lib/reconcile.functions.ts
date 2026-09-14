@@ -112,7 +112,7 @@ export const reconcileOrders = createServerFn({ method: "POST" })
           .from("proposals")
           .update({ last_reconciled_at: at, venue_status: "unknown" })
           .eq("id", p.id);
-        notes.push(`${p.question.slice(0, 60)}: the venue's answer could not be read — ${status.detail}`);
+        notes.push(`${p.question.slice(0, 60)}: the venue's answer could not be read: ${status.detail}`);
         continue;
       }
 
@@ -195,7 +195,7 @@ export const reconcileOrders = createServerFn({ method: "POST" })
  * Paper orders. There is no venue to ask, so the book is read instead: a
  * resting limit fills only if the ask has actually come down to it, and only
  * for the size the book is showing. Nothing is filled at the mid, and an
- * order whose market has expired unfilled simply expired — which is what
+ * order whose market has expired unfilled simply expired: which is what
  * happens to most of them.
  */
 interface PaperOrderRow {
@@ -342,7 +342,7 @@ async function reconcilePaperOrders(
       }),
     );
     filled++;
-    notes.push(`${p.question.slice(0, 60)}: paper — ${fill.detail}.`);
+    notes.push(`${p.question.slice(0, 60)}: paper: ${fill.detail}.`);
   }
 
   return { checked: outstanding.length, filled, resting, notes };
@@ -399,7 +399,7 @@ export const reconcilePositions = createServerFn({ method: "POST" })
         if (resolved === null) {
           unreadable++;
           notes.push(
-            `${p.question.slice(0, 60)}: the market has closed but its resolution is not readable yet — the position is left open.`,
+            `${p.question.slice(0, 60)}: the market has closed but its resolution is not readable yet: the position is left open.`,
           );
         } else {
           // A share pays $1 on the winning outcome and nothing on the other.
@@ -438,7 +438,7 @@ export const reconcilePositions = createServerFn({ method: "POST" })
       if (isSettled) {
         settled++;
         notes.push(
-          `${p.question.slice(0, 60)}: settled — ${outcome.toUpperCase()} paid ${markCents === 100 ? "$1.00" : "$0.00"} a share.`,
+          `${p.question.slice(0, 60)}: settled: ${outcome.toUpperCase()} paid ${markCents === 100 ? "$1.00" : "$0.00"} a share.`,
         );
       } else if (markCents !== null) {
         marked++;
@@ -473,7 +473,7 @@ function readResolution(
 export interface ExposureLine {
   readonly key: string;
   readonly label: string;
-  /** Cents committed on filled shares — actually owned. */
+  /** Cents committed on filled shares: actually owned. */
   readonly ownedCents: number;
   /** Cents committed to orders resting at the venue, unfilled. */
   readonly restingCents: number;

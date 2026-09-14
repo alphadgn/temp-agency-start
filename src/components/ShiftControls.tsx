@@ -70,7 +70,7 @@ export function ShiftControls({ career, className }: { career: CareerRecord; cla
           return (
             <option key={d} value={d} disabled={reason !== null}>
               {DESK_TITLE[d]}
-              {reason ? " — rank too low" : ""}
+              {reason ? ": rank too low" : ""}
             </option>
           );
         })}

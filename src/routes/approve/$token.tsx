@@ -8,10 +8,10 @@ import { confirmProposal, reviewProposal, type DecisionResult } from "@/lib/appr
 export const Route = createFileRoute("/approve/$token")({
   head: () => ({
     meta: [
-      { title: "Approve a proposal — TEMP Agency" },
+      { title: "Approve a proposal: TEMP Agency" },
       { name: "description", content: "Review a trade proposal from your emailed link and confirm it." },
       { name: "robots", content: "noindex" },
-      { property: "og:title", content: "Approve a proposal — TEMP Agency" },
+      { property: "og:title", content: "Approve a proposal: TEMP Agency" },
       {
         property: "og:description",
         content: "Review a trade proposal from your emailed link and confirm it.",

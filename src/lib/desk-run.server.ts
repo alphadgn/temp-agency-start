@@ -187,7 +187,7 @@ export async function runDeskFor(input: RunDeskInput): Promise<DeskRunOutcome> {
     }
 
     // The most senior posted TEMP works the run, at the desk it was posted to
-    // — capped by the desk its rank actually reaches.
+    //: capped by the desk its rank actually reaches.
     const ranked = assigned
       .map((p) => ({ tempId: p.temp_id, job: p.job, career: foldCareer(p.temp_id, events) }))
       .sort((a, b) => b.career.xp - a.career.xp);
@@ -341,7 +341,7 @@ export async function runDeskFor(input: RunDeskInput): Promise<DeskRunOutcome> {
         }
         if (verdict.kind === "refused") {
           refused++;
-          record("cap_refused", `supervisor refused: ${verdict.reason} — ${verdict.detail}`, null);
+          record("cap_refused", `supervisor refused: ${verdict.reason}: ${verdict.detail}`, null);
           continue;
         }
 
@@ -361,7 +361,7 @@ export async function runDeskFor(input: RunDeskInput): Promise<DeskRunOutcome> {
           concentrationSkipped++;
           record(
             "concentration_skipped",
-            `a proposal on ${bucketLabel(market.bucket)} was already taken on this run at a higher edge after crossing — this is the same bet, not another one`,
+            `a proposal on ${bucketLabel(market.bucket)} was already taken on this run at a higher edge after crossing: this is the same bet, not another one`,
             null,
           );
           continue;

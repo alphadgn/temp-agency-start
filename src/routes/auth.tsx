@@ -7,13 +7,13 @@ import { useAuth } from "@/lib/auth";
 export const Route = createFileRoute("/auth")({
   head: () => ({
     meta: [
-      { title: "Sign in — TEMP Agency" },
+      { title: "Sign in: TEMP Agency" },
       {
         name: "description",
         content:
           "Sign in to TEMP Agency to open your desk, read the live Polymarket board and keep your own employment record.",
       },
-      { property: "og:title", content: "Sign in — TEMP Agency" },
+      { property: "og:title", content: "Sign in: TEMP Agency" },
       {
         property: "og:description",
         content: "Open your desk and keep your own employment record.",
