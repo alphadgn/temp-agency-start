@@ -44,6 +44,8 @@ export function VenueReconciliation() {
       setFailure(null);
       void queryClient.invalidateQueries({ queryKey: ["proposals"] });
       void queryClient.invalidateQueries({ queryKey: ["exposure"] });
+      void queryClient.invalidateQueries({ queryKey: ["funds"] });
+      void queryClient.invalidateQueries({ queryKey: ["kraken-portfolio"] });
     },
     onError: (e) => setFailure(e instanceof Error ? e.message : "the reconciliation did not run"),
   });

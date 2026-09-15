@@ -42,6 +42,8 @@ export function TradeWatch() {
         const result = await tick();
         if (live && result.ran && result.proposed > 0) {
           await queryClient.invalidateQueries({ queryKey: ["proposals"] });
+          void queryClient.invalidateQueries({ queryKey: ["funds"] });
+          void queryClient.invalidateQueries({ queryKey: ["kraken-portfolio"] });
         }
       } catch {
         // A failed run is reported on the record and on the desk pages; it must
@@ -95,6 +97,8 @@ export function TradeWatch() {
       onDecided={() => {
         void queryClient.invalidateQueries({ queryKey: ["proposals"] });
         void queryClient.invalidateQueries({ queryKey: ["ledger"] });
+        void queryClient.invalidateQueries({ queryKey: ["funds"] });
+        void queryClient.invalidateQueries({ queryKey: ["kraken-portfolio"] });
       }}
     />
   );
