@@ -25,7 +25,12 @@ function usd(value: number): string {
 
 export function FundsPanel() {
   const read = useServerFn(readFunds);
-  const query = useQuery({ queryKey: ["funds"], queryFn: () => read({ data: undefined }) });
+  const query = useQuery({
+    queryKey: ["funds"],
+    queryFn: () => read({ data: undefined }),
+    refetchInterval: 15_000,
+    refetchOnWindowFocus: true,
+  });
   const rows = query.data ?? [];
 
   return (
@@ -65,7 +70,7 @@ export function FundsPanel() {
         </div>
       )}
       <p className="mt-3 text-xs text-ink-muted">
-        Every figure is read from the venue at the moment you load this page. A TEMP can only
+        Every figure is read straight from the venue and refreshed every 15 seconds. A TEMP can only
         propose a trade the free balance covers.
       </p>
     </section>
