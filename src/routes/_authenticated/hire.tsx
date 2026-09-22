@@ -229,6 +229,9 @@ function HirePage() {
         )}
       </section>
 
+      <KrakenPortfolioPanel className="mt-6" />
+
+
       <section className="mt-8">
         <h2 className="text-xl">What this wallet holds</h2>
         {!connected ? (
