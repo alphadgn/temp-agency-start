@@ -24,6 +24,7 @@ import { listStrategies, useHouseStrategy } from "@/lib/strategy.functions";
 import { runDeskNow } from "@/lib/desk-run.functions";
 import { PRESETS, PRESET_IDS, type PresetId } from "@/domain/presets";
 import { DeskStatusPanel } from "@/components/DeskStatusPanel";
+import { KrakenPortfolioPanel } from "@/components/KrakenPortfolioPanel";
 import { useLedger } from "@/lib/ledger";
 import { cn } from "@/lib/utils";
 
@@ -227,6 +228,9 @@ function HirePage() {
           </p>
         )}
       </section>
+
+      <KrakenPortfolioPanel className="mt-6" />
+
 
       <section className="mt-8">
         <h2 className="text-xl">What this wallet holds</h2>

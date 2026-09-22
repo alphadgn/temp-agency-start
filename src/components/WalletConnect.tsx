@@ -62,8 +62,19 @@ const RECOMMENDED: readonly {
     installUrl: "https://metamask.io/download/",
     link: (u) => `https://metamask.app.link/dapp/${u.host}${u.pathname}`,
   },
-  { name: "Rabby Wallet", icon: rabbyIcon, installUrl: "https://rabby.io/", link: () => null },
-  { name: "Rainbow", icon: rainbowIcon, installUrl: "https://rainbow.me/", link: () => null },
+  {
+    // Rabby on a handheld opens its in-app browser at the address we hand it.
+    name: "Rabby Wallet",
+    icon: rabbyIcon,
+    installUrl: "https://rabby.io/",
+    link: (u) => `https://rabby.io/download?dapp=${encodeURIComponent(u.href)}`,
+  },
+  {
+    name: "Rainbow",
+    icon: rainbowIcon,
+    installUrl: "https://rainbow.me/",
+    link: (u) => `https://rnbwapp.com/dapp?url=${encodeURIComponent(u.href)}`,
+  },
   {
     name: "Coinbase Wallet",
     icon: coinbaseIcon,
@@ -84,7 +95,15 @@ const RECOMMENDED: readonly {
     link: (u) =>
       `https://link.trustwallet.com/open_url?coin_id=60&url=${encodeURIComponent(u.href)}`,
   },
-  { name: "OKX Wallet", icon: okxIcon, installUrl: "https://www.okx.com/web3", link: () => null },
+  {
+    name: "OKX Wallet",
+    icon: okxIcon,
+    installUrl: "https://www.okx.com/web3",
+    link: (u) =>
+      `https://www.okx.com/download?deeplink=${encodeURIComponent(
+        `okx://wallet/dapp/url?dappUrl=${encodeURIComponent(u.href)}`,
+      )}`,
+  },
 ];
 
 function isHandheld(): boolean {
@@ -712,23 +731,24 @@ export function WalletConnect({ className }: { className?: string }) {
                             <div className="flex items-center gap-3 border-2 border-line-soft bg-paper px-3 py-3">
                               <img src={r.icon} alt="" className="h-8 w-8 object-contain" />
                               <span className="font-mono text-xs">{r.name}</span>
-                              {href ? (
-                                <a
-                                  href={href}
-                                  className="stencil ml-auto border-2 border-line bg-paper px-2 py-1 hard-sm"
-                                >
-                                  Open
-                                </a>
-                              ) : (
+                              <span className="ml-auto flex items-center gap-2">
+                                {href && (
+                                  <a
+                                    href={href}
+                                    className="stencil border-2 border-line bg-paper px-2 py-1 hard-sm"
+                                  >
+                                    Open app
+                                  </a>
+                                )}
                                 <a
                                   href={r.installUrl}
                                   target="_blank"
                                   rel="noreferrer"
-                                  className="stencil ml-auto px-2 py-1 underline decoration-2 underline-offset-4"
+                                  className="stencil px-2 py-1 underline decoration-2 underline-offset-4"
                                 >
                                   Install ↗
                                 </a>
-                              )}
+                              </span>
                             </div>
                           </li>
                         );
