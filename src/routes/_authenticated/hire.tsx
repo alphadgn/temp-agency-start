@@ -24,6 +24,7 @@ import { listStrategies, useHouseStrategy } from "@/lib/strategy.functions";
 import { runDeskNow } from "@/lib/desk-run.functions";
 import { PRESETS, PRESET_IDS, type PresetId } from "@/domain/presets";
 import { DeskStatusPanel } from "@/components/DeskStatusPanel";
+import { KrakenPortfolioPanel } from "@/components/KrakenPortfolioPanel";
 import { useLedger } from "@/lib/ledger";
 import { cn } from "@/lib/utils";
 

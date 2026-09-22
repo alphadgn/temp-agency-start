@@ -731,23 +731,24 @@ export function WalletConnect({ className }: { className?: string }) {
                             <div className="flex items-center gap-3 border-2 border-line-soft bg-paper px-3 py-3">
                               <img src={r.icon} alt="" className="h-8 w-8 object-contain" />
                               <span className="font-mono text-xs">{r.name}</span>
-                              {href ? (
-                                <a
-                                  href={href}
-                                  className="stencil ml-auto border-2 border-line bg-paper px-2 py-1 hard-sm"
-                                >
-                                  Open
-                                </a>
-                              ) : (
+                              <span className="ml-auto flex items-center gap-2">
+                                {href && (
+                                  <a
+                                    href={href}
+                                    className="stencil border-2 border-line bg-paper px-2 py-1 hard-sm"
+                                  >
+                                    Open app
+                                  </a>
+                                )}
                                 <a
                                   href={r.installUrl}
                                   target="_blank"
                                   rel="noreferrer"
-                                  className="stencil ml-auto px-2 py-1 underline decoration-2 underline-offset-4"
+                                  className="stencil px-2 py-1 underline decoration-2 underline-offset-4"
                                 >
                                   Install ↗
                                 </a>
-                              )}
+                              </span>
                             </div>
                           </li>
                         );
