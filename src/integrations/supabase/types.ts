@@ -14,50 +14,6 @@ export type Database = {
   }
   public: {
     Tables: {
-      account_entries: {
-        Row: {
-          amount_cents: number
-          at: string
-          created_at: string
-          id: string
-          kind: string
-          mode: string
-          note: string
-          proposal_id: string | null
-          user_id: string
-        }
-        Insert: {
-          amount_cents: number
-          at?: string
-          created_at?: string
-          id?: string
-          kind: string
-          mode: string
-          note?: string
-          proposal_id?: string | null
-          user_id: string
-        }
-        Update: {
-          amount_cents?: number
-          at?: string
-          created_at?: string
-          id?: string
-          kind?: string
-          mode?: string
-          note?: string
-          proposal_id?: string | null
-          user_id?: string
-        }
-        Relationships: [
-          {
-            foreignKeyName: "account_entries_proposal_id_fkey"
-            columns: ["proposal_id"]
-            isOneToOne: false
-            referencedRelation: "proposals"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
       assignments: {
         Row: {
           active: boolean
@@ -238,24 +194,33 @@ export type Database = {
       profiles: {
         Row: {
           approval_email: string
+          automatic: boolean
+          automatic_notices: boolean
           created_at: string
           email: string
           id: string
-          trading_enabled: boolean
+          trading_state: string
+          trading_state_changed_at: string
         }
         Insert: {
           approval_email: string
+          automatic?: boolean
+          automatic_notices?: boolean
           created_at?: string
           email: string
           id: string
-          trading_enabled?: boolean
+          trading_state?: string
+          trading_state_changed_at?: string
         }
         Update: {
           approval_email?: string
+          automatic?: boolean
+          automatic_notices?: boolean
           created_at?: string
           email?: string
           id?: string
-          trading_enabled?: boolean
+          trading_state?: string
+          trading_state_changed_at?: string
         }
         Relationships: []
       }
@@ -446,33 +411,6 @@ export type Database = {
           raw_csv?: string | null
           raw_text?: string | null
           source?: string
-          user_id?: string
-        }
-        Relationships: []
-      }
-      trading_accounts: {
-        Row: {
-          created_at: string
-          fee_rate: number
-          mode: string
-          starting_balance_cents: number
-          updated_at: string
-          user_id: string
-        }
-        Insert: {
-          created_at?: string
-          fee_rate?: number
-          mode: string
-          starting_balance_cents?: number
-          updated_at?: string
-          user_id: string
-        }
-        Update: {
-          created_at?: string
-          fee_rate?: number
-          mode?: string
-          starting_balance_cents?: number
-          updated_at?: string
           user_id?: string
         }
         Relationships: []
