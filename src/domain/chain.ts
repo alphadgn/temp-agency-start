@@ -9,6 +9,8 @@ export const TEMP_CONTRACT = "0xc60283eBe17F6A6d7b49C1Df3602f440D98f5d25" as con
 export const MULTICALL3 = "0xcA11bde05977b3631167028862bE2a173976CA11" as const;
 export const TEMP_EXPLORER = "https://robinhoodchain.blockscout.com";
 export const TEMP_TOTAL_SUPPLY = 2222;
+/** Where a TEMP can be bought. */
+export const TEMP_OPENSEA_URL = "https://opensea.io/collection/tempagency";
 
 /** The contract is ERC-721 but NOT ERC721Enumerable: no tokenOfOwnerByIndex. */
 export const OWNERSHIP_METHOD =

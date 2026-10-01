@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
+import { useNavigate } from "@tanstack/react-router";
 import {
   ConnectButton,
   RainbowKitAuthenticationProvider,
@@ -166,6 +167,7 @@ function WalletAuth({ children }: { children: ReactNode }) {
   const nonceFn = useServerFn(siweNonce);
   const signInFn = useServerFn(siweSignIn);
   const holdingsFn = useServerFn(myTemps);
+  const navigate = useNavigate();
 
   const signedInAs = walletOfUser(user);
   const status: AuthenticationStatus = !ready
@@ -202,6 +204,8 @@ function WalletAuth({ children }: { children: ReactNode }) {
           void holdingsFn({ data: { refresh: true } })
             .then((held) => queryClient.setQueryData(["held-temps"], held))
             .catch(() => undefined);
+          // Signed in from the front page: take the holder straight to their TEMPs.
+          if (window.location.pathname === "/") void navigate({ to: "/hire" });
           return true;
         },
         signOut: async () => {
@@ -209,7 +213,7 @@ function WalletAuth({ children }: { children: ReactNode }) {
           queryClient.clear();
         },
       }),
-    [nonceFn, signInFn, holdingsFn, queryClient, signOut],
+    [nonceFn, signInFn, holdingsFn, queryClient, signOut, navigate],
   );
 
   return (

@@ -16,6 +16,7 @@ import {
   TEMP_CHAIN_NAME,
   TEMP_CONTRACT,
   TEMP_EXPLORER,
+  TEMP_OPENSEA_URL,
   shortAddress,
 } from "@/domain/chain";
 import { listWallets, myTemps } from "@/lib/chain.functions";
@@ -155,7 +156,10 @@ function HirePage() {
         for (const id of ids) {
           const desk = perTemp[id] ?? "research";
           const res = await hire({ data: { tempIds: [id], desk, mode, venue } });
-          messages.push(`${padTokenId(id)}: ${res.hired} hired, ${res.posted} posted.`, ...res.skipped);
+          messages.push(
+            `${padTokenId(id)}: ${res.hired} hired, ${res.posted} posted.`,
+            ...res.skipped,
+          );
         }
       }
       // The holder's choice of how trades are made, applied with the hire.
@@ -249,7 +253,6 @@ function HirePage() {
 
       <KrakenPortfolioPanel className="mt-6" />
 
-
       <section className="mt-8">
         <h2 className="text-xl">What this wallet holds</h2>
         {!connected ? (
@@ -264,38 +267,81 @@ function HirePage() {
             The chain could not be read: {String(heldQuery.error)}
           </p>
         ) : held.length === 0 ? (
-          <p className="mt-2 text-sm">
-            This wallet holds no TEMPs.{" "}
-            <Link to="/collection" className="underline">
-              Browse the collection
-            </Link>
-            .
-          </p>
-        ) : (
-          <div className="mt-3 grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-6">
-            {held.map((id) => {
-              const career = careers.get(id);
-              const picked = selected.has(id);
-              return (
-                <button
-                  key={id}
-                  type="button"
-                  onClick={() => toggle(id)}
-                  aria-pressed={picked}
-                  className={cn(
-                    "border-2 border-line bg-paper p-2 text-left hard-sm",
-                    picked && "outline outline-2 outline-lime",
-                  )}
-                >
-                  <TempPortrait tokenId={id} />
-                  <div className="mt-2 font-mono text-xs">{padTokenId(id)}</div>
-                  <div className="stencil text-ink-muted">
-                    {career ? RANK_TITLE[career.rank] : "Intern"}
-                  </div>
-                </button>
-              );
-            })}
+          <div className="mt-3 border-2 border-line bg-paper p-4 hard-sm">
+            <p className="font-display text-lg uppercase">No TEMP in this wallet</p>
+            <p className="mt-1 text-sm">
+              The contract says this wallet holds no TEMP Agency NFT, so there is nobody to hire
+              yet. Get one on OpenSea, then come back: it shows up here as soon as it lands in your
+              wallet.
+            </p>
+            <div className="mt-3 flex flex-wrap gap-2">
+              <a
+                href={TEMP_OPENSEA_URL}
+                target="_blank"
+                rel="noreferrer"
+                className="stencil border-2 border-line bg-lime px-4 py-2 hard-sm"
+              >
+                Get a TEMP on OpenSea ↗
+              </a>
+              <button
+                type="button"
+                onClick={() => void refreshChain()}
+                disabled={busy}
+                className="stencil border-2 border-line bg-paper px-4 py-2 hard-sm disabled:opacity-40"
+              >
+                I just bought one: read again
+              </button>
+            </div>
           </div>
+        ) : (
+          <>
+            <div className="mt-2 flex flex-wrap items-center gap-2">
+              <p className="text-sm">
+                You hold {held.length} TEMP{held.length === 1 ? "" : "s"}. Tap the ones you want to
+                hire.
+              </p>
+              <button
+                type="button"
+                onClick={() => setSelected(new Set(held))}
+                className="stencil border-2 border-line bg-paper px-3 py-1 hard-sm"
+              >
+                Select all
+              </button>
+              {selected.size > 0 && (
+                <button
+                  type="button"
+                  onClick={() => setSelected(new Set())}
+                  className="stencil border-2 border-line bg-paper px-3 py-1"
+                >
+                  Clear ({selected.size})
+                </button>
+              )}
+            </div>
+            <div className="mt-3 grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-6">
+              {held.map((id) => {
+                const career = careers.get(id);
+                const picked = selected.has(id);
+                return (
+                  <button
+                    key={id}
+                    type="button"
+                    onClick={() => toggle(id)}
+                    aria-pressed={picked}
+                    className={cn(
+                      "border-2 border-line bg-paper p-2 text-left hard-sm",
+                      picked && "outline outline-2 outline-lime",
+                    )}
+                  >
+                    <TempPortrait tokenId={id} />
+                    <div className="mt-2 font-mono text-xs">{padTokenId(id)}</div>
+                    <div className="stencil text-ink-muted">
+                      {career ? RANK_TITLE[career.rank] : "Intern"}
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          </>
         )}
       </section>
 
@@ -304,12 +350,19 @@ function HirePage() {
           <h2 className="text-xl">How they work</h2>
           <div className="mt-3 grid gap-4 md:grid-cols-2">
             {[
-              { on: true, title: "One agent, everything", body: "Every TEMP you picked goes to the same desk." },
+              {
+                on: true,
+                title: "One agent, everything",
+                body: "Every TEMP you picked goes to the same desk.",
+              },
               { on: false, title: "Assign per TEMP", body: "Each TEMP gets its own desk." },
             ].map((option) => (
               <div
                 key={option.title}
-                className={cn("panel p-3", everything === option.on && "outline outline-2 outline-lime")}
+                className={cn(
+                  "panel p-3",
+                  everything === option.on && "outline outline-2 outline-lime",
+                )}
               >
                 <h3 className="text-base">{option.title}</h3>
                 <p className="mt-1 text-sm">{option.body}</p>
@@ -500,8 +553,8 @@ function HirePage() {
               ))}
             </div>
             <p className="mt-1 font-mono text-xs text-ink-muted">
-              New TEMPs train first and only trade once promoted. You can change this later from
-              the trade mode switch at the top of every page.
+              New TEMPs train first and only trade once promoted. You can change this later from the
+              trade mode switch at the top of every page.
             </p>
           </div>
 
