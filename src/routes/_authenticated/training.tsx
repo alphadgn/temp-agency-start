@@ -1,11 +1,12 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useMemo, useState } from "react";
-import { RANK_TITLE, type Skill } from "@/domain/events";
+import { useEffect, useMemo, useState } from "react";
+import { DESK_TITLE, RANK_TITLE, type Skill } from "@/domain/events";
 import { foldCareer } from "@/domain/career";
 import { TRAINING_MODULES } from "@/domain/jobs";
 import { padTokenId } from "@/domain/token";
 import { foldRoster } from "@/domain/roster";
-import { SESSION_NOTICE, useLedger } from "@/lib/ledger";
+import { useLedger } from "@/lib/ledger";
+import { PROBATION, trainingProgress } from "@/domain/auto-training";
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/_authenticated/training")({
@@ -15,7 +16,7 @@ export const Route = createFileRoute("/_authenticated/training")({
       {
         name: "description",
         content:
-          "Training is open to every rank. Completing a module appends a work unit with its XP reason. No module ever produces a position.",
+          "Every hired TEMP trains itself: modules, then a paper desk, then promotion to Analyst, the first rank that may trade.",
       },
       { property: "og:title", content: "Training: TEMP Agency" },
       {
@@ -37,55 +38,65 @@ const SKILL_LABEL: Record<Skill, string> = {
   research: "Research",
 };
 
+function clock(ms: number): string {
+  return new Date(ms).toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" });
+}
+
 function Training() {
-  const { events, append, nextEventId } = useLedger();
+  const { events } = useLedger();
   const roster = useMemo(() => foldRoster(events), [events]);
   const [selectedId, setSelectedId] = useState<number | null>(null);
   const activeId = selectedId ?? roster[0]?.tempId ?? null;
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const t = setInterval(() => setNow(Date.now()), 30_000);
+    return () => clearInterval(t);
+  }, []);
 
   const career = useMemo(() => foldCareer(activeId ?? 0, events), [activeId, events]);
+  const progress = useMemo(() => trainingProgress(activeId ?? 0, events), [activeId, events]);
 
   const completed = useMemo(() => {
     const done = new Set<string>();
     for (const e of events) {
-      if (e.type === "work_unit" && e.tempId === selectedId && e.desk === "training") {
-        const match = TRAINING_MODULES.find((m) => e.summary.startsWith(m.title));
-        if (match) done.add(match.moduleId);
-      }
+      if (e.type !== "work_unit" || e.tempId !== activeId || e.desk !== "training") continue;
+      const match = TRAINING_MODULES.find(
+        (m) => e.xp.reason === `training module ${m.moduleId} completed`,
+      );
+      if (match) done.add(match.moduleId);
     }
     return done;
   }, [events, activeId]);
 
-  const complete = (moduleId: string) => {
-    const module_ = TRAINING_MODULES.find((m) => m.moduleId === moduleId);
-    if (!module_ || activeId === null) return;
-    append({
-      id: nextEventId(),
-      at: Date.now(),
-      tempId: activeId,
-      type: "work_unit",
-      desk: "training",
-      summary: `${module_.title}: training module ${module_.moduleId} completed`,
-      xp: {
-        amount: module_.xp,
-        reason: `training module ${module_.moduleId} completed`,
-        skill: module_.skill,
-      },
-    });
-  };
+  if (roster.length === 0) {
+    return (
+      <main className="mx-auto max-w-6xl px-4 py-6">
+        <h1 className="text-2xl">Training</h1>
+        <p className="mt-2 text-sm">
+          No TEMP is hired yet.{" "}
+          <Link to="/hire" className="underline">
+            Hire one
+          </Link>{" "}
+          and it starts training straight away.
+        </p>
+      </main>
+    );
+  }
 
   return (
     <main className="mx-auto max-w-6xl px-4 py-6">
       <h1 className="text-2xl">Training</h1>
       <p className="mt-2 max-w-2xl text-sm text-ink-muted">
-        Training is open to every rank. Completing a module appends a work unit carrying its XP
-        reason, exactly like any other unit of work. No module produces a position.
+        Training is automatic. The moment a TEMP is hired it takes every module, each in the time it
+        states, and works a paper desk: it prices live markets and records a decision on each
+        without placing anything. When both are done it is graded by the ordinary promotion gate and
+        promoted to Analyst, the first rank that may trade, and moved to {DESK_TITLE.research_ii}.
+        You press nothing.
       </p>
-      <p className="mt-2 font-mono text-xs text-ink-faint">{SESSION_NOTICE}</p>
 
       <section className="panel mt-5 p-4">
         <label className="stencil text-ink-muted" htmlFor="training-temp">
-          Train
+          TEMP
         </label>
         <div className="mt-2 flex flex-wrap items-center gap-3">
           <select
@@ -103,14 +114,44 @@ function Training() {
           <span className="font-mono text-sm">
             {RANK_TITLE[career.rank]} · {career.xp} xp
           </span>
-          <Link
-            to="/temps/$id"
-            params={{ id: String(selectedId) }}
-            className="stencil underline underline-offset-2"
-          >
-            Open personnel file
-          </Link>
+          {activeId !== null && (
+            <Link
+              to="/temps/$id"
+              params={{ id: String(activeId) }}
+              className="stencil underline underline-offset-2"
+            >
+              Open personnel file
+            </Link>
+          )}
         </div>
+
+        <div className="mt-4 border-2 border-line p-3" role="status">
+          {progress.training ? (
+            <>
+              <div className="stencil">Training: not yet allowed to trade</div>
+              <ul className="mt-2 space-y-1 font-mono text-xs">
+                <li>
+                  Modules: {progress.modulesDone} of {progress.modulesTotal}
+                  {progress.nextModuleAt !== null &&
+                    ` · next finishes ${progress.nextModuleAt <= now ? "on the next tick" : `at ${clock(progress.nextModuleAt)}`}`}
+                </li>
+                <li>
+                  Paper desk ({PROBATION.title}): {progress.decisionsRecorded} of{" "}
+                  {progress.decisionsRequired} decisions
+                </li>
+                {progress.readyNoEarlierThan !== null && (
+                  <li>Ready to trade no earlier than {clock(progress.readyNoEarlierThan)}</li>
+                )}
+                {progress.startedAt === null && <li>Enrolling on the next tick.</li>}
+              </ul>
+            </>
+          ) : (
+            <div className="stencil">
+              Trained: {RANK_TITLE[progress.rank]}. This TEMP may trade.
+            </div>
+          )}
+        </div>
+
         <dl className="mt-3 grid grid-cols-2 gap-x-4 font-mono text-xs sm:grid-cols-4">
           {(Object.keys(SKILL_LABEL) as Skill[]).map((s) => (
             <div key={s} className="flex justify-between border-t-2 border-line-soft py-1">
@@ -125,7 +166,10 @@ function Training() {
         {TRAINING_MODULES.map((module_) => {
           const done = completed.has(module_.moduleId);
           return (
-            <article key={module_.moduleId} className="panel flex flex-col p-4">
+            <article
+              key={module_.moduleId}
+              className={cn("panel flex flex-col p-4", done && "opacity-70")}
+            >
               <div className="flex items-baseline justify-between gap-2">
                 <h2 className="text-base">{module_.title}</h2>
                 <span className="font-mono text-xs text-ink-muted">{module_.moduleId}</span>
@@ -134,16 +178,14 @@ function Training() {
               <div className="mt-3 font-mono text-xs text-ink-muted">
                 {SKILL_LABEL[module_.skill]} · {module_.minutes} min · pays {module_.xp} xp
               </div>
-              <button
-                type="button"
-                onClick={() => complete(module_.moduleId)}
+              <div
                 className={cn(
-                  "stencil mt-3 border-2 border-line px-3 py-2",
-                  done ? "bg-paper text-ink-muted" : "bg-lime text-ink hard-sm",
+                  "stencil mt-3 border-2 border-line px-3 py-2 text-center",
+                  done ? "bg-lime" : "bg-paper text-ink-muted",
                 )}
               >
-                {done ? "Complete again" : "Complete module"}
-              </button>
+                {done ? "Completed" : progress.training ? "In the queue" : "Not taken"}
+              </div>
             </article>
           );
         })}

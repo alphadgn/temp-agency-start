@@ -6,7 +6,9 @@ import { getTradingControl, setAutomatic, setTradingState } from "@/lib/trading.
 import { cn } from "@/lib/utils";
 
 /**
- * The holder's kill switch and the Automatic switch, on every signed-in page.
+ * The holder's kill switch and the trade mode (Manual or Automatic), on every
+ * signed-in page. Manual: each trade waits for the holder in a window.
+ * Automatic: trades are placed as soon as they clear every check.
  * Running, Paused, Stopped. Stop cancels this app's open orders; nothing ever
  * sells, withdraws or transfers.
  */
@@ -109,19 +111,35 @@ export function TradingControl() {
         </div>
 
         <span className="mx-1 h-5 w-px bg-line" aria-hidden />
-        <button
-          type="button"
-          role="switch"
-          aria-checked={c.automatic}
-          disabled={busy}
-          onClick={() => (c.automatic ? void toggleAuto(false) : setConfirmAuto(true))}
-          className={cn(
-            "stencil border-2 border-line px-2 py-1 text-[11px] hard-sm disabled:opacity-50",
-            c.automatic ? "bg-lime" : "bg-paper",
-          )}
-        >
-          Automatic: {c.automatic ? "on" : "off"}
-        </button>
+        <span className="stencil text-ink-muted">Trade mode</span>
+        <div role="radiogroup" aria-label="Trade mode" className="flex">
+          {(
+            [
+              [false, "Manual", "A window asks you to accept each trade"],
+              [true, "Automatic", "Your TEMPs keep trading inside your caps"],
+            ] as const
+          ).map(([auto, label, hint]) => (
+            <button
+              key={label}
+              type="button"
+              role="radio"
+              aria-checked={c.automatic === auto}
+              title={hint}
+              disabled={busy}
+              onClick={() => {
+                if (c.automatic === auto) return;
+                if (auto) setConfirmAuto(true);
+                else void toggleAuto(false);
+              }}
+              className={cn(
+                "stencil border-2 border-line px-2 py-1 text-[11px] disabled:opacity-50 [&+&]:border-l-0",
+                c.automatic === auto ? "bg-lime" : "bg-paper",
+              )}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
         {c.automatic && (
           <label className="flex items-center gap-1 font-mono text-[11px]">
             <input

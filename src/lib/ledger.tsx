@@ -24,6 +24,8 @@ interface LedgerContextValue {
   readonly error: string | null;
 }
 
+const RELOAD_MS = 60_000;
+
 const LedgerContext = createContext<LedgerContextValue | null>(null);
 
 export function LedgerProvider({ children }: { children: ReactNode }) {
@@ -41,23 +43,27 @@ export function LedgerProvider({ children }: { children: ReactNode }) {
     }
     let cancelled = false;
     setLoading(true);
-    void supabase
-      .from("employment_events")
-      .select("payload")
-      .order("at", { ascending: true })
-      .then(({ data, error: err }) => {
-        if (cancelled) return;
-        if (err) {
-          setError(err.message);
-          setEvents([]);
-        } else {
-          setError(null);
-          setEvents((data ?? []).map((row) => row.payload as unknown as EmploymentEvent));
-        }
-        setLoading(false);
-      });
+    const load = () =>
+      void supabase
+        .from("employment_events")
+        .select("payload")
+        .order("at", { ascending: true })
+        .then(({ data, error: err }) => {
+          if (cancelled) return;
+          if (err) {
+            setError(err.message);
+          } else {
+            setError(null);
+            setEvents((data ?? []).map((row) => row.payload as unknown as EmploymentEvent));
+          }
+          setLoading(false);
+        });
+    load();
+    // The server writes to the record too (training, desk runs): read it again.
+    const timer = setInterval(load, RELOAD_MS);
     return () => {
       cancelled = true;
+      clearInterval(timer);
     };
   }, [user, ready]);
 

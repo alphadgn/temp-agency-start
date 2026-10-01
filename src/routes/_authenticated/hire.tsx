@@ -1,6 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useMemo, useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useEffect, useMemo, useState } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 
 import { TempPortrait } from "@/components/TempPortrait";
@@ -22,6 +22,7 @@ import { listWallets, myTemps } from "@/lib/chain.functions";
 import { hireTemps, listAssignments, standDown } from "@/lib/assignments.functions";
 import { listStrategies, useHouseStrategy } from "@/lib/strategy.functions";
 import { runDeskNow } from "@/lib/desk-run.functions";
+import { getTradingControl, setAutomatic } from "@/lib/trading.functions";
 import { PRESETS, PRESET_IDS, type PresetId } from "@/domain/presets";
 import { DeskStatusPanel } from "@/components/DeskStatusPanel";
 import { KrakenPortfolioPanel } from "@/components/KrakenPortfolioPanel";
@@ -74,6 +75,18 @@ function HirePage() {
   const [venue, setVenueChoice] = useState<"polymarket" | "kraken" | "both">("both");
   const [strategyChoice, setStrategyChoice] = useState<PresetId | "own">("balanced");
   const [hired, setHired] = useState(false);
+  const [tradeMode, setTradeMode] = useState<"manual" | "automatic">("manual");
+  const readControl = useServerFn(getTradingControl);
+  const writeAutomatic = useServerFn(setAutomatic);
+  const queryClient = useQueryClient();
+  const controlQuery = useQuery({
+    queryKey: ["trading-control"],
+    queryFn: () => readControl({ data: undefined }),
+  });
+  const automaticNow = controlQuery.data?.automatic;
+  useEffect(() => {
+    if (automaticNow !== undefined) setTradeMode(automaticNow ? "automatic" : "manual");
+  }, [automaticNow]);
 
   const walletQuery = useQuery({ queryKey: ["wallets"], queryFn: () => wallets() });
   const heldQuery = useQuery({
@@ -145,6 +158,11 @@ function HirePage() {
           messages.push(`${padTokenId(id)}: ${res.hired} hired, ${res.posted} posted.`, ...res.skipped);
         }
       }
+      // The holder's choice of how trades are made, applied with the hire.
+      const auto = await writeAutomatic({ data: { automatic: tradeMode === "automatic" } });
+      messages.push(auto.ok ? auto.detail : `Trade mode not changed: ${auto.detail}`);
+      void queryClient.invalidateQueries({ queryKey: ["trading-control"] });
+
       // Work starts now, not at the end of the next interval.
       const first = await startNow();
       messages.push(
@@ -449,6 +467,44 @@ function HirePage() {
             </p>
           </div>
 
+          <div className="mt-4">
+            <div className="stencil text-ink-muted">How should they trade?</div>
+            <div className="mt-2 grid gap-2 sm:grid-cols-2">
+              {(
+                [
+                  [
+                    "manual",
+                    "Manual",
+                    "When a TEMP finds a trade, a window pops up and you accept or cancel it. Nothing is placed without you.",
+                  ],
+                  [
+                    "automatic",
+                    "Automatic",
+                    "Your TEMPs keep trading on their own, inside your strategy's per-trade and daily caps. You can switch back or pause at any time.",
+                  ],
+                ] as const
+              ).map(([key, label, body]) => (
+                <button
+                  key={key}
+                  type="button"
+                  onClick={() => setTradeMode(key)}
+                  aria-pressed={tradeMode === key}
+                  className={cn(
+                    "border-2 border-line p-3 text-left hard-sm",
+                    tradeMode === key ? "bg-lime" : "bg-paper",
+                  )}
+                >
+                  <div className="stencil">{label}</div>
+                  <p className="mt-1 font-mono text-[11px]">{body}</p>
+                </button>
+              ))}
+            </div>
+            <p className="mt-1 font-mono text-xs text-ink-muted">
+              New TEMPs train first and only trade once promoted. You can change this later from
+              the trade mode switch at the top of every page.
+            </p>
+          </div>
+
           <button
             type="button"
             onClick={() => void submit()}
@@ -458,9 +514,11 @@ function HirePage() {
             Hire {selected.size} and post {selected.size === 1 ? "it" : "them"}
           </button>
           <p className="mt-2 font-mono text-xs text-ink-faint">
-            After this they work on their own, every 30 minutes. The only thing left for you is one
-            decision: when a trade is found you get a Trade or Cancel box, here and by email.
-            Nothing is ever placed without that.
+            After this they work on their own. Each new TEMP trains itself first (about two and a
+            half hours), then starts trading:{" "}
+            {tradeMode === "manual"
+              ? "every trade it finds pops up for you to accept or cancel."
+              : "it places trades by itself, inside your caps."}
           </p>
         </section>
       )}

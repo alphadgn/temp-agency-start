@@ -232,6 +232,19 @@ export const hireTemps = createServerFn({ method: "POST" })
       );
     }
 
+    // Training starts the moment a TEMP is hired: enrolment and the first
+    // paper decisions are written now, not at the next tick.
+    if (hired > 0) {
+      try {
+        const { trainHolder, liveBoard } = await import("@/lib/training.server");
+        await trainHolder({ supabase, userId, now: Date.now(), board: liveBoard(Date.now()) });
+      } catch (e) {
+        skipped.push(
+          `Training will start on the next tick: ${e instanceof Error ? e.message : "it could not start now"}.`,
+        );
+      }
+    }
+
     return { hired, posted, skipped };
   });
 

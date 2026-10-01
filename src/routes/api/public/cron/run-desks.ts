@@ -44,6 +44,21 @@ export const Route = createFileRoute("/api/public/cron/run-desks")({
         const url = new URL(request.url);
         const origin = `${url.protocol}//${url.host}`;
 
+        // Training first, for every holder with a schedule row, on or off: a
+        // hired Intern trains itself until it is promoted to a desk that trades.
+        const { trainHolder, liveBoard } = await import("@/lib/training.server");
+        const board = liveBoard(now);
+        const { data: holders } = await supabaseAdmin.from("automation_settings").select("user_id");
+        let trained = 0;
+        for (const h of holders ?? []) {
+          try {
+            const t = await trainHolder({ supabase: supabaseAdmin, userId: h.user_id, now, board });
+            trained += t.promoted.length;
+          } catch (e) {
+            console.error("[training]", h.user_id, e instanceof Error ? e.message : e);
+          }
+        }
+
         const { data: rows, error } = await supabaseAdmin
           .from("automation_settings")
           .select("user_id,interval_minutes,mode,venue,last_run_at")
@@ -93,7 +108,7 @@ export const Route = createFileRoute("/api/public/cron/run-desks")({
           }
         }
 
-        return Response.json({ checked: rows?.length ?? 0, ran: results.length, results });
+        return Response.json({ checked: rows?.length ?? 0, ran: results.length, promoted: trained, results });
       },
 
     },

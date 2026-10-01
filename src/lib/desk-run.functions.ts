@@ -148,6 +148,15 @@ export const runDeskIfDue = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }): Promise<DueRunResult> => {
     const { supabase, userId } = context;
+    // Training never waits on the schedule: hired Interns keep training while
+    // the app is open, whatever the desk is doing.
+    try {
+      const { trainHolder, liveBoard } = await import("@/lib/training.server");
+      await trainHolder({ supabase, userId, now: Date.now(), board: liveBoard(Date.now()) });
+    } catch (e) {
+      console.error("[training]", e instanceof Error ? e.message : e);
+    }
+
     const settings = await settingsFor(supabase, userId);
     if (!settings.enabled) return { ran: false, reason: "the schedule is off", proposed: 0 };
 
@@ -313,6 +322,15 @@ export const runDeskNow = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }): Promise<DueRunResult> => {
     const { supabase, userId } = context;
+    // Training never waits on the schedule: hired Interns keep training while
+    // the app is open, whatever the desk is doing.
+    try {
+      const { trainHolder, liveBoard } = await import("@/lib/training.server");
+      await trainHolder({ supabase, userId, now: Date.now(), board: liveBoard(Date.now()) });
+    } catch (e) {
+      console.error("[training]", e instanceof Error ? e.message : e);
+    }
+
     const settings = await settingsFor(supabase, userId);
     if (!settings.enabled) return { ran: false, reason: "the schedule is off", proposed: 0 };
 
