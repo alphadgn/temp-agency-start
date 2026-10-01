@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { useAuth } from "@/lib/auth";
 import { WalletConnect } from "@/components/WalletConnect";
+import { TradingControl } from "@/components/TradingControl";
 
 
 const MENU: { label: string; to: string }[] = [
@@ -112,6 +113,7 @@ export function TopNav() {
           </button>
         </div>
       </div>
+      {user && <TradingControl />}
 
       {menu && (
         <div

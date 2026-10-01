@@ -1,0 +1,174 @@
+import { useState } from "react";
+import { useServerFn } from "@tanstack/react-start";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+
+import { getTradingControl, setAutomatic, setTradingState } from "@/lib/trading.functions";
+import { cn } from "@/lib/utils";
+
+/**
+ * The holder's kill switch and the Automatic switch, on every signed-in page.
+ * Running, Paused, Stopped. Stop cancels this app's open orders; nothing ever
+ * sells, withdraws or transfers.
+ */
+
+type State = "running" | "paused" | "stopped";
+
+const LABEL: Record<State, string> = { running: "Running", paused: "Paused", stopped: "Stopped" };
+
+function when(iso: string): string {
+  const d = new Date(iso);
+  if (d.getTime() <= 0) return "never";
+  return d.toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
+}
+
+export function TradingControl() {
+  const read = useServerFn(getTradingControl);
+  const writeState = useServerFn(setTradingState);
+  const writeAuto = useServerFn(setAutomatic);
+  const qc = useQueryClient();
+  const query = useQuery({
+    queryKey: ["trading-control"],
+    queryFn: () => read({ data: undefined }),
+    refetchInterval: 30_000,
+  });
+  const [busy, setBusy] = useState(false);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [confirmAuto, setConfirmAuto] = useState(false);
+
+  const c = query.data;
+  const refreshAll = () => {
+    void qc.invalidateQueries({ queryKey: ["trading-control"] });
+    void qc.invalidateQueries({ queryKey: ["proposals"] });
+    void qc.invalidateQueries({ queryKey: ["funds"] });
+    void qc.invalidateQueries({ queryKey: ["kraken-portfolio"] });
+  };
+
+  const change = async (state: State) => {
+    setBusy(true);
+    setNotice(null);
+    try {
+      const r = await writeState({ data: { state } });
+      const parts = [`Trading is ${LABEL[state].toLowerCase()}.`];
+      if (r.expired > 0) parts.push(`${r.expired} waiting proposal(s) expired.`);
+      if (state === "stopped") parts.push(`${r.cancelled} open order(s) cancelled.`);
+      if (r.cancelFailures.length > 0) parts.push(`Not cancelled: ${r.cancelFailures.join("; ")}`);
+      setNotice(parts.join(" "));
+      refreshAll();
+    } catch (e) {
+      setNotice(e instanceof Error ? e.message : "That did not complete.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const toggleAuto = async (on: boolean, notices?: boolean) => {
+    setBusy(true);
+    setNotice(null);
+    try {
+      const r = await writeAuto({ data: { automatic: on, notices } });
+      setNotice(r.detail);
+      refreshAll();
+    } catch (e) {
+      setNotice(e instanceof Error ? e.message : "That did not complete.");
+    } finally {
+      setBusy(false);
+      setConfirmAuto(false);
+    }
+  };
+
+  if (!c) return null;
+
+  return (
+    <div className="border-b-2 border-line bg-sunk">
+      <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-2 px-4 py-2">
+        <span className="stencil text-ink-muted">Trading</span>
+        <span
+          className={cn(
+            "stencil border-2 border-line px-2 py-1",
+            c.state === "running" ? "bg-lime" : c.state === "paused" ? "bg-amber" : "bg-tie text-background",
+          )}
+        >
+          {LABEL[c.state]}
+        </span>
+        <span className="font-mono text-[11px] text-ink-muted">since {when(c.changedAtIso)}</span>
+
+        <div className="flex gap-1">
+          {(["running", "paused", "stopped"] as const)
+            .filter((s) => s !== c.state)
+            .map((s) => (
+              <button
+                key={s}
+                type="button"
+                disabled={busy}
+                onClick={() => void change(s)}
+                className="stencil border-2 border-line bg-paper px-2 py-1 text-[11px] hard-sm disabled:opacity-50"
+              >
+                {s === "running" ? "Resume" : s === "paused" ? "Pause" : "Stop and cancel orders"}
+              </button>
+            ))}
+        </div>
+
+        <span className="mx-1 h-5 w-px bg-line" aria-hidden />
+        <button
+          type="button"
+          role="switch"
+          aria-checked={c.automatic}
+          disabled={busy}
+          onClick={() => (c.automatic ? void toggleAuto(false) : setConfirmAuto(true))}
+          className={cn(
+            "stencil border-2 border-line px-2 py-1 text-[11px] hard-sm disabled:opacity-50",
+            c.automatic ? "bg-lime" : "bg-paper",
+          )}
+        >
+          Automatic: {c.automatic ? "on" : "off"}
+        </button>
+        {c.automatic && (
+          <label className="flex items-center gap-1 font-mono text-[11px]">
+            <input
+              type="checkbox"
+              checked={c.automaticNotices}
+              disabled={busy}
+              onChange={(e) => void toggleAuto(true, e.target.checked)}
+            />
+            email me after each trade
+          </label>
+        )}
+      </div>
+
+      {confirmAuto && (
+        <div className="mx-auto max-w-6xl px-4 pb-3">
+          <div className="border-2 border-line bg-paper p-3 hard-sm" role="alertdialog" aria-label="Switch Automatic on">
+            <p className="text-sm">
+              With Automatic on, your TEMPs trade real money without asking you. Every order still passes
+              the live re-price, your strategy's per-trade and daily caps, the funds check and the venue's
+              own check. Those caps are the only brake. You can switch it off or pause at any time.
+            </p>
+            <div className="mt-2 flex gap-2">
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => void toggleAuto(true)}
+                className="stencil border-2 border-line bg-lime px-3 py-1 hard-sm"
+              >
+                Trade without asking
+              </button>
+              <button
+                type="button"
+                onClick={() => setConfirmAuto(false)}
+                className="stencil border-2 border-line bg-paper px-3 py-1"
+              >
+                Keep asking me
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {notice && (
+        <p className="mx-auto max-w-6xl px-4 pb-2 font-mono text-xs" role="status">
+          {notice}
+        </p>
+      )}
+    </div>
+  );
+}
