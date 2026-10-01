@@ -99,7 +99,7 @@ export function AutomationPanel() {
             }}
             className="border-2 border-line bg-paper px-2 py-2 font-mono text-sm"
           >
-            {[15, 30, 60, 120, 240, 720, 1440].map((m) => (
+            {[5, 15, 30, 60, 120, 240, 720, 1440].map((m) => (
               <option key={m} value={m}>
                 {m} minutes
               </option>

@@ -19,7 +19,7 @@ export interface AutomationSettings {
   readonly lastRunAtIso: string | null;
 }
 
-export const DEFAULT_INTERVAL_MINUTES = 30;
+export const DEFAULT_INTERVAL_MINUTES = 15;
 
 function venueOf(value: unknown): VenueChoice {
   return value === "polymarket" || value === "kraken" ? value : "both";
@@ -49,7 +49,7 @@ export const setAutomation = createServerFn({ method: "POST" })
     z
       .object({
         enabled: z.boolean(),
-        intervalMinutes: z.number().int().min(15).max(1440).default(DEFAULT_INTERVAL_MINUTES),
+        intervalMinutes: z.number().int().min(5).max(1440).default(DEFAULT_INTERVAL_MINUTES),
         mode: z.literal("live").default("live"),
         venue: z.enum(["polymarket", "kraken", "both"]).default("both"),
       })

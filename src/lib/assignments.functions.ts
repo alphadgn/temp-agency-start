@@ -218,14 +218,14 @@ export const hireTemps = createServerFn({ method: "POST" })
     }
 
     // Posting a TEMP puts it to work. The holder presses nothing after this:
-    // the schedule is on, it runs every 30 minutes, and it can only propose -
+    // the schedule is on and it runs every 15 minutes.
     // every fill still waits for the holder to press Trade.
     if (posted > 0) {
       await supabase.from("automation_settings").upsert(
         {
           user_id: userId,
           enabled: true,
-          interval_minutes: 30,
+          interval_minutes: 15,
           mode: data.mode,
           venue: data.venue,
         } as never,

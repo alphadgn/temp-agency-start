@@ -107,7 +107,7 @@ async function settingsFor(
     .maybeSingle();
   return {
     enabled: data?.enabled === true,
-    intervalMinutes: data?.interval_minutes ?? 30,
+    intervalMinutes: data?.interval_minutes ?? 15,
     mode: "live" as const,
     venue: data?.venue === "polymarket" || data?.venue === "kraken" ? data.venue : "both",
     lastRunAt: data?.last_run_at ?? null,
