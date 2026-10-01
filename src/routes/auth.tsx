@@ -22,6 +22,12 @@ export const Route = createFileRoute("/auth")({
       { name: "twitter:card", content: "summary_large_image" },
     ],
   }),
+  validateSearch: (s: Record<string, unknown>) => ({
+    next:
+      typeof s.next === "string" && s.next.startsWith("/") && !s.next.startsWith("//")
+        ? s.next
+        : undefined,
+  }),
   component: AuthPage,
 });
 
@@ -29,6 +35,11 @@ type Tab = "in" | "up";
 
 function AuthPage() {
   const navigate = useNavigate();
+  const { next } = Route.useSearch();
+  const go = () => {
+    if (next) window.location.assign(next);
+    else void navigate({ to: "/dashboard" });
+  };
   const { user, ready } = useAuth();
   const [tab, setTab] = useState<Tab>("in");
   const [email, setEmail] = useState("");
@@ -38,7 +49,7 @@ function AuthPage() {
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    if (ready && user) void navigate({ to: "/dashboard" });
+    if (ready && user) go();
   }, [ready, user, navigate]);
 
   async function submit(e: React.FormEvent) {
@@ -50,16 +61,16 @@ function AuthPage() {
       if (tab === "in") {
         const { error: err } = await supabase.auth.signInWithPassword({ email, password });
         if (err) throw err;
-        await navigate({ to: "/dashboard" });
+        go();
       } else {
         const { data, error: err } = await supabase.auth.signUp({
           email,
           password,
-          options: { emailRedirectTo: `${window.location.origin}/dashboard` },
+          options: { emailRedirectTo: `${window.location.origin}${next ?? "/dashboard"}` },
         });
         if (err) throw err;
         if (data.session) {
-          await navigate({ to: "/dashboard" });
+          go();
         } else {
           setMessage(
             "Account created. Confirm the address from the email we just sent, then sign in.",
