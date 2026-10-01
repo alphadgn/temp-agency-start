@@ -26,17 +26,13 @@ import { SIGN_IN_STATEMENT, walletOfUser } from "@/domain/wallet-auth";
  * other login.
  */
 
-const WALLETCONNECT_PROJECT_ID: string = import.meta.env["VITE_WALLETCONNECT_PROJECT_ID"] ?? "";
-
-if (!WALLETCONNECT_PROJECT_ID && typeof window !== "undefined") {
-  console.warn(
-    "[wallet] VITE_WALLETCONNECT_PROJECT_ID is not set: browser wallets work, WalletConnect (QR / mobile) will not.",
-  );
-}
+// Public by design: the WalletConnect (Reown) project id ships in the browser bundle.
+const WALLETCONNECT_PROJECT_ID: string =
+  import.meta.env["VITE_WALLETCONNECT_PROJECT_ID"] || "255b819842967ced834e28112f5d3ab2";
 
 const wagmiConfig = getDefaultConfig({
   appName: "TEMP Agency",
-  projectId: WALLETCONNECT_PROJECT_ID || "missing-walletconnect-project-id",
+  projectId: WALLETCONNECT_PROJECT_ID,
   chains: [robinhood, mainnet],
   ssr: true,
 });
