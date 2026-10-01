@@ -51,7 +51,7 @@ export const Route = createFileRoute("/api/public/cron/run-desks")({
 
         const due = (rows ?? []).filter((r) => {
           const last = r.last_run_at ? Date.parse(r.last_run_at) : 0;
-          return now - last >= (r.interval_minutes ?? 30) * 60_000;
+          return now - last >= (r.interval_minutes ?? 15) * 60_000;
         });
 
         const results: { userId: string; proposed?: number; error?: string; skipped?: string }[] = [];
