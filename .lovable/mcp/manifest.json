@@ -1,0 +1,103 @@
+{
+  "version": 1,
+  "sdk_version": "3.0.4",
+  "path": "/mcp",
+  "auth": {
+    "type": "oauth",
+    "issuer": "https://cmuaeijvwgazikbohdzo.supabase.co/auth/v1",
+    "accepted_audiences": [
+      "authenticated"
+    ]
+  },
+  "mcp": {
+    "server": {
+      "name": "temp-agency",
+      "version": "0.1.0",
+      "title": "Temp Agency"
+    },
+    "tools": [
+      {
+        "name": "get_trading_state",
+        "title": "Get trading state",
+        "description": "Read the holder's trading state (running, paused, stopped) and whether Automatic is on.",
+        "annotations": {
+          "readOnlyHint": true,
+          "idempotentHint": true,
+          "openWorldHint": false
+        },
+        "inputSchema": null,
+        "outputSchema": null
+      },
+      {
+        "name": "list_proposals",
+        "title": "List proposals",
+        "description": "List the holder's recent trade proposals with venue, price, size, state and how they were decided.",
+        "annotations": {
+          "readOnlyHint": true,
+          "idempotentHint": true,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "state": {
+              "description": "Filter by state, e.g. pending, placed, rejected.",
+              "type": "string"
+            },
+            "limit": {
+              "description": "Max rows, default 25.",
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100
+            }
+          },
+          "additionalProperties": false
+        },
+        "outputSchema": null
+      },
+      {
+        "name": "list_strategies",
+        "title": "List strategies",
+        "description": "List the holder's saved strategies, which are armed, and their rule parameters.",
+        "annotations": {
+          "readOnlyHint": true,
+          "idempotentHint": true,
+          "openWorldHint": false
+        },
+        "inputSchema": null,
+        "outputSchema": null
+      },
+      {
+        "name": "get_employment_record",
+        "title": "Get employment record",
+        "description": "Read recent entries from the append-only employment record, optionally for one TEMP.",
+        "annotations": {
+          "readOnlyHint": true,
+          "idempotentHint": true,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "temp_id": {
+              "description": "TEMP token id.",
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 2222
+            },
+            "limit": {
+              "description": "Max rows, default 50.",
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 200
+            }
+          },
+          "additionalProperties": false
+        },
+        "outputSchema": null
+      }
+    ]
+  }
+}
