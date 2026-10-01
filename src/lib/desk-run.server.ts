@@ -119,11 +119,22 @@ export async function runDeskFor(input: RunDeskInput): Promise<DeskRunOutcome> {
       .maybeSingle();
     if (profileError) throw new Error(profileError.message);
     const approvalEmail = profile?.approval_email ?? null;
-    const emailing = mode === "live";
-    if (emailing) {
-      if (!process.env["RESEND_API_KEY"]) throw new Error("Resend is not configured");
-      if (!approvalEmail) throw new Error("No approval email is on your profile");
+    const { readTradingControl, isRunning } = await import("@/lib/trading-state.server");
+    const control = await readTradingControl(userId);
+    if (control.state !== "running") {
+      return {
+        proposed: 0, refused: 0, stoodAside: 0, suppressed: 0, capRefused: 0, tooSmall: 0,
+        concentrationSkipped: 0,
+        bookSizeSource: `trading is ${control.state}`,
+        notes: [`Trading is ${control.state}, so the desk did not run.`],
+      };
     }
+    const automatic = control.automatic;
+    const { autoDecide } = await import("@/lib/approval.functions");
+    // Approval emails only when a human decides. With Automatic on, a notice
+    // goes out after the outcome instead. Without a mail sender, proposals
+    // still wait in the app.
+    const emailing = !automatic && Boolean(process.env["RESEND_API_KEY"]) && Boolean(approvalEmail);
 
     const { data: strategyRows, error: strategyError } = await supabase
       .from("strategies")
@@ -408,6 +419,11 @@ export async function runDeskFor(input: RunDeskInput): Promise<DeskRunOutcome> {
           continue;
         }
 
+        // Read again here: a pause pressed mid-run stops the next order.
+        if (!(await isRunning(userId))) {
+          notes.push("Trading was paused during this run; nothing further was proposed.");
+          break;
+        }
         const tokens = mintTokens();
         const expiresAt = new Date(now + TOKEN_TTL_MS);
         const { data: row, error: insertError } = await supabase
@@ -491,9 +507,15 @@ export async function runDeskFor(input: RunDeskInput): Promise<DeskRunOutcome> {
         );
         bucketExposure.set(market.bucket, (bucketExposure.get(market.bucket) ?? 0) + costCents);
         proposed++;
+        if (automatic) {
+          const decided = await autoDecide(row.id, userId);
+          notes.push(`placed automatically: ${market.question.text}: ${decided.headline}`);
+        }
         record(
           "proposed",
-          emailing
+          automatic
+            ? `${mode}: decided automatically by the server inside the strategy caps`
+            : emailing
             ? `${mode}: emailed to ${approvalEmail}; the links expire in 24 hours`
             : `${mode}: waiting on your decision in the app; it expires in 24 hours`,
           row.id,
@@ -522,6 +544,7 @@ export async function runDeskFor(input: RunDeskInput): Promise<DeskRunOutcome> {
         spentTodayCents,
         approvalEmail,
         emailing,
+        automatic,
         ledgerInserts,
       });
       proposed += kraken.proposed;
