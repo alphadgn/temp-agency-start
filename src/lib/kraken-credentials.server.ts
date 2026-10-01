@@ -24,39 +24,55 @@ export function oauthConfigured(): boolean {
   return Boolean(process.env["KRAKEN_OAUTH_CLIENT_ID"]);
 }
 
+export type SaveResult =
+  | { ok: true; canTrade: boolean }
+  | { ok: false; stage: "kraken" | "encryption" | "database"; detail: string };
+
 export async function saveApiKey(args: {
   userId: string;
   accountLabel: string;
   apiKey: string;
   apiSecret: string;
   allowlist: PairAllowlist;
-}): Promise<{ canTrade: boolean }> {
-  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+}): Promise<SaveResult> {
+  // Checked first: without it nothing can be stored, and Kraken need not be asked.
+  let sealed: string;
+  try {
+    sealed = sealToString(args.apiSecret);
+  } catch (e) {
+    return { ok: false, stage: "encryption", detail: e instanceof Error ? e.message : "encryption failed" };
+  }
 
   // Validated the moment it is pasted: a key that cannot read its own balance
   // is not stored at all.
   const key = { apiKey: args.apiKey, apiSecret: args.apiSecret };
-  await balances(key);
+  try {
+    await balances(key);
+  } catch (e) {
+    const msg = e instanceof Error ? e.message : "Kraken did not answer";
+    return { ok: false, stage: "kraken", detail: msg.replace(/^Kraken refused Balance: /, "") };
+  }
 
   // Reading funds is not permission to trade. Ask separately and store the
   // answer, so a read-only key is never presented as one that can place.
   const { probeTrading } = await import("@/lib/kraken.server");
   const trading = await probeTrading(key);
 
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
   const { error } = await supabaseAdmin.from("kraken_credentials").upsert(
     {
       user_id: args.userId,
       connection: "api_key",
       account_label: args.accountLabel,
       api_key: args.apiKey,
-      api_secret_enc: sealToString(args.apiSecret),
+      api_secret_enc: sealed,
       can_trade: trading.canTrade,
       pair_allowlist: args.allowlist === null ? null : [...args.allowlist],
     },
     { onConflict: "user_id" },
   );
-  if (error) throw new Error("The Kraken credentials could not be stored");
-  return { canTrade: trading.canTrade };
+  if (error) return { ok: false, stage: "database", detail: error.message };
+  return { ok: true, canTrade: trading.canTrade };
 }
 
 export async function loadKraken(userId: string): Promise<StoredKraken | null> {
