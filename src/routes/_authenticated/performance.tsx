@@ -144,7 +144,6 @@ function PerformancePage() {
       unrealisedUsd,
       unpricedOpen,
       unpricedSettled,
-      simulated: rows.filter((r) => r.simulated).length,
       complete: books.every((b) => b.valuationComplete),
     };
   }, [events]);
@@ -276,9 +275,6 @@ function PerformancePage() {
 
       <section className="mt-6">
         <h2 className="text-xl">Positions</h2>
-        <p className="mt-1 font-mono text-xs text-ink-muted">
-          {model.simulated} of {model.rows.length} row(s) are Shadow Desk entries and were never placed.
-        </p>
         <div className="mt-3 overflow-x-auto border-2 border-line bg-paper">
           <table className="w-full min-w-[54rem] border-collapse text-left">
             <caption className="sr-only">
@@ -305,11 +301,6 @@ function PerformancePage() {
                   </td>
                   <td className="px-3 py-2 text-sm">
                     {row.market}
-                    {row.simulated && (
-                      <span className="stencil ml-2 border-2 border-line px-1 py-0.5 text-ink-muted">
-                        simulated
-                      </span>
-                    )}
                   </td>
                   <td className="px-3 py-2 font-mono text-xs uppercase">{row.outcome}</td>
                   <td className="px-3 py-2 font-mono text-xs tabular-nums">{row.shares}</td>

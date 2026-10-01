@@ -13,8 +13,6 @@ export interface PositionValuation {
   /** null means no usable price. Never substituted with cost, never 0. */
   readonly markCents: number | null;
   readonly settled: boolean;
-  /** True for Paper desk fills. Marked as simulated everywhere it is shown. */
-  readonly simulated: boolean;
   /** Dollars. null when the mark is unknown. */
   readonly unrealisedUsd: number | null;
 }
@@ -44,7 +42,7 @@ function isFinancial(e: EmploymentEvent): e is FinancialResultEvent {
 }
 
 /**
- * One book, folded from the record. There is no practice account: every
+ * One book, folded from the record. Every
  * position here was bought with the holder's own money at a real venue.
  */
 export function foldFinancial(
@@ -86,7 +84,6 @@ export function foldFinancial(
         costCents: row.costCents,
         markCents: row.markCents,
         settled: true,
-        simulated: row.simulated === true,
         unrealisedUsd: null,
       });
       continue;
@@ -103,7 +100,6 @@ export function foldFinancial(
         costCents: row.costCents,
         markCents: null,
         settled: false,
-        simulated: row.simulated === true,
         unrealisedUsd: null,
       });
       continue;
@@ -118,7 +114,6 @@ export function foldFinancial(
       costCents: row.costCents,
       markCents: row.markCents,
       settled: false,
-      simulated: row.simulated === true,
       unrealisedUsd: value - cost,
     });
   }

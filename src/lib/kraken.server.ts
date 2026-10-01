@@ -358,3 +358,28 @@ export async function openOrderIds(key: KrakenKey): Promise<Set<string>> {
   const result = await privatePost<{ open?: Record<string, unknown> }>("OpenOrders", {}, key);
   return new Set(Object.keys(result.open ?? {}));
 }
+
+/**
+ * Cancel one open order by txid, and only when it carries this app's userref.
+ * Cancel only: there is no sell, transfer or withdrawal path.
+ */
+export async function cancelOwnOrder(
+  txid: string,
+  userref: number | null,
+  key: KrakenKey,
+): Promise<{ ok: boolean; detail: string }> {
+  try {
+    const state = await queryOrder(txid, key);
+    if (!state) return { ok: false, detail: "Kraken does not recognise this order" };
+    if (userref !== null && state.userref !== null && state.userref !== userref) {
+      return { ok: false, detail: "this order does not carry this app's reference, so it was left alone" };
+    }
+    if (state.status !== "open" && state.status !== "pending") {
+      return { ok: false, detail: `the order is already ${state.status}` };
+    }
+    await privatePost("CancelOrder", { txid }, key);
+    return { ok: true, detail: "cancelled at Kraken" };
+  } catch (e) {
+    return { ok: false, detail: e instanceof Error ? e.message : "Kraken did not answer" };
+  }
+}

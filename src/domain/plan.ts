@@ -10,7 +10,7 @@ import { RANK_ORDER, type Desk, type Rank } from "./events";
  */
 
 export type PlanMode = "solo" | "team";
-export type AgentRole = "auto" | "research" | "paper" | "copilot" | "floor" | "training";
+export type AgentRole = "auto" | "research" | "research_ii" | "copilot" | "floor" | "training";
 export type TradeAuthority = "countersign" | "autonomous";
 export type InfoPolicy = "ask" | "auto";
 
@@ -38,7 +38,7 @@ export const DEFAULT_PLAN: RosterPlan = {
 export const ROLE_TITLE: Record<AgentRole, string> = {
   auto: "Whatever it is qualified for",
   research: "Research desk",
-  paper: "Shadow Desk",
+  research_ii: "Research Desk II",
   copilot: "Copilot desk",
   floor: "The Floor",
   training: "Training",
@@ -46,7 +46,7 @@ export const ROLE_TITLE: Record<AgentRole, string> = {
 
 export const ROLE_DESK: Record<Exclude<AgentRole, "auto">, Desk> = {
   research: "research",
-  paper: "paper",
+  research_ii: "research_ii",
   copilot: "copilot",
   floor: "floor",
   training: "training",

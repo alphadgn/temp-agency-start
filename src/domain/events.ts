@@ -26,11 +26,11 @@ export const RANK_TITLE: Record<Rank, string> = {
   floor_trader: "Floor Trader",
 };
 
-export type Desk = "research" | "paper" | "copilot" | "floor" | "training";
+export type Desk = "research" | "research_ii" | "copilot" | "floor" | "training";
 
 export const DESK_TITLE: Record<Desk, string> = {
   research: "Research",
-  paper: "Shadow Desk",
+  research_ii: "Research Desk II",
   copilot: "Copilot",
   floor: "The Floor",
   training: "Training",
@@ -148,13 +148,7 @@ export interface FinancialResultEvent extends EventBase {
   /** Last usable venue mark in cents, or null when no price is usable. */
   readonly markCents: number | null;
   readonly settled: boolean;
-  /** True on the Paper desk. A simulated fill is marked as such everywhere. */
-  readonly simulated?: boolean;
-  /**
-   * Which book this belonged to. Older rows predate the field; those are read
-   * through `simulated`, which has always carried the same fact.
-   */
-  readonly mode?: "paper" | "live";
+  readonly mode?: "live";
   /** Fee actually charged on the fill, in cents. Never assumed to be zero. */
   readonly feeCents?: number;
 }
@@ -215,7 +209,7 @@ export interface AssignmentChangedEvent extends EventBase {
   readonly assignmentId: string;
   readonly desk: Desk;
   readonly venue: string;
-  readonly mode: "paper" | "live";
+  readonly mode: "live";
   readonly active: boolean;
   readonly note: string;
 }
@@ -231,7 +225,7 @@ export interface AssignmentChangedEvent extends EventBase {
 export interface DeskRunEvent extends EventBase {
   readonly type: "desk_run";
   readonly desk: Desk;
-  readonly mode: "paper" | "live";
+  readonly mode: "live";
   readonly proposed: number;
   readonly note: string;
 }
@@ -277,6 +271,7 @@ export type ProposalOutcome =
   | "resting"
   | "filled"
   | "failed"
+  | "cancelled"
   | "unknown";
 
 export const PROPOSAL_OUTCOME_LABEL: Record<ProposalOutcome, string> = {
@@ -293,6 +288,7 @@ export const PROPOSAL_OUTCOME_LABEL: Record<ProposalOutcome, string> = {
   resting: "resting at the venue, unfilled",
   filled: "filled at the venue",
   failed: "refused by the venue",
+  cancelled: "cancelled at the venue",
   unknown: "outcome unknown: check Polymarket",
 };
 

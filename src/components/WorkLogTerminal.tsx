@@ -102,6 +102,7 @@ function line(event: EmploymentEvent): {
     case "placing":
     case "placed":
     case "failed":
+    case "cancelled":
     case "unknown":
       return {
         text: `proposal ${PROPOSAL_OUTCOME_LABEL[event.type]}: ${event.market}: BUY ${(event.outcome ?? "spot").toUpperCase()} ${event.shares} @ ${event.limitCents}c, most it can lose $${(event.maxLossCents / 100).toFixed(2)}: ${event.detail}`,

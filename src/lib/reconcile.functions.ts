@@ -139,7 +139,6 @@ export const reconcileOrders = createServerFn({ method: "POST" })
           filledSize: nowFilled,
           priceCents,
           restingSize: done ? 0 : Math.max(0, p.size - nowFilled),
-          simulated: false,
           markCents,
         });
 
@@ -264,7 +263,6 @@ export const reconcilePositions = createServerFn({ method: "POST" })
             costCents,
             markCents,
             settled: isSettled,
-            simulated: p.mode !== "live",
           },
         }),
       );
@@ -458,7 +456,6 @@ async function reconcileKrakenOrders(
         filledSize: executed,
         priceCents: priceCents ?? Number(row["limit_cents"] ?? 0),
         restingSize: closed || cancelled ? 0 : Math.max(0, Number(row["size"] ?? 0) - executed),
-        simulated: false,
         venueFeeCents: state.feeQuote > 0 ? state.feeQuote * 100 : null,
         markCents,
       });

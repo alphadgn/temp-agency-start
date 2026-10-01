@@ -2,8 +2,8 @@
  * Fees. Pure: no I/O.
  *
  * A book that pays no fees is a flattering book, so every fill is charged -
- * paper and live alike. Paper charges the account's own rate; live stores the
- * fee the venue actually reported, and this module is not consulted.
+ * the fee the venue actually reported is stored, and this module only
+ * estimates it before placement.
  */
 
 /** Kraken's taker rate at the entry tier. The account may override it. */

@@ -34,6 +34,7 @@ const TYPE_LABEL: Record<EmploymentEvent["type"], string> = {
   placing: "sending to venue",
   placed: "placed",
   failed: "venue refused",
+  cancelled: "cancelled",
   unknown: "outcome unknown",
 };
 
@@ -162,6 +163,7 @@ function describe(event: EmploymentEvent): { what: string; reason: string | null
     case "placing":
     case "placed":
     case "failed":
+    case "cancelled":
     case "unknown":
       return {
         what: `${event.market}: proposal ${PROPOSAL_OUTCOME_LABEL[event.type]}: BUY ${(event.outcome ?? "spot").toUpperCase()} ${event.shares} at ${formatCents(event.limitCents)}, most it can lose $${(event.maxLossCents / 100).toFixed(2)}: ${event.detail}`,

@@ -24,7 +24,6 @@ export interface SettleInput {
   readonly priceCents: number;
   /** What is still working at the venue. Its reservation is not released. */
   readonly restingSize: number;
-  readonly simulated: boolean;
   /** The venue's own fee, when it reported one. */
   readonly venueFeeCents?: number | null;
   readonly settled?: boolean;
@@ -75,7 +74,6 @@ export async function settleFill(input: SettleInput): Promise<number> {
         costCents: input.priceCents,
         markCents: input.markCents === undefined ? input.priceCents : input.markCents,
         settled: input.settled ?? false,
-        simulated: input.simulated,
         feeCents: Math.round(feeCents),
       }),
     );

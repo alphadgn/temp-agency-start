@@ -324,7 +324,6 @@ export const saveStrategy = createServerFn({ method: "POST" })
         raw_text: data.rawText,
         params: { rules: data.rules },
         armed: false,
-        // A new strategy is paper. Live is a separate, deliberate act.
         mode: "live",
       })
       .select("id")
@@ -333,9 +332,31 @@ export const saveStrategy = createServerFn({ method: "POST" })
     return { id: row.id };
   });
 
+/** Arming puts the strategy on the schedule: the cron picks the holder up from here. */
+async function ensureSchedule(
+  supabase: import("@supabase/supabase-js").SupabaseClient<import("@/integrations/supabase/types").Database>,
+  userId: string,
+) {
+  const { data: current } = await supabase
+    .from("automation_settings")
+    .select("interval_minutes,venue")
+    .eq("user_id", userId)
+    .maybeSingle();
+  const { error } = await supabase.from("automation_settings").upsert(
+    {
+      user_id: userId,
+      enabled: true,
+      interval_minutes: current?.interval_minutes ?? 15,
+      mode: "live",
+      venue: current?.venue ?? "both",
+    },
+    { onConflict: "user_id" },
+  );
+  if (error) throw new Error(error.message);
+}
+
 /**
- * Arming names the book. One strategy is armed per book, so a paper strategy
- * and a live strategy can run at once without either overruling the other.
+ * Arming names the book. One strategy is armed at a time.
  */
 export const setStrategyArmed = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
@@ -363,6 +384,7 @@ export const setStrategyArmed = createServerFn({ method: "POST" })
       .update({ armed: data.armed, mode: data.mode })
       .eq("id", data.id);
     if (error) throw new Error(error.message);
+    if (data.armed) await ensureSchedule(context.supabase, context.userId);
     return { armed: data.armed, mode: data.mode };
   });
 
@@ -404,6 +426,7 @@ export const useHouseStrategy = createServerFn({ method: "POST" })
       .eq("armed", true)
       .neq("id", row.id);
     if (clearError) throw new Error(clearError.message);
+    await ensureSchedule(context.supabase, context.userId);
 
     return { id: row.id, name: shape.name };
   });

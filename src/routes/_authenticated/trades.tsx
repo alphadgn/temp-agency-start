@@ -4,18 +4,14 @@ import { foldCareer } from "@/domain/career";
 import { foldFinancial, formatCents, formatUsd } from "@/domain/financial";
 import { foldRoster } from "@/domain/roster";
 import { DESK_TITLE, type Desk, type EmploymentEvent } from "@/domain/events";
-import { copilotProposals, type OrderProposal } from "@/domain/proposal";
 import { adjudicationEvent, contextFor, edgeFloorFor } from "@/domain/desk";
 import {
   adjudicate,
-  approveWithSignature,
   fill,
   parseIntent,
   REFUSAL_LABEL,
   type RefusalReason,
 } from "@/domain/supervisor";
-import { buildOrderTypedData, orderDigest, typedDataRows } from "@/domain/signing";
-import { liveWallet, NO_WALLET_NOTICE, SignatureRejected } from "@/lib/wallet";
 import { padTokenId } from "@/domain/token";
 import { useLedger } from "@/lib/ledger";
 import { ProposalsTable } from "@/components/ProposalsTable";
@@ -31,7 +27,7 @@ export const Route = createFileRoute("/_authenticated/trades")({
       {
         name: "description",
         content:
-          "What the roster holds and what it has done: open positions, proposals awaiting your signature, every adjudication on the record, and the mandate each Floor TEMP is working inside.",
+          "What the roster holds and what it has done: open positions, proposals waiting on you, every adjudication on the record, and the mandate each Floor TEMP is working inside.",
       },
       { property: "og:title", content: "Trades: the live book" },
       {
@@ -54,7 +50,6 @@ interface OpenRow {
   readonly shares: number;
   readonly costCents: number;
   readonly markCents: number | null;
-  readonly simulated: boolean;
   readonly desk: Desk;
 }
 
@@ -67,8 +62,6 @@ function TradesPage() {
   const { now } = useReferenceNow();
   const nowMs = now ?? 0;
   const [notice, setNotice] = useState<string | null>(null);
-  const [signState, setSignState] = useState<Record<string, "signed" | "rejected">>({});
-  const [openStruct, setOpenStruct] = useState<Record<string, boolean>>({});
 
   const roster = useMemo(() => foldRoster(events), [events]);
 
@@ -87,8 +80,7 @@ function TradesPage() {
           shares: p.shares,
           costCents: p.costCents,
           markCents: p.markCents,
-          simulated: p.simulated,
-          desk: career.currentDesk ?? "paper",
+          desk: career.currentDesk ?? "research_ii",
         });
       }
     }
@@ -104,14 +96,6 @@ function TradesPage() {
     const marked = priced.reduce((s, r) => s + r.shares * (r.markCents ?? 0), 0);
     return { book: "live", rows, priced, cost, marked, unrealised: marked - cost };
   })()];
-
-  const proposals = useMemo<readonly OrderProposal[]>(
-    () =>
-      roster
-        .flatMap((entry) => copilotProposals(entry.tempId, events))
-        .sort((a, b) => b.at - a.at),
-    [roster, events],
-  );
 
   const mandates = useMemo(() => {
     return roster
@@ -192,7 +176,7 @@ function TradesPage() {
     }
     if (verdict.kind === "proposal_only") {
       setNotice(
-        "The Copilot desk may only propose. The close is on the record as a proposal and waits for your signature.",
+        "The Copilot desk may only propose. The close is on the record as a proposal.",
       );
       return;
     }
@@ -214,141 +198,10 @@ function TradesPage() {
       costCents: row.costCents,
       markCents: filled.priceCents,
       settled: true,
-      simulated: filled.simulated,
     });
     setNotice(
       `Closed ${row.shares} ${row.outcome.toUpperCase()} at ${formatCents(filled.priceCents)}. The adjudication and the result are both on the record.`,
     );
-  }
-
-  async function signProposal(p: OrderProposal) {
-    setNotice(null);
-    const typedData = buildOrderTypedData({
-      market: p.market,
-      questionId: p.proposalId,
-      outcome: p.outcome,
-      side: "buy",
-      shares: p.shares,
-      priceCents: p.limitCents,
-      tempId: p.tempId,
-      nowMs: p.at,
-      ttlMs: 6 * 60 * 60 * 1000,
-      nonce: p.shares,
-    });
-    const at = Date.now();
-    const floor = edgeFloorFor(p.tempId, events);
-    const parsed = parseIntent({
-      kind: "buy",
-      tempId: p.tempId,
-      market: p.market,
-      questionId: p.proposalId,
-      outcome: p.outcome,
-      limitCents: p.limitCents,
-      shares: p.shares,
-      edgePoints: p.edgePoints,
-      rationale: p.rationale,
-    });
-    if (!parsed.ok) {
-      setNotice(`The order never reached the rules: ${parsed.reason}`);
-      return;
-    }
-    const ctx = contextFor(p.tempId, events, "copilot", at);
-    const verdict = adjudicate(parsed.intent, ctx, at);
-    append(
-      adjudicationEvent(nextEventId(), at, p.tempId, "copilot", p.market, verdict, floor.points),
-    );
-    if (verdict.kind !== "proposal_only") {
-      setNotice(
-        verdict.kind === "refused"
-          ? `Refused: ${reasonText(verdict.reason)}: ${verdict.detail}`
-          : "The supervisor did not clear this to propose.",
-      );
-      setSignState((s) => ({ ...s, [p.proposalId]: "rejected" }));
-      return;
-    }
-
-    try {
-      const receipt = await liveWallet.signTypedData(typedData, at);
-      const approved = approveWithSignature(verdict, receipt);
-      const filled = fill(approved, `${p.proposalId}-fill`);
-      append({
-        id: nextEventId(),
-        at: receipt.at,
-        tempId: p.tempId,
-        type: "signature",
-        proposalId: p.proposalId,
-        market: p.market,
-        state: "signed",
-        digest: receipt.digest,
-        demo: receipt.demo,
-        note: "signed by the holder's own wallet",
-      });
-      append({
-        id: nextEventId(),
-        at: receipt.at + 1,
-        tempId: p.tempId,
-        type: "financial_result",
-        positionId: filled.positionId,
-        market: filled.market,
-        outcome: filled.outcome,
-        shares: filled.shares,
-        costCents: filled.priceCents,
-        markCents: filled.priceCents,
-        settled: false,
-        simulated: filled.simulated,
-      });
-      setSignState((s) => ({ ...s, [p.proposalId]: "signed" }));
-    } catch (err) {
-      const message =
-        err instanceof SignatureRejected
-          ? err.message
-          : err instanceof Error
-            ? err.message
-            : "The signature request failed.";
-      append({
-        id: nextEventId(),
-        at,
-        tempId: p.tempId,
-        type: "signature",
-        proposalId: p.proposalId,
-        market: p.market,
-        state: "rejected",
-        digest: orderDigest(typedData),
-        demo: false,
-        note: message,
-      });
-      setSignState((s) => ({ ...s, [p.proposalId]: "rejected" }));
-      setNotice(message);
-    }
-  }
-
-  function rejectProposal(p: OrderProposal) {
-    const at = Date.now();
-    const typedData = buildOrderTypedData({
-      market: p.market,
-      questionId: p.proposalId,
-      outcome: p.outcome,
-      side: "buy",
-      shares: p.shares,
-      priceCents: p.limitCents,
-      tempId: p.tempId,
-      nowMs: p.at,
-      ttlMs: 6 * 60 * 60 * 1000,
-      nonce: p.shares,
-    });
-    append({
-      id: nextEventId(),
-      at,
-      tempId: p.tempId,
-      type: "signature",
-      proposalId: p.proposalId,
-      market: p.market,
-      state: "rejected",
-      digest: orderDigest(typedData),
-      demo: true,
-      note: "Holder declined to sign. The proposal was never filled.",
-    });
-    setSignState((s) => ({ ...s, [p.proposalId]: "rejected" }));
   }
 
   function activityLine(event: EmploymentEvent): { text: string; refused: boolean } {
@@ -368,7 +221,7 @@ function TradesPage() {
         };
       case "financial_result":
         return {
-          text: `${event.settled ? "closed" : "filled"}: ${event.market} ${(event.outcome ?? "spot").toUpperCase()} ${event.shares} at ${formatCents(event.costCents)}, mark ${event.markCents === null ? "unpriced" : formatCents(event.markCents)}${event.simulated ? " (SIMULATED)" : ""}`,
+          text: `${event.settled ? "closed" : "filled"}: ${event.market} ${(event.outcome ?? "spot").toUpperCase()} ${event.shares} at ${formatCents(event.costCents)}, mark ${event.markCents === null ? "unpriced" : formatCents(event.markCents)}`,
           refused: false,
         };
       default:
@@ -480,11 +333,6 @@ function TradesPage() {
                       </td>
                       <td className="px-3 py-2 text-sm">
                         {r.market}
-                        {r.simulated && (
-                          <span className="stencil ml-2 border-2 border-line bg-sunk px-1 py-0.5">
-                            simulated
-                          </span>
-                        )}
                       </td>
                       <td className="px-3 py-2 font-mono text-xs uppercase">{r.outcome}</td>
                       <td className="px-3 py-2 font-mono text-xs tabular-nums">{r.shares}</td>
@@ -526,118 +374,14 @@ function TradesPage() {
       </section>
 
       <section className="mt-10">
-        <h2 className="text-xl">Awaiting signature</h2>
-        {proposals.length === 0 ? (
-          <p className="mt-3 font-mono text-xs text-ink-muted">
-            No proposal is waiting. Nothing in the record is asking for a signature.
-          </p>
-        ) : (
-          <ul className="mt-3 space-y-3">
-            {proposals.map((p) => {
-              const state = signState[p.proposalId];
-              const structOpen = openStruct[p.proposalId] ?? false;
-              const typedData = buildOrderTypedData({
-                market: p.market,
-                questionId: p.proposalId,
-                outcome: p.outcome,
-                side: "buy",
-                shares: p.shares,
-                priceCents: p.limitCents,
-                tempId: p.tempId,
-                nowMs: p.at,
-                ttlMs: 6 * 60 * 60 * 1000,
-                nonce: p.shares,
-              });
-              return (
-                <li key={p.proposalId} className="panel p-4">
-                  <div className="flex flex-wrap items-baseline justify-between gap-2">
-                    <span className="font-mono text-sm">
-                      BUY {p.outcome.toUpperCase()} {p.shares} @ {formatCents(p.limitCents)}
-                    </span>
-                    <span
-                      className={cn(
-                        "stencil border-2 border-line px-2 py-1",
-                        state === "signed" && "bg-lime text-ink",
-                        state === "rejected" && "bg-tie text-white",
-                        !state && "bg-amber text-ink",
-                      )}
-                    >
-                      {state ?? "awaiting signature"}
-                    </span>
-                  </div>
-                  <div className="mt-1 text-sm">{p.market}</div>
-                  <p className="mt-1 font-mono text-xs">
-                    <Link
-                      to="/temps/$id"
-                      params={{ id: String(p.tempId) }}
-                      className="underline underline-offset-2"
-                    >
-                      {padTokenId(p.tempId)}
-                    </Link>{" "}
-                    · raised {stampUtc(p.at)}
-                  </p>
-                  <p className="mt-2 font-mono text-xs">
-                    The most this can lose is exactly {formatUsd((p.shares * p.limitCents) / 100)} -{" "}
-                    {p.shares} shares at {formatCents(p.limitCents)}. There is no borrowing and no
-                    shorting here, so that figure is the cost, not an estimate.
-                  </p>
-
-                  <button
-                    type="button"
-                    onClick={() =>
-                      setOpenStruct((s) => ({ ...s, [p.proposalId]: !structOpen }))
-                    }
-                    aria-expanded={structOpen}
-                    className="stencil mt-3 border-2 border-line px-2 py-1.5"
-                  >
-                    {structOpen ? "hide the struct" : "show the struct you are signing"}
-                  </button>
-                  {structOpen && (
-                    <div className="mt-2 overflow-x-auto border-2 border-line bg-sunk p-2">
-                      <table className="w-full font-mono text-[11px]">
-                        <tbody>
-                          {typedDataRows(typedData).map((row) => (
-                            <tr key={row.key} className="align-top">
-                              <th
-                                scope="row"
-                                className="py-0.5 pr-3 text-left font-normal text-ink-muted"
-                              >
-                                {row.key}
-                              </th>
-                              <td className="break-all py-0.5 text-right">{row.value}</td>
-                            </tr>
-                          ))}
-                        </tbody>
-                      </table>
-                    </div>
-                  )}
-
-                  <div className="mt-3 flex flex-wrap gap-2">
-                    <button
-                      type="button"
-                      onClick={() => void signProposal(p)}
-                      disabled={state === "signed"}
-                      className="stencil border-2 border-line bg-lime px-3 py-2 text-ink disabled:bg-sunk disabled:text-ink-faint"
-                    >
-                      {state === "signed" ? "signed" : "sign with your wallet"}
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => rejectProposal(p)}
-                      disabled={state === "signed"}
-                      className="stencil border-2 border-line bg-paper px-3 py-2 disabled:text-ink-faint"
-                    >
-                      decline
-                    </button>
-                  </div>
-                  <p className="mt-2 font-mono text-[11px] text-ink-faint">
-                    {liveWallet.label}. {NO_WALLET_NOTICE}
-                  </p>
-                </li>
-              );
-            })}
-          </ul>
-        )}
+        <h2 className="text-xl">Waiting proposals</h2>
+        <p className="mt-3 font-mono text-xs text-ink-muted">
+          Nothing here is ever signed in your wallet. Proposals are approved on the{" "}
+          <Link to="/proposals" className="underline">
+            Proposals
+          </Link>{" "}
+          page or from the email, or placed automatically when Automatic is on.
+        </p>
       </section>
 
       <section className="mt-10">

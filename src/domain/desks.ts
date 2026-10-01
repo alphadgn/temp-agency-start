@@ -10,16 +10,16 @@ export type DeskLevel = 0 | 1 | 2 | 3 | 4;
 export const DESK_LEVEL: Record<Desk, DeskLevel> = {
   training: 0,
   research: 1,
-  paper: 2,
+  research_ii: 2,
   copilot: 3,
   floor: 4,
 };
 
-export const DESK_ORDER: readonly Desk[] = ["research", "paper", "copilot", "floor", "training"];
+export const DESK_ORDER: readonly Desk[] = ["research", "research_ii", "copilot", "floor", "training"];
 
 export const DESK_BRIEF: Record<Desk, string> = {
   research: "Forms views and records decisions. Places nothing.",
-  paper: "Shadows the book: sizes and times a position without placing it.",
+  research_ii: "Works the same rules as Research with a larger stake allowance, real orders only.",
   copilot: "Proposes an order and waits. Only your signature completes it.",
   floor: "Works to a standing mandate you set, inside a drawdown and turnover ceiling.",
   training: "Modules that pay XP against a named skill. Never produces a position.",
@@ -28,7 +28,7 @@ export const DESK_BRIEF: Record<Desk, string> = {
 export const DESK_RANK_FLOOR: Record<Desk, Rank> = {
   training: "intern",
   research: "intern",
-  paper: "analyst",
+  research_ii: "analyst",
   copilot: "junior_trader",
   floor: "senior_trader",
 };

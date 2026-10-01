@@ -37,6 +37,7 @@ export interface KrakenPassInput {
   readonly spentTodayCents: number;
   readonly approvalEmail: string | null;
   readonly emailing: boolean;
+  readonly automatic: boolean;
   readonly ledgerInserts: unknown[];
 }
 
@@ -62,21 +63,21 @@ export async function runKrakenPass(input: KrakenPassInput): Promise<KrakenPassO
   const { supabase, userId, mode, now, desk, worker, events, strategies } = input;
 
   const stored = await loadKraken(userId);
-  if (stored === null && mode === "live") {
-    return { ...NONE, notes: ["Kraken is not configured, so no live spot order could be proposed this run."] };
+  if (stored === null || stored.key === null) {
+    return { ...NONE, notes: ["Kraken is not connected, so no spot order could be proposed this run."] };
   }
-  /*
-   * Paper needs no credentials: the prices, the model, the supervisor and the
-   * rules are all real, and only the fill is simulated. Kraken's market data
-   * is public.
-   */
-  const account = stored ?? {
-    connection: "api_key" as const,
-    accountLabel: "paper",
-    key: null,
-    canTrade: false,
-    allowlist: null,
-  };
+  const account = stored;
+  const { isRunning } = await import("@/lib/trading-state.server");
+  const { autoDecide } = await import("@/lib/approval.functions");
+
+  // Buy with the cash the holder actually has: USDC cash buys XBT/USDC.
+  const { readKrakenBook } = await import("@/lib/kraken-book.server");
+  const book = await readKrakenBook(stored.key);
+  if (!book.ok) return { ...NONE, notes: [`Kraken balance read failed: ${book.error}`] };
+  if (book.quote === null) {
+    return { ...NONE, notes: ["Kraken reports no free cash in USD, USDC, USDT, EUR, GBP or CAD, so nothing can be bought."] };
+  }
+  const quote = book.quote;
 
   const { mintTokens, buildProposalEmail, sendProposalEmail, proposalEvent, ledgerRow, TOKEN_TTL_MS } =
     await import("@/lib/proposals.server");
@@ -85,7 +86,7 @@ export async function runKrakenPass(input: KrakenPassInput): Promise<KrakenPassO
   const wanted = new Map<string, { strategy: (typeof strategies)[number]; rule: StrategyRule; index: number }>();
   for (const strategy of strategies) {
     strategy.rules.forEach((rule, index) => {
-      const pairId = pairForAsset(rule.asset);
+      const pairId = pairForAsset(rule.asset, quote.asset);
       if (!wanted.has(pairId)) wanted.set(pairId, { strategy, rule, index });
     });
   }
@@ -164,7 +165,8 @@ export async function runKrakenPass(input: KrakenPassInput): Promise<KrakenPassO
     }
 
     const sized = sizeSpotOrder({
-      stakeQuote: rule.max_stake_usd,
+      // The rule's stake is in dollars; convert it to the quote held.
+      stakeQuote: rule.max_stake_usd / quote.usdRate,
       price: market.assessment.costPrice,
       side: "buy",
       spec: market.spec,
@@ -176,7 +178,8 @@ export async function runKrakenPass(input: KrakenPassInput): Promise<KrakenPassO
     }
 
     const limitCents = sized.limitPrice * 100;
-    const costCents = sized.costUsd * 100;
+    // Caps and funds are counted in dollars whatever the quote currency.
+    const costCents = sized.costUsd * 100 * quote.usdRate;
 
     const parsed = parseIntent({
       kind: "spot_buy",
@@ -287,6 +290,10 @@ export async function runKrakenPass(input: KrakenPassInput): Promise<KrakenPassO
       }
     }
 
+    if (!(await isRunning(userId))) {
+      notes.push("Trading was paused during this run; nothing further was proposed.");
+      break;
+    }
     const tokens = mintTokens();
     const expiresAt = new Date(now + TOKEN_TTL_MS);
     const { data: row, error: insertError } = await supabase
@@ -352,9 +359,15 @@ export async function runKrakenPass(input: KrakenPassInput): Promise<KrakenPassO
 
     pendingPairs.add(market.pairId);
     proposed += 1;
+    if (input.automatic) {
+      const decided = await autoDecide(row.id, userId);
+      notes.push(`placed automatically: ${market.pairId}: ${decided.headline}`);
+    }
     record(
       "proposed",
-      input.emailing
+      input.automatic
+        ? `kraken ${mode}: decided automatically by the server inside the strategy caps`
+        : input.emailing
         ? `kraken ${mode}: emailed to ${input.approvalEmail}; the links expire in 24 hours`
         : `kraken ${mode}: waiting on your decision in the app; it expires in 24 hours`,
       row.id,

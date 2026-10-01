@@ -59,8 +59,8 @@ export const JOBS: readonly Job[] = [
   },
   {
     jobId: "J-PAP-01",
-    title: "Shadow Desk, weekly rotation",
-    desk: "paper",
+    title: "Research Desk II, weekly rotation",
+    desk: "research_ii",
     rankFloor: "analyst",
     decisionsRequired: 15,
     mandateDrawdownBps: 300,
@@ -68,12 +68,12 @@ export const JOBS: readonly Job[] = [
     xpOnSeal: 180,
     xpSkill: "execution",
     brief:
-      "Work the week's question set as a shadow book: size and time every position at the venue's posted price, and record the decision without placing it.",
+      "Work the week's question set: size and time every position at the venue's posted price within the strategy caps, and place what clears.",
   },
   {
     jobId: "J-PAP-02",
     title: "Edge floor calibration",
-    desk: "paper",
+    desk: "research_ii",
     rankFloor: "analyst",
     decisionsRequired: 10,
     mandateDrawdownBps: 250,

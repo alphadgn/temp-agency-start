@@ -25,7 +25,7 @@ export const Route = createFileRoute("/how-it-works")({
   component: HowItWorksPage,
 });
 
-const DESKS: readonly Desk[] = ["research", "paper", "copilot", "floor", "training"];
+const DESKS: readonly Desk[] = ["research", "research_ii", "copilot", "floor", "training"];
 
 function Section({
   id,
@@ -196,7 +196,7 @@ function HowItWorksPage() {
         <p>
           At the Copilot desk the supervisor can only clear a proposal. The proposal waits for your
           signature and the TEMP cannot complete it. On The Floor a cleared order fills inside the
-          standing mandate you set. On the Shadow Desk the decision is recorded and is marked as not placed
+          standing mandate you set. On the Research Desk II the decision is recorded and is marked as not placed
           everywhere it appears. Read the rules and the recent verdicts on{" "}
           <Link to="/risk" className="underline">
             the Risk Centre

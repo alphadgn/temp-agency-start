@@ -14,7 +14,7 @@ import { deskGateReason, rankReaches } from "@/domain/desks";
  * and the record is never edited.
  */
 
-const DESKS = ["research", "paper", "copilot", "floor", "training"] as const;
+const DESKS = ["research", "research_ii", "copilot", "floor", "training"] as const;
 
 export interface AssignmentRow {
   readonly id: string;
@@ -218,14 +218,13 @@ export const hireTemps = createServerFn({ method: "POST" })
     }
 
     // Posting a TEMP puts it to work. The holder presses nothing after this:
-    // the schedule is on, it runs every 30 minutes, and it can only propose -
-    // every fill still waits for the holder to press Trade.
+    // the schedule is on and it runs every 15 minutes.
     if (posted > 0) {
       await supabase.from("automation_settings").upsert(
         {
           user_id: userId,
           enabled: true,
-          interval_minutes: 30,
+          interval_minutes: 15,
           mode: data.mode,
           venue: data.venue,
         } as never,

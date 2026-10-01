@@ -80,7 +80,7 @@ function rulesOf(params: unknown): StrategyRule[] {
 function highestDesk(rank: Parameters<typeof rankReaches>[0]): Desk {
   if (rankReaches(rank, "floor")) return "floor";
   if (rankReaches(rank, "copilot")) return "copilot";
-  if (rankReaches(rank, "paper")) return "paper";
+  if (rankReaches(rank, "research_ii")) return "research_ii";
   return "research";
 }
 function originOf(): string {
@@ -107,7 +107,7 @@ async function settingsFor(
     .maybeSingle();
   return {
     enabled: data?.enabled === true,
-    intervalMinutes: data?.interval_minutes ?? 30,
+    intervalMinutes: data?.interval_minutes ?? 15,
     mode: "live" as const,
     venue: data?.venue === "polymarket" || data?.venue === "kraken" ? data.venue : "both",
     lastRunAt: data?.last_run_at ?? null,

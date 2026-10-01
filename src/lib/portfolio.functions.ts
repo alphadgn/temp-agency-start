@@ -30,15 +30,6 @@ export interface KrakenPortfolio {
   readonly reason: string;
 }
 
-/** Kraken's legacy asset codes carry an X or Z prefix. Strip it. */
-function tidyAsset(code: string): string {
-  const base = code.replace(/\.[A-Z]+$/, "");
-  if (base.length === 4 && (base.startsWith("X") || base.startsWith("Z"))) return base.slice(1);
-  return base;
-}
-
-const DUST = 1e-8;
-
 export const readKrakenPortfolio = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }): Promise<KrakenPortfolio> => {
@@ -57,13 +48,10 @@ export const readKrakenPortfolio = createServerFn({ method: "GET" })
         reason: "No Kraken account is connected, so there is nothing to show here yet.",
       };
     }
-
-    const { balances, assetPairs, ticker, openOrderIds } = await import("@/lib/kraken.server");
-
-    let raw: Record<string, string>;
-    try {
-      raw = await balances(stored.key);
-    } catch (e) {
+    const { readKrakenBook } = await import("@/lib/kraken-book.server");
+    const { openOrderIds } = await import("@/lib/kraken.server");
+    const book = await readKrakenBook(stored.key);
+    if (!book.ok) {
       return {
         connected: true,
         readAtIso,
@@ -72,94 +60,32 @@ export const readKrakenPortfolio = createServerFn({ method: "GET" })
         totalUsd: null,
         pricedComplete: false,
         openOrders: null,
-        reason: e instanceof Error ? e.message : "Kraken did not answer the balance read.",
+        reason: book.error,
       };
     }
-
-    let cashUsd: number | null = null;
-    const coins: { asset: string; amount: number }[] = [];
-    for (const [code, value] of Object.entries(raw)) {
-      const amount = Number(value);
-      if (!Number.isFinite(amount) || Math.abs(amount) <= DUST) continue;
-      const asset = tidyAsset(code);
-      if (asset === "USD") {
-        cashUsd = (cashUsd ?? 0) + amount;
-        continue;
-      }
-      coins.push({ asset, amount });
-    }
-
-    let pairs: Map<string, import("@/domain/kraken").PairSpec> | null = null;
-    try {
-      pairs = await assetPairs();
-    } catch {
-      pairs = null;
-    }
-
-    const holdings: HoldingView[] = [];
-    for (const coin of coins) {
-      const spec = pairs?.get(`${coin.asset}/USD`) ?? null;
-      if (!spec) {
-        holdings.push({
-          asset: coin.asset,
-          amount: coin.amount,
-          bidUsd: null,
-          valueUsd: null,
-          reason: "Kraken lists no dollar market for this asset, so it cannot be valued here.",
-        });
-        continue;
-      }
-      try {
-        const top = await ticker(spec);
-        const bid = top.bid;
-        if (bid === null) {
-          holdings.push({
-            asset: coin.asset,
-            amount: coin.amount,
-            bidUsd: null,
-            valueUsd: null,
-            reason: "No bid is showing, so there is no price it could be sold at.",
-          });
-          continue;
-        }
-        holdings.push({
-          asset: coin.asset,
-          amount: coin.amount,
-          bidUsd: bid,
-          valueUsd: coin.amount * bid,
-          reason: "",
-        });
-      } catch {
-        holdings.push({
-          asset: coin.asset,
-          amount: coin.amount,
-          bidUsd: null,
-          valueUsd: null,
-          reason: "Kraken did not answer the price read for this asset.",
-        });
-      }
-    }
-
-    holdings.sort((a, b) => (b.valueUsd ?? -1) - (a.valueUsd ?? -1));
-
     let openOrders: number | null = null;
     try {
       openOrders = (await openOrderIds(stored.key)).size;
     } catch {
       openOrders = null;
     }
-
-    const pricedComplete = holdings.every((h) => h.valueUsd !== null);
-    const holdingsValue = holdings.reduce((sum, h) => sum + (h.valueUsd ?? 0), 0);
-
+    const cashNote = book.cash
+      .map((c) => `${c.asset} ${c.balance.toFixed(2)}${c.held > 0 ? ` (${c.held.toFixed(2)} held for orders)` : ""}`)
+      .join(", ");
     return {
       connected: true,
       readAtIso,
-      cashUsd,
-      holdings,
-      totalUsd: cashUsd === null ? null : cashUsd + holdingsValue,
-      pricedComplete,
+      cashUsd: book.freeCashUsd + book.heldCashUsd,
+      holdings: book.coins.map((c) => ({
+        asset: c.asset,
+        amount: c.amount,
+        bidUsd: c.bidUsd,
+        valueUsd: c.valueUsd,
+        reason: c.reason,
+      })),
+      totalUsd: book.totalUsd,
+      pricedComplete: book.complete,
       openOrders,
-      reason: cashUsd === null ? "Kraken did not report a US dollar balance for this account." : "",
+      reason: cashNote ? `Cash: ${cashNote}.` : "Kraken reports no cash on this account.",
     };
   });

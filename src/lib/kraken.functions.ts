@@ -46,15 +46,16 @@ export const krakenStatus = createServerFn({ method: "GET" })
     let balancesUsd: number | null = null;
     let balanceDetail: string | null = null;
     if (stored.key) {
-      try {
-        const { balances } = await import("@/lib/kraken.server");
-        const held = await balances(stored.key);
-        const raw = held["ZUSD"] ?? held["USD"] ?? null;
-        const usd = raw === null ? null : Number(raw);
-        balancesUsd = usd === null || Number.isNaN(usd) ? null : usd;
-        if (usd === null) balanceDetail = "Kraken did not report a USD balance for this account.";
-      } catch {
-        balanceDetail = "The balance could not be read from Kraken just now, so none is shown.";
+      const { readKrakenBook } = await import("@/lib/kraken-book.server");
+      const book = await readKrakenBook(stored.key);
+      if (book.ok) {
+        balancesUsd = book.freeCashUsd;
+        balanceDetail =
+          book.cash.length === 0
+            ? "Kraken reports no cash (USD, USDC, USDT, EUR, GBP or CAD) on this account."
+            : `Free cash: ${book.cash.map((c) => `${c.asset} ${c.free.toFixed(2)}`).join(", ")}. Total with coins at the bid: $${book.totalUsd.toFixed(2)}${book.complete ? "" : " (some holdings could not be priced and are left out)"}.`;
+      } else {
+        balanceDetail = book.error;
       }
     }
 
@@ -104,25 +105,30 @@ export const connectKrakenApiKey = createServerFn({ method: "POST" })
       return { ok: false, detail: "One of those pairs could not be read. Write them as BTC/USD, ETH/USD." };
     }
 
-    try {
-      await saveApiKey({
-        userId: context.userId,
-        accountLabel: data.accountLabel,
-        apiKey: data.apiKey,
-        apiSecret: data.apiSecret,
-        allowlist:
-          allowlist === null ? null : allowlist.map((pair) => (pair as { id: string }).id),
-      });
-    } catch (err) {
-      return {
-        ok: false,
-        detail:
-          err instanceof Error
-            ? `Kraken refused those credentials, so nothing was stored: ${err.message}`
-            : "Kraken refused those credentials, so nothing was stored.",
-      };
+    const result = await saveApiKey({
+      userId: context.userId,
+      accountLabel: data.accountLabel,
+      apiKey: data.apiKey,
+      apiSecret: data.apiSecret,
+      allowlist: allowlist === null ? null : allowlist.map((pair) => (pair as { id: string }).id),
+    });
+    if (!result.ok) {
+      // The cause, never the secret.
+      console.error(`[kraken-connect] ${context.userId}: ${result.stage}: ${result.detail}`);
+      const prefix =
+        result.stage === "kraken"
+          ? "Kraken rejected the key"
+          : result.stage === "encryption"
+            ? "The server is missing its encryption key"
+            : "The credentials could not be saved";
+      return { ok: false, detail: `${prefix}: ${result.detail}. Nothing was stored.` };
     }
-    return { ok: true, detail: "Stored, encrypted, and never shown again." };
+    return {
+      ok: true,
+      detail: result.canTrade
+        ? "Stored, encrypted, and never shown again. This key can place orders."
+        : "Stored, encrypted, and never shown again. This key can read balances but has no permission to create orders.",
+    };
   });
 
 export const disconnectKraken = createServerFn({ method: "POST" })

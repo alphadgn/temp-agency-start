@@ -33,7 +33,12 @@ function KrakenPage() {
   const queryClient = useQueryClient();
 
   const query = useQuery({ queryKey: ["kraken-status"], queryFn: () => status({ data: undefined }) });
-  const refresh = () => queryClient.invalidateQueries({ queryKey: ["kraken-status"] });
+  const refresh = () =>
+    Promise.all([
+      queryClient.invalidateQueries({ queryKey: ["kraken-status"] }),
+      queryClient.invalidateQueries({ queryKey: ["funds"] }),
+      queryClient.invalidateQueries({ queryKey: ["kraken-portfolio"] }),
+    ]);
 
   const [accountLabel, setAccountLabel] = useState("");
   const [apiKey, setApiKey] = useState("");
@@ -77,9 +82,10 @@ function KrakenPage() {
                   : data.allowlist.join(", ")}
             </p>
             <p>
-              USD balance:{" "}
-              {data.balancesUsd === null ? (data.balanceDetail ?? "not read") : `$${data.balancesUsd.toFixed(2)}`}
+              Spendable cash:{" "}
+              {data.balancesUsd === null ? "unknown" : `$${data.balancesUsd.toFixed(2)}`}
             </p>
+            {data.balanceDetail && <p className="text-fg-muted">{data.balanceDetail}</p>}
             <button
               type="button"
               className="mt-2 border-2 border-line px-3 py-2 text-xs uppercase tracking-wide"

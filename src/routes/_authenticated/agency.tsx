@@ -51,7 +51,7 @@ export const Route = createFileRoute("/_authenticated/agency")({
   component: AgencyPage,
 });
 
-const ROLES: readonly AgentRole[] = ["auto", "research", "paper", "copilot", "floor", "training"];
+const ROLES: readonly AgentRole[] = ["auto", "research", "research_ii", "copilot", "floor", "training"];
 
 function AgencyPage() {
   const { events } = useLedger();

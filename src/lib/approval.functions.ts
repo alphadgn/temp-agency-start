@@ -369,10 +369,11 @@ export const reviewProposal = createServerFn({ method: "GET" })
 async function confirmCore(
   proposal: ProposalRow | null,
   now: number,
-  via: "link" | "app",
+  via: "link" | "app" | "auto",
 ): Promise<DecisionResult> {
   {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { isRunning } = await import("@/lib/trading-state.server");
     if (!proposal) {
       return {
         state: "unknown_token",
@@ -382,6 +383,17 @@ async function confirmCore(
       };
     }
     const shape = shapeOf(proposal);
+
+    // The kill switch, read now: a pause lands even between two orders.
+    if (!(await isRunning(proposal.user_id))) {
+      return {
+        state: "already_decided",
+        headline: "Trading is paused or stopped",
+        detail: "Nothing was sent. Resume trading to place orders again.",
+        ...shape,
+        liveCents: null,
+      };
+    }
 
     if (proposal.state !== "pending") {
       return {
@@ -559,7 +571,9 @@ async function confirmCore(
       proposal,
       "approved",
       now,
-      `approved by the holder ${via === "app" ? "in the app" : "from the emailed link"} at ${liveCents.toFixed(1)}c`,
+      via === "auto"
+        ? `placed automatically: the server cleared the re-price, caps and funds at ${liveCents.toFixed(1)}c with no click`
+        : `approved by the holder ${via === "app" ? "in the app" : "from the emailed link"} at ${liveCents.toFixed(1)}c`,
     );
 
     // A resting order is money that cannot fund a second order: it is counted
@@ -567,11 +581,6 @@ async function confirmCore(
 
 
     /* The gates, all of them, before the key is ever read. */
-    const { data: profile } = await supabaseAdmin
-      .from("profiles")
-      .select("trading_enabled")
-      .eq("id", proposal.user_id)
-      .maybeSingle();
 
     const stop = async (headline: string, detail: string) => {
       await supabaseAdmin
@@ -588,10 +597,10 @@ async function confirmCore(
       };
     };
 
-    if (profile?.trading_enabled !== true) {
+    if (!(await isRunning(proposal.user_id))) {
       return stop(
-        "Approved, but trading is switched off",
-        "Trading is off for this account, so no order was sent. The approval is on the record; turn trading on from Wallet to place orders.",
+        "Approved, but trading was paused",
+        "Trading was paused or stopped before the order left, so no order was sent.",
       );
     }
     if (venueOf(proposal) === "kraken") {
@@ -815,4 +824,56 @@ async function placeKrakenOrder(
       liveCents,
     };
   }
+}
+
+
+/* -------------------------------------------------------------- automatic */
+
+/**
+ * Automatic mode. The server takes the decision step itself, through exactly
+ * the same confirmCore: re-price and slippage, caps, concentration, live
+ * funds, allowlist and the venue preflight. Only the human click is gone.
+ */
+export async function autoDecide(proposalId: string, userId: string): Promise<DecisionResult> {
+  const proposal = await loadOwn(proposalId, userId);
+  const result = await confirmCore(proposal, Date.now(), "auto");
+  try {
+    const { readTradingControl } = await import("@/lib/trading-state.server");
+    const control = await readTradingControl(userId);
+    if (control.automaticNotices && process.env["RESEND_API_KEY"] && proposal) {
+      const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+      const { data: profile } = await supabaseAdmin
+        .from("profiles")
+        .select("approval_email")
+        .eq("id", userId)
+        .maybeSingle();
+      if (profile?.approval_email) {
+        const { sendProposalEmail } = await import("@/lib/proposals.server");
+        const subject = `${result.headline}: ${proposal.question.slice(0, 80)}`;
+        const text = [
+          "TEMP Agency: placed automatically. This is a notice; there is nothing to approve.",
+          "",
+          proposal.question,
+          `BUY ${proposal.size} at a limit of ${proposal.limit_cents}c.`,
+          `Outcome: ${result.headline}.`,
+          result.detail,
+          "",
+          "Automatic can be switched off from the trading control at the top of every page.",
+        ].join("\n");
+        const esc = (v: string) => v.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+        await sendProposalEmail({
+          to: profile.approval_email,
+          subject,
+          text,
+          html: `<div style="font-family:monospace;border:2px solid #222834;padding:20px;max-width:600px">${text
+            .split("\n")
+            .map((l) => esc(l))
+            .join("<br/>")}</div>`,
+        });
+      }
+    }
+  } catch (e) {
+    console.error("[auto-notice] the notice email was not sent:", e instanceof Error ? e.message : e);
+  }
+  return result;
 }

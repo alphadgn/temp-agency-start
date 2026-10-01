@@ -7,7 +7,6 @@ import { DisarmEverything } from "@/components/DisarmEverything";
 import {
   removeTradingKey,
   saveTradingKey,
-  setTradingEnabled,
   walletStatus,
 } from "@/lib/wallet.functions";
 
@@ -18,7 +17,7 @@ export const Route = createFileRoute("/_authenticated/wallet")({
       {
         name: "description",
         content:
-          "The signing key that places approved orders on Polymarket: address, collateral, allowance, and the switch that turns trading off.",
+          "The signing key that places approved orders on Polymarket: address, collateral, allowance, and and the venue balance.",
       },
       { property: "og:title", content: "Wallet: TEMP Agency" },
       {
@@ -36,7 +35,6 @@ function WalletPage() {
   const status = useServerFn(walletStatus);
   const saveKey = useServerFn(saveTradingKey);
   const removeKey = useServerFn(removeTradingKey);
-  const setEnabled = useServerFn(setTradingEnabled);
   const queryClient = useQueryClient();
 
   const query = useQuery({ queryKey: ["wallet-status"], queryFn: () => status({ data: undefined }) });
@@ -82,31 +80,12 @@ function WalletPage() {
           {data.note ? <p className="mt-2 font-mono text-xs text-fg-muted">{data.note}</p> : null}
 
           <section className="mt-8 border-2 border-line bg-bg-raised p-4">
-            <p className="stencil text-fg-muted">Trading switch</p>
+            <p className="stencil text-fg-muted">Trading</p>
             <p className="mt-2 text-sm">
-              Trading is <strong>{data.tradingEnabled ? "on" : "off"}</strong>.{" "}
-              {data.armedStrategies} {data.armedStrategies === 1 ? "strategy is" : "strategies are"}{" "}
-              armed. No order is ever sent while this switch is off, even after an approval.
+              Trading is <strong>{data.tradingState}</strong>. {data.armedStrategies}{" "}
+              {data.armedStrategies === 1 ? "strategy is" : "strategies are"} armed. Pause, stop and
+              Automatic live in the trading control at the top of every page.
             </p>
-            <button
-              type="button"
-              disabled={busy || (!data.connected && !data.tradingEnabled)}
-              onClick={async () => {
-                setBusy(true);
-                setNotice(null);
-                try {
-                  await setEnabled({ data: { enabled: !data.tradingEnabled } });
-                  refresh();
-                } catch (error) {
-                  setNotice(error instanceof Error ? error.message : "That did not complete.");
-                } finally {
-                  setBusy(false);
-                }
-              }}
-              className="mt-3 border-2 border-line bg-lime px-4 py-2 font-display text-sm font-black uppercase tracking-tight disabled:opacity-60"
-            >
-              {data.tradingEnabled ? "Switch trading off" : "Switch trading on"}
-            </button>
           </section>
 
           <section className="mt-6 border-2 border-line bg-bg-raised p-4">
