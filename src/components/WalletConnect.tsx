@@ -5,7 +5,7 @@ import { useServerFn } from "@tanstack/react-start";
 
 import { useAuth } from "@/lib/auth";
 import { shortAddress } from "@/domain/chain";
-import { linkWallet, listWallets, unlinkWallet, walletChallenge } from "@/lib/chain.functions";
+import { linkWallet, listWallets, unlinkWallet } from "@/lib/chain.functions";
 import { cn } from "@/lib/utils";
 import metamaskIcon from "@/assets/wallets/metamask.png";
 import rabbyIcon from "@/assets/wallets/rabby.png";
@@ -16,9 +16,9 @@ import trustWalletIcon from "@/assets/wallets/trust-wallet.png";
 import okxIcon from "@/assets/wallets/okx.png";
 
 /**
- * Wallet connect, EIP-6963 plus personal_sign, and nothing else. No wallet
- * library. A signature proves the holder controls an address; ownership is read
- * from the contract by myTemps and is never inferred from a signature.
+ * Wallet connect, EIP-6963, and nothing else. No wallet library and no
+ * signature: connecting records the address, and ownership is read from the
+ * contract by myTemps with ownerOf.
  */
 
 interface Eip1193 {
@@ -47,7 +47,7 @@ const FOOTER_LINE =
   "TEMP Agency never asks for a seed phrase, a private key, or a token approval. If anything ever does, it is not us.";
 
 const NO_AUTHORITY =
-  "One signature proves the address is yours; it costs nothing and grants no permission to move funds or assets. What you own is read from the contract, never from a signature.";
+  "Connecting records your address. Nothing is signed and nothing can move funds or assets. What you own is read from the contract.";
 
 /** Wallets we can name, with a published deep-link format for handhelds. */
 const RECOMMENDED: readonly {
@@ -114,13 +114,6 @@ function isHandheld(): boolean {
   return /Macintosh/.test(ua) && (navigator.maxTouchPoints ?? 0) > 1;
 }
 
-/** personal_sign is specified to take hex. Some wallets silently drop raw text. */
-function toHex(message: string): string {
-  const bytes = new TextEncoder().encode(message);
-  let out = "0x";
-  for (const b of bytes) out += b.toString(16).padStart(2, "0");
-  return out;
-}
 
 function isCancelled(e: unknown): boolean {
   const code = (e as { code?: number } | null)?.code;
@@ -129,7 +122,7 @@ function isCancelled(e: unknown): boolean {
 
 function describe(e: unknown, walletName: string): string {
   if (e instanceof TimeoutError) return e.message;
-  if (isCancelled(e)) return "Cancelled. Nothing was signed and nothing changed.";
+  if (isCancelled(e)) return "Cancelled. Nothing changed.";
   const m = e instanceof Error ? e.message : String(e);
   return m || `${walletName} did not complete that request.`;
 }
@@ -182,7 +175,7 @@ function useAnnouncedWallets() {
         info: {
           uuid: "legacy",
           rdns: "legacy",
-          name: "Browser wallet — detected, but it did not announce a name",
+          name: "Browser wallet - detected, but it did not announce a name",
           icon: null,
         },
         provider: legacy,
@@ -191,22 +184,18 @@ function useAnnouncedWallets() {
   }, [found]);
 }
 
-type Phase = "picking" | "connecting" | "ready" | "signing";
+type Phase = "picking" | "connecting";
 
 interface FlowState {
   phase: Phase;
   wallet: Announced | null;
   address: string | null;
-  nonce: string | null;
-  message: string | null;
 }
 
 const IDLE: FlowState = {
   phase: "picking",
   wallet: null,
   address: null,
-  nonce: null,
-  message: null,
 };
 
 export function WalletConnect({ className }: { className?: string }) {
@@ -215,7 +204,6 @@ export function WalletConnect({ className }: { className?: string }) {
   const wallets = useAnnouncedWallets();
 
   const listFn = useServerFn(listWallets);
-  const challengeFn = useServerFn(walletChallenge);
   const linkFn = useServerFn(linkWallet);
   const unlinkFn = useServerFn(unlinkWallet);
 
@@ -309,7 +297,7 @@ export function WalletConnect({ className }: { className?: string }) {
 
   // The escape hatch appears while still waiting, and cancels nothing.
   useEffect(() => {
-    if (flow.phase !== "signing" && flow.phase !== "connecting") {
+    if (flow.phase !== "connecting") {
       setWaitingLong(false);
       return;
     }
@@ -319,15 +307,21 @@ export function WalletConnect({ className }: { className?: string }) {
 
   const askChallenge = useCallback(
     async (wallet: Announced, address: string) => {
-      const { message, nonce } = await challengeFn({ data: { address } });
+      // No signature: the connected address is recorded as is. Ownership of a
+      // TEMP is still read on-chain with ownerOf, never inferred from this.
+      await linkFn({ data: { address } });
       lastProviderRef.current = wallet;
       setActiveAccount(address);
-      setFlow({ phase: "ready", wallet, address, nonce, message });
+      await invalidate();
+      setNotice(`${shortAddress(address)} connected. Your TEMPs are read from the contract.`);
+      setFlow(IDLE);
+      setPickerOpen(false);
+      setPanelOpen(true);
     },
-    [challengeFn],
+    [linkFn, invalidate],
   );
 
-  /** Step one. Connect only — no signature runs in the same go. */
+  /** Step one. Connect only - no signature runs in the same go. */
   const connect = useCallback(
     async (wallet: Announced, force: boolean) => {
       setError(null);
@@ -356,7 +350,7 @@ export function WalletConnect({ className }: { className?: string }) {
               params: [{ eth_accounts: {} }],
             }),
             SIGN_TIMEOUT_MS,
-            `${wallet.info.name} never answered. Open it, check for a pending request, and use Sign again.`,
+            `${wallet.info.name} never answered. Open it, check for a pending request, and try again.`,
           )) as { caveats?: { type: string; value: unknown }[] }[];
           for (const p of permissions ?? []) {
             for (const c of p.caveats ?? []) {
@@ -370,12 +364,12 @@ export function WalletConnect({ className }: { className?: string }) {
           const accounts = (await race(
             wallet.provider.request({ method: "eth_requestAccounts" }),
             SIGN_TIMEOUT_MS,
-            `${wallet.info.name} never answered. Open it, check for a pending request, and use Sign again.`,
+            `${wallet.info.name} never answered. Open it, check for a pending request, and try again.`,
           )) as string[];
           address = accounts?.[0];
           if (!address) {
             throw new Error(
-              "The wallet returned no account. It may be locked — unlock it and try again.",
+              "The wallet returned no account. It may be locked - unlock it and try again.",
             );
           }
         }
@@ -387,32 +381,6 @@ export function WalletConnect({ className }: { className?: string }) {
     },
     [askChallenge],
   );
-
-  /** Step two, always from its own tap. The nonce is good for ten minutes. */
-  const sign = useCallback(async () => {
-    const { wallet, address, nonce, message } = flow;
-    if (!wallet || !address || !nonce || !message) return;
-    setError(null);
-    setFlow((f) => ({ ...f, phase: "signing" }));
-    try {
-      const signature = (await race(
-        wallet.provider.request({
-          method: "personal_sign",
-          params: [toHex(message), address],
-        }),
-        SIGN_TIMEOUT_MS,
-        `${wallet.info.name} never answered. Open it, check for a pending request, and use Sign again.`,
-      )) as string;
-      await linkFn({ data: { address, nonce, signature } });
-      await invalidate();
-      setNotice(`${shortAddress(address)} verified. Your TEMPs are read from the contract.`);
-      closePicker();
-      setPanelOpen(true);
-    } catch (e) {
-      setError(describe(e, wallet.info.name));
-      setFlow((f) => ({ ...f, phase: "ready" }));
-    }
-  }, [flow, linkFn, invalidate, closePicker]);
 
   /** Verify the account the wallet has switched to. */
   const verifySwitched = useCallback(async () => {
@@ -512,7 +480,7 @@ export function WalletConnect({ className }: { className?: string }) {
           {!ready ? null : !user ? (
             <div className="mt-3">
               <p className="text-sm">
-                Sign in first. A wallet is linked to your account — it does not replace the login.
+                Sign in first. A wallet is linked to your account - it does not replace the login.
               </p>
               <a
                 href="/auth"
@@ -526,7 +494,7 @@ export function WalletConnect({ className }: { className?: string }) {
               {mismatch && (
                 <div className="mt-3 border-2 border-tie p-2">
                   <p className="font-mono text-xs">
-                    Your wallet has switched to {shortAddress(mismatch)} — verify it to act as that
+                    Your wallet has switched to {shortAddress(mismatch)} - verify it to act as that
                     address.
                   </p>
                   <button
@@ -616,7 +584,7 @@ export function WalletConnect({ className }: { className?: string }) {
                 {!user ? (
                   <div>
                     <p className="text-sm">
-                      Sign in first — a wallet is linked to your account.
+                      Sign in first - a wallet is linked to your account.
                     </p>
                     <a
                       href="/auth"
@@ -624,68 +592,6 @@ export function WalletConnect({ className }: { className?: string }) {
                     >
                       Sign in
                     </a>
-                  </div>
-                ) : flow.phase === "ready" || flow.phase === "signing" ? (
-                  <div>
-                    <p className="font-mono text-sm">
-                      Connected as {shortAddress(flow.address ?? "")}
-                    </p>
-                    <p className="mt-2 text-sm">{NO_AUTHORITY}</p>
-                    <button
-                      type="button"
-                      onClick={() => void sign()}
-                      disabled={flow.phase === "signing"}
-                      className="stencil mt-4 w-full border-2 border-line bg-lime px-3 py-3 hard-sm disabled:opacity-50"
-                    >
-                      {flow.phase === "signing"
-                        ? `Waiting for ${flow.wallet?.info.name}`
-                        : `Sign in with ${flow.wallet?.info.name}`}
-                    </button>
-
-                    {waitingLong && flow.phase === "signing" && (
-                      <div className="mt-4 border-2 border-line-soft p-3">
-                        <p className="font-mono text-xs text-ink-muted">
-                          Still waiting. Nothing has been cancelled.
-                        </p>
-                        <div className="mt-2 flex flex-wrap gap-2">
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setFlow((f) => ({ ...f, phase: "ready" }));
-                              setWaitingLong(false);
-                            }}
-                            className="stencil border-2 border-line bg-paper px-3 py-2 hard-sm"
-                          >
-                            Ask again
-                          </button>
-                          {handheld && url && (
-                            <a
-                              href={
-                                RECOMMENDED.find(
-                                  (r) =>
-                                    flow.wallet?.info.name
-                                      .toLowerCase()
-                                      .includes(r.name.toLowerCase()),
-                                )?.link(url) ?? url.href
-                              }
-                              className="stencil border-2 border-line bg-paper px-3 py-2 hard-sm"
-                            >
-                              Open in {flow.wallet?.info.name}
-                            </a>
-                          )}
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setFlow(IDLE);
-                              setWaitingLong(false);
-                            }}
-                            className="stencil border-2 border-line bg-paper px-3 py-2 hard-sm"
-                          >
-                            Start over
-                          </button>
-                        </div>
-                      </div>
-                    )}
                   </div>
                 ) : (
                   <div>

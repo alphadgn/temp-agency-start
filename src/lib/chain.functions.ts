@@ -2,89 +2,27 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-import { TEMP_CHAIN_ID, challengeText } from "@/domain/chain";
+import { TEMP_CHAIN_ID } from "@/domain/chain";
 
 /**
  * The wallet seam, on the real chain. Two separate claims are kept separate:
  *
- *  1. A signature proves the holder controls an address. It authorises nothing.
- *  2. Ownership of a TEMP is read from the contract with ownerOf. The signature
- *     is never treated as evidence of ownership.
+ *  1. Connecting a wallet records its address. Nothing is signed.
+ *  2. Ownership of a TEMP is read from the contract with ownerOf.
  */
 
 const ADDRESS = /^0x[0-9a-fA-F]{40}$/;
-const NONCE_TTL_MS = 10 * 60 * 1000;
-
-async function nonceSecret(): Promise<string> {
-  const key = process.env["TRADING_KEY_ENCRYPTION_KEY"] ?? process.env["SUPABASE_SERVICE_ROLE_KEY"];
-  if (!key) throw new Error("The server cannot issue a challenge right now.");
-  return key;
-}
-
-/**
- * The challenge is bound to the user it was issued to as well as the address.
- * Without the user id in the MAC, one holder's challenge could be replayed by
- * another account to claim the same address.
- */
-async function signNonce(address: string, issuedAt: number, userId: string): Promise<string> {
-  const { createHmac } = await import("node:crypto");
-  const mac = createHmac("sha256", await nonceSecret())
-    .update(`${userId}:${address.toLowerCase()}:${issuedAt}`)
-    .digest("hex")
-    .slice(0, 32);
-  return `${issuedAt}.${mac}`;
-}
-
-async function nonceValid(
-  address: string,
-  nonce: string,
-  now: number,
-  userId: string,
-): Promise<boolean> {
-  const [issuedRaw] = nonce.split(".");
-  const issuedAt = Number(issuedRaw);
-  if (!Number.isFinite(issuedAt)) return false;
-  if (now - issuedAt > NONCE_TTL_MS || issuedAt > now + 60_000) return false;
-  const { timingSafeEqual } = await import("node:crypto");
-  const expected = Buffer.from(await signNonce(address, issuedAt, userId));
-  const given = Buffer.from(nonce);
-  return expected.length === given.length && timingSafeEqual(expected, given);
-}
-
-export const walletChallenge = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
-  .inputValidator((data: unknown) =>
-    z.object({ address: z.string().trim().regex(ADDRESS) }).parse(data),
-  )
-  .handler(async ({ data, context }): Promise<{ message: string; nonce: string }> => {
-    const nonce = await signNonce(data.address, Date.now(), context.userId);
-    return { message: challengeText(data.address, nonce), nonce };
-  });
-
 export const linkWallet = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((data: unknown) =>
     z
       .object({
         address: z.string().trim().regex(ADDRESS),
-        nonce: z.string().min(8).max(200),
-        signature: z.string().trim().regex(/^0x[0-9a-fA-F]+$/),
       })
       .parse(data),
   )
   .handler(async ({ data, context }): Promise<{ address: string; verifiedAt: string }> => {
     const now = Date.now();
-    if (!(await nonceValid(data.address, data.nonce, now, context.userId))) {
-      throw new Error("That challenge has expired. Ask for a new one and sign again.");
-    }
-    const { verifyMessage } = await import("viem");
-    const ok = await verifyMessage({
-      address: data.address as `0x${string}`,
-      message: challengeText(data.address, data.nonce),
-      signature: data.signature as `0x${string}`,
-    });
-    if (!ok) throw new Error("That signature was not produced by this address.");
-
     const verifiedAt = new Date(now).toISOString();
     const { error } = await context.supabase.from("wallet_links").upsert(
       {
