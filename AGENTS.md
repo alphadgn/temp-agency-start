@@ -14,3 +14,4 @@
 - `profiles.trading_state` is checked at execution time by every propose/place path via `src/lib/trading-state.server.ts`: the kill switch must land mid-run.
 - Automatic placement calls `autoDecide` -> `confirmCore(via "auto")` in `approval.functions.ts`: one decision path for humans and the server.
 - Wallet linking records the address with no signature; ownership is read on-chain with `ownerOf`.
+- The MCP server (`src/lib/mcp/`) is read-only and authenticates with backend OAuth so RLS runs as the holder: assistants must never place, approve or cancel orders.
