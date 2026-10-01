@@ -121,14 +121,32 @@ export interface HeldTemps {
   readonly note: string | null;
 }
 
+/** A cached map younger than this is not re-read on a balance mismatch. */
+const LIVE_RECHECK_MS = 30 * 1000;
+
+function idsOwnedBy(map: OwnerMap, owner: string): number[] {
+  const ids: number[] = [];
+  for (const [id, held] of map.owners) if (held === owner) ids.push(id);
+  return ids.sort((a, b) => a - b);
+}
+
 export async function tempsHeldBy(address: string, refresh: boolean): Promise<HeldTemps> {
   const wanted = address.toLowerCase();
   const balance = await balanceOf(wanted);
   const before = cache?.readAtMs ?? null;
-  const map = await ownerMap(refresh);
-  const tokenIds: number[] = [];
-  for (const [id, owner] of map.owners) if (owner === wanted) tokenIds.push(id);
-  tokenIds.sort((a, b) => a - b);
+  let map = await ownerMap(refresh);
+  let tokenIds = idsOwnedBy(map, wanted);
+
+  // balanceOf is always live. When it disagrees with a cached map, a TEMP has
+  // moved since the map was read: read the chain again rather than show stale ids.
+  if (
+    balance !== null &&
+    balance !== tokenIds.length &&
+    Date.now() - map.readAtMs > LIVE_RECHECK_MS
+  ) {
+    map = await ownerMap(true);
+    tokenIds = idsOwnedBy(map, wanted);
+  }
 
   const mismatch = balance !== null && balance !== tokenIds.length;
   return {

@@ -1,0 +1,85 @@
+import { beforeAll, describe, expect, it, vi } from "vitest";
+import { generatePrivateKey, privateKeyToAccount } from "viem/accounts";
+import { createSiweMessage } from "viem/siwe";
+
+const calls: string[] = [];
+
+vi.mock("@/integrations/supabase/client.server", () => {
+  const table = () => ({
+    update: () => ({ eq: async () => ({ error: null }) }),
+    upsert: async () => {
+      calls.push("wallet_links.upsert");
+      return { error: null };
+    },
+  });
+  return {
+    supabaseAdmin: {
+      from: table,
+      auth: {
+        admin: {
+          createUser: async ({ email }: { email: string }) => {
+            calls.push(`createUser:${email}`);
+            return { data: { user: { id: "u1" } }, error: null };
+          },
+          generateLink: async () => ({
+            data: { user: { id: "u1" }, properties: { hashed_token: "hash" } },
+            error: null,
+          }),
+        },
+      },
+    },
+  };
+});
+
+beforeAll(() => {
+  process.env["SIWE_NONCE_SECRET"] = "test-secret";
+});
+
+async function signed(overrides: { domain?: string; nonce?: string } = {}) {
+  const { issueNonce } = await import("@/lib/siwe.server");
+  const account = privateKeyToAccount(generatePrivateKey());
+  const message = createSiweMessage({
+    domain: overrides.domain ?? "temp.example",
+    uri: "https://temp.example",
+    address: account.address,
+    chainId: 4663,
+    nonce: overrides.nonce ?? issueNonce(),
+    version: "1",
+    issuedAt: new Date(),
+  });
+  return { account, message, signature: await account.signMessage({ message }) };
+}
+
+describe("wallet sign-in", () => {
+  it("opens a session for the address that signed", async () => {
+    const { signInWithSiwe } = await import("@/lib/siwe.server");
+    const { account, message, signature } = await signed();
+    const out = await signInWithSiwe(message, signature, ["temp.example"]);
+    expect(out).toEqual({ address: account.address.toLowerCase(), tokenHash: "hash" });
+    expect(calls).toContain(`createUser:${account.address.toLowerCase()}@wallet.temp-agency.local`);
+    expect(calls).toContain("wallet_links.upsert");
+  });
+
+  it("refuses a signature from another key", async () => {
+    const { signInWithSiwe } = await import("@/lib/siwe.server");
+    const a = await signed();
+    const b = await signed();
+    await expect(signInWithSiwe(a.message, b.signature, ["temp.example"])).rejects.toThrow(
+      /does not match/,
+    );
+  });
+
+  it("refuses a message made for another site", async () => {
+    const { signInWithSiwe } = await import("@/lib/siwe.server");
+    const { message, signature } = await signed({ domain: "phish.example" });
+    await expect(signInWithSiwe(message, signature, ["temp.example"])).rejects.toThrow(
+      /phish.example/,
+    );
+  });
+
+  it("refuses a nonce this server did not issue", async () => {
+    const { signInWithSiwe } = await import("@/lib/siwe.server");
+    const { message, signature } = await signed({ nonce: "a".repeat(76) });
+    await expect(signInWithSiwe(message, signature, ["temp.example"])).rejects.toThrow(/expired/);
+  });
+});

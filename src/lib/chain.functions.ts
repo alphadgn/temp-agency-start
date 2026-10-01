@@ -2,54 +2,14 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-import { TEMP_CHAIN_ID } from "@/domain/chain";
 
 /**
  * The wallet seam, on the real chain. Two separate claims are kept separate:
  *
- *  1. Connecting a wallet records its address. Nothing is signed.
+ *  1. Signing in proves control of an address (see siwe.functions.ts); that
+ *     address is the one recorded in wallet_links.
  *  2. Ownership of a TEMP is read from the contract with ownerOf.
  */
-
-const ADDRESS = /^0x[0-9a-fA-F]{40}$/;
-export const linkWallet = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
-  .inputValidator((data: unknown) =>
-    z
-      .object({
-        address: z.string().trim().regex(ADDRESS),
-      })
-      .parse(data),
-  )
-  .handler(async ({ data, context }): Promise<{ address: string; verifiedAt: string }> => {
-    const now = Date.now();
-    const verifiedAt = new Date(now).toISOString();
-    const { error } = await context.supabase.from("wallet_links").upsert(
-      {
-        user_id: context.userId,
-        address: data.address.toLowerCase(),
-        chain_id: TEMP_CHAIN_ID,
-        verified_at: verifiedAt,
-      },
-      { onConflict: "user_id,address" },
-    );
-    if (error) throw new Error(error.message);
-    return { address: data.address.toLowerCase(), verifiedAt };
-  });
-
-export const unlinkWallet = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
-  .inputValidator((data: unknown) =>
-    z.object({ address: z.string().trim().regex(ADDRESS) }).parse(data),
-  )
-  .handler(async ({ data, context }): Promise<{ ok: true }> => {
-    await context.supabase
-      .from("wallet_links")
-      .delete()
-      .eq("user_id", context.userId)
-      .eq("address", data.address.toLowerCase());
-    return { ok: true };
-  });
 
 export interface LinkedWallet {
   readonly address: string;
@@ -104,7 +64,7 @@ export const myTemps = createServerFn({ method: "POST" })
         readAtIso: new Date().toISOString(),
         cached: false,
         provider,
-        note: "No wallet has been verified on this account, so there is nothing to read ownership for.",
+        note: "No wallet has signed in on this account, so there is nothing to read ownership for.",
       };
     }
 

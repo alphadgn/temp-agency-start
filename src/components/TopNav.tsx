@@ -31,7 +31,7 @@ const MENU: { label: string; to: string }[] = [
 ];
 
 export function TopNav() {
-  const { user, signOut } = useAuth();
+  const { user } = useAuth();
   const [menu, setMenu] = useState(false);
   const drawerRef = useRef<HTMLElement | null>(null);
   const menuButtonRef = useRef<HTMLButtonElement | null>(null);
@@ -81,24 +81,6 @@ export function TopNav() {
         </Link>
 
         <div className="flex items-center gap-2">
-          {user ? (
-            <button
-              type="button"
-              onClick={() => void signOut()}
-              className="stencil border-2 border-line bg-paper px-2 py-2 text-[10px] hard-sm sm:px-3 sm:text-xs"
-            >
-              Sign out
-            </button>
-          ) : (
-            <a
-              href="/auth"
-              className="stencil border-2 border-line bg-lime px-2 py-2 text-[10px] hard-sm sm:px-3 sm:text-xs"
-            >
-              Sign in
-            </a>
-
-          )}
-
           <WalletConnect />
 
           <button

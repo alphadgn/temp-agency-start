@@ -1,0 +1,125 @@
+import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
+import { createPublicClient, http, type Address, type Hex } from "viem";
+import { mainnet, robinhood } from "viem/chains";
+import { parseSiweMessage, validateSiweMessage } from "viem/siwe";
+
+import { supabaseAdmin } from "@/integrations/supabase/client.server";
+import { TEMP_CHAIN_ID } from "@/domain/chain";
+import { walletEmail } from "@/domain/wallet-auth";
+
+/**
+ * Sign-In With Ethereum, server side. The wallet is the login: a signed
+ * EIP-4361 message is checked here, and only then is a backend session minted
+ * for the account that belongs to that address.
+ *
+ * Nonces are stateless: random bytes, an expiry, and an HMAC over both, so a
+ * nonce this server did not issue, or one that has expired, is refused.
+ */
+
+const NONCE_TTL_MS = 10 * 60 * 1000;
+
+const CHAINS = { [robinhood.id]: robinhood, [mainnet.id]: mainnet } as const;
+export const SIWE_CHAIN_IDS: readonly number[] = Object.keys(CHAINS).map(Number);
+
+function nonceKey(): Buffer {
+  const secret = process.env["SIWE_NONCE_SECRET"] ?? process.env["SUPABASE_SERVICE_ROLE_KEY"];
+  if (!secret) throw new Error("Wallet sign-in is not configured on the server.");
+  // Domain-separated so the key is never the raw secret.
+  return createHmac("sha256", secret).update("temp-agency/siwe-nonce/v1").digest();
+}
+
+function mac(body: string): string {
+  return createHmac("sha256", nonceKey()).update(body).digest("hex").slice(0, 32);
+}
+
+/** 32 hex random + 12 hex expiry (ms) + 32 hex MAC: alphanumeric, as EIP-4361 requires. */
+export function issueNonce(): string {
+  const random = randomBytes(16).toString("hex");
+  const expiry = (Date.now() + NONCE_TTL_MS).toString(16).padStart(12, "0");
+  const body = random + expiry;
+  return body + mac(body);
+}
+
+function nonceIsValid(nonce: string): boolean {
+  if (!/^[0-9a-f]{76}$/.test(nonce)) return false;
+  const body = nonce.slice(0, 44);
+  const expected = Buffer.from(mac(body), "hex");
+  const given = Buffer.from(nonce.slice(44), "hex");
+  if (expected.length !== given.length || !timingSafeEqual(expected, given)) return false;
+  return Number.parseInt(body.slice(32), 16) > Date.now();
+}
+
+export interface SignInResult {
+  readonly address: string;
+  /** Exchanged by the browser for a session with verifyOtp. Single use. */
+  readonly tokenHash: string;
+}
+
+export async function signInWithSiwe(
+  message: string,
+  signature: Hex,
+  allowedDomains: readonly string[],
+): Promise<SignInResult> {
+  const parsed = parseSiweMessage(message);
+  if (!parsed.address || !parsed.domain || !parsed.nonce || !parsed.chainId) {
+    throw new Error("That is not a sign-in message.");
+  }
+  if (!allowedDomains.includes(parsed.domain)) {
+    throw new Error(`The message was made for ${parsed.domain}, not this site.`);
+  }
+  if (!nonceIsValid(parsed.nonce)) {
+    throw new Error("The sign-in request expired. Try again.");
+  }
+  if (!validateSiweMessage({ message: parsed, domain: parsed.domain, time: new Date() })) {
+    throw new Error("The sign-in message is not valid right now.");
+  }
+  const chain = CHAINS[parsed.chainId as keyof typeof CHAINS];
+  if (!chain) throw new Error(`Chain ${parsed.chainId} is not supported for sign-in.`);
+
+  // verifyMessage covers plain accounts and contract wallets (ERC-1271/6492).
+  const client = createPublicClient({ chain, transport: http(undefined, { timeout: 15_000 }) });
+  const ok = await client.verifyMessage({
+    address: parsed.address as Address,
+    message,
+    signature,
+  });
+  if (!ok) throw new Error("The signature does not match that address.");
+
+  const address = parsed.address.toLowerCase();
+  const email = walletEmail(address);
+
+  const created = await supabaseAdmin.auth.admin.createUser({
+    email,
+    email_confirm: true,
+    user_metadata: { wallet_address: address },
+    app_metadata: { provider: "wallet" },
+  });
+  if (created.error && created.error.code !== "email_exists" && created.error.status !== 422) {
+    throw new Error(created.error.message);
+  }
+
+  const link = await supabaseAdmin.auth.admin.generateLink({ type: "magiclink", email });
+  if (link.error || !link.data.properties?.hashed_token) {
+    throw new Error(link.error?.message ?? "A session could not be opened.");
+  }
+  const userId = link.data.user.id;
+
+  if (created.data.user) {
+    // The address is not a mailbox: approval email stays off until the holder
+    // gives a real address on their profile.
+    await supabaseAdmin.from("profiles").update({ email: "", approval_email: "" }).eq("id", userId);
+  }
+
+  const { error } = await supabaseAdmin.from("wallet_links").upsert(
+    {
+      user_id: userId,
+      address,
+      chain_id: TEMP_CHAIN_ID,
+      verified_at: new Date().toISOString(),
+    },
+    { onConflict: "user_id,address" },
+  );
+  if (error) throw new Error(error.message);
+
+  return { address, tokenHash: link.data.properties.hashed_token };
+}
