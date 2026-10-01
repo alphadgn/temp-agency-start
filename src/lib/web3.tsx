@@ -12,6 +12,18 @@ import {
   type AuthenticationStatus,
 } from "@rainbow-me/rainbowkit";
 import "@rainbow-me/rainbowkit/styles.css";
+import {
+  baseAccount,
+  injectedWallet,
+  metaMaskWallet,
+  okxWallet,
+  phantomWallet,
+  rabbyWallet,
+  rainbowWallet,
+  trustWallet,
+  walletConnectWallet,
+  zerionWallet,
+} from "@rainbow-me/rainbowkit/wallets";
 import { WagmiProvider, useAccount } from "wagmi";
 import { mainnet, robinhood } from "wagmi/chains";
 import { createSiweMessage } from "viem/siwe";
@@ -34,11 +46,40 @@ import { cn } from "@/lib/utils";
 const WALLETCONNECT_PROJECT_ID: string =
   import.meta.env["VITE_WALLETCONNECT_PROJECT_ID"] || "255b819842967ced834e28112f5d3ab2";
 
+/**
+ * The wallet list. RainbowKit's phone layout only shows wallets named here (it
+ * skips wallets the browser merely announces), so the wallet whose in-app
+ * browser the page is open in must be listed: "Browser Wallet" connects to
+ * whatever wallet the browser carries (Zerion, Rabby, Trust, OKX, ...), and is
+ * put first whenever there is one.
+ */
+const hasBrowserWallet =
+  typeof window !== "undefined" && !!(window as { ethereum?: unknown }).ethereum;
+
+const wallets = [
+  ...(hasBrowserWallet ? [{ groupName: "This browser", wallets: [injectedWallet] }] : []),
+  {
+    groupName: "Popular",
+    wallets: [
+      zerionWallet,
+      metaMaskWallet,
+      rainbowWallet,
+      baseAccount,
+      trustWallet,
+      okxWallet,
+      rabbyWallet,
+      phantomWallet,
+      walletConnectWallet,
+    ],
+  },
+];
+
 const wagmiConfig = getDefaultConfig({
   appName: "TEMP Agency",
   projectId: WALLETCONNECT_PROJECT_ID,
   chains: [robinhood, mainnet],
-  ssr: true,
+  wallets,
+  ssr: false,
 });
 
 const theme = lightTheme({
