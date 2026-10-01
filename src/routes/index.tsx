@@ -127,7 +127,7 @@ function Home() {
         <h2 className="text-xl">Roster</h2>
         {roster.length === 0 && (
           <p className="mt-1 font-mono text-sm text-ink-muted">
-            {user ? "No TEMPs hired yet." : "Sign in to hire a TEMP and open your record."}
+            {user ? "No TEMPs hired yet." : "Connect your wallet to hire a TEMP and open your record."}
           </p>
         )}
         <div className="mt-3 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
