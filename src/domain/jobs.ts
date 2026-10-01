@@ -68,7 +68,7 @@ export const JOBS: readonly Job[] = [
     xpOnSeal: 180,
     xpSkill: "execution",
     brief:
-      "Work the week's question set as a shadow book: size and time every position at the venue's posted price, and record the decision without placing it.",
+      "Work the week's question set: size and time every position at the venue's posted price within the strategy caps, and place what clears.",
   },
   {
     jobId: "J-PAP-02",
