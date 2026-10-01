@@ -173,7 +173,7 @@ function Home() {
           })}
 
           <Link
-            to={user ? "/start" : "/auth"}
+            to={user ? "/hire" : "/auth"}
             className="flex min-h-[16rem] items-center justify-center border-2 border-dashed border-line bg-transparent p-3 font-display text-base font-bold uppercase tracking-tight text-ink-muted"
           >
             + Hire another

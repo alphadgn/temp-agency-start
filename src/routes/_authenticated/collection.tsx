@@ -90,7 +90,7 @@ function TraitPanel({ tokenId, onClose }: { tokenId: number; onClose: () => void
       </div>
 
       <div className="mt-4 border-t-2 border-line-soft pt-3">
-        <Link to="/start" className="stencil underline">
+        <Link to="/hire" className="stencil underline">
           Hire this TEMP on the hire page
         </Link>
       </div>

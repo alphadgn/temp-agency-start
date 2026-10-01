@@ -3,9 +3,12 @@ import { useMemo } from "react";
 import { TempPortrait } from "@/components/TempPortrait";
 import { DESK_TITLE, RANK_TITLE } from "@/domain/events";
 import { foldCareer } from "@/domain/career";
-import { ROSTER_NOTICE, foldRoster } from "@/domain/roster";
+import { foldRoster } from "@/domain/roster";
 import { padTokenId } from "@/domain/token";
 import { SESSION_NOTICE, useLedger } from "@/lib/ledger";
+import { useAuth } from "@/lib/auth";
+import { walletOfUser } from "@/domain/wallet-auth";
+import { TEMP_EXPLORER } from "@/domain/chain";
 import { stampUtc } from "@/components/EmploymentRecordTable";
 
 export const Route = createFileRoute("/_authenticated/profile")({
@@ -31,6 +34,7 @@ export const Route = createFileRoute("/_authenticated/profile")({
 
 function ProfilePage() {
   const { events, appendedCount } = useLedger();
+  const wallet = walletOfUser(useAuth().user);
 
   const roster = useMemo(
     () =>
@@ -61,11 +65,27 @@ function ProfilePage() {
         <div className="grid grid-cols-1 gap-[2px] md:grid-cols-3">
           <div className="bg-paper p-4">
             <div className="stencil text-ink-muted">Wallet</div>
-            <div className="mt-2 font-mono text-sm">No wallet is connected.</div>
-            <p className="mt-1 text-sm text-ink-muted">
-              The app holds no key and no credential. An order is an EIP-712 struct your own wallet
-              signs, one order at one price for one size. There is no withdrawal path here.
-            </p>
+            {wallet ? (
+              <>
+                <a
+                  href={`${TEMP_EXPLORER}/address/${wallet}`}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="mt-2 block break-all font-mono text-sm underline"
+                >
+                  {wallet}
+                </a>
+                <p className="mt-1 text-sm text-ink-muted">
+                  Signed in with this wallet. Your TEMPs are read from it on-chain:{" "}
+                  <Link to="/hire" className="underline">
+                    see and hire them
+                  </Link>
+                  . The app holds no key and cannot move anything from it.
+                </p>
+              </>
+            ) : (
+              <div className="mt-2 font-mono text-sm">No wallet is signed in.</div>
+            )}
           </div>
           <div className="bg-paper p-4">
             <div className="stencil text-ink-muted">The book</div>
@@ -78,7 +98,10 @@ function ProfilePage() {
           <div className="bg-paper p-4">
             <div className="stencil text-ink-muted">Roster</div>
             <div className="mt-2 font-mono text-sm">{roster.length} TEMPs employed</div>
-            <p className="mt-1 text-sm text-ink-muted">{ROSTER_NOTICE}</p>
+            <p className="mt-1 text-sm text-ink-muted">
+              Only TEMPs your signed-in wallet holds can be hired: ownership is read from the
+              contract with ownerOf.
+            </p>
           </div>
         </div>
       </section>
@@ -123,7 +146,7 @@ function ProfilePage() {
             </div>
           ))}
           <Link
-            to="/start"
+            to="/hire"
             className="flex min-h-[14rem] items-center justify-center border-2 border-dashed border-line p-3 font-display text-base font-bold uppercase tracking-tight text-ink-muted"
           >
             + Hire a TEMP

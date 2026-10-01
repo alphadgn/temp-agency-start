@@ -8,7 +8,6 @@ import { TradingControl } from "@/components/TradingControl";
 const MENU: { label: string; to: string }[] = [
   { label: "How it works", to: "/how-it-works" },
   { label: "Hire your TEMPs", to: "/hire" },
-  { label: "Hire a TEMP", to: "/start" },
   { label: "My desk", to: "/dashboard" },
   { label: "Agency", to: "/agency" },
   { label: "The Floor", to: "/floor" },

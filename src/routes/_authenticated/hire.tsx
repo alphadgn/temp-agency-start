@@ -7,7 +7,7 @@ import { TempPortrait } from "@/components/TempPortrait";
 import { WalletConnect } from "@/components/WalletConnect";
 import { padTokenId } from "@/domain/token";
 import { DESK_TITLE, RANK_TITLE, type Desk } from "@/domain/events";
-import { deskGateReason, rankReaches } from "@/domain/desks";
+import { DESK_BRIEF, deskGateReason, rankReaches } from "@/domain/desks";
 import { foldCareer } from "@/domain/career";
 import {
   OWNERSHIP_METHOD,
@@ -69,7 +69,7 @@ function HirePage() {
   const [problem, setProblem] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [selected, setSelected] = useState<Set<number>>(new Set());
-  const [everything, setEverything] = useState(true);
+  const [everything, setEverything] = useState(false);
   const [oneDesk, setOneDesk] = useState<Desk>("research");
   const [perTemp, setPerTemp] = useState<Record<number, Desk>>({});
   const mode = "live" as const;
@@ -97,6 +97,13 @@ function HirePage() {
     refetchInterval: 60_000,
   });
   const postingQuery = useQuery({ queryKey: ["assignments"], queryFn: () => postings() });
+  const postedDesk = useMemo(
+    () =>
+      new Map(
+        (postingQuery.data ?? []).filter((a) => a.active).map((a) => [a.tempId, a.desk] as const),
+      ),
+    [postingQuery.data],
+  );
   const strategyQuery = useQuery({ queryKey: ["strategies"], queryFn: () => strategies() });
   const armedOwn = (strategyQuery.data ?? []).find((s) => s.armed) ?? null;
 
@@ -337,6 +344,13 @@ function HirePage() {
                     <div className="stencil text-ink-muted">
                       {career ? RANK_TITLE[career.rank] : "Intern"}
                     </div>
+                    <div className="mt-1 font-mono text-[10px] text-ink-muted">
+                      {postedDesk.get(id)
+                        ? `Working: ${DESK_TITLE[postedDesk.get(id)!]}`
+                        : picked
+                          ? "Picked: give it a task below"
+                          : "Not hired yet"}
+                    </div>
                   </button>
                 );
               })}
@@ -347,43 +361,38 @@ function HirePage() {
 
       {held.length > 0 && (
         <section className="panel mt-8 p-4">
-          <h2 className="text-xl">How they work</h2>
-          <div className="mt-3 grid gap-4 md:grid-cols-2">
-            {[
-              {
-                on: true,
-                title: "One agent, everything",
-                body: "Every TEMP you picked goes to the same desk.",
-              },
-              { on: false, title: "Assign per TEMP", body: "Each TEMP gets its own desk." },
-            ].map((option) => (
-              <div
-                key={option.title}
+          <h2 className="text-xl">Give them their tasks</h2>
+          <div className="mt-3 flex flex-wrap gap-2">
+            {(
+              [
+                [false, "A task for each TEMP"],
+                [true, "Same task for all"],
+              ] as const
+            ).map(([on, title]) => (
+              <button
+                key={title}
+                type="button"
+                onClick={() => setEverything(on)}
+                aria-pressed={everything === on}
                 className={cn(
-                  "panel p-3",
-                  everything === option.on && "outline outline-2 outline-lime",
+                  "stencil border-2 border-line px-3 py-2 hard-sm",
+                  everything === on ? "bg-lime" : "bg-paper",
                 )}
               >
-                <h3 className="text-base">{option.title}</h3>
-                <p className="mt-1 text-sm">{option.body}</p>
-                <button
-                  type="button"
-                  onClick={() => setEverything(option.on)}
-                  aria-pressed={everything === option.on}
-                  className={cn(
-                    "stencil mt-2 border-2 border-line px-3 py-2",
-                    everything === option.on ? "bg-lime" : "bg-paper",
-                  )}
-                >
-                  {everything === option.on ? "Selected" : "Choose this"}
-                </button>
-              </div>
+                {title}
+              </button>
             ))}
           </div>
 
+          {selected.size === 0 && (
+            <p className="mt-3 border-2 border-line-soft bg-sunk p-3 text-sm">
+              Tap a TEMP above to give it a task.
+            </p>
+          )}
+
           {everything ? (
             <div className="mt-4">
-              <div className="stencil text-ink-muted">Desk</div>
+              <div className="stencil text-ink-muted">Task for all {selected.size}</div>
               <div className="mt-2 flex flex-wrap gap-2">
                 {DESKS.map((d) => (
                   <button
@@ -400,52 +409,70 @@ function HirePage() {
                   </button>
                 ))}
               </div>
+              <p className="mt-2 text-sm">{DESK_BRIEF[oneDesk]}</p>
               <ul className="mt-2 font-mono text-xs text-ink-muted">
                 {[...selected].map((id) => {
                   const rank = careers.get(id)?.rank ?? "intern";
                   const gate = rankReaches(rank, oneDesk) ? null : deskGateReason(rank, oneDesk);
                   return (
                     <li key={id}>
-                      {padTokenId(id)}: {gate ?? `can work ${DESK_TITLE[oneDesk]}`}
+                      {padTokenId(id)}:{" "}
+                      {gate
+                        ? `${gate} It trains itself first and works Research until promoted.`
+                        : `can work ${DESK_TITLE[oneDesk]}`}
                     </li>
                   );
                 })}
               </ul>
             </div>
           ) : (
-            <div className="mt-4 space-y-3">
+            <div className="mt-4 grid gap-3 md:grid-cols-2">
               {[...selected].map((id) => {
                 const rank = careers.get(id)?.rank ?? "intern";
                 const chosen = perTemp[id] ?? "research";
                 const gate = rankReaches(rank, chosen) ? null : deskGateReason(rank, chosen);
+                const posting = postedDesk.get(id);
                 return (
-                  <div key={id} className="border-2 border-line-soft p-2">
-                    <div className="font-mono text-xs">
-                      {padTokenId(id)} · {RANK_TITLE[rank]}
+                  <div key={id} className="flex gap-3 border-2 border-line bg-paper p-3 hard-sm">
+                    <div className="w-24 shrink-0">
+                      <TempPortrait tokenId={id} />
                     </div>
-                    <div className="mt-2 flex flex-wrap gap-2">
-                      {DESKS.map((d) => (
-                        <button
-                          key={d}
-                          type="button"
-                          onClick={() => setPerTemp((prev) => ({ ...prev, [id]: d }))}
-                          aria-pressed={chosen === d}
-                          className={cn(
-                            "stencil border-2 border-line px-2 py-1",
-                            chosen === d ? "bg-lime" : "bg-paper",
-                          )}
-                        >
-                          {DESK_TITLE[d]}
-                        </button>
-                      ))}
+                    <div className="min-w-0 flex-1">
+                      <div className="font-mono text-sm">
+                        {padTokenId(id)} · {RANK_TITLE[rank]}
+                      </div>
+                      {posting && (
+                        <div className="stencil mt-1 text-ink-muted">
+                          Now: {DESK_TITLE[posting]}
+                        </div>
+                      )}
+                      <div className="stencil mt-2 text-ink-muted">Task</div>
+                      <div className="mt-1 flex flex-wrap gap-1">
+                        {DESKS.map((d) => (
+                          <button
+                            key={d}
+                            type="button"
+                            onClick={() => setPerTemp((prev) => ({ ...prev, [id]: d }))}
+                            aria-pressed={chosen === d}
+                            className={cn(
+                              "stencil border-2 border-line px-2 py-1 text-[10px]",
+                              chosen === d ? "bg-lime" : "bg-paper",
+                            )}
+                          >
+                            {DESK_TITLE[d]}
+                          </button>
+                        ))}
+                      </div>
+                      <p className="mt-2 text-xs">{DESK_BRIEF[chosen]}</p>
+                      {gate && (
+                        <p className="mt-1 font-mono text-[11px] text-ink-muted">
+                          {gate} It trains itself first and works Research until promoted.
+                        </p>
+                      )}
                     </div>
-                    {gate && <p className="mt-1 font-mono text-xs text-ink-muted">{gate}</p>}
                   </div>
                 );
               })}
-              {selected.size === 0 && (
-                <p className="font-mono text-xs text-ink-muted">Pick a TEMP above first.</p>
-              )}
             </div>
           )}
 

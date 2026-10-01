@@ -228,7 +228,7 @@ function HowItWorksPage() {
         <p>
           That is also why a promotion changes what a TEMP may propose, never what it may move.
           Start on{" "}
-          <Link to="/start" className="underline">
+          <Link to="/hire" className="underline">
             the hire page
           </Link>
           .
