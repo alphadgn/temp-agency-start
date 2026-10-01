@@ -8,3 +8,9 @@
 > Commits you push to the connected branch sync back to Lovable and show up in
 > the editor, so keep the branch in a working state.
 <!-- LOVABLE:END -->
+
+## Architecture rules
+- Kraken balances are read only through `src/lib/kraken-book.server.ts` (pure parsing in `src/domain/kraken-balance.ts`): one reader so every screen and the desk agree.
+- `profiles.trading_state` is checked at execution time by every propose/place path via `src/lib/trading-state.server.ts`: the kill switch must land mid-run.
+- Automatic placement calls `autoDecide` -> `confirmCore(via "auto")` in `approval.functions.ts`: one decision path for humans and the server.
+- Wallet linking records the address with no signature; ownership is read on-chain with `ownerOf`.
