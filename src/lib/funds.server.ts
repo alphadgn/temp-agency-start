@@ -29,6 +29,9 @@ export interface VenueFunds {
 const OPEN_STATES = ["pending", "approved", "placing", "placed", "resting"];
 
 async function committedCents(supabase: DB, userId: string, venue: FundsVenue): Promise<number> {
+  // Kraken already subtracts resting orders from free cash (hold_trade), so
+  // only orders not yet at the venue are counted there.
+  const states = venue === "kraken" ? ["pending", "approved", "placing"] : OPEN_STATES;
   const { data } = await supabase
     .from("proposals")
     .select("state,limit_cents,size,filled_size")
@@ -36,7 +39,7 @@ async function committedCents(supabase: DB, userId: string, venue: FundsVenue): 
     .eq("venue", venue);
   let cents = 0;
   for (const p of data ?? []) {
-    if (!OPEN_STATES.includes(p.state)) continue;
+    if (!states.includes(p.state)) continue;
     const size = Number(p.size) - Number(p.filled_size ?? 0);
     if (!Number.isFinite(size) || size <= 0) continue;
     cents += Number(p.limit_cents) * size;
@@ -44,7 +47,7 @@ async function committedCents(supabase: DB, userId: string, venue: FundsVenue): 
   return Math.round(cents);
 }
 
-/** The Kraken cash balance, in dollars. Only USD counts as spendable cash. */
+/** Kraken's spendable cash in dollars: USD, USDC, USDT and fiat, after order holds. */
 async function krakenBalanceUsd(
   userId: string,
 ): Promise<{ connected: boolean; balanceUsd: number | null; reason: string }> {
@@ -57,25 +60,10 @@ async function krakenBalanceUsd(
       reason: "No Kraken account is connected, so there is nothing to spend there yet.",
     };
   }
-  try {
-    const { balances } = await import("@/lib/kraken.server");
-    const all = await balances(stored.key);
-    const usd = Number(all["ZUSD"] ?? all["USD"] ?? NaN);
-    if (!Number.isFinite(usd)) {
-      return {
-        connected: true,
-        balanceUsd: null,
-        reason: "Kraken did not report a US dollar balance for this account.",
-      };
-    }
-    return { connected: true, balanceUsd: usd, reason: "" };
-  } catch (e) {
-    return {
-      connected: true,
-      balanceUsd: null,
-      reason: e instanceof Error ? e.message : "Kraken did not answer the balance read.",
-    };
-  }
+  const { readKrakenBook } = await import("@/lib/kraken-book.server");
+  const book = await readKrakenBook(stored.key);
+  if (!book.ok) return { connected: true, balanceUsd: null, reason: book.error };
+  return { connected: true, balanceUsd: book.freeCashUsd, reason: "" };
 }
 
 /** The prediction market collateral balance, in dollars. */
