@@ -1,7 +1,9 @@
 import { useEffect, useMemo, useRef, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import { useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import {
+  ConnectButton,
   RainbowKitAuthenticationProvider,
   RainbowKitProvider,
   createAuthenticationAdapter,
@@ -19,6 +21,8 @@ import { useAuth } from "@/lib/auth";
 import { myTemps } from "@/lib/chain.functions";
 import { siweNonce, siweSignIn } from "@/lib/siwe.functions";
 import { SIGN_IN_STATEMENT, walletOfUser } from "@/domain/wallet-auth";
+import { markWalletLoaded, useWalletSlots } from "@/lib/wallet-slots";
+import { cn } from "@/lib/utils";
 
 /**
  * Wallet connect and sign-in, through RainbowKit. Connecting opens the
@@ -44,11 +48,74 @@ const theme = lightTheme({
   fontStack: "system",
 });
 
-export function Web3Provider({ children }: { children: ReactNode }) {
+/**
+ * The one wallet tree. It is rendered beside the app, in the browser only, and
+ * puts the real wallet button into every <WalletConnect /> slot on the page.
+ */
+export function Web3Root() {
+  const slots = useWalletSlots();
+  useEffect(() => markWalletLoaded(), []);
   return (
     <WagmiProvider config={wagmiConfig}>
-      <WalletAuth>{children}</WalletAuth>
+      <WalletAuth>
+        {slots.map((slot) => createPortal(<WalletButton />, slot.el, String(slot.id)))}
+      </WalletAuth>
     </WagmiProvider>
+  );
+}
+
+const BUTTON = "stencil border-2 border-line px-2 py-2 text-[10px] hard-sm sm:px-3 sm:text-xs";
+
+function WalletButton() {
+  return (
+    <ConnectButton.Custom>
+      {({
+        account,
+        chain,
+        mounted,
+        authenticationStatus,
+        openConnectModal,
+        openAccountModal,
+        openChainModal,
+      }) => {
+        const ready = mounted && authenticationStatus !== "loading";
+        const signedIn = ready && !!account && !!chain && authenticationStatus === "authenticated";
+
+        return (
+          <div
+            className="relative"
+            aria-hidden={!ready}
+            style={ready ? undefined : { opacity: 0, pointerEvents: "none", userSelect: "none" }}
+          >
+            {!account || !chain ? (
+              <button type="button" onClick={openConnectModal} className={cn(BUTTON, "bg-lime")}>
+                Connect wallet
+              </button>
+            ) : !signedIn ? (
+              <button type="button" onClick={openConnectModal} className={cn(BUTTON, "bg-lime")}>
+                Verify wallet
+              </button>
+            ) : chain.unsupported ? (
+              <button type="button" onClick={openChainModal} className={cn(BUTTON, "bg-tie")}>
+                Wrong network
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={openAccountModal}
+                className={cn(BUTTON, "flex items-center gap-2 bg-paper")}
+              >
+                <span
+                  aria-hidden
+                  className="inline-block h-2 w-2 border border-line bg-[color:var(--status-on,#2a5a29)]"
+                />
+                {account.displayName}
+              </button>
+            )}
+          </div>
+        );
+      }}
+    </ConnectButton.Custom>
   );
 }
 

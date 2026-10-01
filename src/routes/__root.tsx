@@ -15,7 +15,7 @@ import { reportLovableError } from "../lib/lovable-error-reporting";
 import { TopNav } from "@/components/TopNav";
 import { AutomationStrip } from "@/components/AutomationStrip";
 import { AuthProvider } from "@/lib/auth";
-import { Web3Provider } from "@/lib/web3";
+import { WalletRuntime } from "@/components/WalletRuntime";
 import { LedgerProvider, useLedger } from "@/lib/ledger";
 import { PlanProvider } from "@/lib/plan";
 import { foldCareer } from "@/domain/career";
@@ -153,16 +153,15 @@ function RootComponent() {
   return (
     <QueryClientProvider client={queryClient}>
       <AuthProvider>
-        <Web3Provider>
-          <LedgerProvider>
-            <PlanProvider>
-              <TopNav />
-              <GlobalStrip />
-              {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
-              <Outlet />
-            </PlanProvider>
-          </LedgerProvider>
-        </Web3Provider>
+        <LedgerProvider>
+          <PlanProvider>
+            <TopNav />
+            <GlobalStrip />
+            {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
+            <Outlet />
+          </PlanProvider>
+        </LedgerProvider>
+        <WalletRuntime />
       </AuthProvider>
     </QueryClientProvider>
   );
