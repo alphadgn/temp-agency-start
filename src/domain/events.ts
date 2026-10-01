@@ -271,6 +271,7 @@ export type ProposalOutcome =
   | "resting"
   | "filled"
   | "failed"
+  | "cancelled"
   | "unknown";
 
 export const PROPOSAL_OUTCOME_LABEL: Record<ProposalOutcome, string> = {
@@ -287,6 +288,7 @@ export const PROPOSAL_OUTCOME_LABEL: Record<ProposalOutcome, string> = {
   resting: "resting at the venue, unfilled",
   filled: "filled at the venue",
   failed: "refused by the venue",
+  cancelled: "cancelled at the venue",
   unknown: "outcome unknown: check Polymarket",
 };
 
