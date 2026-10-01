@@ -350,8 +350,8 @@ export function adjudicate(intent: Intent, ctx: SupervisorContext, nowMs: number
     kind: "approved",
     ...shared,
     note:
-      ctx.desk === "paper"
-        ? "Shadow Desk: cleared. The decision is recorded, not placed."
+      ctx.desk === "research_ii"
+        ? "Research Desk II: cleared. The decision is recorded, not placed."
         : "The Floor: cleared inside the standing mandate.",
   };
 }
@@ -371,8 +371,6 @@ export interface Fill {
   readonly priceCents: number;
   /** Exact, not an estimate: the most this can lose is what it cost. */
   readonly maxLossCents: number;
-  /** True on the Paper desk. Marked as simulated everywhere it is shown. */
-  readonly simulated: boolean;
   readonly at: number;
 }
 
@@ -392,7 +390,6 @@ export function fill(verdict: ApprovedVerdict, positionId: string): Fill {
     shares: intent.kind === "spot_buy" ? intent.volume : intent.shares,
     priceCents: intent.limitCents,
     maxLossCents: verdict.maxLossCents,
-    simulated: verdict.desk === "paper",
     at: verdict.adjudicatedAt,
   };
 }

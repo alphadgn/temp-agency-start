@@ -54,7 +54,6 @@ interface OpenRow {
   readonly shares: number;
   readonly costCents: number;
   readonly markCents: number | null;
-  readonly simulated: boolean;
   readonly desk: Desk;
 }
 
@@ -87,8 +86,7 @@ function TradesPage() {
           shares: p.shares,
           costCents: p.costCents,
           markCents: p.markCents,
-          simulated: p.simulated,
-          desk: career.currentDesk ?? "paper",
+          desk: career.currentDesk ?? "research_ii",
         });
       }
     }
@@ -214,7 +212,6 @@ function TradesPage() {
       costCents: row.costCents,
       markCents: filled.priceCents,
       settled: true,
-      simulated: filled.simulated,
     });
     setNotice(
       `Closed ${row.shares} ${row.outcome.toUpperCase()} at ${formatCents(filled.priceCents)}. The adjudication and the result are both on the record.`,
@@ -295,7 +292,6 @@ function TradesPage() {
         costCents: filled.priceCents,
         markCents: filled.priceCents,
         settled: false,
-        simulated: filled.simulated,
       });
       setSignState((s) => ({ ...s, [p.proposalId]: "signed" }));
     } catch (err) {

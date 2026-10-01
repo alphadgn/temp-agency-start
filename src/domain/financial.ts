@@ -13,8 +13,6 @@ export interface PositionValuation {
   /** null means no usable price. Never substituted with cost, never 0. */
   readonly markCents: number | null;
   readonly settled: boolean;
-  /** True for Paper desk fills. Marked as simulated everywhere it is shown. */
-  readonly simulated: boolean;
   /** Dollars. null when the mark is unknown. */
   readonly unrealisedUsd: number | null;
 }
@@ -86,7 +84,6 @@ export function foldFinancial(
         costCents: row.costCents,
         markCents: row.markCents,
         settled: true,
-        simulated: row.simulated === true,
         unrealisedUsd: null,
       });
       continue;
@@ -103,7 +100,6 @@ export function foldFinancial(
         costCents: row.costCents,
         markCents: null,
         settled: false,
-        simulated: row.simulated === true,
         unrealisedUsd: null,
       });
       continue;
@@ -118,7 +114,6 @@ export function foldFinancial(
       costCents: row.costCents,
       markCents: row.markCents,
       settled: false,
-      simulated: row.simulated === true,
       unrealisedUsd: value - cost,
     });
   }

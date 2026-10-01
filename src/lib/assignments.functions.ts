@@ -14,7 +14,7 @@ import { deskGateReason, rankReaches } from "@/domain/desks";
  * and the record is never edited.
  */
 
-const DESKS = ["research", "paper", "copilot", "floor", "training"] as const;
+const DESKS = ["research", "research_ii", "copilot", "floor", "training"] as const;
 
 export interface AssignmentRow {
   readonly id: string;

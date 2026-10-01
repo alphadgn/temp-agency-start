@@ -50,7 +50,7 @@ export const Route = createFileRoute("/_authenticated/hire")({
   component: HirePage,
 });
 
-const DESKS: readonly Desk[] = ["research", "paper", "copilot", "floor", "training"];
+const DESKS: readonly Desk[] = ["research", "research_ii", "copilot", "floor", "training"];
 
 function HirePage() {
   const { events } = useLedger();

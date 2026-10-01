@@ -59,8 +59,8 @@ export const JOBS: readonly Job[] = [
   },
   {
     jobId: "J-PAP-01",
-    title: "Shadow Desk, weekly rotation",
-    desk: "paper",
+    title: "Research Desk II, weekly rotation",
+    desk: "research_ii",
     rankFloor: "analyst",
     decisionsRequired: 15,
     mandateDrawdownBps: 300,
@@ -73,7 +73,7 @@ export const JOBS: readonly Job[] = [
   {
     jobId: "J-PAP-02",
     title: "Edge floor calibration",
-    desk: "paper",
+    desk: "research_ii",
     rankFloor: "analyst",
     decisionsRequired: 10,
     mandateDrawdownBps: 250,

@@ -362,12 +362,12 @@ ETH,any,2,30,10000,2500,8,40,150,auto,2,100,4,ether with a wider floor
  * model, the same supervisor and the same rules: only the fill is simulated.
  * A new strategy is paper; live is a separate, deliberate act.
  */
-export type StrategyMode = "paper" | "live";
+export type StrategyMode = "live";
 
-export const STRATEGY_MODES: readonly StrategyMode[] = ["paper", "live"];
+export const STRATEGY_MODES: readonly StrategyMode[] = ["research_ii", "live"];
 
 export function isStrategyMode(v: unknown): v is StrategyMode {
-  return v === "paper" || v === "live";
+  return v === "research_ii" || v === "live";
 }
 
 /** The template's column order, which is what the shipped files contain. */

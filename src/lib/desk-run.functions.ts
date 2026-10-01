@@ -80,7 +80,7 @@ function rulesOf(params: unknown): StrategyRule[] {
 function highestDesk(rank: Parameters<typeof rankReaches>[0]): Desk {
   if (rankReaches(rank, "floor")) return "floor";
   if (rankReaches(rank, "copilot")) return "copilot";
-  if (rankReaches(rank, "paper")) return "paper";
+  if (rankReaches(rank, "research_ii")) return "research_ii";
   return "research";
 }
 function originOf(): string {

@@ -72,7 +72,7 @@ export async function runKrakenPass(input: KrakenPassInput): Promise<KrakenPassO
    */
   const account = stored ?? {
     connection: "api_key" as const,
-    accountLabel: "paper",
+    accountLabel: "research_ii",
     key: null,
     canTrade: false,
     allowlist: null,

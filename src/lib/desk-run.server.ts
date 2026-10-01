@@ -79,7 +79,7 @@ function rulesOf(params: unknown): StrategyRule[] {
 function highestDesk(rank: Parameters<typeof rankReaches>[0]): Desk {
   if (rankReaches(rank, "floor")) return "floor";
   if (rankReaches(rank, "copilot")) return "copilot";
-  if (rankReaches(rank, "paper")) return "paper";
+  if (rankReaches(rank, "research_ii")) return "research_ii";
   return "research";
 }
 
@@ -192,7 +192,7 @@ export async function runDeskFor(input: RunDeskInput): Promise<DeskRunOutcome> {
       .map((p) => ({ tempId: p.temp_id, job: p.job, career: foldCareer(p.temp_id, events) }))
       .sort((a, b) => b.career.xp - a.career.xp);
     const worker = ranked[0]!;
-    const wanted = (["research", "paper", "copilot", "floor", "training"] as const).includes(
+    const wanted = (["research", "research_ii", "copilot", "floor", "training"] as const).includes(
       worker.job as Desk,
     )
       ? (worker.job as Desk)

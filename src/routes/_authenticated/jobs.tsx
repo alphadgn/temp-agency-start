@@ -16,7 +16,7 @@ export const Route = createFileRoute("/_authenticated/jobs")({
       {
         name: "description",
         content:
-          "Assignments across Research, the Shadow Desk, Copilot, The Floor and Training. Each states its rank floor, decisions required, mandate ceilings and the XP it pays.",
+          "Assignments across Research, the Research Desk II, Copilot, The Floor and Training. Each states its rank floor, decisions required, mandate ceilings and the XP it pays.",
       },
       { property: "og:title", content: "Job board: TEMP Agency" },
       {
