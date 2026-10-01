@@ -42,7 +42,7 @@ function isFinancial(e: EmploymentEvent): e is FinancialResultEvent {
 }
 
 /**
- * One book, folded from the record. There is no practice account: every
+ * One book, folded from the record. Every
  * position here was bought with the holder's own money at a real venue.
  */
 export function foldFinancial(

@@ -2,7 +2,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/integrations/supabase/types";
 
 /**
- * Real money, read from the venue that holds it. There is no practice book
+ * Real money, read from the venue that holds it. Nothing here is invented
  * here and no invented opening balance: if a balance cannot be read, it is
  * reported as unknown and the desk stands aside.
  */

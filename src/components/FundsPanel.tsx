@@ -5,7 +5,7 @@ import { useQuery } from "@tanstack/react-query";
 import { readFunds } from "@/lib/funds.functions";
 
 /**
- * The money, as the venue itself reports it. There is no practice balance and
+ * The money, as the venue itself reports it. Nothing is invented and
  * no opening gift: what is shown here is what the holder actually has.
  */
 
