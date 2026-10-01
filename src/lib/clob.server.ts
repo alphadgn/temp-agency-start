@@ -372,3 +372,28 @@ export async function orderStatus(args: {
     };
   }
 }
+
+/**
+ * Cancel one resting order this app placed. Cancel only: it never sells,
+ * transfers or withdraws anything.
+ */
+export async function cancelOrder(args: {
+  creds: ApiCreds;
+  address: string;
+  orderId: string;
+}): Promise<{ ok: boolean; detail: string }> {
+  const path = "/order";
+  const body = JSON.stringify({ orderID: args.orderId });
+  try {
+    const res = await fetch(`${CLOB}${path}`, {
+      method: "DELETE",
+      headers: { ...l2Headers(args.creds, args.address, "DELETE", path, body), "Content-Type": "application/json" },
+      body,
+    });
+    const text = await res.text();
+    if (!res.ok) return { ok: false, detail: `the venue answered ${res.status}: ${text.slice(0, 200)}` };
+    return { ok: true, detail: "cancelled at the venue" };
+  } catch (e) {
+    return { ok: false, detail: e instanceof Error ? e.message : "the venue did not answer" };
+  }
+}
