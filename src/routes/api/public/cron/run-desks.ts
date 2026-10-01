@@ -3,8 +3,9 @@ import { createFileRoute } from "@tanstack/react-router";
 /**
  * The schedule's only entry point. It is public by placement, so the shared
  * secret is checked here before anything reads a row. It calls exactly the
- * desk run the holder's own button calls: it may propose, and there is no path
- * from here to a placed order.
+ * desk run the holder's own button calls. A paused or stopped holder is
+ * skipped inside the run. With Automatic on, the run places through the same
+ * server decision step the approval button uses.
  */
 export const Route = createFileRoute("/api/public/cron/run-desks")({
   server: {
