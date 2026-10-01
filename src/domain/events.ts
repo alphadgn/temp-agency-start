@@ -148,10 +148,6 @@ export interface FinancialResultEvent extends EventBase {
   /** Last usable venue mark in cents, or null when no price is usable. */
   readonly markCents: number | null;
   readonly settled: boolean;
-  /**
-   * Which book this belonged to. Older rows predate the field; those are read
-   * through `simulated`, which has always carried the same fact.
-   */
   readonly mode?: "live";
   /** Fee actually charged on the fill, in cents. Never assumed to be zero. */
   readonly feeCents?: number;

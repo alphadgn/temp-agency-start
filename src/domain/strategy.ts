@@ -358,16 +358,14 @@ ETH,any,2,30,10000,2500,8,40,150,auto,2,100,4,ether with a wider floor
 `;
 
 /**
- * Which book a strategy works in. Paper is the same live prices, the same
- * model, the same supervisor and the same rules: only the fill is simulated.
- * A new strategy is paper; live is a separate, deliberate act.
+ * Every strategy trades real money. There is one book.
  */
 export type StrategyMode = "live";
 
-export const STRATEGY_MODES: readonly StrategyMode[] = ["research_ii", "live"];
+export const STRATEGY_MODES: readonly StrategyMode[] = ["live"];
 
 export function isStrategyMode(v: unknown): v is StrategyMode {
-  return v === "research_ii" || v === "live";
+  return v === "live";
 }
 
 /** The template's column order, which is what the shipped files contain. */

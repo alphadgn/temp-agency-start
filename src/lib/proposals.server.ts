@@ -110,7 +110,6 @@ export function financialResultRow(args: {
   costCents: number;
   markCents: number | null;
   settled?: boolean;
-  /** Which book. Paper and live are folded separately and never summed. */
   mode?: "live";
   /** The fee actually charged. Never assumed to be nothing. */
   feeCents?: number;
@@ -127,7 +126,7 @@ export function financialResultRow(args: {
     costCents: args.costCents,
     markCents: args.markCents,
     settled: args.settled ?? false,
-    mode: args.mode ?? (args.simulated ? "research_ii" : "live"),
+    mode: "live",
     feeCents: args.feeCents ?? 0,
   };
 

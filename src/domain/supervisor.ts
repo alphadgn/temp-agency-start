@@ -351,7 +351,7 @@ export function adjudicate(intent: Intent, ctx: SupervisorContext, nowMs: number
     ...shared,
     note:
       ctx.desk === "research_ii"
-        ? "Research Desk II: cleared. The decision is recorded, not placed."
+        ? "Research Desk II: cleared inside the strategy's caps."
         : "The Floor: cleared inside the standing mandate.",
   };
 }

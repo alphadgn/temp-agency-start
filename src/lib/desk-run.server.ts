@@ -111,9 +111,7 @@ export async function runDeskFor(input: RunDeskInput): Promise<DeskRunOutcome> {
     const workKraken = venueChoice !== "polymarket";
     const notes: string[] = [];
 
-    // Paper needs no wallet, no credentials and no mailbox: a holder who has
-    // connected nothing at all can still run it, and approves in the app.
-    // Live emails, so it fails before anything is written, not after.
+
     const { data: profile, error: profileError } = await supabase
       .from("profiles")
       .select("approval_email")

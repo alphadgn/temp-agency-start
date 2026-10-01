@@ -364,7 +364,7 @@ function TradesPage() {
         };
       case "financial_result":
         return {
-          text: `${event.settled ? "closed" : "filled"}: ${event.market} ${(event.outcome ?? "spot").toUpperCase()} ${event.shares} at ${formatCents(event.costCents)}, mark ${event.markCents === null ? "unpriced" : formatCents(event.markCents)}${event.simulated ? " (SIMULATED)" : ""}`,
+          text: `${event.settled ? "closed" : "filled"}: ${event.market} ${(event.outcome ?? "spot").toUpperCase()} ${event.shares} at ${formatCents(event.costCents)}, mark ${event.markCents === null ? "unpriced" : formatCents(event.markCents)}`,
           refused: false,
         };
       default:
@@ -476,11 +476,6 @@ function TradesPage() {
                       </td>
                       <td className="px-3 py-2 text-sm">
                         {r.market}
-                        {r.simulated && (
-                          <span className="stencil ml-2 border-2 border-line bg-sunk px-1 py-0.5">
-                            simulated
-                          </span>
-                        )}
                       </td>
                       <td className="px-3 py-2 font-mono text-xs uppercase">{r.outcome}</td>
                       <td className="px-3 py-2 font-mono text-xs tabular-nums">{r.shares}</td>

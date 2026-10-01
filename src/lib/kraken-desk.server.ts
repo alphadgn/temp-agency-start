@@ -65,11 +65,7 @@ export async function runKrakenPass(input: KrakenPassInput): Promise<KrakenPassO
   if (stored === null && mode === "live") {
     return { ...NONE, notes: ["Kraken is not configured, so no live spot order could be proposed this run."] };
   }
-  /*
-   * Paper needs no credentials: the prices, the model, the supervisor and the
-   * rules are all real, and only the fill is simulated. Kraken's market data
-   * is public.
-   */
+
   const account = stored ?? {
     connection: "api_key" as const,
     accountLabel: "research_ii",
