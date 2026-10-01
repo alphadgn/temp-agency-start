@@ -14,7 +14,7 @@ export interface WalletStatus {
   readonly address: string | null;
   readonly usdc: number | null;
   readonly allowanceOk: boolean | null;
-  readonly tradingEnabled: boolean;
+  readonly tradingState: "running" | "paused" | "stopped";
   readonly armedStrategies: number;
   readonly note: string | null;
 }
@@ -25,10 +25,11 @@ export const walletStatus = createServerFn({ method: "GET" })
     const { supabase, userId } = context;
 
     const [{ data: profile }, { data: strategies }] = await Promise.all([
-      supabase.from("profiles").select("trading_enabled").eq("id", userId).maybeSingle(),
+      supabase.from("profiles").select("trading_state").eq("id", userId).maybeSingle(),
       supabase.from("strategies").select("id").eq("user_id", userId).eq("armed", true),
     ]);
-    const tradingEnabled = profile?.trading_enabled === true;
+    const tradingState =
+      profile?.trading_state === "paused" || profile?.trading_state === "stopped" ? profile.trading_state : "running";
     const armedStrategies = strategies?.length ?? 0;
 
     const { loadCredentials } = await import("@/lib/credentials.server");
@@ -41,7 +42,7 @@ export const walletStatus = createServerFn({ method: "GET" })
         address: null,
         usdc: null,
         allowanceOk: null,
-        tradingEnabled,
+        tradingState,
         armedStrategies,
         note: "A key is stored but it cannot be read with the current encryption key.",
       };
@@ -52,7 +53,7 @@ export const walletStatus = createServerFn({ method: "GET" })
         address: null,
         usdc: null,
         allowanceOk: null,
-        tradingEnabled,
+        tradingState,
         armedStrategies,
         note: null,
       };
@@ -75,7 +76,7 @@ export const walletStatus = createServerFn({ method: "GET" })
       address: stored.address,
       usdc: balance.usdc,
       allowanceOk: balance.allowanceOk,
-      tradingEnabled,
+      tradingState,
       armedStrategies,
       note: balance.usdc === null ? "The venue did not return a balance just now." : null,
     };
@@ -112,24 +113,7 @@ export const removeTradingKey = createServerFn({ method: "POST" })
   .handler(async ({ context }): Promise<{ ok: true }> => {
     const { forgetCredentials } = await import("@/lib/credentials.server");
     await forgetCredentials(context.userId);
-    await context.supabase.from("profiles").update({ trading_enabled: false }).eq("id", context.userId);
     return { ok: true };
-  });
-
-export const setTradingEnabled = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
-  .inputValidator((data: unknown) => z.object({ enabled: z.boolean() }).parse(data))
-  .handler(async ({ data, context }): Promise<{ tradingEnabled: boolean }> => {
-    if (data.enabled) {
-      const { loadCredentials } = await import("@/lib/credentials.server");
-      const stored = await loadCredentials(context.userId);
-      if (!stored) throw new Error("There is no signing key stored, so there is nothing to enable.");
-    }
-    await context.supabase
-      .from("profiles")
-      .update({ trading_enabled: data.enabled })
-      .eq("id", context.userId);
-    return { tradingEnabled: data.enabled };
   });
 
 export const disarmEverything = createServerFn({ method: "POST" })
@@ -141,6 +125,7 @@ export const disarmEverything = createServerFn({ method: "POST" })
       .eq("user_id", context.userId)
       .eq("armed", true)
       .select("id");
-    await context.supabase.from("profiles").update({ trading_enabled: false }).eq("id", context.userId);
+    const { applyTradingState } = await import("@/lib/trading-state.server");
+    await applyTradingState(context.userId, "paused");
     return { strategiesDisarmed: data?.length ?? 0 };
   });
