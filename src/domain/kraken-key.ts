@@ -11,11 +11,23 @@ export function cleanKeyText(raw: string): string {
 
 const BASE64 = /^[A-Za-z0-9+/]+={0,2}$/;
 
+/**
+ * The private key in standard padded base64, as Kraken signs with it. Accepts
+ * the URL-safe alphabet (- and _) and missing "=" padding, which some copy
+ * paths produce; the decoded bytes are the same. Null when it cannot be base64.
+ */
+export function normalizeSecret(raw: string): string | null {
+  const body = raw.replace(/-/g, "+").replace(/_/g, "/").replace(/=+$/, "");
+  if (!/^[A-Za-z0-9+/]+$/.test(body) || body.length % 4 === 1) return null;
+  return body + "=".repeat((4 - (body.length % 4)) % 4);
+}
+
 /** Bytes a base64 string decodes to, or null when it is not base64. */
 function base64Bytes(s: string): number | null {
-  if (!BASE64.test(s) || s.length % 4 !== 0) return null;
-  const pad = s.endsWith("==") ? 2 : s.endsWith("=") ? 1 : 0;
-  return (s.length / 4) * 3 - pad;
+  const norm = normalizeSecret(s);
+  if (norm === null || !BASE64.test(norm)) return null;
+  const pad = norm.endsWith("==") ? 2 : norm.endsWith("=") ? 1 : 0;
+  return (norm.length / 4) * 3 - pad;
 }
 
 /** Kraken private keys are 64 bytes, base64: 88 characters ending in "==". */
@@ -35,7 +47,9 @@ export function checkKrakenKeyPair(apiKey: string, apiSecret: string): KeyProble
   if (base64Bytes(apiKey) === SECRET_BYTES && base64Bytes(apiSecret) !== SECRET_BYTES) {
     return { kind: "swapped" };
   }
-  if (base64Bytes(apiSecret) === null) return { kind: "secret_not_base64" };
+  const secretBytes = base64Bytes(apiSecret);
+  // Kraken private keys decode to 64 bytes; anything far shorter was cut off.
+  if (secretBytes === null || secretBytes < 56) return { kind: "secret_not_base64" };
   if (!/^[A-Za-z0-9+/=]+$/.test(apiKey)) return { kind: "key_has_bad_characters" };
   return null;
 }
@@ -49,7 +63,7 @@ export function keyProblemText(problem: KeyProblem): string {
     case "swapped":
       return "The API key and the private key look swapped: the long one ending in == is the private key. Swap them and try again.";
     case "secret_not_base64":
-      return "That private key is not complete. Copy it again from Kraken: it is the long one ending in ==, shown only once when the key is created.";
+      return "That private key looks cut off or is not a Kraken private key. In Kraken it is the long one (about 88 characters, usually ending in ==), shown only once when the key is created: copy all of it. If you no longer have it, create a new key.";
     case "key_has_bad_characters":
       return "The API key has characters a Kraken key never has. Copy it again from Kraken, in full.";
   }

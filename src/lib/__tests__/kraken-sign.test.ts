@@ -1,7 +1,12 @@
 import { describe, expect, it } from "vitest";
 
 import { signRequest } from "@/lib/kraken.server";
-import { checkKrakenKeyPair, cleanKeyText, explainKrakenError } from "@/domain/kraken-key";
+import {
+  checkKrakenKeyPair,
+  cleanKeyText,
+  explainKrakenError,
+  normalizeSecret,
+} from "@/domain/kraken-key";
 
 const b64 = (s: string) => Buffer.from(s).toString("base64");
 const SECRET = Buffer.alloc(64, 7).toString("base64"); // 88 chars, like Kraken's
@@ -33,6 +38,14 @@ describe("pasted key checks", () => {
   });
   it("catches a cut-off private key", () => {
     expect(checkKrakenKeyPair(KEY, SECRET.slice(0, 50))).toEqual({ kind: "secret_not_base64" });
+  });
+  it("accepts a private key with its == padding dropped or in URL-safe form", () => {
+    const unpadded = SECRET.replace(/=+$/, "");
+    const urlSafe = SECRET.replace(/\+/g, "-").replace(/\//g, "_");
+    expect(checkKrakenKeyPair(KEY, unpadded)).toBeNull();
+    expect(checkKrakenKeyPair(KEY, urlSafe)).toBeNull();
+    expect(normalizeSecret(unpadded)).toBe(SECRET);
+    expect(normalizeSecret(urlSafe)).toBe(SECRET);
   });
   it("explains Kraken's invalid key error", () => {
     expect(explainKrakenError("EAPI:Invalid key")).toMatch(/Spot key/);

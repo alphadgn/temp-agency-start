@@ -103,13 +103,22 @@ export const connectKrakenApiKey = createServerFn({ method: "POST" })
             .map((entry) => canonicalPair(entry));
 
     if (allowlist !== null && allowlist.some((pair) => pair === null)) {
-      return { ok: false, detail: "One of those pairs could not be read. Write them as BTC/USD, ETH/USD." };
+      return {
+        ok: false,
+        detail: "One of those pairs could not be read. Write them as BTC/USD, ETH/USD.",
+      };
     }
 
-    const { checkKrakenKeyPair, cleanKeyText, explainKrakenError, keyProblemText } =
-      await import("@/domain/kraken-key");
+    const {
+      checkKrakenKeyPair,
+      cleanKeyText,
+      explainKrakenError,
+      keyProblemText,
+      normalizeSecret,
+    } = await import("@/domain/kraken-key");
     const apiKey = cleanKeyText(data.apiKey);
-    const apiSecret = cleanKeyText(data.apiSecret);
+    // Signed with exactly as Kraken issues it: standard, padded base64.
+    const apiSecret = normalizeSecret(cleanKeyText(data.apiSecret)) ?? cleanKeyText(data.apiSecret);
     const problem = checkKrakenKeyPair(apiKey, apiSecret);
     if (problem) return { ok: false, detail: `${keyProblemText(problem)} Nothing was stored.` };
 
