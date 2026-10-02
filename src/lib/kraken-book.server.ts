@@ -5,13 +5,21 @@ import {
   parseBalanceAnswer,
   type MergedBalance,
 } from "@/domain/kraken-balance";
+import { createHash } from "node:crypto";
+
 import type { PairSpec } from "@/domain/kraken";
-import { assetPairs, privatePost, ticker, type KrakenKey } from "@/lib/kraken.server";
+import { assetPairs, privatePost, publicGet, type KrakenKey } from "@/lib/kraken.server";
 
 /**
  * The one Kraken balance reader. The Kraken page, the Funds panel, the hire
  * page and the desk funding check all read through here, so they can never
  * disagree about what the holder has.
+ *
+ * The read is shared across every server instance through the database: one
+ * instance holds a short lease and asks Kraken, the others wait for its
+ * answer. Parallel private calls from different instances reach Kraken out of
+ * nonce order ("Invalid nonce") and get the key paused, which is what left the
+ * balances "unknown".
  */
 
 export interface CashLine {
@@ -48,6 +56,8 @@ export interface KrakenBook {
   readonly complete: boolean;
   /** The cash currency with the most free money: what the desk buys with. */
   readonly quote: { asset: string; free: number; usdRate: number } | null;
+  /** Orders resting at Kraken, read in the same pass. Null when unreadable. */
+  readonly openOrders?: number | null;
   /** When Kraken last answered this read. */
   readonly readAtMs?: number;
   /** Set when Kraken refused just now and these are the last figures it gave. */
@@ -65,19 +75,55 @@ async function readRaw(key: KrakenKey): Promise<Record<string, unknown>> {
   }
 }
 
-async function usdBid(pairs: Map<string, PairSpec> | null, asset: string): Promise<number | null> {
-  if (!pairs) return null;
-  for (const quote of ["USD", "USDC", "USDT"]) {
-    const spec = pairs.get(`${asset}/${quote}`);
-    if (!spec) continue;
-    try {
-      const top = await ticker(spec);
-      if (top.bid !== null) return top.bid;
-    } catch {
-      /* try the next quote */
+/** Every tradeable pair, read at most every ten minutes: it is large and rarely changes. */
+const PAIRS_MS = 10 * 60_000;
+let pairsCache: { at: number; pairs: Map<string, PairSpec> } | null = null;
+
+async function cachedPairs(): Promise<Map<string, PairSpec> | null> {
+  if (pairsCache && Date.now() - pairsCache.at < PAIRS_MS) return pairsCache.pairs;
+  try {
+    const pairs = await assetPairs();
+    pairsCache = { at: Date.now(), pairs };
+    return pairs;
+  } catch {
+    return pairsCache?.pairs ?? null;
+  }
+}
+
+/**
+ * Dollar bids for many assets in one public call, not one call per coin: an
+ * account with many small balances otherwise made dozens of requests and ran
+ * out of time.
+ */
+async function usdBids(
+  pairs: Map<string, PairSpec> | null,
+  assets: readonly string[],
+): Promise<Map<string, number>> {
+  const out = new Map<string, number>();
+  if (!pairs || assets.length === 0) return out;
+  const wanted: { asset: string; spec: PairSpec }[] = [];
+  for (const asset of assets) {
+    for (const quote of ["USD", "USDC", "USDT"]) {
+      const spec = pairs.get(`${asset}/${quote}`);
+      if (spec) wanted.push({ asset, spec });
     }
   }
-  return null;
+  if (wanted.length === 0) return out;
+  let raw: Record<string, { b?: string[] }> = {};
+  try {
+    raw = await publicGet<Record<string, { b?: string[] }>>("Ticker", {
+      pair: [...new Set(wanted.map((w) => w.spec.krakenName))].join(","),
+    });
+  } catch {
+    return out;
+  }
+  // First quote that has a bid wins: USD, then USDC, then USDT.
+  for (const { asset, spec } of wanted) {
+    if (out.has(asset)) continue;
+    const bid = Number(raw[spec.krakenName]?.b?.[0]);
+    if (Number.isFinite(bid) && bid > 0) out.set(asset, bid);
+  }
+  return out;
 }
 
 /**
@@ -96,26 +142,127 @@ export async function readKrakenBook(key: KrakenKey): Promise<KrakenBook> {
   if (good?.readAtMs && Date.now() - good.readAtMs < FRESH_MS) return good;
   const pending = inFlight.get(key.apiKey);
   if (pending) return pending;
-  const read = readKrakenBookNow(key)
-    .then((book) => {
-      if (book.ok) {
-        const stamped = { ...book, readAtMs: Date.now(), staleNote: null };
-        lastGood.set(key.apiKey, stamped);
-        return stamped;
-      }
-      const prior = lastGood.get(key.apiKey);
-      if (prior?.readAtMs && Date.now() - prior.readAtMs < LAST_GOOD_MS) {
-        const at = new Date(prior.readAtMs).toISOString().slice(11, 16);
-        return {
-          ...prior,
-          staleNote: `Kraken refused the latest read (${book.error}); figures as of ${at} UTC.`,
-        };
-      }
-      return book;
-    })
-    .finally(() => inFlight.delete(key.apiKey));
+  const read = readShared(key).finally(() => inFlight.delete(key.apiKey));
   inFlight.set(key.apiKey, read);
   return read;
+}
+
+/** How long one instance may hold the right to ask Kraken. */
+const LEASE_S = 25;
+/** How long a waiting instance waits for the holder's answer. */
+const WAIT_MS = 9_000;
+
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+function scopeOf(apiKey: string): string {
+  return createHash("sha256").update(`kraken-book:${apiKey}`).digest("hex");
+}
+
+async function sharedRow(scope: string): Promise<KrakenBook | null> {
+  try {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data } = await supabaseAdmin
+      .from("kraken_book_cache")
+      .select("book,read_at")
+      .eq("scope", scope)
+      .maybeSingle();
+    if (!data?.book || !data.read_at) return null;
+    return { ...(data.book as unknown as KrakenBook), readAtMs: Date.parse(data.read_at) };
+  } catch {
+    return null;
+  }
+}
+
+async function claim(scope: string): Promise<boolean> {
+  try {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data, error } = await supabaseAdmin.rpc("claim_kraken_read", {
+      _scope: scope,
+      _lease_seconds: LEASE_S,
+    });
+    // No table, or the database did not answer: read Kraken directly.
+    if (error) return true;
+    return data === true;
+  } catch {
+    return true;
+  }
+}
+
+async function store(scope: string, book: KrakenBook | null): Promise<void> {
+  try {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    if (book) {
+      await supabaseAdmin.from("kraken_book_cache").upsert(
+        {
+          scope,
+          book: { ...book, staleNote: null } as unknown as never,
+          read_at: new Date(book.readAtMs ?? Date.now()).toISOString(),
+          lease_until: null,
+        },
+        { onConflict: "scope" },
+      );
+    } else {
+      // Failed: give up the lease so the next caller may try.
+      await supabaseAdmin
+        .from("kraken_book_cache")
+        .update({ lease_until: null })
+        .eq("scope", scope);
+    }
+  } catch {
+    /* the next read tries again */
+  }
+}
+
+function fresh(book: KrakenBook | null | undefined): book is KrakenBook {
+  return !!book?.readAtMs && Date.now() - book.readAtMs < FRESH_MS;
+}
+
+function stale(prior: KrakenBook | null | undefined, why: string): KrakenBook | null {
+  if (!prior?.readAtMs || Date.now() - prior.readAtMs >= LAST_GOOD_MS) return null;
+  const at = new Date(prior.readAtMs).toISOString().slice(11, 16);
+  return { ...prior, staleNote: `${why}; figures as of ${at} UTC.` };
+}
+
+async function readShared(key: KrakenKey): Promise<KrakenBook> {
+  const scope = scopeOf(key.apiKey);
+  let shared = await sharedRow(scope);
+  if (fresh(shared)) {
+    lastGood.set(key.apiKey, shared);
+    return shared;
+  }
+
+  if (!(await claim(scope))) {
+    // Another instance is asking Kraken right now: wait for its answer, or
+    // for its lease to end (it failed) and take the read over.
+    const until = Date.now() + WAIT_MS;
+    let mine = false;
+    while (Date.now() < until && !mine) {
+      await sleep(700);
+      shared = await sharedRow(scope);
+      if (fresh(shared)) {
+        lastGood.set(key.apiKey, shared);
+        return shared;
+      }
+      mine = await claim(scope);
+    }
+    if (!mine) {
+      const fallback = stale(shared ?? lastGood.get(key.apiKey), "Kraken is slow to answer");
+      if (fallback) return fallback;
+    }
+  }
+
+  const book = await readKrakenBookNow(key);
+  if (book.ok) {
+    const stamped = { ...book, readAtMs: Date.now(), staleNote: null };
+    lastGood.set(key.apiKey, stamped);
+    await store(scope, stamped);
+    return stamped;
+  }
+  await store(scope, null);
+  const prior = [shared, lastGood.get(key.apiKey)]
+    .filter((b): b is KrakenBook => !!b?.readAtMs)
+    .sort((a, b) => (b.readAtMs ?? 0) - (a.readAtMs ?? 0))[0];
+  return stale(prior, `Kraken refused the latest read (${book.error})`) ?? book;
 }
 
 async function readKrakenBookNow(key: KrakenKey): Promise<KrakenBook> {
@@ -136,12 +283,20 @@ async function readKrakenBookNow(key: KrakenKey): Promise<KrakenBook> {
     };
   }
 
-  let pairs: Map<string, PairSpec> | null = null;
+  // Read while this instance holds the lease, so the nonces stay in order.
+  let openOrders: number | null = null;
   try {
-    pairs = await assetPairs();
+    const open = await privatePost<{ open?: Record<string, unknown> }>("OpenOrders", {}, key);
+    openOrders = Object.keys(open.open ?? {}).length;
   } catch {
-    pairs = null;
+    openOrders = null;
   }
+
+  const pairs = await cachedPairs();
+  const bids = await usdBids(
+    pairs,
+    merged.filter((b) => !isUsdCash(b.asset)).map((b) => b.asset),
+  );
 
   const cash: CashLine[] = [];
   const coins: CoinLine[] = [];
@@ -149,7 +304,7 @@ async function readKrakenBookNow(key: KrakenKey): Promise<KrakenBook> {
 
   for (const b of merged) {
     if (isUsdCash(b.asset) || isFxCash(b.asset)) {
-      const rate = isUsdCash(b.asset) ? 1 : await usdBid(pairs, b.asset);
+      const rate = isUsdCash(b.asset) ? 1 : (bids.get(b.asset) ?? null);
       if (rate === null) complete = false;
       cash.push({
         asset: b.asset,
@@ -161,7 +316,7 @@ async function readKrakenBookNow(key: KrakenKey): Promise<KrakenBook> {
       });
       continue;
     }
-    const bid = await usdBid(pairs, b.asset);
+    const bid = bids.get(b.asset) ?? null;
     if (bid === null) complete = false;
     coins.push({
       asset: b.asset,
@@ -194,5 +349,6 @@ async function readKrakenBookNow(key: KrakenKey): Promise<KrakenBook> {
     totalUsd: freeCashUsd + heldCashUsd + coinsUsd,
     complete,
     quote: best ? { asset: best.asset, free: best.free, usdRate: best.usdRate! } : null,
+    openOrders,
   };
 }

@@ -23,6 +23,10 @@ export interface VenueFunds {
   readonly availableUsd: number | null;
   /** Why the figure is missing, in the holder's words. Empty when it is not. */
   readonly reason: string;
+  /** Cash plus every priced coin, in dollars. Null when unread. */
+  readonly totalUsd: number | null;
+  /** Set when these are the last figures read, not this minute's. */
+  readonly staleNote: string | null;
 }
 
 /** States in which an order still has a claim on cash. */
@@ -48,9 +52,15 @@ async function committedCents(supabase: DB, userId: string, venue: FundsVenue): 
 }
 
 /** Kraken's spendable cash in dollars: USD, USDC, USDT and fiat, after order holds. */
-async function krakenBalanceUsd(
-  userId: string,
-): Promise<{ connected: boolean; balanceUsd: number | null; reason: string }> {
+interface SourceRead {
+  connected: boolean;
+  balanceUsd: number | null;
+  reason: string;
+  totalUsd?: number | null;
+  staleNote?: string | null;
+}
+
+async function krakenBalanceUsd(userId: string): Promise<SourceRead> {
   const { loadKraken } = await import("@/lib/kraken-credentials.server");
   const stored = await loadKraken(userId);
   if (!stored || !stored.key) {
@@ -63,13 +73,17 @@ async function krakenBalanceUsd(
   const { readKrakenBook } = await import("@/lib/kraken-book.server");
   const book = await readKrakenBook(stored.key);
   if (!book.ok) return { connected: true, balanceUsd: null, reason: book.error };
-  return { connected: true, balanceUsd: book.freeCashUsd, reason: "" };
+  return {
+    connected: true,
+    balanceUsd: book.freeCashUsd,
+    reason: "",
+    totalUsd: book.totalUsd,
+    staleNote: book.staleNote ?? null,
+  };
 }
 
 /** The prediction market collateral balance, in dollars. */
-async function polymarketBalanceUsd(
-  userId: string,
-): Promise<{ connected: boolean; balanceUsd: number | null; reason: string }> {
+async function polymarketBalanceUsd(userId: string): Promise<SourceRead> {
   const { loadCredentials } = await import("@/lib/credentials.server");
   const stored = await loadCredentials(userId);
   if (!stored) {
@@ -121,6 +135,8 @@ export async function readVenueFunds(
     committedUsd,
     availableUsd: source.balanceUsd === null ? null : source.balanceUsd - committedUsd,
     reason: source.reason,
+    totalUsd: source.totalUsd ?? source.balanceUsd,
+    staleNote: source.staleNote ?? null,
   };
 }
 

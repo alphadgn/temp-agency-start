@@ -49,7 +49,6 @@ export const readKrakenPortfolio = createServerFn({ method: "GET" })
       };
     }
     const { readKrakenBook } = await import("@/lib/kraken-book.server");
-    const { openOrderIds } = await import("@/lib/kraken.server");
     const book = await readKrakenBook(stored.key);
     if (!book.ok) {
       return {
@@ -63,12 +62,8 @@ export const readKrakenPortfolio = createServerFn({ method: "GET" })
         reason: book.error,
       };
     }
-    let openOrders: number | null = null;
-    try {
-      if (!book.staleNote) openOrders = (await openOrderIds(stored.key)).size;
-    } catch {
-      openOrders = null;
-    }
+    // Read with the balance, in the same pass: no second private call here.
+    const openOrders = book.openOrders ?? null;
     const cashNote = book.cash
       .map(
         (c) =>

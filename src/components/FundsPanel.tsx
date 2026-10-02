@@ -63,6 +63,9 @@ export function FundsPanel() {
                     {usd(f.availableUsd ?? 0)} free to spend, {usd(f.committedUsd)} promised to
                     orders already waiting
                   </p>
+                  {f.staleNote && (
+                    <p className="mt-1 font-mono text-[11px] text-ink-faint">{f.staleNote}</p>
+                  )}
                 </>
               )}
             </div>

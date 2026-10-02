@@ -14,6 +14,9 @@ export interface FundsView {
   readonly committedUsd: number;
   readonly availableUsd: number | null;
   readonly reason: string;
+  /** Cash plus every priced coin, in dollars. */
+  readonly totalUsd: number | null;
+  readonly staleNote: string | null;
 }
 
 export const readFunds = createServerFn({ method: "GET" })
@@ -22,17 +25,18 @@ export const readFunds = createServerFn({ method: "GET" })
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { readVenueFunds } = await import("@/lib/funds.server");
     const venues = ["polymarket", "kraken"] as const;
-    const out: FundsView[] = [];
-    for (const venue of venues) {
-      const funds = await readVenueFunds(supabaseAdmin, context.userId, venue);
-      out.push({
-        venue,
-        connected: funds.connected,
-        balanceUsd: funds.balanceUsd,
-        committedUsd: funds.committedUsd,
-        availableUsd: funds.availableUsd,
-        reason: funds.reason,
-      });
-    }
-    return out;
+    // Both venues at once: one slow venue must not hold the other back.
+    const read = await Promise.all(
+      venues.map((venue) => readVenueFunds(supabaseAdmin, context.userId, venue)),
+    );
+    return read.map((funds) => ({
+      venue: funds.venue,
+      connected: funds.connected,
+      balanceUsd: funds.balanceUsd,
+      committedUsd: funds.committedUsd,
+      availableUsd: funds.availableUsd,
+      reason: funds.reason,
+      totalUsd: funds.totalUsd,
+      staleNote: funds.staleNote,
+    }));
   });

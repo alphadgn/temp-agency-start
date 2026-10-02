@@ -104,6 +104,27 @@ export type Database = {
         }
         Relationships: []
       }
+      kraken_book_cache: {
+        Row: {
+          book: Json | null
+          lease_until: string | null
+          read_at: string | null
+          scope: string
+        }
+        Insert: {
+          book?: Json | null
+          lease_until?: string | null
+          read_at?: string | null
+          scope: string
+        }
+        Update: {
+          book?: Json | null
+          lease_until?: string | null
+          read_at?: string | null
+          scope?: string
+        }
+        Relationships: []
+      }
       kraken_credentials: {
         Row: {
           account_label: string
@@ -501,6 +522,10 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      claim_kraken_read: {
+        Args: { _lease_seconds: number; _scope: string }
+        Returns: boolean
+      }
       next_venue_nonce: {
         Args: { _floor: number; _scope: string }
         Returns: number

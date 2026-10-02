@@ -126,8 +126,10 @@ function Dashboard() {
   }, [events, postings.data, strategies.data, proposals.data, nowMs]);
 
   const onDuty = cards.filter((c) => c.onDuty).length;
-  const balances = (funds.data ?? []).filter((f) => f.balanceUsd !== null);
-  const totalBalance = balances.reduce((sum, f) => sum + (f.balanceUsd ?? 0), 0);
+  // Everything at the venues: cash plus coins at the bid.
+  const balances = (funds.data ?? []).filter((f) => (f.totalUsd ?? f.balanceUsd) !== null);
+  const totalBalance = balances.reduce((sum, f) => sum + (f.totalUsd ?? f.balanceUsd ?? 0), 0);
+  const fundsConnected = (funds.data ?? []).some((f) => f.connected);
   const totalPnl = summary.book.totalPnlCents === null ? null : summary.book.totalPnlCents / 100;
 
   return (
@@ -151,9 +153,11 @@ function Dashboard() {
               <dd className="mt-1 text-base text-[#3ddc84] sm:text-lg">
                 {funds.isLoading
                   ? "…"
-                  : balances.length === 0
-                    ? "not connected"
-                    : money(totalBalance)}
+                  : balances.length > 0
+                    ? money(totalBalance)
+                    : fundsConnected
+                      ? "retrying…"
+                      : "not connected"}
               </dd>
             </div>
             <div className="p-2.5 sm:p-3">
