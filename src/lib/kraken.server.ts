@@ -42,10 +42,13 @@ export async function nextPersistedNonce(apiKey: string): Promise<string> {
   const floor = Number(epochNanos() / 1_000n); // microseconds: fits a float safely
   try {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const { data, error } = await supabaseAdmin.rpc("next_venue_nonce", {
-      _scope: `kraken:${apiKey}`,
-      _floor: floor,
-    });
+    // Never wait on the database for long: a slow read falls back to the clock.
+    const { data, error } = await Promise.race([
+      supabaseAdmin.rpc("next_venue_nonce", { _scope: `kraken:${apiKey}`, _floor: floor }),
+      new Promise<{ data: null; error: Error }>((resolve) =>
+        setTimeout(() => resolve({ data: null, error: new Error("nonce read timed out") }), 5_000),
+      ),
+    ]);
     if (error || data === null || data === undefined) return nextNonce();
     return String(Math.round(Number(data)));
   } catch {

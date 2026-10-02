@@ -217,7 +217,7 @@ export function TradingControl() {
 
       {notice && (
         <p className="mx-auto max-w-6xl px-4 pb-2 font-mono text-xs" role="status">
-          {notice}
+          <NoticeText text={notice} />
           {/strateg/i.test(notice) && !c.automatic && (
             <>
               {" "}
@@ -229,5 +229,19 @@ export function TradingControl() {
         </p>
       )}
     </div>
+  );
+}
+
+/** The part of a notice that says which strategy was armed, and its limits, in bold. */
+function NoticeText({ text }: { text: string }) {
+  const m = /(?:^|\.\s)([^.]*? was armed for you: \$[\d.,]+ a trade, \$[\d.,]+ a day)/.exec(text);
+  if (!m) return <>{text}</>;
+  const start = text.indexOf(m[1]!);
+  return (
+    <>
+      {text.slice(0, start)}
+      <strong>{m[1]}</strong>
+      {text.slice(start + m[1]!.length)}
+    </>
   );
 }

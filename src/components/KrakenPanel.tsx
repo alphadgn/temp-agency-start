@@ -4,6 +4,11 @@ import { useServerFn } from "@tanstack/react-start";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { connectKrakenApiKey, disconnectKraken, krakenStatus } from "@/lib/kraken.functions";
+import { checkKrakenKeyPair, cleanKeyText, keyProblemText } from "@/domain/kraken-key";
+import { PairPicker } from "@/components/PairPicker";
+
+/** The browser gives up waiting after this, and says so, rather than spinning forever. */
+const CONNECT_TIMEOUT_MS = 90_000;
 
 export function KrakenPanel() {
   const status = useServerFn(krakenStatus);
@@ -22,14 +27,15 @@ export function KrakenPanel() {
       queryClient.invalidateQueries({ queryKey: ["kraken-portfolio"] }),
     ]);
 
-  const [accountLabel, setAccountLabel] = useState("");
   const [apiKey, setApiKey] = useState("");
   const [apiSecret, setApiSecret] = useState("");
-  const [allowlist, setAllowlist] = useState("");
+  const [pairs, setPairs] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
 
   const data = query.data ?? null;
+  const keyProblem = checkKrakenKeyPair(cleanKeyText(apiKey), cleanKeyText(apiSecret));
+  const ready = keyProblem === null;
 
   return (
     <section className="border-2 border-line bg-paper p-4 hard-sm sm:p-6">
@@ -94,19 +100,12 @@ export function KrakenPanel() {
                 : "Kraken Connect is not configured on this deployment, so the guided API-key path below is the only way to connect."}
             </p>
             <p className="text-sm text-fg-muted">
-              Create a Kraken key with only the permissions this needs: query funds, query and
-              modify orders. Nothing else. The secret is validated the moment you paste it,
-              encrypted at rest, and never shown, logged or returned again.
+              Create a Kraken key with only the permissions this needs:{" "}
+              <strong className="text-fg">query funds</strong>,{" "}
+              <strong className="text-fg">query and modify orders</strong>. Nothing else. The secret
+              is validated the moment you paste it, encrypted at rest, and never shown, logged or
+              returned again.
             </p>
-            <label className="block">
-              <span className="stencil text-fg-muted">Account or subaccount in scope</span>
-              <input
-                className="mt-1 w-full border-2 border-line bg-bg px-3 py-2 font-mono text-sm"
-                value={accountLabel}
-                onChange={(e) => setAccountLabel(e.target.value)}
-                placeholder="e.g. temp-desk"
-              />
-            </label>
             <label className="block">
               <span className="stencil text-fg-muted">API key</span>
               <input
@@ -132,35 +131,46 @@ export function KrakenPanel() {
                 spellCheck={false}
               />
             </label>
-            <label className="block">
-              <span className="stencil text-fg-muted">Pair allowlist</span>
-              <input
-                className="mt-1 w-full border-2 border-line bg-bg px-3 py-2 font-mono text-sm"
-                value={allowlist}
-                onChange={(e) => setAllowlist(e.target.value)}
-                placeholder="BTC/USD, ETH/USD: leave blank for unrestricted"
-              />
+            <div className="block">
+              <span className="stencil text-fg-muted">Pairs TEMPs may trade</span>
+              <PairPicker value={pairs} onChange={setPairs} />
               <span className="mt-1 block text-xs text-fg-muted">
-                Blank means unrestricted. It is not the same as an empty restriction, which permits
-                nothing at all.
+                Pick none to allow every pair Kraken lists, or pick the ones you want to trade.
               </span>
-            </label>
+            </div>
+            {!ready && (apiKey || apiSecret) && keyProblem && (
+              <p className="font-mono text-xs text-fg-muted">{keyProblemText(keyProblem)}</p>
+            )}
             <button
               type="button"
-              className="border-2 border-line bg-lime px-4 py-2 text-xs font-bold uppercase tracking-wide"
-              disabled={busy}
+              className="border-2 border-line bg-lime px-4 py-2 text-xs font-bold uppercase tracking-wide disabled:cursor-not-allowed disabled:bg-sunk disabled:text-fg-muted"
+              disabled={busy || !ready}
               onClick={async () => {
                 setBusy(true);
                 setNotice(null);
-                const result = await connect({
-                  data: { accountLabel, apiKey, apiSecret, allowlist },
-                });
-                setBusy(false);
-                setNotice(result.detail);
-                if (result.ok) {
-                  setApiKey("");
-                  setApiSecret("");
-                  await refresh();
+                try {
+                  const result = await Promise.race([
+                    connect({
+                      data: { accountLabel: "", apiKey, apiSecret, allowlist: pairs.join(", ") },
+                    }),
+                    new Promise<never>((_, reject) =>
+                      setTimeout(() => reject(new Error("timeout")), CONNECT_TIMEOUT_MS),
+                    ),
+                  ]);
+                  setNotice(result.detail);
+                  if (result.ok) {
+                    setApiKey("");
+                    setApiSecret("");
+                    await refresh();
+                  }
+                } catch (e) {
+                  setNotice(
+                    e instanceof Error && e.message === "timeout"
+                      ? "Kraken did not answer in time. Nothing was stored; try again in a minute."
+                      : "The connection could not be checked just now. Nothing was stored; try again.",
+                  );
+                } finally {
+                  setBusy(false);
                 }
               }}
             >
@@ -175,8 +185,7 @@ export function KrakenPanel() {
         <h2 className="stencil text-fg-muted">What this connection can do</h2>
         <ul className="mt-3 space-y-2 font-mono text-sm">
           <li>
-            Read balances and open orders on the account you named. Never the master account by
-            default.
+            Read balances and open orders on the account this key belongs to.
           </li>
           <li>
             Place buy limit orders that a holder has approved, pre-flighted with Kraken's own

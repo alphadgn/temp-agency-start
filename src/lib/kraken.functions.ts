@@ -75,7 +75,8 @@ export const krakenStatus = createServerFn({ method: "GET" })
 const connectInput = (data: unknown) =>
   z
     .object({
-      accountLabel: z.string().trim().min(1, "Name the Kraken account or subaccount this applies to"),
+      /** A name for the connection only; Kraken never sees it. The key decides the account. */
+      accountLabel: z.string().trim().default(""),
       apiKey: z.string().trim().min(1),
       apiSecret: z.string().trim().min(1),
       /** Empty string means unrestricted (null). A list restricts to exactly those pairs. */
@@ -114,7 +115,7 @@ export const connectKrakenApiKey = createServerFn({ method: "POST" })
 
     const result = await saveApiKey({
       userId: context.userId,
-      accountLabel: data.accountLabel,
+      accountLabel: data.accountLabel || "Kraken account",
       apiKey,
       apiSecret,
       allowlist: allowlist === null ? null : allowlist.map((pair) => (pair as { id: string }).id),
@@ -147,4 +148,19 @@ export const disconnectKraken = createServerFn({ method: "POST" })
     const { forgetKraken } = await import("@/lib/kraken-credentials.server");
     await forgetKraken(context.userId);
     return { ok: true };
+  });
+
+/** Every online Kraken spot pair, for the allowlist picker. Public market data only. */
+export const krakenPairList = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async (): Promise<string[]> => {
+    const { assetPairs } = await import("@/lib/kraken.server");
+    const ids = [...(await assetPairs()).keys()];
+    const quoteRank = (id: string) => {
+      const q = id.split("/")[1] ?? "";
+      const order = ["USD", "USDC", "USDT", "EUR", "GBP"];
+      const i = order.indexOf(q);
+      return i === -1 ? order.length : i;
+    };
+    return ids.sort((a, b) => quoteRank(a) - quoteRank(b) || a.localeCompare(b));
   });
