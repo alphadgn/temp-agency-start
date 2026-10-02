@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 
@@ -177,21 +178,36 @@ export function TradingControl() {
               the live re-price, your strategy's per-trade and daily caps, the funds check and the venue's
               own check. Those caps are the only brake. You can switch it off or pause at any time.
             </p>
-            <div className="mt-2 flex gap-2">
+            <p className="mt-2 font-mono text-xs">
+              Current mode:{" "}
+              <strong>{c.automatic ? "Autonomously (Automatic)" : "Request per trade (Manual)"}</strong>
+            </p>
+            <div className="mt-2 flex flex-wrap gap-2">
               <button
                 type="button"
                 disabled={busy}
-                onClick={() => void toggleAuto(true)}
-                className="stencil border-2 border-line bg-lime px-3 py-1"
+                aria-pressed={c.automatic}
+                onClick={() => (c.automatic ? setConfirmAuto(false) : void toggleAuto(true))}
+                className={cn(
+                  "stencil border-2 px-3 py-1",
+                  c.automatic
+                    ? "auto-glow border-[#1f8f4e] bg-[#3ddc84] text-[#0b2a17]"
+                    : "border-line bg-paper",
+                )}
               >
-                Autonomously
+                Autonomously{c.automatic ? " · current" : ""}
               </button>
               <button
                 type="button"
-                onClick={() => setConfirmAuto(false)}
-                className="stencil border-2 border-line bg-paper px-3 py-1"
+                disabled={busy}
+                aria-pressed={!c.automatic}
+                onClick={() => (c.automatic ? void toggleAuto(false) : setConfirmAuto(false))}
+                className={cn(
+                  "stencil border-2 border-line px-3 py-1",
+                  c.automatic ? "bg-paper" : "bg-lime",
+                )}
               >
-                Request per trade
+                Request per trade{c.automatic ? "" : " · current"}
               </button>
             </div>
           </div>
@@ -201,6 +217,14 @@ export function TradingControl() {
       {notice && (
         <p className="mx-auto max-w-6xl px-4 pb-2 font-mono text-xs" role="status">
           {notice}
+          {/strateg/i.test(notice) && !c.automatic && (
+            <>
+              {" "}
+              <Link to="/strategy" className="underline">
+                Arm a strategy
+              </Link>
+            </>
+          )}
         </p>
       )}
     </div>
