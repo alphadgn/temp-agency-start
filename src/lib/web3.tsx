@@ -9,6 +9,7 @@ import {
   RainbowKitProvider,
   createAuthenticationAdapter,
   getDefaultConfig,
+  darkTheme,
   lightTheme,
   type AuthenticationStatus,
 } from "@rainbow-me/rainbowkit";
@@ -36,6 +37,7 @@ import { siweNonce, siweSignIn } from "@/lib/siwe.functions";
 import { SIGN_IN_STATEMENT, walletOfUser } from "@/domain/wallet-auth";
 import { markWalletLoaded, useWalletSlots } from "@/lib/wallet-slots";
 import { cn } from "@/lib/utils";
+import { useTheme } from "@/lib/theme";
 
 /**
  * Wallet connect and sign-in, through RainbowKit. Connecting opens the
@@ -83,12 +85,13 @@ const wagmiConfig = getDefaultConfig({
   ssr: false,
 });
 
-const theme = lightTheme({
+const THEME_OPTIONS = {
   accentColor: "#b5e425",
   accentColorForeground: "#1b1f2a",
   borderRadius: "none",
   fontStack: "system",
-});
+} as const;
+const walletThemes = { light: lightTheme(THEME_OPTIONS), dark: darkTheme(THEME_OPTIONS) };
 
 /**
  * The one wallet tree. It is rendered beside the app, in the browser only, and
@@ -168,6 +171,7 @@ function WalletAuth({ children }: { children: ReactNode }) {
   const signInFn = useServerFn(siweSignIn);
   const holdingsFn = useServerFn(myTemps);
   const navigate = useNavigate();
+  const siteTheme = useTheme();
 
   const signedInAs = walletOfUser(user);
   const status: AuthenticationStatus = !ready
@@ -218,7 +222,7 @@ function WalletAuth({ children }: { children: ReactNode }) {
 
   return (
     <RainbowKitAuthenticationProvider adapter={adapter} status={status}>
-      <RainbowKitProvider theme={theme} modalSize="compact" appInfo={{ appName: "TEMP Agency" }}>
+      <RainbowKitProvider theme={walletThemes[siteTheme]} modalSize="compact" appInfo={{ appName: "TEMP Agency" }}>
         <SessionFollowsWallet />
         {children}
       </RainbowKitProvider>

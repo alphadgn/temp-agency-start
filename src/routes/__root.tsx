@@ -16,6 +16,7 @@ import { TopNav } from "@/components/TopNav";
 import { AutomationStrip } from "@/components/AutomationStrip";
 import { AuthProvider } from "@/lib/auth";
 import { WalletRuntime } from "@/components/WalletRuntime";
+import { THEME_BOOT_SCRIPT } from "@/lib/theme";
 import { LedgerProvider, useLedger } from "@/lib/ledger";
 import { PlanProvider } from "@/lib/plan";
 import { foldCareer } from "@/domain/career";
@@ -122,8 +123,9 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
 
 function RootShell({ children }: { children: ReactNode }) {
   return (
-    <html lang="en">
+    <html lang="en" suppressHydrationWarning>
       <head>
+        <script dangerouslySetInnerHTML={{ __html: THEME_BOOT_SCRIPT }} />
         <HeadContent />
       </head>
       <body>

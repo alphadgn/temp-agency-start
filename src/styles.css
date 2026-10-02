@@ -171,3 +171,12 @@
   outline-offset: 2px;
   border-radius: 0;
 }
+
+/*
+ * Lime and amber are light in both themes, so whatever sits on them stays ink.
+ * Unlayered, so it wins over the theme's text colour utilities.
+ */
+.dark .bg-lime,
+.dark .bg-amber {
+  color: oklch(0.2764 0.0239 264.07);
+}

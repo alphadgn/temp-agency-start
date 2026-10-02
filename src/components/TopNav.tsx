@@ -4,6 +4,7 @@ import { useAuth } from "@/lib/auth";
 import { WalletConnect } from "@/components/WalletConnect";
 import { TradingControl } from "@/components/TradingControl";
 import { MENU } from "@/lib/sections";
+import { ThemeToggle } from "@/components/ThemeToggle";
 
 
 
@@ -57,8 +58,10 @@ export function TopNav() {
           TEMP Agency
         </Link>
 
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-1.5 sm:gap-2">
           <WalletConnect />
+
+          <ThemeToggle />
 
           <button
             type="button"
