@@ -55,8 +55,8 @@ export const SECTIONS: Record<
 
 export const MENU: readonly Tab[] = [
   { label: "How it works", to: "/how-it-works" },
+  { label: "Agency", to: "/dashboard" },
   { label: "TEMPs", to: "/hire" },
   { label: "Jobs", to: "/jobs" },
-  { label: "Agency", to: "/dashboard" },
   { label: "Profile", to: "/profile" },
 ];
