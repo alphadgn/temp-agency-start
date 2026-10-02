@@ -39,7 +39,7 @@ export const setAutomatic = createServerFn({ method: "POST" })
       if (!armed || armed.length === 0) {
         return {
           ok: false,
-          detail: "Arm a strategy first. Automatic trades inside an armed strategy's caps and nothing else.",
+          detail: "Arm a strategy first. Automatic trades inside an armed strategy's caps only.",
           control: await readTradingControl(context.userId),
         };
       }
