@@ -62,43 +62,70 @@ export async function balanceOf(address: string): Promise<number | null> {
   }
 }
 
+/**
+ * ownerOf for a set of ids, in multicall chunks. One eth_call per chunk (the
+ * default calldata limit would split each chunk into dozens of calls, and the
+ * public RPC rate-limits them). Returns the ids it could not read.
+ */
+async function readOwners(
+  ids: readonly number[],
+  chunk: number,
+  owners: Map<number, string>,
+): Promise<number[]> {
+  const failed: number[] = [];
+  for (let i = 0; i < ids.length; i += chunk) {
+    const slice = ids.slice(i, i + chunk);
+    try {
+      const results = await chainClient.multicall({
+        contracts: slice.map((id) => ({
+          address: TEMP_CONTRACT as Address,
+          abi: ERC721_ABI,
+          functionName: "ownerOf" as const,
+          args: [BigInt(id)],
+        })),
+        allowFailure: true,
+        batchSize: 65_536,
+        multicallAddress: MULTICALL3 as Address,
+      });
+      results.forEach((r, j) => {
+        const id = slice[j]!;
+        if (r.status === "success" && typeof r.result === "string") {
+          owners.set(id, r.result.toLowerCase());
+        } else {
+          failed.push(id);
+        }
+      });
+    } catch {
+      failed.push(...slice);
+    }
+  }
+  return failed;
+}
+
+const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
 async function buildOwnerMap(): Promise<OwnerMap> {
   const owners = new Map<number, string>();
-  let reverted = 0;
-  const CHUNK = 250;
+  const all = Array.from({ length: TEMP_TOTAL_SUPPLY }, (_, i) => i + 1);
 
-  for (let start = 1; start <= TEMP_TOTAL_SUPPLY; start += CHUNK) {
-    const end = Math.min(start + CHUNK - 1, TEMP_TOTAL_SUPPLY);
-    const contracts = [];
-    for (let id = start; id <= end; id++) {
-      contracts.push({
-        address: TEMP_CONTRACT as Address,
-        abi: ERC721_ABI,
-        functionName: "ownerOf" as const,
-        args: [BigInt(id)],
-      });
-    }
-    const results = await chainClient.multicall({
-      contracts,
-      allowFailure: true,
-      multicallAddress: MULTICALL3 as Address,
-    });
-    results.forEach((r, i) => {
-      const id = start + i;
-      if (r.status === "success" && typeof r.result === "string") {
-        owners.set(id, r.result.toLowerCase());
-      } else {
-        reverted++;
-      }
-    });
+  // A failure is usually the RPC refusing under load, not a burned token, so
+  // it is asked again, in smaller chunks and after a pause, before it counts.
+  let pending = await readOwners(all, 250, owners);
+  for (let round = 1; round <= 3 && pending.length > 0; round++) {
+    await sleep(400 * round);
+    pending = await readOwners(pending, 50, owners);
   }
 
-  return { owners, readAtMs: Date.now(), reverted };
+  return { owners, readAtMs: Date.now(), reverted: pending.length };
 }
+
+/** A map that could not read every token is rebuilt soon, not kept for the full TTL. */
+const PARTIAL_MAP_TTL_MS = 30 * 1000;
 
 /** Returns the cached map unless it is older than the TTL or a refresh is asked for. */
 export async function ownerMap(refresh: boolean): Promise<OwnerMap> {
-  const fresh = cache !== null && Date.now() - cache.readAtMs < OWNER_MAP_TTL_MS;
+  const ttl = cache !== null && cache.reverted > 0 ? PARTIAL_MAP_TTL_MS : OWNER_MAP_TTL_MS;
+  const fresh = cache !== null && Date.now() - cache.readAtMs < ttl;
   if (cache && fresh && !refresh) return cache;
   if (inFlight) return inFlight;
   inFlight = buildOwnerMap()
