@@ -195,7 +195,7 @@ export function TradingControl() {
                     : "border-line bg-paper",
                 )}
               >
-                Autonomously{c.automatic ? " · current" : ""}
+                Autonomously
               </button>
               <button
                 type="button"
@@ -207,7 +207,7 @@ export function TradingControl() {
                   c.automatic ? "bg-paper" : "bg-lime",
                 )}
               >
-                Request per trade{c.automatic ? "" : " · current"}
+                Request per trade
               </button>
             </div>
           </div>
