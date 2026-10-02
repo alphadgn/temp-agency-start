@@ -251,7 +251,7 @@ function HirePage() {
         </ul>
         {heldQuery.data && (
           <p className="mt-2 font-mono text-xs text-ink-faint">
-            Provider {heldQuery.data.provider}. Owner map read {heldQuery.data.readAtIso}
+            Provider {heldQuery.data.provider}. Read {heldQuery.data.readAtIso}
             {heldQuery.data.cached ? " (cached, not read just now)" : " (read just now)"}.
             {heldQuery.data.note ? ` ${heldQuery.data.note}` : ""}
           </p>
@@ -339,7 +339,7 @@ function HirePage() {
                       picked && "outline outline-2 outline-lime",
                     )}
                   >
-                    <TempPortrait tokenId={id} />
+                    <TempPortrait tokenId={id} src={heldQuery.data?.images?.[id]} />
                     <div className="mt-2 font-mono text-xs">{padTokenId(id)}</div>
                     <div className="stencil text-ink-muted">
                       {career ? RANK_TITLE[career.rank] : "Intern"}
@@ -435,7 +435,7 @@ function HirePage() {
                 return (
                   <div key={id} className="flex gap-3 border-2 border-line bg-paper p-3 hard-sm">
                     <div className="w-24 shrink-0">
-                      <TempPortrait tokenId={id} />
+                      <TempPortrait tokenId={id} src={heldQuery.data?.images?.[id]} />
                     </div>
                     <div className="min-w-0 flex-1">
                       <div className="font-mono text-sm">

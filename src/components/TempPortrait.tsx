@@ -16,8 +16,17 @@ const RETRY_AFTER_MS = 20_000;
  * names, via tokenURI), then the gateways directly, on error or timeout.
  * The frame never collapses: a failed portrait leaves the cream placeholder.
  */
-export function TempPortrait({ tokenId, className }: { tokenId: number; className?: string }) {
-  const sources = [portraitProxyUrl(tokenId), ...portraitUrls(tokenId)];
+export function TempPortrait({
+  tokenId,
+  className,
+  src,
+}: {
+  tokenId: number;
+  className?: string;
+  /** A known image URL (e.g. Alchemy's CDN copy), tried before the proxy. */
+  src?: string | null | undefined;
+}) {
+  const sources = [...(src ? [src] : []), portraitProxyUrl(tokenId), ...portraitUrls(tokenId)];
   const [index, setIndex] = useState(0);
   const [loaded, setLoaded] = useState(false);
   const exhausted = index >= sources.length;
@@ -32,7 +41,7 @@ export function TempPortrait({ tokenId, className }: { tokenId: number; classNam
       () => {
         setIndex((i) => (i === indexRef.current ? i + 1 : i));
       },
-      index === 0 ? PROXY_TIMEOUT_MS : GATEWAY_TIMEOUT_MS,
+      sources[index] === portraitProxyUrl(tokenId) ? PROXY_TIMEOUT_MS : GATEWAY_TIMEOUT_MS,
     );
     return () => clearTimeout(t);
   }, [index, loaded, exhausted]);

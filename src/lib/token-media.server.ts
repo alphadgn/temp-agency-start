@@ -92,6 +92,12 @@ export async function tokenMetadata(tokenId: number): Promise<TokenMetadata | nu
 
 /** The portrait URLs to try: the metadata's own image first, the known folder after. */
 export async function portraitSources(tokenId: number): Promise<readonly string[]> {
+  // Alchemy's CDN copy first: fast, and no IPFS gateway in the way.
+  const { alchemyConfigured, alchemyImage } = await import("@/lib/alchemy.server");
+  if (alchemyConfigured()) {
+    const cdn = await alchemyImage(tokenId).catch(() => null);
+    if (cdn) return [cdn, ...portraitUrls(tokenId)];
+  }
   const meta = await tokenMetadata(tokenId);
   const fromMeta = meta?.image ? ipfsUrls(meta.image) : [];
   return [...new Set([...fromMeta, ...portraitUrls(tokenId)])];

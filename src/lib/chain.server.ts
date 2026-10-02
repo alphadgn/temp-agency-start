@@ -186,3 +186,14 @@ export async function tempsHeldBy(address: string, refresh: boolean): Promise<He
       : null,
   };
 }
+
+/** ownerOf for just these ids, read now: the hire-time ownership check. */
+export async function ownersOf(ids: readonly number[]): Promise<Map<number, string>> {
+  const owners = new Map<number, string>();
+  let pending = await readOwners(ids, 100, owners);
+  for (let round = 1; round <= 3 && pending.length > 0; round++) {
+    await sleep(400 * round);
+    pending = await readOwners(pending, 25, owners);
+  }
+  return owners;
+}

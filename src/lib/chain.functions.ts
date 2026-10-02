@@ -35,6 +35,8 @@ export interface HoldingsRead {
   readonly cached: boolean;
   readonly provider: string;
   readonly note: string | null;
+  /** Portrait URL per token id, when the listing came with images (Alchemy). */
+  readonly images?: Readonly<Record<number, string>>;
 }
 
 /**
@@ -66,6 +68,33 @@ export const myTemps = createServerFn({ method: "POST" })
         provider,
         note: "No wallet has signed in on this account, so there is nothing to read ownership for.",
       };
+    }
+
+    // Alchemy lists a wallet's TEMPs, with images, in a call or two. The chain
+    // read below stays as the fallback when no key is set or Alchemy fails.
+    const { alchemyConfigured, alchemyHoldings } = await import("@/lib/alchemy.server");
+    if (alchemyConfigured()) {
+      try {
+        const ids = new Set<number>();
+        const images: Record<number, string> = {};
+        for (const address of addresses) {
+          for (const h of await alchemyHoldings(address)) {
+            ids.add(h.tokenId);
+            if (h.imageUrl) images[h.tokenId] = h.imageUrl;
+          }
+        }
+        return {
+          tokenIds: [...ids].sort((a, b) => a - b),
+          balance: ids.size,
+          readAtIso: new Date().toISOString(),
+          cached: false,
+          provider: `Alchemy NFT API (${robinhood.name})`,
+          note: null,
+          images,
+        };
+      } catch (e) {
+        console.error("[holdings] Alchemy failed, reading the chain:", e instanceof Error ? e.message : e);
+      }
     }
 
     const { tempsHeldBy } = await import("@/lib/chain.server");

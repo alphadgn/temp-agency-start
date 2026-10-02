@@ -99,10 +99,10 @@ export const hireTemps = createServerFn({ method: "POST" })
       throw new Error("No verified wallet is on this account, so ownership cannot be read.");
     }
 
-    const { ownerMap } = await import("@/lib/chain.server");
-    // Hiring is the moment ownership must be true, so this reads the contract
-    // again rather than trusting the cache.
-    const map = await ownerMap(true);
+    const { ownersOf } = await import("@/lib/chain.server");
+    // Hiring is the moment ownership must be true, so this reads ownerOf on
+    // the contract now, for exactly the TEMPs being hired.
+    const map = { owners: await ownersOf(data.tempIds) };
 
     const events = await loadEvents(supabase);
     const alreadyHired = new Set(events.filter((e) => e.type === "hired").map((e) => e.tempId));

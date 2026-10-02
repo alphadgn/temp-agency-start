@@ -14,5 +14,6 @@
 - `profiles.trading_state` is checked at execution time by every propose/place path via `src/lib/trading-state.server.ts`: the kill switch must land mid-run.
 - Automatic placement calls `autoDecide` -> `confirmCore(via "auto")` in `approval.functions.ts`: one decision path for humans and the server.
 - The wallet is the only login: RainbowKit connects, the holder signs an EIP-4361 message, and `src/lib/siwe.server.ts` verifies it before minting a session for that address. The signature proves control of the address only; ownership is read on-chain with `ownerOf`.
+- A holder's TEMPs and their images are listed through `src/lib/alchemy.server.ts` (Alchemy NFT API, server secret `ALCHEMY_API_KEY`, never committed), falling back to the chain read when it is missing or fails. Hiring still verifies each TEMP on-chain with `ownersOf` in `src/lib/chain.server.ts`.
 - Training is automatic: `trainingStep` in `src/domain/auto-training.ts` (pure) is run by `src/lib/training.server.ts` on hire, on every desk tick and from the cron. Promotion still goes through `evaluatePromotion` unchanged; training never loosens the gate.
 - The MCP server (`src/lib/mcp/`) is read-only and authenticates with backend OAuth so RLS runs as the holder: assistants must never place, approve or cancel orders.
