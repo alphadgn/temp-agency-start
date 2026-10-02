@@ -180,3 +180,15 @@
 .dark .bg-amber {
   color: oklch(0.2764 0.0239 264.07);
 }
+
+/*
+ * iOS Safari zooms the page when a field under 16px is focused. On iOS only,
+ * fields are 16px, so tapping one no longer zooms; pinch-zoom still works.
+ */
+@supports (-webkit-touch-callout: none) {
+  input,
+  select,
+  textarea {
+    font-size: 16px !important;
+  }
+}
