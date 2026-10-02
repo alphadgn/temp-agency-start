@@ -56,7 +56,6 @@ interface Draft {
   readonly note: string;
 }
 
-
 function RuleTable({ rules }: { rules: readonly StrategyRule[] }) {
   return (
     <div className="mt-2 overflow-x-auto border-2 border-line">
@@ -254,8 +253,6 @@ function StrategyPage() {
     }
   }
 
-
-
   return (
     <main className="mx-auto max-w-6xl px-4 py-6">
       <SectionTabs section="agency" />
@@ -270,10 +267,10 @@ function StrategyPage() {
       <section className="panel mt-6 p-4">
         <h2 className="text-xl">Upload</h2>
         <p className="mt-1 font-mono text-xs text-ink-muted">
-          Canonical headers: {CANONICAL_HEADERS.join(",")}
+          Canonical headers: {CANONICAL_HEADERS.join(", ")}
         </p>
         <p className="mt-1 font-mono text-xs text-ink-muted">
-          Optional: {OPTIONAL_HEADERS.join(",")}. Left out, the symbol cap is the daily cap and the
+          Optional: {OPTIONAL_HEADERS.join(", ")}. Left out, the symbol cap is the daily cap and the
           bucket cap is half of it. A bucket is one symbol and one settlement date: six barriers on
           the same expiry are one opinion, not six edges.
         </p>
@@ -325,7 +322,6 @@ function StrategyPage() {
         {error && <p className="mt-2 font-mono text-xs text-tie">{error}</p>}
       </section>
 
-
       {draft && (
         <section className="panel mt-6 p-4">
           <h2 className="text-xl">Confirm what was read</h2>
@@ -374,7 +370,10 @@ function StrategyPage() {
                 </thead>
                 <tbody>
                   {draft.rejected.map((r) => (
-                    <tr key={`${r.line}-${r.raw}`} className="border-b-2 border-line-soft last:border-b-0">
+                    <tr
+                      key={`${r.line}-${r.raw}`}
+                      className="border-b-2 border-line-soft last:border-b-0"
+                    >
                       <td className="p-2 tabular-nums">{r.line}</td>
                       <td className="p-2">{r.raw}</td>
                       <td className="p-2 text-tie">{r.reason}</td>
@@ -437,7 +436,8 @@ function StrategyPage() {
                 </span>
               </div>
               <p className="mt-1 font-mono text-xs text-ink-muted">
-                {s.rules.length} rule(s) · {s.source} · saved {new Date(s.createdAt).toISOString().slice(0, 16).replace("T", " ")}
+                {s.rules.length} rule(s) · {s.source} · saved{" "}
+                {new Date(s.createdAt).toISOString().slice(0, 16).replace("T", " ")}
               </p>
               <RuleTable rules={s.rules} />
               <p className="mt-3 text-sm">
@@ -470,7 +470,9 @@ function StrategyPage() {
               </div>
               {s.rawText && (
                 <details className="mt-3 border-2 border-line-soft p-3">
-                  <summary className="stencil cursor-pointer text-ink-muted">What you wrote</summary>
+                  <summary className="stencil cursor-pointer text-ink-muted">
+                    What you wrote
+                  </summary>
                   <pre className="mt-2 whitespace-pre-wrap font-mono text-[11px]">{s.rawText}</pre>
                 </details>
               )}
@@ -482,7 +484,6 @@ function StrategyPage() {
                   <pre className="mt-2 overflow-x-auto font-mono text-[11px]">{s.rawCsv}</pre>
                 </details>
               )}
-
             </article>
           ))}
         </div>

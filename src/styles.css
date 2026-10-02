@@ -106,6 +106,13 @@
     color: var(--foreground);
     font-family: var(--font-sans);
     -webkit-font-smoothing: antialiased;
+    /* A long word (a CSV header row, an address, a txid) wraps rather than
+       widening the page past a phone screen. */
+    overflow-wrap: break-word;
+    /* The safety net: anything still too wide is cut at the edge rather
+       than shrinking the whole page on a phone. Wide tables scroll inside
+       their own boxes. `clip` keeps the sticky header working. */
+    overflow-x: clip;
   }
 
   :where(

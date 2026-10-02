@@ -198,7 +198,9 @@ function JobBoard() {
             <article key={job.jobId} className="panel flex flex-col p-4">
               <div className="flex items-baseline justify-between gap-3">
                 <h2 className="text-base">{job.title}</h2>
-                <span className="font-mono text-xs text-ink-muted">{job.jobId}</span>
+                <span className="shrink-0 whitespace-nowrap font-mono text-xs text-ink-muted">
+                  {job.jobId}
+                </span>
               </div>
               <div className="mt-1 font-mono text-xs text-ink-muted">
                 {DESK_TITLE[job.desk]} desk · floor {RANK_TITLE[job.rankFloor]}
