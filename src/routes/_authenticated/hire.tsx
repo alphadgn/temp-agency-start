@@ -23,7 +23,14 @@ import { hireTemps, listAssignments, standDown } from "@/lib/assignments.functio
 import { listStrategies, useHouseStrategy } from "@/lib/strategy.functions";
 import { runDeskNow } from "@/lib/desk-run.functions";
 import { getTradingControl, setAutomatic } from "@/lib/trading.functions";
-import { PRESETS, PRESET_IDS, type PresetId } from "@/domain/presets";
+import {
+  PRESETS,
+  PRESET_IDS,
+  defaultLimits,
+  limitsProblem,
+  type PresetId,
+  type PresetLimits,
+} from "@/domain/presets";
 import { DeskStatusPanel } from "@/components/DeskStatusPanel";
 import { KrakenPortfolioPanel } from "@/components/KrakenPortfolioPanel";
 import { useLedger } from "@/lib/ledger";
@@ -54,6 +61,51 @@ export const Route = createFileRoute("/_authenticated/hire")({
 
 const DESKS: readonly Desk[] = ["research", "research_ii", "copilot", "floor", "training"];
 
+/** The holder's picks on this page, kept in the browser so a refresh loses nothing. */
+const DRAFT_KEY = "temp-hire-draft-v1";
+
+type LimitInputs = Record<PresetId, { stake: string; daily: string }>;
+
+interface HireDraft {
+  selected: number[];
+  everything: boolean;
+  oneDesk: Desk;
+  perTemp: Record<number, Desk>;
+  venue: "polymarket" | "kraken" | "both";
+  strategyChoice: PresetId | "own";
+  limits: LimitInputs;
+}
+
+function defaultLimitInputs(): LimitInputs {
+  const out = {} as LimitInputs;
+  for (const id of PRESET_IDS) {
+    const d = defaultLimits(id);
+    out[id] = { stake: String(d.stakeUsd), daily: String(d.dailyCapUsd) };
+  }
+  return out;
+}
+
+function readDraft(): Partial<HireDraft> | null {
+  try {
+    const raw = localStorage.getItem(DRAFT_KEY);
+    return raw ? (JSON.parse(raw) as Partial<HireDraft>) : null;
+  } catch {
+    return null;
+  }
+}
+
+function writeDraft(draft: HireDraft): void {
+  try {
+    localStorage.setItem(DRAFT_KEY, JSON.stringify(draft));
+  } catch {
+    /* private window: the picks just are not kept */
+  }
+}
+
+function parseLimits(input: { stake: string; daily: string }): PresetLimits {
+  return { stakeUsd: Number(input.stake), dailyCapUsd: Number(input.daily) };
+}
+
 function HirePage() {
   const { events } = useLedger();
   const wallets = useServerFn(listWallets);
@@ -76,6 +128,38 @@ function HirePage() {
   const [venue, setVenueChoice] = useState<"polymarket" | "kraken" | "both">("both");
   const [strategyChoice, setStrategyChoice] = useState<PresetId | "own">("balanced");
   const [hired, setHired] = useState(false);
+  const [limitInputs, setLimitInputs] = useState<LimitInputs>(defaultLimitInputs);
+
+  // Bring back the picks from before a refresh, then keep them as they change.
+  const [restored, setRestored] = useState(false);
+  useEffect(() => {
+    const d = readDraft();
+    if (d) {
+      if (Array.isArray(d.selected)) setSelected(new Set(d.selected));
+      if (typeof d.everything === "boolean") setEverything(d.everything);
+      if (d.oneDesk && DESKS.includes(d.oneDesk)) setOneDesk(d.oneDesk);
+      if (d.perTemp) setPerTemp(d.perTemp);
+      if (d.venue) setVenueChoice(d.venue);
+      if (d.strategyChoice) setStrategyChoice(d.strategyChoice);
+      if (d.limits) setLimitInputs({ ...defaultLimitInputs(), ...d.limits });
+    }
+    setRestored(true);
+  }, []);
+  useEffect(() => {
+    if (!restored) return;
+    writeDraft({
+      selected: [...selected],
+      everything,
+      oneDesk,
+      perTemp,
+      venue,
+      strategyChoice,
+      limits: limitInputs,
+    });
+  }, [restored, selected, everything, oneDesk, perTemp, venue, strategyChoice, limitInputs]);
+
+  const chosenLimits = strategyChoice === "own" ? null : parseLimits(limitInputs[strategyChoice]);
+  const limitsIssue = chosenLimits ? limitsProblem(chosenLimits) : null;
   const [tradeMode, setTradeMode] = useState<"manual" | "automatic">("manual");
   const readControl = useServerFn(getTradingControl);
   const writeAutomatic = useServerFn(setAutomatic);
@@ -152,8 +236,13 @@ function HirePage() {
           );
         }
       } else {
-        const used = await armHouse({ data: { preset: strategyChoice } });
-        messages.push(`Working to ${used.name}.`);
+        if (limitsIssue) throw new Error(limitsIssue);
+        const used = await armHouse({
+          data: { preset: strategyChoice, limits: chosenLimits ?? undefined },
+        });
+        messages.push(
+          `Working to ${used.name}: $${chosenLimits?.stakeUsd} a trade, $${chosenLimits?.dailyCapUsd} a day.`,
+        );
       }
 
       if (everything) {
@@ -183,6 +272,8 @@ function HirePage() {
       );
       setNotice(messages.join(" "));
       setHired(true);
+      // Hired: the picks are done with; the rest of the draft stays.
+      setSelected(new Set());
       await Promise.all([postingQuery.refetch(), strategyQuery.refetch()]);
     } catch (e) {
       setProblem(e instanceof Error ? e.message : "Nothing was hired.");
@@ -264,11 +355,13 @@ function HirePage() {
         <h2 className="text-xl">What this wallet holds</h2>
         {!connected ? (
           <p className="mt-2 border-2 border-line bg-sunk p-3 text-sm">
-            Step one: tap Connect wallet at the top of the page. Your TEMPs appear here the moment it is verified,
-            read straight from the contract.
+            Step one: tap Connect wallet at the top of the page. Your TEMPs appear here the moment
+            it is verified, read straight from the contract.
           </p>
         ) : heldQuery.isLoading ? (
-          <p className="mt-2 font-mono text-xs text-ink-muted">Reading ‘ownerOf’ across 2,222 ids.</p>
+          <p className="mt-2 font-mono text-xs text-ink-muted">
+            Reading ‘ownerOf’ across 2,222 ids.
+          </p>
         ) : heldQuery.error ? (
           <p className="mt-2 font-mono text-xs text-tie">
             The chain could not be read: {String(heldQuery.error)}
@@ -341,6 +434,11 @@ function HirePage() {
                   >
                     <TempPortrait tokenId={id} src={heldQuery.data?.images?.[id]} />
                     <div className="mt-2 font-mono text-xs">{padTokenId(id)}</div>
+                    {heldQuery.data?.rarity?.[id] !== undefined && (
+                      <div className="font-mono text-[10px] text-ink-muted">
+                        Rarity #{heldQuery.data.rarity[id]}
+                      </div>
+                    )}
                     <div className="stencil text-ink-muted">
                       {career ? RANK_TITLE[career.rank] : "Intern"}
                     </div>
@@ -440,6 +538,8 @@ function HirePage() {
                     <div className="min-w-0 flex-1">
                       <div className="font-mono text-sm">
                         {padTokenId(id)} · {RANK_TITLE[rank]}
+                        {heldQuery.data?.rarity?.[id] !== undefined &&
+                          ` · Rarity #${heldQuery.data.rarity[id]}`}
                       </div>
                       {posting && (
                         <div className="stencil mt-1 text-ink-muted">
@@ -492,6 +592,12 @@ function HirePage() {
                 >
                   <div className="stencil">{PRESETS[id].name}</div>
                   <p className="mt-1 font-mono text-[11px]">{PRESETS[id].summary}</p>
+                  {(limitInputs[id].stake !== String(defaultLimits(id).stakeUsd) ||
+                    limitInputs[id].daily !== String(defaultLimits(id).dailyCapUsd)) && (
+                    <p className="mt-1 font-mono text-[11px] font-bold">
+                      Your limits: ${limitInputs[id].stake} a trade, ${limitInputs[id].daily} a day.
+                    </p>
+                  )}
                 </button>
               ))}
               <button
@@ -509,6 +615,65 @@ function HirePage() {
                 </p>
               </button>
             </div>
+            {strategyChoice !== "own" && (
+              <div className="mt-3 border-2 border-line bg-paper p-3">
+                <div className="stencil text-ink-muted">
+                  Your limits for {PRESETS[strategyChoice].name}
+                </div>
+                <div className="mt-2 flex flex-wrap items-end gap-3">
+                  {(
+                    [
+                      ["stake", "Per trade"],
+                      ["daily", "Per day"],
+                    ] as const
+                  ).map(([field, label]) => (
+                    <label key={field} className="font-mono text-xs">
+                      <span className="block text-ink-muted">{label}</span>
+                      <span className="mt-1 flex items-center border-2 border-line bg-background">
+                        <span className="px-2">$</span>
+                        <input
+                          type="number"
+                          inputMode="decimal"
+                          min={1}
+                          step={1}
+                          value={limitInputs[strategyChoice][field]}
+                          onChange={(e) =>
+                            setLimitInputs((prev) => ({
+                              ...prev,
+                              [strategyChoice]: {
+                                ...prev[strategyChoice],
+                                [field]: e.target.value,
+                              },
+                            }))
+                          }
+                          className="w-24 bg-transparent py-1.5 pr-2 text-base tabular-nums outline-none"
+                        />
+                      </span>
+                    </label>
+                  ))}
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setLimitInputs((prev) => ({
+                        ...prev,
+                        [strategyChoice]: defaultLimitInputs()[strategyChoice],
+                      }))
+                    }
+                    className="stencil border-2 border-line px-2 py-1.5 text-[11px]"
+                  >
+                    House default
+                  </button>
+                </div>
+                {limitsIssue ? (
+                  <p className="mt-2 font-mono text-xs text-tie">{limitsIssue}</p>
+                ) : (
+                  <p className="mt-2 font-mono text-[11px] text-ink-muted">
+                    Set these to what you can afford to lose. Higher limits mean bigger trades and
+                    bigger losses: your call, at your own risk.
+                  </p>
+                )}
+              </div>
+            )}
             <p className="mt-1 font-mono text-xs text-ink-muted">
               A house strategy is armed for you when you hire. To write your own, upload it on the{" "}
               <Link to="/strategy" className="underline">
@@ -588,7 +753,7 @@ function HirePage() {
           <button
             type="button"
             onClick={() => void submit()}
-            disabled={busy || selected.size === 0}
+            disabled={busy || selected.size === 0 || !!limitsIssue}
             className="stencil mt-4 border-2 border-line bg-lime px-4 py-2 hard-sm disabled:opacity-40"
           >
             Hire {selected.size} and post {selected.size === 1 ? "it" : "them"}

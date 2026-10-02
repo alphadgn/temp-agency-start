@@ -75,11 +75,17 @@ export function AgentCard({
   card,
   featured,
   preview,
+  rarity,
+  imageUrl,
 }: {
   card: Card;
   featured?: boolean;
   /** In the wallet but not hired: shown at zero, with a link to hire it. */
   preview?: boolean;
+  /** OpenSea rarity rank, 1 the rarest. */
+  rarity?: number | undefined;
+  /** Portrait already known (Alchemy's CDN), tried first. */
+  imageUrl?: string | undefined;
 }) {
   return (
     <article
@@ -96,7 +102,7 @@ export function AgentCard({
             params={{ id: String(card.tempId) }}
             className="block w-[4.5rem] shrink-0 border-2 border-[#10151c] bg-[#10151c]"
           >
-            <TempPortrait tokenId={card.tempId} />
+            <TempPortrait tokenId={card.tempId} src={imageUrl} />
           </Link>
           <div className="min-w-0">
             <div className="text-[9px] uppercase tracking-[0.15em] opacity-70">Employee record</div>
@@ -120,6 +126,14 @@ export function AgentCard({
               <span className="border-2 border-[#10151c] bg-white/70 px-1 text-[9px] uppercase">
                 {RANK_TITLE[card.rank]}
               </span>
+              {rarity !== undefined && (
+                <span
+                  className="border-2 border-[#10151c] bg-white/70 px-1 text-[9px] uppercase"
+                  title="OpenSea rarity rank out of 2,222 (1 is the rarest)"
+                >
+                  Rarity #{rarity}
+                </span>
+              )}
             </div>
           </div>
         </div>

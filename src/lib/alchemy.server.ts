@@ -22,13 +22,26 @@ function base(): string {
 
 interface AlchemyNft {
   readonly tokenId: string;
-  readonly image?: { readonly cachedUrl?: string | null; readonly thumbnailUrl?: string | null } | null;
+  readonly raw?: {
+    readonly metadata?: { readonly rarity?: { readonly rank?: number | null } | null } | null;
+  } | null;
+  readonly image?: {
+    readonly cachedUrl?: string | null;
+    readonly thumbnailUrl?: string | null;
+  } | null;
 }
 
 export interface AlchemyHolding {
   readonly tokenId: number;
   /** Alchemy's CDN copy of the portrait; null when it has none yet. */
   readonly imageUrl: string | null;
+  /** OpenSea's rarity rank (OpenRarity) out of 2,222, 1 the rarest; null when unranked. */
+  readonly rarityRank: number | null;
+}
+
+function rarityOf(nft: AlchemyNft): number | null {
+  const rank = Number(nft.raw?.metadata?.rarity?.rank);
+  return Number.isInteger(rank) && rank > 0 ? rank : null;
 }
 
 function imageOf(nft: AlchemyNft): string | null {
@@ -55,7 +68,9 @@ export async function alchemyHoldings(owner: string): Promise<AlchemyHolding[]> 
     const body = (await res.json()) as { ownedNfts?: AlchemyNft[]; pageKey?: string | null };
     for (const nft of body.ownedNfts ?? []) {
       const id = Number(nft.tokenId);
-      if (Number.isInteger(id)) out.push({ tokenId: id, imageUrl: imageOf(nft) });
+      if (Number.isInteger(id)) {
+        out.push({ tokenId: id, imageUrl: imageOf(nft), rarityRank: rarityOf(nft) });
+      }
     }
     if (!body.pageKey) break;
     pageKey = body.pageKey;

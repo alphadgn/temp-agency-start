@@ -56,7 +56,11 @@ async function mapWithGateway(prompt: string): Promise<AiMapping> {
       }),
     });
     if (res.status === 429) {
-      return { rules: [], rejected: [], error: "the AI gateway is rate limited: try again shortly" };
+      return {
+        rules: [],
+        rejected: [],
+        error: "the AI gateway is rate limited: try again shortly",
+      };
     }
     if (res.status === 402) {
       return { rules: [], rejected: [], error: "this workspace has no AI credits left" };
@@ -86,7 +90,12 @@ async function mapWithGateway(prompt: string): Promise<AiMapping> {
   const raw: RawStrategyRow[] = rows.map((row, i) =>
     typeof row === "object" && row !== null
       ? { line: i + 1, raw: JSON.stringify(row), record: row as Record<string, unknown> }
-      : { line: i + 1, raw: String(row), record: {}, problem: "the model did not return a row object" },
+      : {
+          line: i + 1,
+          raw: String(row),
+          record: {},
+          problem: "the model did not return a row object",
+        },
   );
   const { rules, rejected } = rulesFromRows(raw);
   return { rules, rejected, error: null };
@@ -174,7 +183,10 @@ export const parseSpreadsheet = createServerFn({ method: "POST" })
     } catch (e) {
       return {
         ...blank,
-        error: e instanceof Error ? `the file could not be read: ${e.message}` : "the file could not be read",
+        error:
+          e instanceof Error
+            ? `the file could not be read: ${e.message}`
+            : "the file could not be read",
       };
     }
 
@@ -192,8 +204,7 @@ export const parseSpreadsheet = createServerFn({ method: "POST" })
     const range = XLSX.utils.decode_range(sheet["!ref"]);
     const cellAt = (r: number, c: number) =>
       sheet[XLSX.utils.encode_cell({ r, c })] as
-        | { v?: unknown; f?: string; w?: string }
-        | undefined;
+        { v?: unknown; f?: string; w?: string } | undefined;
 
     const headers: string[] = [];
     for (let c = range.s.c; c <= range.e.c; c++) {
@@ -334,7 +345,9 @@ export const saveStrategy = createServerFn({ method: "POST" })
 
 /** Arming puts the strategy on the schedule: the cron picks the holder up from here. */
 async function ensureSchedule(
-  supabase: import("@supabase/supabase-js").SupabaseClient<import("@/integrations/supabase/types").Database>,
+  supabase: import("@supabase/supabase-js").SupabaseClient<
+    import("@/integrations/supabase/types").Database
+  >,
   userId: string,
 ) {
   const { data: current } = await supabase
@@ -396,11 +409,21 @@ export const setStrategyArmed = createServerFn({ method: "POST" })
 export const useHouseStrategy = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((data: unknown) =>
-    z.object({ preset: z.enum(["cautious", "balanced", "aggressive"]) }).parse(data),
+    z
+      .object({
+        preset: z.enum(["cautious", "balanced", "aggressive"]),
+        limits: z.object({ stakeUsd: z.number(), dailyCapUsd: z.number() }).optional(),
+      })
+      .parse(data),
   )
-  .handler(async ({ data, context }): Promise<{ id: string; name: string }> =>
-    armHousePreset(context.supabase, context.userId, data.preset),
-  );
+  .handler(async ({ data, context }): Promise<{ id: string; name: string }> => {
+    if (data.limits) {
+      const { limitsProblem } = await import("@/domain/presets");
+      const problem = limitsProblem(data.limits);
+      if (problem) throw new Error(problem);
+    }
+    return armHousePreset(context.supabase, context.userId, data.preset, data.limits);
+  });
 
 /**
  * Arm one house strategy, standing every other one down, and make sure the
@@ -408,12 +431,19 @@ export const useHouseStrategy = createServerFn({ method: "POST" })
  * armed yet.
  */
 export async function armHousePreset(
-  supabase: import("@supabase/supabase-js").SupabaseClient<import("@/integrations/supabase/types").Database>,
+  supabase: import("@supabase/supabase-js").SupabaseClient<
+    import("@/integrations/supabase/types").Database
+  >,
   userId: string,
   preset: "cautious" | "balanced" | "aggressive",
+  limits?: import("@/domain/presets").PresetLimits,
 ): Promise<{ id: string; name: string }> {
   const { PRESETS, presetCsv, presetRules } = await import("@/domain/presets");
   const shape = PRESETS[preset];
+  const rules = presetRules(preset, limits);
+  const own = limits
+    ? ` Limits set by the holder: $${limits.stakeUsd} a trade, $${limits.dailyCapUsd} a day.`
+    : "";
 
   const { data: row, error } = await supabase
     .from("strategies")
@@ -421,9 +451,9 @@ export async function armHousePreset(
       user_id: userId,
       name: shape.name,
       source: "house",
-      raw_csv: presetCsv(preset),
-      raw_text: shape.detail,
-      params: { rules: presetRules(preset), preset } as never,
+      raw_csv: presetCsv(preset, limits),
+      raw_text: shape.detail + own,
+      params: { rules, preset, ...(limits ? { limits } : {}) } as never,
       armed: true,
       mode: "live",
     })

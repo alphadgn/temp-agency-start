@@ -37,6 +37,8 @@ export interface HoldingsRead {
   readonly note: string | null;
   /** Portrait URL per token id, when the listing came with images (Alchemy). */
   readonly images?: Readonly<Record<number, string>>;
+  /** OpenSea rarity rank per token id (1 the rarest), when Alchemy has it. */
+  readonly rarity?: Readonly<Record<number, number>>;
 }
 
 /**
@@ -77,10 +79,12 @@ export const myTemps = createServerFn({ method: "POST" })
       try {
         const ids = new Set<number>();
         const images: Record<number, string> = {};
+        const rarity: Record<number, number> = {};
         for (const address of addresses) {
           for (const h of await alchemyHoldings(address)) {
             ids.add(h.tokenId);
             if (h.imageUrl) images[h.tokenId] = h.imageUrl;
+            if (h.rarityRank !== null) rarity[h.tokenId] = h.rarityRank;
           }
         }
         return {
@@ -91,9 +95,13 @@ export const myTemps = createServerFn({ method: "POST" })
           provider: `Alchemy NFT API (${robinhood.name})`,
           note: null,
           images,
+          rarity,
         };
       } catch (e) {
-        console.error("[holdings] Alchemy failed, reading the chain:", e instanceof Error ? e.message : e);
+        console.error(
+          "[holdings] Alchemy failed, reading the chain:",
+          e instanceof Error ? e.message : e,
+        );
       }
     }
 

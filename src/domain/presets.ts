@@ -39,10 +39,10 @@ const KNOBS: Record<PresetId, Knobs> = {
     minLiquidity: 25_000,
     minVolume: 5_000,
     floor: 8,
-    stake: 25,
+    stake: 10,
     shares: 100,
     openPositions: 2,
-    dailyCap: 50,
+    dailyCap: 20,
     slippagePoints: 2,
     spotFloor: 2,
   },
@@ -52,10 +52,10 @@ const KNOBS: Record<PresetId, Knobs> = {
     minLiquidity: 10_000,
     minVolume: 2_500,
     floor: 6,
-    stake: 50,
+    stake: 25,
     shares: 200,
     openPositions: 3,
-    dailyCap: 150,
+    dailyCap: 60,
     slippagePoints: 3,
     spotFloor: 1.5,
   },
@@ -65,10 +65,10 @@ const KNOBS: Record<PresetId, Knobs> = {
     minLiquidity: 5_000,
     minVolume: 1_000,
     floor: 4,
-    stake: 100,
+    stake: 50,
     shares: 400,
     openPositions: 5,
-    dailyCap: 400,
+    dailyCap: 150,
     slippagePoints: 5,
     spotFloor: 1,
   },
@@ -78,30 +78,62 @@ export const PRESETS: Record<PresetId, PresetShape> = {
   cautious: {
     id: "cautious",
     name: "House: Cautious",
-    summary: "Widest gap demanded, $25 a trade, at most two positions open.",
-    detail:
-      "Acts on a gap of 8 points or more on a prediction market, or 2 percent from fair value on spot, stakes at most $25 a trade, holds two positions at once and spends at most $50 a day. It will stand aside most runs, and that is the point of it.",
+    summary: `Widest gap demanded, $${KNOBS.cautious.stake} a trade, at most two positions open.`,
+    detail: `Acts on a gap of 8 points or more on a prediction market, or 2 percent from fair value on spot, stakes at most $${KNOBS.cautious.stake} a trade, holds two positions at once and spends at most $${KNOBS.cautious.dailyCap} a day. It will stand aside most runs, and that is the point of it.`,
   },
   balanced: {
     id: "balanced",
     name: "House: Balanced",
-    summary: "A middling gap demanded, $50 a trade, three positions.",
-    detail:
-      "Acts on a gap of 6 points or more on a prediction market, or 1.5 percent from fair value on spot, stakes at most $50 a trade, holds three positions at once and spends at most $150 a day.",
+    summary: `A middling gap demanded, $${KNOBS.balanced.stake} a trade, three positions.`,
+    detail: `Acts on a gap of 6 points or more on a prediction market, or 1.5 percent from fair value on spot, stakes at most $${KNOBS.balanced.stake} a trade, holds three positions at once and spends at most $${KNOBS.balanced.dailyCap} a day.`,
   },
   aggressive: {
     id: "aggressive",
     name: "House: Aggressive",
-    summary: "Smallest gap accepted, $100 a trade, five positions.",
-    detail:
-      "Acts on a gap of 4 points or more on a prediction market, or 1 percent from fair value on spot, stakes at most $100 a trade, holds five positions at once and spends at most $400 a day. It trades more often and loses more often.",
+    summary: `Smallest gap accepted, $${KNOBS.aggressive.stake} a trade, five positions.`,
+    detail: `Acts on a gap of 4 points or more on a prediction market, or 1 percent from fair value on spot, stakes at most $${KNOBS.aggressive.stake} a trade, holds five positions at once and spends at most $${KNOBS.aggressive.dailyCap} a day. It trades more often and loses more often.`,
   },
 };
 
+/**
+ * The holder's own money limits on a house strategy: what one trade may stake
+ * and what a day may spend. Their call and their risk; the gap each strategy
+ * demands is not changed by them.
+ */
+export interface PresetLimits {
+  readonly stakeUsd: number;
+  readonly dailyCapUsd: number;
+}
+
+export const LIMIT_BOUNDS = { minUsd: 1, maxStakeUsd: 10_000, maxDailyUsd: 100_000 } as const;
+
+export function defaultLimits(id: PresetId): PresetLimits {
+  return { stakeUsd: KNOBS[id].stake, dailyCapUsd: KNOBS[id].dailyCap };
+}
+
+/** Why these limits cannot be used, or null when they can. */
+export function limitsProblem(l: PresetLimits): string | null {
+  if (!Number.isFinite(l.stakeUsd) || l.stakeUsd < LIMIT_BOUNDS.minUsd) {
+    return `A trade must stake at least $${LIMIT_BOUNDS.minUsd}.`;
+  }
+  if (l.stakeUsd > LIMIT_BOUNDS.maxStakeUsd) {
+    return `A trade can stake at most $${LIMIT_BOUNDS.maxStakeUsd.toLocaleString()}.`;
+  }
+  if (!Number.isFinite(l.dailyCapUsd) || l.dailyCapUsd < l.stakeUsd) {
+    return "The daily limit must be at least one trade's stake.";
+  }
+  if (l.dailyCapUsd > LIMIT_BOUNDS.maxDailyUsd) {
+    return `The daily limit can be at most $${LIMIT_BOUNDS.maxDailyUsd.toLocaleString()}.`;
+  }
+  return null;
+}
+
 const ASSETS = ["BTC", "ETH", "SOL"] as const;
 
-export function presetRules(id: PresetId): StrategyRule[] {
-  const k = KNOBS[id];
+export function presetRules(id: PresetId, limits?: PresetLimits): StrategyRule[] {
+  const k = limits
+    ? { ...KNOBS[id], stake: limits.stakeUsd, dailyCap: limits.dailyCapUsd }
+    : KNOBS[id];
   return ASSETS.map((asset) => ({
     asset,
     direction: "any" as const,
@@ -125,8 +157,8 @@ export function presetRules(id: PresetId): StrategyRule[] {
 }
 
 /** The same rules written out as the file a holder could have uploaded. */
-export function presetCsv(id: PresetId): string {
-  const rows = presetRules(id).map((r) =>
+export function presetCsv(id: PresetId, limits?: PresetLimits): string {
+  const rows = presetRules(id, limits).map((r) =>
     [
       r.asset,
       r.direction,

@@ -227,7 +227,14 @@ function Dashboard() {
             </p>
             <div className="-mx-4 mt-3 flex snap-x snap-mandatory gap-3 overflow-x-auto px-4 pb-2 sm:mx-0 sm:px-0">
               {previews.map((card, i) => (
-                <AgentCard key={card.tempId} card={card} featured={i === 0} preview />
+                <AgentCard
+                  key={card.tempId}
+                  card={card}
+                  featured={i === 0}
+                  preview
+                  rarity={held.data?.rarity?.[card.tempId]}
+                  imageUrl={held.data?.images?.[card.tempId]}
+                />
               ))}
             </div>
             {heldCount > previews.length && (
@@ -256,7 +263,13 @@ function Dashboard() {
         ) : (
           <div className="-mx-4 mt-6 flex snap-x snap-mandatory gap-3 overflow-x-auto px-4 pb-2 sm:mx-0 sm:px-0">
             {cards.map((card, i) => (
-              <AgentCard key={card.tempId} card={card} featured={i === 0} />
+              <AgentCard
+                key={card.tempId}
+                card={card}
+                featured={i === 0}
+                rarity={held.data?.rarity?.[card.tempId]}
+                imageUrl={held.data?.images?.[card.tempId]}
+              />
             ))}
           </div>
         )}
