@@ -51,3 +51,16 @@ describe("pasted key checks", () => {
     expect(explainKrakenError("EAPI:Invalid key")).toMatch(/Spot key/);
   });
 });
+
+describe("Kraken nonces", () => {
+  it("are nanoseconds, like kraken-cli, and only ever go up", async () => {
+    const { nextNonce } = await import("@/lib/kraken.server");
+    const fromClock = BigInt(nextNonce());
+    // A database counter in microseconds, scaled to nanoseconds.
+    const fromDb = BigInt(nextNonce(BigInt(Date.now()) * 1000n * 1000n));
+    const again = BigInt(nextNonce());
+    expect(fromClock.toString()).toHaveLength(19);
+    expect(fromDb > fromClock).toBe(true);
+    expect(again > fromDb).toBe(true);
+  });
+});

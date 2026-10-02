@@ -1,8 +1,5 @@
 import { createHash, createHmac } from "node:crypto";
-import {
-  canonicalPair,
-  type PairSpec,
-} from "@/domain/kraken";
+import { canonicalPair, type PairSpec } from "@/domain/kraken";
 
 /**
  * The Kraken REST client. Server only: this module is never imported by
@@ -36,33 +33,56 @@ function epochNanos(): bigint {
 /**
  * The durable counter. A worker is stateless and short-lived, so an in-process
  * counter resets and Kraken rejects the replay as an invalid nonce. The
- * database holds the last value issued for this key.
+ * database holds the last value issued for this key, in microseconds (exact in
+ * a float); what goes to Kraken is always nanoseconds, the same scale as the
+ * official kraken-cli. Mixing scales was the bug: one nanosecond nonce from the
+ * fallback made every later microsecond nonce look stale to Kraken ("Invalid
+ * nonce"), and enough of those trip Kraken's "Temporary lockout".
  */
 export async function nextPersistedNonce(apiKey: string): Promise<string> {
-  const floor = Number(epochNanos() / 1_000n); // microseconds: fits a float safely
+  const floorMicros = Number(epochNanos() / 1_000n);
   try {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     // Never wait on the database for long: a slow read falls back to the clock.
     const { data, error } = await Promise.race([
-      supabaseAdmin.rpc("next_venue_nonce", { _scope: `kraken:${apiKey}`, _floor: floor }),
+      supabaseAdmin.rpc("next_venue_nonce", { _scope: `kraken:${apiKey}`, _floor: floorMicros }),
       new Promise<{ data: null; error: Error }>((resolve) =>
         setTimeout(() => resolve({ data: null, error: new Error("nonce read timed out") }), 5_000),
       ),
     ]);
     if (error || data === null || data === undefined) return nextNonce();
-    return String(Math.round(Number(data)));
+    return nextNonce(BigInt(Math.round(Number(data))) * 1_000n);
   } catch {
     return nextNonce();
   }
 }
 
+/** Nanoseconds, never lower than the last one this process issued. */
 export function nextNonce(nowNs?: bigint): string {
-  // Nanoseconds, and strictly monotonic. Millisecond nonces collide under
-  // concurrency and Kraken answers EAPI:Invalid nonce.
-  const now = nowNs ?? epochNanos();
+  const clock = epochNanos();
+  const now = nowNs !== undefined && nowNs > clock ? nowNs : clock;
   const next = now > lastNonce ? now : lastNonce + 1n;
   lastNonce = next;
   return next.toString();
+}
+
+/* -------------------------------------------------------------- back-off */
+
+/**
+ * After Kraken locks a key out, or rejects its nonce or rate, asking again
+ * only extends the lockout. The key is left alone for a while instead.
+ */
+const BACK_OFF_MS = 3 * 60 * 1000;
+const backedOff = new Map<string, number>();
+
+function backOffActive(apiKey: string): number | null {
+  const until = backedOff.get(apiKey);
+  if (until === undefined) return null;
+  if (until <= Date.now()) {
+    backedOff.delete(apiKey);
+    return null;
+  }
+  return until;
 }
 
 /* ---------------------------------------------------------------- signing */
@@ -124,6 +144,12 @@ export async function privatePost<T>(
   key: KrakenKey,
 ): Promise<T> {
   const uriPath = `/0/private/${endpoint}`;
+  const until = backOffActive(key.apiKey);
+  if (until !== null) {
+    throw new Error(
+      `Kraken refused ${endpoint}: EGeneral:Temporary lockout (paused here until ${new Date(until).toISOString().slice(11, 16)} UTC so the lockout can clear)`,
+    );
+  }
   const nonce = await nextPersistedNonce(key.apiKey);
   const body = new URLSearchParams({ nonce, ...fields }).toString();
   const signature = signRequest({ uriPath, nonce, body, apiSecret: key.apiSecret });
@@ -139,7 +165,15 @@ export async function privatePost<T>(
     body,
     signal: AbortSignal.timeout(KRAKEN_TIMEOUT_MS),
   });
-  return readKraken<T>(res, endpoint);
+  try {
+    return await readKraken<T>(res, endpoint);
+  } catch (e) {
+    const msg = e instanceof Error ? e.message : "";
+    if (/Temporary lockout|Invalid nonce|Rate limit/i.test(msg)) {
+      backedOff.set(key.apiKey, Date.now() + BACK_OFF_MS);
+    }
+    throw e;
+  }
 }
 
 /* ------------------------------------------------------------ public reads */
@@ -290,7 +324,10 @@ export async function preflightOrder(
     );
     return { ok: true, detail: result.descr?.order ?? "accepted by the venue's own check" };
   } catch (err) {
-    return { ok: false, detail: err instanceof Error ? err.message : "the venue rejected the order" };
+    return {
+      ok: false,
+      detail: err instanceof Error ? err.message : "the venue rejected the order",
+    };
   }
 }
 
@@ -301,15 +338,19 @@ export async function preflightOrder(
  */
 export async function probeTrading(key: KrakenKey): Promise<{ canTrade: boolean; detail: string }> {
   try {
-    await privatePost("AddOrder", {
-      pair: "XXBTZUSD",
-      type: "buy",
-      ordertype: "limit",
-      // Far below any market, and validated only: nothing can rest or fill.
-      price: "1.0",
-      volume: "0.0001",
-      validate: "true",
-    }, key);
+    await privatePost(
+      "AddOrder",
+      {
+        pair: "XXBTZUSD",
+        type: "buy",
+        ordertype: "limit",
+        // Far below any market, and validated only: nothing can rest or fill.
+        price: "1.0",
+        volume: "0.0001",
+        validate: "true",
+      },
+      key,
+    );
     return { canTrade: true, detail: "the key may create orders" };
   } catch (err) {
     const message = err instanceof Error ? err.message : "the venue refused the check";
@@ -349,7 +390,17 @@ export interface OrderState {
 
 export async function queryOrder(txid: string, key: KrakenKey): Promise<OrderState | null> {
   const result = await privatePost<
-    Record<string, { status: string; vol: string; vol_exec: string; price: string; fee?: string; userref?: number }>
+    Record<
+      string,
+      {
+        status: string;
+        vol: string;
+        vol_exec: string;
+        price: string;
+        fee?: string;
+        userref?: number;
+      }
+    >
   >("QueryOrders", { txid }, key);
   const entry = result[txid];
   if (!entry) return null;
@@ -382,7 +433,10 @@ export async function cancelOwnOrder(
     const state = await queryOrder(txid, key);
     if (!state) return { ok: false, detail: "Kraken does not recognise this order" };
     if (userref !== null && state.userref !== null && state.userref !== userref) {
-      return { ok: false, detail: "this order does not carry this app's reference, so it was left alone" };
+      return {
+        ok: false,
+        detail: "this order does not carry this app's reference, so it was left alone",
+      };
     }
     if (state.status !== "open" && state.status !== "pending") {
       return { ok: false, detail: `the order is already ${state.status}` };

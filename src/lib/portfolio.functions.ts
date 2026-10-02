@@ -65,16 +65,19 @@ export const readKrakenPortfolio = createServerFn({ method: "GET" })
     }
     let openOrders: number | null = null;
     try {
-      openOrders = (await openOrderIds(stored.key)).size;
+      if (!book.staleNote) openOrders = (await openOrderIds(stored.key)).size;
     } catch {
       openOrders = null;
     }
     const cashNote = book.cash
-      .map((c) => `${c.asset} ${c.balance.toFixed(2)}${c.held > 0 ? ` (${c.held.toFixed(2)} held for orders)` : ""}`)
+      .map(
+        (c) =>
+          `${c.asset} ${c.balance.toFixed(2)}${c.held > 0 ? ` (${c.held.toFixed(2)} held for orders)` : ""}`,
+      )
       .join(", ");
     return {
       connected: true,
-      readAtIso,
+      readAtIso: book.readAtMs ? new Date(book.readAtMs).toISOString() : readAtIso,
       cashUsd: book.freeCashUsd + book.heldCashUsd,
       holdings: book.coins.map((c) => ({
         asset: c.asset,
@@ -86,6 +89,10 @@ export const readKrakenPortfolio = createServerFn({ method: "GET" })
       totalUsd: book.totalUsd,
       pricedComplete: book.complete,
       openOrders,
-      reason: cashNote ? `Cash: ${cashNote}.` : "Kraken reports no cash on this account.",
+      reason: book.staleNote
+        ? book.staleNote
+        : cashNote
+          ? `Cash: ${cashNote}.`
+          : "Kraken reports no cash on this account.",
     };
   });

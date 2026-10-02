@@ -48,6 +48,10 @@ export interface KrakenBook {
   readonly complete: boolean;
   /** The cash currency with the most free money: what the desk buys with. */
   readonly quote: { asset: string; free: number; usdRate: number } | null;
+  /** When Kraken last answered this read. */
+  readonly readAtMs?: number;
+  /** Set when Kraken refused just now and these are the last figures it gave. */
+  readonly staleNote?: string | null;
 }
 
 async function readRaw(key: KrakenKey): Promise<Record<string, unknown>> {
@@ -76,7 +80,45 @@ async function usdBid(pairs: Map<string, PairSpec> | null, asset: string): Promi
   return null;
 }
 
+/**
+ * One read serves every panel for a while: the Funds panel, the Kraken book,
+ * the status card and the desk all ask, and Kraken counts every private call
+ * against the key. Too many and it locks the key out.
+ */
+const FRESH_MS = 30_000;
+/** How long the last good figures may stand in when Kraken refuses. */
+const LAST_GOOD_MS = 60 * 60_000;
+const lastGood = new Map<string, KrakenBook>();
+const inFlight = new Map<string, Promise<KrakenBook>>();
+
 export async function readKrakenBook(key: KrakenKey): Promise<KrakenBook> {
+  const good = lastGood.get(key.apiKey);
+  if (good?.readAtMs && Date.now() - good.readAtMs < FRESH_MS) return good;
+  const pending = inFlight.get(key.apiKey);
+  if (pending) return pending;
+  const read = readKrakenBookNow(key)
+    .then((book) => {
+      if (book.ok) {
+        const stamped = { ...book, readAtMs: Date.now(), staleNote: null };
+        lastGood.set(key.apiKey, stamped);
+        return stamped;
+      }
+      const prior = lastGood.get(key.apiKey);
+      if (prior?.readAtMs && Date.now() - prior.readAtMs < LAST_GOOD_MS) {
+        const at = new Date(prior.readAtMs).toISOString().slice(11, 16);
+        return {
+          ...prior,
+          staleNote: `Kraken refused the latest read (${book.error}); figures as of ${at} UTC.`,
+        };
+      }
+      return book;
+    })
+    .finally(() => inFlight.delete(key.apiKey));
+  inFlight.set(key.apiKey, read);
+  return read;
+}
+
+async function readKrakenBookNow(key: KrakenKey): Promise<KrakenBook> {
   let merged: MergedBalance[];
   try {
     merged = mergeBalances(parseBalanceAnswer(await readRaw(key)));
@@ -126,7 +168,10 @@ export async function readKrakenBook(key: KrakenKey): Promise<KrakenBook> {
       amount: b.balance,
       bidUsd: bid,
       valueUsd: bid === null ? null : b.balance * bid,
-      reason: bid === null ? "Kraken shows no dollar bid for this asset, so it is left out of the total." : "",
+      reason:
+        bid === null
+          ? "Kraken shows no dollar bid for this asset, so it is left out of the total."
+          : "",
     });
   }
 

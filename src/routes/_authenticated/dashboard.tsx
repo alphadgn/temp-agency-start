@@ -102,7 +102,7 @@ function Dashboard() {
   const funds = useQuery({
     queryKey: ["funds"],
     queryFn: () => fundsFn({ data: undefined }),
-    refetchInterval: 15_000,
+    refetchInterval: 60_000,
   });
 
   const cards = useMemo(() => {

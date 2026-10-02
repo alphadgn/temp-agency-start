@@ -34,7 +34,7 @@ export function KrakenPortfolioPanel({
   const query = useQuery({
     queryKey: ["kraken-portfolio"],
     queryFn: () => read({ data: undefined }),
-    refetchInterval: 15_000,
+    refetchInterval: 60_000,
     refetchOnWindowFocus: true,
   });
   const data = query.data ?? null;
@@ -45,7 +45,7 @@ export function KrakenPortfolioPanel({
         <h2 className="stencil text-ink-muted">Kraken book</h2>
         {data && (
           <span className="font-mono text-[11px] text-ink-faint">
-            read {clock(data.readAtIso)}, re-reads every 15 seconds
+            read {clock(data.readAtIso)}, re-reads every minute
           </span>
         )}
       </div>
