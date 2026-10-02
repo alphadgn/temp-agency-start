@@ -149,6 +149,14 @@ function GlobalStrip() {
   return <AutomationStrip events={events} statuses={statuses} />;
 }
 
+function SiteFooter() {
+  return (
+    <footer className="mt-12 border-t-2 border-line px-4 py-6 text-center font-mono text-xs text-ink-muted">
+      © 2026 TEMP Agency. All rights reserved.
+    </footer>
+  );
+}
+
 function RootComponent() {
   const { queryClient } = Route.useRouteContext();
 
@@ -161,6 +169,7 @@ function RootComponent() {
             <GlobalStrip />
             {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
             <Outlet />
+            <SiteFooter />
           </PlanProvider>
         </LedgerProvider>
         <WalletRuntime />

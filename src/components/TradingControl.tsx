@@ -143,7 +143,11 @@ export function TradingControl() {
                 className={cn(
                   CHIP,
                   "disabled:opacity-50 [&+&]:border-l-0",
-                  c.automatic === auto ? "bg-lime" : "bg-paper",
+                  c.automatic !== auto
+                    ? "bg-paper"
+                    : auto
+                      ? "auto-glow relative z-10 border-[#1f8f4e] bg-[#3ddc84] text-[#0b2a17]"
+                      : "bg-lime",
                 )}
               >
                 {label}

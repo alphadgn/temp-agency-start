@@ -192,3 +192,30 @@
     font-size: 16px !important;
   }
 }
+
+/* Automatic is on: the switch glows green so the mode is unmistakable. */
+@keyframes auto-glow {
+  0%,
+  100% {
+    box-shadow:
+      0 0 6px 1px rgb(61 220 132 / 0.75),
+      0 0 14px 2px rgb(61 220 132 / 0.35);
+  }
+  50% {
+    box-shadow:
+      0 0 10px 3px rgb(61 220 132 / 0.95),
+      0 0 22px 6px rgb(61 220 132 / 0.5);
+  }
+}
+.auto-glow {
+  animation: auto-glow 2s ease-in-out infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .auto-glow {
+    animation: none;
+    box-shadow: 0 0 10px 3px rgb(61 220 132 / 0.85);
+  }
+}
+.dark .auto-glow {
+  color: #0b2a17;
+}
