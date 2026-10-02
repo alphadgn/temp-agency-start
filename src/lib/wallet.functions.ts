@@ -124,11 +124,9 @@ export const disarmEverything = createServerFn({ method: "POST" })
     }): Promise<{
       strategiesDisarmed: number;
       expired: number;
-      cancelled: number;
-      cancelFailures: readonly string[];
     }> => {
-      // Everything means everything: strategies, the schedule, Automatic, and
-      // every order still open at a venue.
+      // Disarm stops new trades only. Orders already at the venue and open
+      // positions are left alone to run to their exit.
       const { data } = await context.supabase
         .from("strategies")
         .update({ armed: false })
@@ -141,12 +139,10 @@ export const disarmEverything = createServerFn({ method: "POST" })
         .eq("user_id", context.userId);
       await context.supabase.from("profiles").update({ automatic: false }).eq("id", context.userId);
       const { applyTradingState } = await import("@/lib/trading-state.server");
-      const stopped = await applyTradingState(context.userId, "stopped");
+      const paused = await applyTradingState(context.userId, "paused");
       return {
         strategiesDisarmed: data?.length ?? 0,
-        expired: stopped.expired,
-        cancelled: stopped.cancelled,
-        cancelFailures: stopped.cancelFailures,
+        expired: paused.expired,
       };
     },
   );

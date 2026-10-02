@@ -4,9 +4,10 @@ import { useQueryClient } from "@tanstack/react-query";
 import { disarmEverything } from "@/lib/wallet.functions";
 
 /**
- * One control that stops everything: every armed strategy goes inert, the
- * schedule and Automatic go off, trading is stopped, waiting proposals expire
- * and every order still open at a venue is cancelled.
+ * One control that stops new trading: every armed strategy goes inert, the
+ * schedule and Automatic go off, trading is paused and waiting proposals
+ * expire. Orders already placed and open positions are not touched: they run
+ * to their exit as they would.
  */
 export function DisarmEverything({ onDone }: { onDone?: () => void }) {
   const disarm = useServerFn(disarmEverything);
@@ -19,8 +20,9 @@ export function DisarmEverything({ onDone }: { onDone?: () => void }) {
       <p className="stencil text-fg-muted">Stop</p>
       <h2 className="mt-1 font-display text-lg font-black uppercase tracking-tight">Disarm everything</h2>
       <p className="mt-2 text-sm text-fg-muted">
-        Every armed strategy goes inert, the schedule and Automatic go off, trading is stopped,
-        waiting proposals expire and every open order at the venue is cancelled.
+        Your TEMPs stop placing new trades: every strategy is disarmed, the schedule and Automatic
+        go off, and trades waiting for your approval are dropped. Orders already placed keep
+        running and take profit as they would.
       </p>
       <button
         type="button"
@@ -32,13 +34,9 @@ export function DisarmEverything({ onDone }: { onDone?: () => void }) {
             const result = await disarm({ data: undefined });
             const parts = [
               `${result.strategiesDisarmed} ${result.strategiesDisarmed === 1 ? "strategy" : "strategies"} disarmed.`,
-              `${result.cancelled} open order(s) cancelled.`,
-              `${result.expired} waiting proposal(s) expired.`,
-              "Trading is stopped.",
+              `${result.expired} waiting trade(s) dropped.`,
+              "No new trades will be placed. Orders already placed keep running.",
             ];
-            if (result.cancelFailures.length > 0) {
-              parts.push(`Not cancelled, check the venue: ${result.cancelFailures.join("; ")}`);
-            }
             setMessage(parts.join(" "));
             void queryClient.invalidateQueries();
             onDone?.();
