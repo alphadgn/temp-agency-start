@@ -113,15 +113,23 @@ export function KrakenPanel() {
                 className="mt-1 w-full border-2 border-line bg-bg px-3 py-2 font-mono text-sm"
                 value={apiKey}
                 onChange={(e) => setApiKey(e.target.value)}
+                autoComplete="off"
+                autoCorrect="off"
+                autoCapitalize="none"
+                spellCheck={false}
               />
             </label>
             <label className="block">
-              <span className="stencil text-fg-muted">API secret</span>
+              <span className="stencil text-fg-muted">Private key (API secret)</span>
               <input
                 type="password"
                 className="mt-1 w-full border-2 border-line bg-bg px-3 py-2 font-mono text-sm"
                 value={apiSecret}
                 onChange={(e) => setApiSecret(e.target.value)}
+                autoComplete="off"
+                autoCorrect="off"
+                autoCapitalize="none"
+                spellCheck={false}
               />
             </label>
             <label className="block">

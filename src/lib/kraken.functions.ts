@@ -105,11 +105,18 @@ export const connectKrakenApiKey = createServerFn({ method: "POST" })
       return { ok: false, detail: "One of those pairs could not be read. Write them as BTC/USD, ETH/USD." };
     }
 
+    const { checkKrakenKeyPair, cleanKeyText, explainKrakenError, keyProblemText } =
+      await import("@/domain/kraken-key");
+    const apiKey = cleanKeyText(data.apiKey);
+    const apiSecret = cleanKeyText(data.apiSecret);
+    const problem = checkKrakenKeyPair(apiKey, apiSecret);
+    if (problem) return { ok: false, detail: `${keyProblemText(problem)} Nothing was stored.` };
+
     const result = await saveApiKey({
       userId: context.userId,
       accountLabel: data.accountLabel,
-      apiKey: data.apiKey,
-      apiSecret: data.apiSecret,
+      apiKey,
+      apiSecret,
       allowlist: allowlist === null ? null : allowlist.map((pair) => (pair as { id: string }).id),
     });
     if (!result.ok) {
@@ -121,6 +128,9 @@ export const connectKrakenApiKey = createServerFn({ method: "POST" })
           : result.stage === "encryption"
             ? "The server is missing its encryption key"
             : "The credentials could not be saved";
+      if (result.stage === "kraken") {
+        return { ok: false, detail: `${explainKrakenError(result.detail)} Nothing was stored.` };
+      }
       return { ok: false, detail: `${prefix}: ${result.detail}. Nothing was stored.` };
     }
     return {

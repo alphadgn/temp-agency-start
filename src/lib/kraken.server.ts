@@ -83,6 +83,9 @@ export function signRequest(args: {
 
 /* ------------------------------------------------------------------ calls */
 
+/** A call Kraken has not answered by now is abandoned, never left hanging. */
+const KRAKEN_TIMEOUT_MS = 20_000;
+
 export interface KrakenResponse<T> {
   readonly error: readonly string[];
   readonly result?: T;
@@ -100,7 +103,10 @@ async function readKraken<T>(res: Response, what: string): Promise<T> {
 export async function publicGet<T>(endpoint: string, query: Record<string, string>): Promise<T> {
   const qs = new URLSearchParams(query).toString();
   const url = `${BASE}/0/public/${endpoint}${qs ? `?${qs}` : ""}`;
-  const res = await fetch(url, { headers: { Accept: "application/json" } });
+  const res = await fetch(url, {
+    headers: { Accept: "application/json" },
+    signal: AbortSignal.timeout(KRAKEN_TIMEOUT_MS),
+  });
   return readKraken<T>(res, endpoint);
 }
 
@@ -128,6 +134,7 @@ export async function privatePost<T>(
       Accept: "application/json",
     },
     body,
+    signal: AbortSignal.timeout(KRAKEN_TIMEOUT_MS),
   });
   return readKraken<T>(res, endpoint);
 }
