@@ -143,7 +143,7 @@ export function KrakenPanel() {
             )}
             <button
               type="button"
-              className="border-2 border-line bg-lime px-4 py-2 text-xs font-bold uppercase tracking-wide disabled:cursor-not-allowed disabled:bg-sunk disabled:text-fg-muted"
+              className="border-2 border-line bg-lime px-4 py-2 text-xs font-bold uppercase tracking-wide disabled:cursor-not-allowed disabled:opacity-50"
               disabled={busy || !ready}
               onClick={async () => {
                 setBusy(true);
