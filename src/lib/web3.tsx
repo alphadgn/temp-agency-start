@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
@@ -26,7 +26,7 @@ import {
   walletConnectWallet,
   zerionWallet,
 } from "@rainbow-me/rainbowkit/wallets";
-import { WagmiProvider, useAccount } from "wagmi";
+import { WagmiProvider, useAccount, useSignMessage } from "wagmi";
 import { mainnet, robinhood } from "wagmi/chains";
 import { createSiweMessage } from "viem/siwe";
 
@@ -224,10 +224,64 @@ function WalletAuth({ children }: { children: ReactNode }) {
     <RainbowKitAuthenticationProvider adapter={adapter} status={status}>
       <RainbowKitProvider theme={walletThemes[siteTheme]} modalSize="compact" appInfo={{ appName: "TEMP Agency" }}>
         <SessionFollowsWallet />
+        <VerifyOnConnect adapter={adapter} />
         {children}
       </RainbowKitProvider>
     </RainbowKitAuthenticationProvider>
   );
+}
+
+/**
+ * Connecting is verifying: the moment the holder connects a wallet (or
+ * switches account in it), the sign-in message goes to the wallet straight
+ * away, with no second tap on "Verify wallet". Only a connection the holder
+ * just made triggers it; a wallet quietly reconnecting on page load does not.
+ * A refusal is not repeated: the Verify wallet button stays for a retry.
+ */
+function VerifyOnConnect({ adapter }: { adapter: ReturnType<typeof createAuthenticationAdapter<string>> }) {
+  const { user, ready } = useAuth();
+  const { address, status, chainId } = useAccount();
+  const { signMessageAsync } = useSignMessage();
+  const previous = useRef({ status, address });
+  const [pending, setPending] = useState<string | null>(null);
+  const running = useRef(false);
+
+  // Arm on a fresh connection or an account switch.
+  useEffect(() => {
+    const was = previous.current;
+    previous.current = { status, address };
+    if (status !== "connected" || !address) return;
+    const freshConnect = was.status === "connecting" || was.status === "disconnected";
+    const switched = was.status === "connected" && !!was.address && was.address !== address;
+    if (freshConnect || switched) setPending(address.toLowerCase());
+  }, [status, address]);
+
+  useEffect(() => {
+    if (!pending || running.current || !ready || !address || !chainId) return;
+    if (address.toLowerCase() !== pending) return setPending(null);
+    // Already signed in as this address: nothing to verify.
+    if (walletOfUser(user) === pending) return setPending(null);
+    // Still signed in as another address: wait for that session to end.
+    if (walletOfUser(user)) return;
+
+    running.current = true;
+    setPending(null);
+    void (async () => {
+      try {
+        const nonce = await adapter.getNonce();
+        const message = await adapter.createMessage({ nonce, address, chainId });
+        const signature = await signMessageAsync({ message });
+        await adapter.verify({ message, signature });
+      } catch (e) {
+        // Refused in the wallet, or it failed: the Verify wallet button is the retry.
+        console.info("[wallet] verify on connect did not complete:", e instanceof Error ? e.message : e);
+      } finally {
+        running.current = false;
+      }
+    })();
+  }, [pending, ready, user, address, chainId, adapter, signMessageAsync]);
+
+  return null;
 }
 
 /**
