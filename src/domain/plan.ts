@@ -159,4 +159,4 @@ export const AUTONOMOUS_CONFIRMATION =
   "Autonomous authority is your signature given once, in advance, as a standing instruction. Orders will reach the venue with no person present. The app still holds no key: each order is signed by your own wallet under that standing instruction, and nothing here can withdraw, transfer, borrow or short.";
 
 export const AUTO_COUNTERSIGN_TEXT =
-  "Your agents may take a rank the moment the evidence is on the record, without you signing it off. This is not a loosening of the gate: every criterion in evaluatePromotion is unchanged and still graded against a record that has no financial field. An agent that has not earned the rank does not get it, signature or no signature.";
+  "Your agents may take a rank the moment the evidence is on the record, without you signing it off. This is not a loosening of the gate: every promotion requirement is unchanged and still graded against a record that has no financial field. An agent that has not earned the rank does not get it, signature or no signature.";

@@ -100,7 +100,7 @@ function ProfilePage() {
             <div className="mt-2 font-mono text-sm">{roster.length} TEMPs employed</div>
             <p className="mt-1 text-sm text-ink-muted">
               Only TEMPs your signed-in wallet holds can be hired: ownership is read from the
-              contract with ownerOf.
+              contract with ‘ownerOf’.
             </p>
           </div>
         </div>

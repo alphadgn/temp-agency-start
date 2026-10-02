@@ -43,7 +43,7 @@ export const Route = createFileRoute("/_authenticated/hire")({
       {
         property: "og:description",
         content:
-          "Ownership is read from the contract with ownerOf. Signing proves you control the address and nothing else.",
+          "Ownership is read from the contract with ‘ownerOf’. Signing proves you control the address and nothing else.",
       },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
@@ -268,7 +268,7 @@ function HirePage() {
             read straight from the contract.
           </p>
         ) : heldQuery.isLoading ? (
-          <p className="mt-2 font-mono text-xs text-ink-muted">Reading ownerOf across 2,222 ids.</p>
+          <p className="mt-2 font-mono text-xs text-ink-muted">Reading ‘ownerOf’ across 2,222 ids.</p>
         ) : heldQuery.error ? (
           <p className="mt-2 font-mono text-xs text-tie">
             The chain could not be read: {String(heldQuery.error)}

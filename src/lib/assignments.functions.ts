@@ -137,7 +137,7 @@ export const hireTemps = createServerFn({ method: "POST" })
           tempId,
           type: "hired",
           startingRank: "intern",
-          note: `hired from ${owner} on Robinhood Chain: ownership read with ownerOf`,
+          note: `hired from ${owner} on Robinhood Chain: ownership read with ‘ownerOf’`,
         };
         inserts.push({
           user_id: userId,

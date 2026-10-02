@@ -57,7 +57,7 @@ export const setAutomatic = createServerFn({ method: "POST" })
         if (rules.length === 0 || bad) {
           return {
             ok: false,
-            detail: `"${s.name}" needs a per-trade stake (max_stake_usd) and a daily cap (daily_cap_usd) on every rule before Automatic can be switched on.`,
+            detail: `"${s.name}" needs a per-trade stake (‘max_stake_usd’) and a daily cap (‘daily_cap_usd’) on every rule before Automatic can be switched on.`,
             control: await readTradingControl(context.userId),
           };
         }
