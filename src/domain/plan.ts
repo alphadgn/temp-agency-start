@@ -59,7 +59,7 @@ export const PLAN_MODE_TEXT: Record<PlanMode, string> = {
 
 export const INFO_POLICY_TEXT: Record<InfoPolicy, string> = {
   ask: "Stop and raise it. The holder decides whether the agent leaves the desk to go and find out.",
-  auto: "Go and get it, but only once the book is flat, then come back to trading.",
+  auto: "Go and get it, but only once “the book is flat” (no open trades), then come back to trading.",
 };
 
 export const PLAN_SESSION_NOTICE =
