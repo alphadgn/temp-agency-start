@@ -20,6 +20,8 @@ export interface TokenMetadata {
   readonly name: string | null;
   readonly description: string | null;
   readonly traits: readonly Trait[];
+  /** The image URI the metadata names, usually ipfs://. */
+  readonly image: string | null;
 }
 
 function asString(value: unknown): string | null {
@@ -50,13 +52,19 @@ export function parseMetadata(tokenId: number, raw: unknown): TokenMetadata {
     name: asString(obj["name"]),
     description: asString(obj["description"]),
     traits,
+    image: asString(obj["image"]),
   };
 }
 
-/** Walk the gateway list in order. First one that answers wins. */
+/** Served by this app: tokenURI read from the contract, fetched server-side and cached. */
+export function metadataProxyUrl(tokenId: number): string {
+  return `/api/public/temp-meta/${tokenId}`;
+}
+
+/** The app's own copy first, then the gateways in order. First one that answers wins. */
 export async function fetchMetadata(tokenId: number, signal?: AbortSignal): Promise<TokenMetadata> {
   let lastError: unknown = null;
-  for (const url of metadataUrls(tokenId)) {
+  for (const url of [metadataProxyUrl(tokenId), ...metadataUrls(tokenId)]) {
     try {
       const response = await fetch(url, { signal: signal ?? null });
       if (!response.ok) {

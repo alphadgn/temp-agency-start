@@ -2,10 +2,18 @@ import { useEffect, useRef, useState } from "react";
 import { padTokenId, portraitProxyUrl, portraitUrls } from "@/domain/token";
 import { cn } from "@/lib/utils";
 
-const TIMEOUT_MS = 30_000;
+/**
+ * The app's own proxy is given long enough to pull a cold image from IPFS
+ * (Filebase can take most of a minute the first time); a direct gateway gets
+ * less. A frame that runs out of sources tries once more a little later.
+ */
+const PROXY_TIMEOUT_MS = 75_000;
+const GATEWAY_TIMEOUT_MS = 30_000;
+const RETRY_AFTER_MS = 20_000;
 
 /**
- * Square portrait frame. Falls through the gateway list on error or timeout.
+ * Square portrait frame. The app's proxy first (the image the token's metadata
+ * names, via tokenURI), then the gateways directly, on error or timeout.
  * The frame never collapses: a failed portrait leaves the cream placeholder.
  */
 export function TempPortrait({ tokenId, className }: { tokenId: number; className?: string }) {
@@ -16,13 +24,28 @@ export function TempPortrait({ tokenId, className }: { tokenId: number; classNam
   const indexRef = useRef(index);
   indexRef.current = index;
 
+  const [retried, setRetried] = useState(false);
+
   useEffect(() => {
     if (loaded || exhausted) return;
-    const t = setTimeout(() => {
-      setIndex((i) => (i === indexRef.current ? i + 1 : i));
-    }, TIMEOUT_MS);
+    const t = setTimeout(
+      () => {
+        setIndex((i) => (i === indexRef.current ? i + 1 : i));
+      },
+      index === 0 ? PROXY_TIMEOUT_MS : GATEWAY_TIMEOUT_MS,
+    );
     return () => clearTimeout(t);
   }, [index, loaded, exhausted]);
+
+  // One more round once everything has failed: the proxy has usually cached it by then.
+  useEffect(() => {
+    if (!exhausted || retried) return;
+    const t = setTimeout(() => {
+      setRetried(true);
+      setIndex(0);
+    }, RETRY_AFTER_MS);
+    return () => clearTimeout(t);
+  }, [exhausted, retried]);
 
   return (
     <div

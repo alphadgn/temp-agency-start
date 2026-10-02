@@ -7,15 +7,23 @@
 const PORTRAIT_CID = "QmWBXjZZViatftvLTfn9UpkFzS2Mpvnxmop2vFPpeAByUM";
 
 /**
- * Ordered gateways. The component falls to the next one on error or timeout.
- * Cloudflare's public gateway was retired and refuses the connection on every
- * request, so it is not in this list.
+ * Ordered gateways. Filebase answers first and fast; ipfs.io, dweb.link and
+ * nftstorage rate-limit shared traffic (429), and Cloudflare's public gateway
+ * is retired, so they are fallbacks only.
  */
 export const PORTRAIT_GATEWAYS: readonly string[] = [
+  "https://ipfs.filebase.io/ipfs/",
+  "https://ipfs.io/ipfs/",
   "https://dweb.link/ipfs/",
   "https://nftstorage.link/ipfs/",
-  "https://ipfs.io/ipfs/",
 ];
+
+/** An ipfs:// URI (as tokenURI and the metadata's image give it) on every gateway. */
+export function ipfsUrls(uri: string): readonly string[] {
+  if (!uri.startsWith("ipfs://")) return [uri];
+  const path = uri.slice("ipfs://".length).replace(/^ipfs\//, "");
+  return PORTRAIT_GATEWAYS.map((base) => `${base}${path}`);
+}
 
 export function portraitUrls(tokenId: number): readonly string[] {
   return PORTRAIT_GATEWAYS.map((base) => `${base}${PORTRAIT_CID}/${tokenId}`);
