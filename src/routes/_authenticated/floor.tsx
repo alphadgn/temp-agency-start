@@ -17,6 +17,7 @@ import { useLedger } from "@/lib/ledger";
 import { cn } from "@/lib/utils";
 import { DeskRunPanel } from "@/components/DeskRunPanel";
 import { SpotBoardPanel } from "@/components/SpotBoardPanel";
+import { SectionTabs } from "@/components/SectionTabs";
 
 export const Route = createFileRoute("/_authenticated/floor")({
   head: () => ({
@@ -191,6 +192,7 @@ function TheFloor() {
 
   return (
     <main className="mx-auto max-w-6xl px-4 py-6">
+      <SectionTabs section="agency" />
       <h1 className="text-2xl">The Floor</h1>
       <p className="mt-2 max-w-2xl text-sm text-ink-muted">
         The L4 desk. A TEMP here works to a standing mandate you set, inside a drawdown ceiling and

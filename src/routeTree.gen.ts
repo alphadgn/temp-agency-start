@@ -25,10 +25,12 @@ import { Route as AuthenticatedFloorRouteImport } from './routes/_authenticated/
 import { Route as AuthenticatedHireRouteImport } from './routes/_authenticated/hire'
 import { Route as AuthenticatedJobsRouteImport } from './routes/_authenticated/jobs'
 import { Route as AuthenticatedKrakenRouteImport } from './routes/_authenticated/kraken'
+import { Route as AuthenticatedLiveTradingRouteImport } from './routes/_authenticated/live-trading'
 import { Route as AuthenticatedPerformanceRouteImport } from './routes/_authenticated/performance'
 import { Route as AuthenticatedProfileRouteImport } from './routes/_authenticated/profile'
 import { Route as AuthenticatedProposalsRouteImport } from './routes/_authenticated/proposals'
 import { Route as AuthenticatedRiskRouteImport } from './routes/_authenticated/risk'
+import { Route as AuthenticatedRobinhoodRouteImport } from './routes/_authenticated/robinhood'
 import { Route as AuthenticatedStartRouteImport } from './routes/_authenticated/start'
 import { Route as AuthenticatedStrategyRouteImport } from './routes/_authenticated/strategy'
 import { Route as AuthenticatedTradesRouteImport } from './routes/_authenticated/trades'
@@ -123,6 +125,12 @@ const AuthenticatedKrakenRoute = AuthenticatedKrakenRouteImport.update({
   path: '/kraken',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const AuthenticatedLiveTradingRoute =
+  AuthenticatedLiveTradingRouteImport.update({
+    id: '/live-trading',
+    path: '/live-trading',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
 const AuthenticatedPerformanceRoute =
   AuthenticatedPerformanceRouteImport.update({
     id: '/performance',
@@ -142,6 +150,11 @@ const AuthenticatedProposalsRoute = AuthenticatedProposalsRouteImport.update({
 const AuthenticatedRiskRoute = AuthenticatedRiskRouteImport.update({
   id: '/risk',
   path: '/risk',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
+const AuthenticatedRobinhoodRoute = AuthenticatedRobinhoodRouteImport.update({
+  id: '/robinhood',
+  path: '/robinhood',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
 const AuthenticatedStartRoute = AuthenticatedStartRouteImport.update({
@@ -216,10 +229,12 @@ export interface FileRoutesByFullPath {
   '/hire': typeof AuthenticatedHireRoute
   '/jobs': typeof AuthenticatedJobsRoute
   '/kraken': typeof AuthenticatedKrakenRoute
+  '/live-trading': typeof AuthenticatedLiveTradingRoute
   '/performance': typeof AuthenticatedPerformanceRoute
   '/profile': typeof AuthenticatedProfileRoute
   '/proposals': typeof AuthenticatedProposalsRoute
   '/risk': typeof AuthenticatedRiskRoute
+  '/robinhood': typeof AuthenticatedRobinhoodRoute
   '/start': typeof AuthenticatedStartRoute
   '/strategy': typeof AuthenticatedStrategyRoute
   '/trades': typeof AuthenticatedTradesRoute
@@ -248,10 +263,12 @@ export interface FileRoutesByTo {
   '/hire': typeof AuthenticatedHireRoute
   '/jobs': typeof AuthenticatedJobsRoute
   '/kraken': typeof AuthenticatedKrakenRoute
+  '/live-trading': typeof AuthenticatedLiveTradingRoute
   '/performance': typeof AuthenticatedPerformanceRoute
   '/profile': typeof AuthenticatedProfileRoute
   '/proposals': typeof AuthenticatedProposalsRoute
   '/risk': typeof AuthenticatedRiskRoute
+  '/robinhood': typeof AuthenticatedRobinhoodRoute
   '/start': typeof AuthenticatedStartRoute
   '/strategy': typeof AuthenticatedStrategyRoute
   '/trades': typeof AuthenticatedTradesRoute
@@ -282,10 +299,12 @@ export interface FileRoutesById {
   '/_authenticated/hire': typeof AuthenticatedHireRoute
   '/_authenticated/jobs': typeof AuthenticatedJobsRoute
   '/_authenticated/kraken': typeof AuthenticatedKrakenRoute
+  '/_authenticated/live-trading': typeof AuthenticatedLiveTradingRoute
   '/_authenticated/performance': typeof AuthenticatedPerformanceRoute
   '/_authenticated/profile': typeof AuthenticatedProfileRoute
   '/_authenticated/proposals': typeof AuthenticatedProposalsRoute
   '/_authenticated/risk': typeof AuthenticatedRiskRoute
+  '/_authenticated/robinhood': typeof AuthenticatedRobinhoodRoute
   '/_authenticated/start': typeof AuthenticatedStartRoute
   '/_authenticated/strategy': typeof AuthenticatedStrategyRoute
   '/_authenticated/trades': typeof AuthenticatedTradesRoute
@@ -316,10 +335,12 @@ export interface FileRouteTypes {
     | '/hire'
     | '/jobs'
     | '/kraken'
+    | '/live-trading'
     | '/performance'
     | '/profile'
     | '/proposals'
     | '/risk'
+    | '/robinhood'
     | '/start'
     | '/strategy'
     | '/trades'
@@ -348,10 +369,12 @@ export interface FileRouteTypes {
     | '/hire'
     | '/jobs'
     | '/kraken'
+    | '/live-trading'
     | '/performance'
     | '/profile'
     | '/proposals'
     | '/risk'
+    | '/robinhood'
     | '/start'
     | '/strategy'
     | '/trades'
@@ -381,10 +404,12 @@ export interface FileRouteTypes {
     | '/_authenticated/hire'
     | '/_authenticated/jobs'
     | '/_authenticated/kraken'
+    | '/_authenticated/live-trading'
     | '/_authenticated/performance'
     | '/_authenticated/profile'
     | '/_authenticated/proposals'
     | '/_authenticated/risk'
+    | '/_authenticated/robinhood'
     | '/_authenticated/start'
     | '/_authenticated/strategy'
     | '/_authenticated/trades'
@@ -527,6 +552,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedKrakenRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/live-trading': {
+      id: '/_authenticated/live-trading'
+      path: '/live-trading'
+      fullPath: '/live-trading'
+      preLoaderRoute: typeof AuthenticatedLiveTradingRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/performance': {
       id: '/_authenticated/performance'
       path: '/performance'
@@ -553,6 +585,13 @@ declare module '@tanstack/react-router' {
       path: '/risk'
       fullPath: '/risk'
       preLoaderRoute: typeof AuthenticatedRiskRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/robinhood': {
+      id: '/_authenticated/robinhood'
+      path: '/robinhood'
+      fullPath: '/robinhood'
+      preLoaderRoute: typeof AuthenticatedRobinhoodRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/start': {
@@ -645,10 +684,12 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedHireRoute: typeof AuthenticatedHireRoute
   AuthenticatedJobsRoute: typeof AuthenticatedJobsRoute
   AuthenticatedKrakenRoute: typeof AuthenticatedKrakenRoute
+  AuthenticatedLiveTradingRoute: typeof AuthenticatedLiveTradingRoute
   AuthenticatedPerformanceRoute: typeof AuthenticatedPerformanceRoute
   AuthenticatedProfileRoute: typeof AuthenticatedProfileRoute
   AuthenticatedProposalsRoute: typeof AuthenticatedProposalsRoute
   AuthenticatedRiskRoute: typeof AuthenticatedRiskRoute
+  AuthenticatedRobinhoodRoute: typeof AuthenticatedRobinhoodRoute
   AuthenticatedStartRoute: typeof AuthenticatedStartRoute
   AuthenticatedStrategyRoute: typeof AuthenticatedStrategyRoute
   AuthenticatedTradesRoute: typeof AuthenticatedTradesRoute
@@ -667,10 +708,12 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedHireRoute: AuthenticatedHireRoute,
   AuthenticatedJobsRoute: AuthenticatedJobsRoute,
   AuthenticatedKrakenRoute: AuthenticatedKrakenRoute,
+  AuthenticatedLiveTradingRoute: AuthenticatedLiveTradingRoute,
   AuthenticatedPerformanceRoute: AuthenticatedPerformanceRoute,
   AuthenticatedProfileRoute: AuthenticatedProfileRoute,
   AuthenticatedProposalsRoute: AuthenticatedProposalsRoute,
   AuthenticatedRiskRoute: AuthenticatedRiskRoute,
+  AuthenticatedRobinhoodRoute: AuthenticatedRobinhoodRoute,
   AuthenticatedStartRoute: AuthenticatedStartRoute,
   AuthenticatedStrategyRoute: AuthenticatedStrategyRoute,
   AuthenticatedTradesRoute: AuthenticatedTradesRoute,

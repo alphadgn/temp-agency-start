@@ -8,6 +8,7 @@ import { padTokenId } from "@/domain/token";
 import { foldRoster } from "@/domain/roster";
 import { SESSION_NOTICE, useLedger } from "@/lib/ledger";
 import { cn } from "@/lib/utils";
+import { SectionTabs } from "@/components/SectionTabs";
 
 export const Route = createFileRoute("/_authenticated/jobs")({
   head: () => ({
@@ -65,6 +66,7 @@ function JobBoard() {
 
   return (
     <main className="mx-auto max-w-6xl px-4 py-6">
+      <SectionTabs section="jobs" />
       <h1 className="text-2xl">Job board</h1>
       <p className="mt-2 max-w-2xl text-sm text-ink-muted">
         Every job states the desk it runs on, the rank floor to take it, the decisions it requires,

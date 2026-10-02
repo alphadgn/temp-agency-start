@@ -8,6 +8,7 @@ import { foldRoster } from "@/domain/roster";
 import { useLedger } from "@/lib/ledger";
 import { PROBATION, trainingProgress } from "@/domain/auto-training";
 import { cn } from "@/lib/utils";
+import { SectionTabs } from "@/components/SectionTabs";
 
 export const Route = createFileRoute("/_authenticated/training")({
   head: () => ({
@@ -71,6 +72,7 @@ function Training() {
   if (roster.length === 0) {
     return (
       <main className="mx-auto max-w-6xl px-4 py-6">
+        <SectionTabs section="jobs" />
         <h1 className="text-2xl">Training</h1>
         <p className="mt-2 text-sm">
           No TEMP is hired yet.{" "}
@@ -85,6 +87,7 @@ function Training() {
 
   return (
     <main className="mx-auto max-w-6xl px-4 py-6">
+      <SectionTabs section="jobs" />
       <h1 className="text-2xl">Training</h1>
       <p className="mt-2 max-w-2xl text-sm text-ink-muted">
         Training is automatic. The moment a TEMP is hired it takes every module, each in the time it

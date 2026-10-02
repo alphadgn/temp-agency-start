@@ -28,6 +28,7 @@ import { useLedger } from "@/lib/ledger";
 import { useRosterPlan } from "@/lib/plan";
 import { useReferenceNow } from "@/lib/now";
 import { cn } from "@/lib/utils";
+import { SectionTabs } from "@/components/SectionTabs";
 
 export const Route = createFileRoute("/_authenticated/agency")({
   head: () => ({
@@ -86,6 +87,7 @@ function AgencyPage() {
 
   return (
     <main className="mx-auto max-w-6xl px-4 py-6">
+      <SectionTabs section="agency" />
       <h1 className="text-2xl">Agency</h1>
       <p className="mt-2 max-w-3xl text-sm">
         Everything else in this product decides one agent's next move. This decides the shape of the

@@ -2,6 +2,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { DESK_BRIEF, DESK_RANK_FLOOR } from "@/domain/desks";
 import { DESK_TITLE, RANK_ORDER, RANK_TITLE, type Desk } from "@/domain/events";
 import { BASE_EDGE_FLOOR_POINTS } from "@/domain/pricing";
+import { SectionTabs } from "@/components/SectionTabs";
 
 export const Route = createFileRoute("/how-it-works")({
   head: () => ({
@@ -47,6 +48,7 @@ function Section({
 function HowItWorksPage() {
   return (
     <main className="mx-auto max-w-6xl px-4 py-6">
+      <SectionTabs section="how" />
       <h1 className="text-2xl">How it works</h1>
       <p className="mt-2 max-w-3xl text-sm">
         This page is the long version. Everything the rest of the app shows is folded from the same
@@ -64,6 +66,7 @@ function HowItWorksPage() {
             ["supervisor", "The Risk Supervisor and order flow"],
             ["no-leverage", "Why there is no leverage or shorting"],
             ["no-funds", "Why the app cannot move funds"],
+            ["risk", "Risk: what stops a bad trade"],
           ].map(([id, label]) => (
             <li key={id}>
               <a href={`#${id}`} className="underline">
@@ -230,6 +233,46 @@ function HowItWorksPage() {
           Start on{" "}
           <Link to="/hire" className="underline">
             the hire page
+          </Link>
+          .
+        </p>
+      </Section>
+      <Section id="risk" title="Risk: what stops a bad trade">
+        <p>
+          Trading here is real money, and real money can be lost. These are the brakes, in the
+          order every trade meets them:
+        </p>
+        <ul className="list-disc space-y-1 pl-5">
+          <li>
+            <strong>Training first.</strong> A new TEMP trains on paper and cannot trade until it
+            is promoted.
+          </li>
+          <li>
+            <strong>The edge floor.</strong> A TEMP only acts when its price and the market&apos;s
+            disagree by more than the floor. A losing book raises the floor; it never lowers it.
+          </li>
+          <li>
+            <strong>The Risk Supervisor.</strong> Every order is checked for rank, desk, price
+            sanity and a closed or expired market. Refusals are written to the record.
+          </li>
+          <li>
+            <strong>Your caps.</strong> Each strategy rule has a per-trade stake and a daily cap.
+            Concentration limits stop too much riding on one coin or one settlement date.
+          </li>
+          <li>
+            <strong>Manual or Automatic.</strong> On Manual every trade waits for you. On Automatic
+            the caps above are the only brake, so set them to what you can afford to lose.
+          </li>
+          <li>
+            <strong>The kill switch.</strong> Pause stops new trades; Stop also cancels open orders.
+            It is at the top of every page and lands mid-run.
+          </li>
+        </ul>
+        <p>
+          The worst case on any position is what it cost: there is no leverage and no shorting. Your
+          live exposure, the rules and every refusal are on the{" "}
+          <Link to="/risk" className="underline">
+            Risk tab
           </Link>
           .
         </p>

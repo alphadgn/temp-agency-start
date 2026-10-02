@@ -8,6 +8,8 @@ import { combinedSeries, historySeries, type SeriesKey } from "@/domain/history"
 import { toLedgers } from "@/domain/dashboard";
 import { HistoryChart, type SeriesSpec } from "@/components/HistoryChart";
 import { cn } from "@/lib/utils";
+import { SectionTabs } from "@/components/SectionTabs";
+import { HouseReplay } from "@/components/HouseReplay";
 
 export const Route = createFileRoute("/_authenticated/performance")({
   head: () => ({
@@ -152,7 +154,8 @@ function PerformancePage() {
 
   return (
     <main className="mx-auto max-w-6xl px-4 py-6">
-      <h1 className="text-2xl">Performance</h1>
+      <SectionTabs section="jobs" />
+      <h1 className="text-2xl">Track record</h1>
       <p className="mt-2 max-w-3xl text-sm">
         Money only. Nothing on this page contributes to XP or rank; career is folded separately from
         work quality and never reads a number from here.
@@ -343,6 +346,9 @@ function PerformancePage() {
         </Link>
         .
       </p>
+      <div className="mt-10 border-t-2 border-line pt-6">
+        <HouseReplay />
+      </div>
     </main>
   );
 }

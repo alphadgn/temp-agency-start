@@ -15,8 +15,8 @@ const LABEL: Record<"polymarket" | "kraken", string> = {
 };
 
 const SETUP: Record<"polymarket" | "kraken", { to: string; label: string }> = {
-  polymarket: { to: "/wallet", label: "Set up the prediction market" },
-  kraken: { to: "/kraken", label: "Connect Kraken" },
+  polymarket: { to: "/live-trading", label: "Set up the prediction market" },
+  kraken: { to: "/live-trading", label: "Connect Kraken" },
 };
 
 function usd(value: number): string {

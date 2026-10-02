@@ -16,6 +16,7 @@ import { useLedger } from "@/lib/ledger";
 import { stampUtc } from "@/components/EmploymentRecordTable";
 import { cn } from "@/lib/utils";
 import { DisarmEverything } from "@/components/DisarmEverything";
+import { SectionTabs } from "@/components/SectionTabs";
 
 /** Machine reason codes read as words on the page. */
 function reasonText(reason: string): string {
@@ -118,6 +119,7 @@ function RiskPage() {
 
   return (
     <main className="mx-auto max-w-6xl px-4 py-10">
+      <SectionTabs section="how" />
       <h1 className="text-2xl">Risk Centre</h1>
       <p className="mt-2 max-w-3xl text-sm text-ink-muted">
         Every order runs the same path: assessment, typed intent, schema parse, adjudication, then a

@@ -49,7 +49,7 @@ export function KrakenPortfolioPanel({ className = "" }: { className?: string })
         <>
           <p className="mt-3 font-mono text-2xl font-bold">not connected</p>
           <p className="mt-1 font-mono text-xs text-ink-muted">{data.reason}</p>
-          <Link to="/kraken" className="stencil mt-3 inline-block border-2 border-line px-3 py-2">
+          <Link to="/live-trading" className="stencil mt-3 inline-block border-2 border-line px-3 py-2">
             Connect Kraken
           </Link>
         </>

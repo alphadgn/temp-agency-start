@@ -20,6 +20,7 @@ import {
   setStrategyArmed,
 } from "@/lib/strategy.functions";
 import { STRATEGIES_KEY, useStrategies } from "@/lib/strategies";
+import { SectionTabs } from "@/components/SectionTabs";
 
 export const Route = createFileRoute("/_authenticated/strategy")({
   head: () => ({
@@ -257,6 +258,7 @@ function StrategyPage() {
 
   return (
     <main className="mx-auto max-w-6xl px-4 py-6">
+      <SectionTabs section="agency" />
       <h1 className="text-2xl">Strategy</h1>
       <p className="mt-2 max-w-2xl text-sm text-ink-muted">
         Write the strategy in plain English, or upload a spreadsheet or a CSV. All three end at the

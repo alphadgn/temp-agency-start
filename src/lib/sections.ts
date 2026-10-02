@@ -1,0 +1,62 @@
+/**
+ * The menu, as five pages with tabs. Each tab is its own route; a page is the
+ * group of tabs that share a bar. The first tab is where the menu item goes.
+ */
+
+export type SectionKey = "how" | "temps" | "jobs" | "agency";
+
+export interface Tab {
+  readonly label: string;
+  readonly to: string;
+}
+
+export const SECTIONS: Record<
+  SectionKey,
+  { readonly title: string; readonly tabs: readonly Tab[] }
+> = {
+  how: {
+    title: "How it works",
+    tabs: [
+      { label: "How it works", to: "/how-it-works" },
+      { label: "Risk", to: "/risk" },
+    ],
+  },
+  temps: {
+    title: "TEMPs",
+    tabs: [
+      { label: "Your TEMPs", to: "/hire" },
+      { label: "Collection", to: "/collection" },
+    ],
+  },
+  jobs: {
+    title: "Jobs",
+    tabs: [
+      { label: "Job board", to: "/jobs" },
+      { label: "Training", to: "/training" },
+      { label: "Employment record", to: "/employment-record" },
+      { label: "Trades", to: "/trades" },
+      { label: "Track record", to: "/performance" },
+      { label: "Competition", to: "/competition" },
+    ],
+  },
+  agency: {
+    title: "Agency",
+    tabs: [
+      { label: "My desk", to: "/dashboard" },
+      { label: "Live trading", to: "/live-trading" },
+      { label: "Robinhood", to: "/robinhood" },
+      { label: "Strategy", to: "/strategy" },
+      { label: "Proposals", to: "/proposals" },
+      { label: "The Floor", to: "/floor" },
+      { label: "Settings", to: "/agency" },
+    ],
+  },
+};
+
+export const MENU: readonly Tab[] = [
+  { label: "How it works", to: "/how-it-works" },
+  { label: "TEMPs", to: "/hire" },
+  { label: "Jobs", to: "/jobs" },
+  { label: "Agency", to: "/dashboard" },
+  { label: "Profile", to: "/profile" },
+];

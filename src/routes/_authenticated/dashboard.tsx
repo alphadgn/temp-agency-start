@@ -12,6 +12,7 @@ import { VenueSwitch } from "@/components/VenueSwitch";
 import { padTokenId } from "@/domain/token";
 import { useLedger } from "@/lib/ledger";
 import { useMountedNow } from "@/lib/now";
+import { SectionTabs } from "@/components/SectionTabs";
 
 export const Route = createFileRoute("/_authenticated/dashboard")({
   head: () => ({
@@ -97,6 +98,7 @@ function Dashboard() {
 
   return (
     <main className="mx-auto max-w-6xl px-4 py-6">
+      <SectionTabs section="agency" />
       <h1 className="text-2xl">My desk</h1>
       <p className="mt-2 max-w-3xl text-sm text-ink-muted">
         Every figure here is folded from the employment record in one read, so each one can be

@@ -7,6 +7,7 @@ import { listProposals } from "@/lib/desk-run.functions";
 import { padTokenId } from "@/domain/token";
 import { ApprovalModal, type PendingProposal } from "@/components/ApprovalModal";
 import { ProposalsTable } from "@/components/ProposalsTable";
+import { SectionTabs } from "@/components/SectionTabs";
 
 export const Route = createFileRoute("/_authenticated/proposals")({
   head: () => ({
@@ -54,6 +55,7 @@ function ProposalsPage() {
 
   return (
     <main className="mx-auto max-w-5xl px-4 py-10">
+      <SectionTabs section="agency" />
       <p className="stencil text-fg-muted">TEMP Agency: Proposals</p>
       <h1 className="mt-1 font-display text-3xl font-black uppercase tracking-tight">
         Waiting on you

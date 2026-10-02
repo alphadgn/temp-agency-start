@@ -2,6 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { EmploymentRecordTable } from "@/components/EmploymentRecordTable";
 import { foldRoster } from "@/domain/roster";
 import { SESSION_NOTICE, useLedger } from "@/lib/ledger";
+import { SectionTabs } from "@/components/SectionTabs";
 
 const TITLE = "Employment record: TEMP Agency";
 const DESCRIPTION =
@@ -27,6 +28,7 @@ function EmploymentRecordPage() {
 
   return (
     <main className="mx-auto max-w-6xl px-4 py-6">
+      <SectionTabs section="jobs" />
       <h1 className="text-2xl">Employment record</h1>
       <p className="mt-2 max-w-2xl text-sm text-ink-muted">
         The whole roster, newest last. Every line is an event that was appended when it happened and

@@ -19,6 +19,7 @@ import { VenueReconciliation } from "@/components/VenueReconciliation";
 import { useReferenceNow } from "@/lib/now";
 import { stampUtc } from "@/components/EmploymentRecordTable";
 import { cn } from "@/lib/utils";
+import { SectionTabs } from "@/components/SectionTabs";
 
 export const Route = createFileRoute("/_authenticated/trades")({
   head: () => ({
@@ -231,6 +232,7 @@ function TradesPage() {
 
   return (
     <main className="mx-auto max-w-6xl px-4 py-6">
+      <SectionTabs section="jobs" />
       <h1 className="text-2xl">Trades</h1>
       <p className="mt-2 max-w-3xl text-sm">
         What the roster holds and what it has done, folded from the record. There is no borrowing

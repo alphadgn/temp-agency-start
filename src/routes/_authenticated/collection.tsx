@@ -7,6 +7,7 @@ import { padTokenId } from "@/domain/token";
 import { foldRoster } from "@/domain/roster";
 import { useLedger } from "@/lib/ledger";
 import { cn } from "@/lib/utils";
+import { SectionTabs } from "@/components/SectionTabs";
 
 export const Route = createFileRoute("/_authenticated/collection")({
   head: () => ({
@@ -115,6 +116,7 @@ function CollectionPage() {
 
   return (
     <main className="mx-auto max-w-6xl px-4 py-6">
+      <SectionTabs section="temps" />
       <h1 className="text-2xl">Collection</h1>
       <p className="mt-2 max-w-3xl text-sm">
         {COLLECTION_SIZE.toLocaleString("en-US")} TEMPs were issued. This page shows {PAGE_SIZE} at

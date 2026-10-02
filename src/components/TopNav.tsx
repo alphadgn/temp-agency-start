@@ -3,31 +3,9 @@ import { Link } from "@tanstack/react-router";
 import { useAuth } from "@/lib/auth";
 import { WalletConnect } from "@/components/WalletConnect";
 import { TradingControl } from "@/components/TradingControl";
+import { MENU } from "@/lib/sections";
 
 
-const MENU: { label: string; to: string }[] = [
-  { label: "How it works", to: "/how-it-works" },
-  { label: "Hire your TEMPs", to: "/hire" },
-  { label: "My desk", to: "/dashboard" },
-  { label: "Agency", to: "/agency" },
-  { label: "The Floor", to: "/floor" },
-  { label: "Jobs", to: "/jobs" },
-  { label: "Strategy", to: "/strategy" },
-
-  { label: "Proposals", to: "/proposals" },
-  { label: "Track record", to: "/track-record" },
-  { label: "Trades", to: "/trades" },
-
-  { label: "Training", to: "/training" },
-  { label: "Collection", to: "/collection" },
-  { label: "The Competition", to: "/competition" },
-  { label: "Risk", to: "/risk" },
-  { label: "Signing key", to: "/wallet" },
-  { label: "Kraken", to: "/kraken" },
-  { label: "Performance", to: "/performance" },
-  { label: "Employment record", to: "/employment-record" },
-  { label: "Profile", to: "/profile" },
-];
 
 export function TopNav() {
   const { user } = useAuth();

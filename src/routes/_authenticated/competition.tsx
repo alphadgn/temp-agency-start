@@ -17,6 +17,7 @@ import {
 } from "@/domain/season";
 import { useLedger } from "@/lib/ledger";
 import { useReferenceNow } from "@/lib/now";
+import { SectionTabs } from "@/components/SectionTabs";
 
 export const Route = createFileRoute("/_authenticated/competition")({
   head: () => ({
@@ -207,6 +208,7 @@ function Competition() {
   if (now === null) {
     return (
       <main className="mx-auto max-w-6xl px-4 py-10">
+        <SectionTabs section="jobs" />
         <h1 className="text-2xl">The Competition</h1>
         <p className="panel mt-4 max-w-xl p-5 text-sm">
           Reading the clock. The season window comes from the wall clock, which is only available
@@ -218,6 +220,7 @@ function Competition() {
 
   return (
     <main className="mx-auto max-w-6xl px-4 py-6">
+      <SectionTabs section="jobs" />
       <h1 className="text-2xl">The Competition</h1>
       <p className="mt-2 max-w-3xl text-sm">
         A season is a window over the employment record. Nothing is stored to run one: every figure

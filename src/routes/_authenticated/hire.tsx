@@ -29,6 +29,7 @@ import { DeskStatusPanel } from "@/components/DeskStatusPanel";
 import { KrakenPortfolioPanel } from "@/components/KrakenPortfolioPanel";
 import { useLedger } from "@/lib/ledger";
 import { cn } from "@/lib/utils";
+import { SectionTabs } from "@/components/SectionTabs";
 
 export const Route = createFileRoute("/_authenticated/hire")({
   head: () => ({
@@ -195,6 +196,7 @@ function HirePage() {
 
   return (
     <main className="mx-auto max-w-6xl px-4 py-6">
+      <SectionTabs section="temps" />
       <h1 className="text-2xl">Hire your TEMPs</h1>
       <p className="mt-2 max-w-3xl text-sm">
         Connect the wallet that holds your TEMPs. Ownership is read from the contract on{" "}
