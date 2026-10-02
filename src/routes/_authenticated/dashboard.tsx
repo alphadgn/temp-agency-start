@@ -216,7 +216,7 @@ function Dashboard() {
         <h2 className="text-xl">Awaiting your signature</h2>
         {summary.proposals.length === 0 ? (
           <p className="panel mt-3 p-4 text-sm">
-            A Copilot TEMP raises a proposal from an actionable decision; none is waiting.
+            A Copilot TEMP raises a proposal from an actionable decision; none waiting.
           </p>
         ) : (
           <div className="mt-3 grid gap-4 md:grid-cols-2">
