@@ -398,35 +398,48 @@ export const useHouseStrategy = createServerFn({ method: "POST" })
   .inputValidator((data: unknown) =>
     z.object({ preset: z.enum(["cautious", "balanced", "aggressive"]) }).parse(data),
   )
-  .handler(async ({ data, context }): Promise<{ id: string; name: string }> => {
-    const { PRESETS, presetCsv, presetRules } = await import("@/domain/presets");
-    const shape = PRESETS[data.preset];
+  .handler(async ({ data, context }): Promise<{ id: string; name: string }> =>
+    armHousePreset(context.supabase, context.userId, data.preset),
+  );
 
-    const { data: row, error } = await context.supabase
-      .from("strategies")
-      .insert({
-        user_id: context.userId,
-        name: shape.name,
-        source: "house",
-        raw_csv: presetCsv(data.preset),
-        raw_text: shape.detail,
-        params: { rules: presetRules(data.preset), preset: data.preset } as never,
-        armed: true,
-        mode: "live",
-      })
-      .select("id")
-      .single();
-    if (error) throw new Error(error.message);
+/**
+ * Arm one house strategy, standing every other one down, and make sure the
+ * schedule exists. Used by the Strategy page and by Automatic when nothing is
+ * armed yet.
+ */
+export async function armHousePreset(
+  supabase: import("@supabase/supabase-js").SupabaseClient<import("@/integrations/supabase/types").Database>,
+  userId: string,
+  preset: "cautious" | "balanced" | "aggressive",
+): Promise<{ id: string; name: string }> {
+  const { PRESETS, presetCsv, presetRules } = await import("@/domain/presets");
+  const shape = PRESETS[preset];
 
-    // One strategy is armed at a time: the others stand down.
-    const { error: clearError } = await context.supabase
-      .from("strategies")
-      .update({ armed: false })
-      .eq("user_id", context.userId)
-      .eq("armed", true)
-      .neq("id", row.id);
-    if (clearError) throw new Error(clearError.message);
-    await ensureSchedule(context.supabase, context.userId);
+  const { data: row, error } = await supabase
+    .from("strategies")
+    .insert({
+      user_id: userId,
+      name: shape.name,
+      source: "house",
+      raw_csv: presetCsv(preset),
+      raw_text: shape.detail,
+      params: { rules: presetRules(preset), preset } as never,
+      armed: true,
+      mode: "live",
+    })
+    .select("id")
+    .single();
+  if (error) throw new Error(error.message);
 
-    return { id: row.id, name: shape.name };
-  });
+  // One strategy is armed at a time: the others stand down.
+  const { error: clearError } = await supabase
+    .from("strategies")
+    .update({ armed: false })
+    .eq("user_id", userId)
+    .eq("armed", true)
+    .neq("id", row.id);
+  if (clearError) throw new Error(clearError.message);
+  await ensureSchedule(supabase, userId);
+
+  return { id: row.id, name: shape.name };
+}

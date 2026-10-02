@@ -176,7 +176,8 @@ export function TradingControl() {
             <p className="text-sm">
               With Automatic on, your TEMPs trade real money without asking you. Every order still passes
               the live re-price, your strategy's per-trade and daily caps, the funds check and the venue's
-              own check. Those caps are the only brake. You can switch it off or pause at any time.
+              own check. Those caps are the only brake. You can switch it off or pause at any time. With no
+              strategy armed yet, the Cautious house strategy is armed for you.
             </p>
             <p className="mt-2 font-mono text-xs">
               Current mode:{" "}
