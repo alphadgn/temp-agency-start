@@ -22,7 +22,14 @@ function clock(iso: string): string {
   return new Date(iso).toLocaleTimeString("en-GB", { hour12: false });
 }
 
-export function KrakenPortfolioPanel({ className = "" }: { className?: string }) {
+export function KrakenPortfolioPanel({
+  className = "",
+  showConnect = true,
+}: {
+  className?: string;
+  /** Off where another panel on the page already offers "Connect Kraken". */
+  showConnect?: boolean;
+}) {
   const read = useServerFn(readKrakenPortfolio);
   const query = useQuery({
     queryKey: ["kraken-portfolio"],
@@ -49,9 +56,14 @@ export function KrakenPortfolioPanel({ className = "" }: { className?: string })
         <>
           <p className="mt-3 font-mono text-2xl font-bold">not connected</p>
           <p className="mt-1 font-mono text-xs text-ink-muted">{data.reason}</p>
-          <Link to="/live-trading" className="stencil mt-3 inline-block border-2 border-line px-3 py-2">
-            Connect Kraken
-          </Link>
+          {showConnect && (
+            <Link
+              to="/live-trading"
+              className="stencil mt-3 inline-block border-2 border-line px-3 py-2"
+            >
+              Connect Kraken
+            </Link>
+          )}
         </>
       )}
 

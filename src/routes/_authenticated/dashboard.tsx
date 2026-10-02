@@ -204,7 +204,7 @@ function Dashboard() {
         <FundsPanel />
       </div>
 
-      <KrakenPortfolioPanel className="mt-4" />
+      <KrakenPortfolioPanel className="mt-4" showConnect={false} />
 
       <DeskStatusPanel className="mt-4" />
 
