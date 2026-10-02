@@ -256,7 +256,7 @@ function AgencyPage() {
                 onClick={() => changeAuthority("countersign", null)}
                 className="stencil mt-3 border-2 border-line bg-paper px-3 py-2"
               >
-                Take the signature back
+                Revoke Auto Signature
               </button>
             ) : confirming ? (
               <div className="mt-3 border-2 border-tie p-3">
