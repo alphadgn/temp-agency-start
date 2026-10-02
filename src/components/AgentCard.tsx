@@ -43,7 +43,15 @@ function Trades({
         {title} ({rows.length})
       </div>
       {rows.length === 0 ? (
-        <div className="mt-1 text-white/35">{empty}</div>
+        <>
+          {/* The row as a trade will fill it, at zero until one does. */}
+          <div className="mt-1 grid grid-cols-[1fr_auto_auto] items-baseline gap-2 text-white/35">
+            <span>---/USD</span>
+            <span className="tabular-nums">0</span>
+            <span className="tabular-nums">$0.00</span>
+          </div>
+          <div className="mt-0.5 text-[10px] text-white/35">{empty}</div>
+        </>
       ) : (
         <ul className="mt-1 space-y-[3px]">
           {rows.slice(0, 4).map((t) => (
@@ -63,7 +71,16 @@ function Trades({
   );
 }
 
-export function AgentCard({ card, featured }: { card: Card; featured?: boolean }) {
+export function AgentCard({
+  card,
+  featured,
+  preview,
+}: {
+  card: Card;
+  featured?: boolean;
+  /** In the wallet but not hired: shown at zero, with a link to hire it. */
+  preview?: boolean;
+}) {
   return (
     <article
       className={cn(
@@ -87,7 +104,7 @@ export function AgentCard({ card, featured }: { card: Card; featured?: boolean }
               TEMP#{padTokenId(card.tempId).replace(/^#/, "")}
             </div>
             <div className="truncate text-[10px] font-bold uppercase tracking-wider">
-              {card.desk ? DESK_TITLE[card.desk] : "Not posted"}
+              {preview ? "Not hired yet" : card.desk ? DESK_TITLE[card.desk] : "Not posted"}
             </div>
             <div className="mt-1.5 flex flex-wrap gap-1">
               <span className="inline-flex items-center gap-1 border-2 border-[#10151c] bg-white/70 px-1 text-[9px] uppercase">
@@ -128,18 +145,21 @@ export function AgentCard({ card, featured }: { card: Card; featured?: boolean }
       {/* Allowable limit */}
       <section className="m-2 border border-white/15 p-2.5">
         <div className="uppercase tracking-wider text-white">Allowable limit</div>
-        {card.limits ? (
-          <div className="mt-1.5">
-            <Row label="Per order" value={money(card.limits.perOrderUsd)} />
-            <Row label="Daily ceiling" value={money(card.limits.ceilingUsd)} />
-            <Row label="Used today" value={money(card.limits.usedUsd)} />
-            <Row label="Room left" value={money(card.limits.roomLeftUsd)} tone="text-[#3ddc84]" />
-          </div>
-        ) : (
-          <p className="mt-1.5 text-white/50">
-            No strategy armed.{" "}
+        <div className="mt-1.5">
+          <Row label="Per order" value={money(card.limits?.perOrderUsd ?? 0)} />
+          <Row label="Open ceiling" value={money(card.limits?.ceilingUsd ?? 0)} />
+          <Row label="Used" value={money(card.limits?.usedUsd ?? 0)} />
+          <Row
+            label="Room left"
+            value={money(card.limits?.roomLeftUsd ?? 0)}
+            tone="text-[#3ddc84]"
+          />
+        </div>
+        {!card.limits && (
+          <p className="mt-1 text-[10px] text-white/45">
+            No strategy armed:{" "}
             <Link to="/strategy" className="underline">
-              Arm one
+              arm one
             </Link>{" "}
             to set the limits.
           </p>
@@ -150,20 +170,34 @@ export function AgentCard({ card, featured }: { card: Card; featured?: boolean }
       <section className="m-2 mt-0 flex-1 border border-white/15 p-2.5">
         <div className="uppercase tracking-wider text-white">Live trading</div>
         <div className="mt-1.5">
-          <Row label="In open trades" value={money(card.deployedUsd)} />
+          <Row label="Trading balance" value={money(card.deployedUsd)} />
           <Row
             label="Open P&L"
-            value={card.active.length === 0 ? "none" : signedMoney(card.openPnlUsd)}
+            value={card.active.length === 0 ? money(0) : signedMoney(card.openPnlUsd)}
             tone={card.active.length === 0 ? undefined : pnlClass(card.openPnlUsd)}
           />
-          {card.resting > 0 && <Row label="Orders resting" value={String(card.resting)} />}
+          <Row label="Orders resting" value={String(card.resting)} />
         </div>
         <Trades
           title="Active trades"
           rows={card.active}
-          empty={card.rank === "intern" ? "In training: trades once promoted." : "No open trade."}
+          empty={
+            preview
+              ? "Hire this TEMP to start."
+              : card.rank === "intern"
+                ? "In training: trades once promoted."
+                : "No open trade."
+          }
         />
         <Trades title="Trade history" rows={card.history} empty="Nothing closed yet." />
+        {preview && (
+          <Link
+            to="/hire"
+            className="stencil mt-3 block border-2 border-lime px-2 py-1.5 text-center text-lime"
+          >
+            Hire TEMP#{padTokenId(card.tempId).replace(/^#/, "")}
+          </Link>
+        )}
       </section>
     </article>
   );

@@ -34,7 +34,7 @@ interface LedgerContextValue {
   readonly error: string | null;
 }
 
-const RELOAD_MS = 60_000;
+const RELOAD_MS = 30_000;
 
 const LedgerContext = createContext<LedgerContextValue | null>(null);
 

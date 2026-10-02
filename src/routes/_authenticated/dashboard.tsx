@@ -21,6 +21,12 @@ import { listProposals } from "@/lib/desk-run.functions";
 import { listAssignments } from "@/lib/assignments.functions";
 import { listStrategies } from "@/lib/strategy.functions";
 import { readFunds } from "@/lib/funds.functions";
+import { myTemps } from "@/lib/chain.functions";
+
+/** How often the desk re-reads everything on it. */
+const LIVE_MS = 15_000;
+/** Wallet TEMPs shown as preview cards before any is hired. */
+const PREVIEW_MAX = 12;
 
 export const Route = createFileRoute("/_authenticated/dashboard")({
   head: () => ({
@@ -72,11 +78,16 @@ function IncompleteNotice({ excluded }: { excluded: readonly ExcludedPosition[] 
 function Dashboard() {
   const [nowMs, setNowMs] = useState(() => Date.now());
   useEffect(() => {
-    const t = setInterval(() => setNowMs(Date.now()), 30_000);
+    const t = setInterval(() => setNowMs(Date.now()), LIVE_MS);
     return () => clearInterval(t);
   }, []);
 
-  const { events } = useLedger();
+  const { events, reload } = useLedger();
+  // The record is re-read while the desk is open, so the cards move live.
+  useEffect(() => {
+    const t = setInterval(reload, LIVE_MS);
+    return () => clearInterval(t);
+  }, [reload]);
   const now = useMountedNow();
 
   const summary = useMemo(() => {
@@ -92,17 +103,31 @@ function Dashboard() {
   const postingsFn = useServerFn(listAssignments);
   const strategiesFn = useServerFn(listStrategies);
   const fundsFn = useServerFn(readFunds);
+  const holdingsFn = useServerFn(myTemps);
   const proposals = useQuery({
     queryKey: ["proposals"],
     queryFn: () => proposalsFn(),
-    refetchInterval: 60_000,
+    refetchInterval: LIVE_MS,
   });
-  const postings = useQuery({ queryKey: ["assignments"], queryFn: () => postingsFn() });
-  const strategies = useQuery({ queryKey: ["strategies"], queryFn: () => strategiesFn() });
+  const postings = useQuery({
+    queryKey: ["assignments"],
+    queryFn: () => postingsFn(),
+    refetchInterval: LIVE_MS,
+  });
+  const strategies = useQuery({
+    queryKey: ["strategies"],
+    queryFn: () => strategiesFn(),
+    refetchInterval: LIVE_MS,
+  });
   const funds = useQuery({
     queryKey: ["funds"],
     queryFn: () => fundsFn({ data: undefined }),
-    refetchInterval: 60_000,
+    refetchInterval: 30_000,
+  });
+  const held = useQuery({
+    queryKey: ["held-temps"],
+    queryFn: () => holdingsFn({ data: { refresh: false } }),
+    staleTime: 60_000,
   });
 
   const cards = useMemo(() => {
@@ -113,17 +138,29 @@ function Dashboard() {
       (strategies.data ?? []).filter((st) => st.armed).flatMap((st) => st.rules),
     );
     const rows = proposals.data ?? [];
-    return foldRoster(events).map((r) =>
+    const make = (tempId: number) =>
       agentCard({
-        tempId: r.tempId,
+        tempId,
         events,
-        desk: desks.get(r.tempId) ?? null,
+        desk: desks.get(tempId) ?? null,
         proposals: rows,
         caps,
         dayStartMs: startOfUtcDay(nowMs),
-      }),
-    );
+      });
+    return foldRoster(events).map((r) => make(r.tempId));
   }, [events, postings.data, strategies.data, proposals.data, nowMs]);
+
+  // Nothing hired yet: the wallet's TEMPs, at zero, so the desk shows how
+  // each card will look.
+  const previews = useMemo(() => {
+    if (cards.length > 0) return [];
+    return (held.data?.tokenIds ?? [])
+      .slice(0, PREVIEW_MAX)
+      .map((tempId) =>
+        agentCard({ tempId, events: [], desk: null, proposals: [], caps: null, dayStartMs: 0 }),
+      );
+  }, [cards.length, held.data]);
+  const heldCount = held.data?.tokenIds.length ?? 0;
 
   const onDuty = cards.filter((c) => c.onDuty).length;
   // Everything at the venues: cash plus coins at the bid.
@@ -145,7 +182,7 @@ function Dashboard() {
             <div className="border-r border-white/15 p-2.5 sm:p-3">
               <dt className="text-[9px] uppercase tracking-wider text-white/60">Active agents</dt>
               <dd className="mt-1 text-base text-[#3ddc84] sm:text-lg">
-                {onDuty} / {cards.length}
+                {onDuty} / {cards.length || heldCount}
               </dd>
             </div>
             <div className="border-r border-white/15 p-2.5 sm:p-3">
@@ -172,19 +209,49 @@ function Dashboard() {
                       : "text-[#3ddc84]")
                 }
               >
-                {summary.book.positions === 0 ? "no trades" : signedMoney(totalPnl)}
+                {summary.book.positions === 0 ? money(0) : signedMoney(totalPnl)}
               </dd>
             </div>
           </dl>
         </div>
 
-        {cards.length === 0 ? (
+        {cards.length === 0 && previews.length > 0 ? (
+          <>
+            <p className="mt-6 font-mono text-xs text-white/60">
+              No TEMP hired yet. These are the TEMPs in your wallet, at zero: each card fills in
+              live once it is{" "}
+              <Link to="/hire" className="text-lime underline">
+                hired
+              </Link>
+              .
+            </p>
+            <div className="-mx-4 mt-3 flex snap-x snap-mandatory gap-3 overflow-x-auto px-4 pb-2 sm:mx-0 sm:px-0">
+              {previews.map((card, i) => (
+                <AgentCard key={card.tempId} card={card} featured={i === 0} preview />
+              ))}
+            </div>
+            {heldCount > previews.length && (
+              <p className="mt-2 font-mono text-[10px] text-white/50">
+                Showing {previews.length} of {heldCount}.{" "}
+                <Link to="/hire" className="text-lime underline">
+                  See all on the hire page
+                </Link>
+              </p>
+            )}
+          </>
+        ) : cards.length === 0 ? (
           <div className="mt-6 border border-white/15 p-4 font-mono text-sm">
-            No TEMP hired yet.{" "}
-            <Link to="/hire" className="text-lime underline">
-              Hire from your wallet
-            </Link>{" "}
-            and its card appears here.
+            {held.isLoading ? (
+              "Reading the TEMPs in your wallet…"
+            ) : (
+              <>
+                No TEMP hired yet.{" "}
+                <Link to="/hire" className="text-lime underline">
+                  Hire from your wallet
+                </Link>{" "}
+                and its card appears here.
+              </>
+            )}
           </div>
         ) : (
           <div className="-mx-4 mt-6 flex snap-x snap-mandatory gap-3 overflow-x-auto px-4 pb-2 sm:mx-0 sm:px-0">
@@ -193,7 +260,7 @@ function Dashboard() {
             ))}
           </div>
         )}
-        {cards.length > 1 && (
+        {cards.length + previews.length > 1 && (
           <p className="mt-2 font-mono text-[10px] text-white/50 sm:hidden">
             Swipe for the next agent →
           </p>
