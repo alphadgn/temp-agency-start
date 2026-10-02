@@ -118,14 +118,35 @@ export const removeTradingKey = createServerFn({ method: "POST" })
 
 export const disarmEverything = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .handler(async ({ context }): Promise<{ strategiesDisarmed: number }> => {
-    const { data } = await context.supabase
-      .from("strategies")
-      .update({ armed: false })
-      .eq("user_id", context.userId)
-      .eq("armed", true)
-      .select("id");
-    const { applyTradingState } = await import("@/lib/trading-state.server");
-    await applyTradingState(context.userId, "paused");
-    return { strategiesDisarmed: data?.length ?? 0 };
-  });
+  .handler(
+    async ({
+      context,
+    }): Promise<{
+      strategiesDisarmed: number;
+      expired: number;
+      cancelled: number;
+      cancelFailures: readonly string[];
+    }> => {
+      // Everything means everything: strategies, the schedule, Automatic, and
+      // every order still open at a venue.
+      const { data } = await context.supabase
+        .from("strategies")
+        .update({ armed: false })
+        .eq("user_id", context.userId)
+        .eq("armed", true)
+        .select("id");
+      await context.supabase
+        .from("automation_settings")
+        .update({ enabled: false })
+        .eq("user_id", context.userId);
+      await context.supabase.from("profiles").update({ automatic: false }).eq("id", context.userId);
+      const { applyTradingState } = await import("@/lib/trading-state.server");
+      const stopped = await applyTradingState(context.userId, "stopped");
+      return {
+        strategiesDisarmed: data?.length ?? 0,
+        expired: stopped.expired,
+        cancelled: stopped.cancelled,
+        cancelFailures: stopped.cancelFailures,
+      };
+    },
+  );

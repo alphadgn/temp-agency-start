@@ -31,8 +31,7 @@ export function SigningKeyPanel() {
       <p className="mt-3 max-w-2xl text-sm text-fg-muted">
         Approval by email means the server signs the order, so it must hold a key. It is encrypted
         at rest with AES-256-GCM under a key this app never returns to a browser, and it can sign
-        exactly two things: the venue's auth message and a Polymarket limit order. There is no
-        transfer, no withdrawal and no sweep anywhere in this codebase.
+        exactly two things: the venue's auth message and a Polymarket limit order.
       </p>
 
       {query.isLoading ? (

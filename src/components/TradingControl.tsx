@@ -15,6 +15,10 @@ import { cn } from "@/lib/utils";
 
 type State = "running" | "paused" | "stopped";
 
+/** Every control in the bar: one height, one size, one line. */
+const CHIP =
+  "stencil inline-flex h-7 items-center whitespace-nowrap border-2 border-line px-1.5 text-[10px] leading-none";
+
 const LABEL: Record<State, string> = { running: "Running", paused: "Paused", stopped: "Stopped" };
 
 function when(iso: string): string {
@@ -82,19 +86,24 @@ export function TradingControl() {
 
   return (
     <div className="border-b-2 border-line bg-sunk">
-      <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-2 px-4 py-2">
-        <span className="stencil text-ink-muted">Trading</span>
-        <span
-          className={cn(
-            "stencil border-2 border-line px-2 py-1",
-            c.state === "running" ? "bg-lime" : c.state === "paused" ? "bg-amber" : "bg-tie text-background",
-          )}
-        >
-          {LABEL[c.state]}
-        </span>
-        <span className="font-mono text-[11px] text-ink-muted">since {when(c.changedAtIso)}</span>
+      <div className="mx-auto max-w-6xl overflow-x-auto px-4 py-2">
+        <div className="flex min-w-max items-center gap-1.5">
+          <span
+            title={`${LABEL[c.state]} since ${when(c.changedAtIso)}`}
+            className={cn(
+              CHIP,
+              "gap-1.5",
+              c.state === "running"
+                ? "bg-lime"
+                : c.state === "paused"
+                  ? "bg-amber"
+                  : "bg-tie text-background",
+            )}
+          >
+            <span aria-hidden className="inline-block h-1.5 w-1.5 bg-current" />
+            {LABEL[c.state]}
+          </span>
 
-        <div className="flex gap-1">
           {(["running", "paused", "stopped"] as const)
             .filter((s) => s !== c.state)
             .map((s) => (
@@ -103,54 +112,57 @@ export function TradingControl() {
                 type="button"
                 disabled={busy}
                 onClick={() => void change(s)}
-                className="stencil border-2 border-line bg-paper px-2 py-1 text-[11px] hard-sm disabled:opacity-50"
+                title={s === "stopped" ? "Stop trading and cancel open orders" : undefined}
+                className={cn(CHIP, "bg-paper disabled:opacity-50")}
               >
-                {s === "running" ? "Resume" : s === "paused" ? "Pause" : "Stop and cancel orders"}
+                {s === "running" ? "Resume" : s === "paused" ? "Pause" : "Stop"}
               </button>
             ))}
-        </div>
 
-        <span className="mx-1 h-5 w-px bg-line" aria-hidden />
-        <span className="stencil text-ink-muted">Trade mode</span>
-        <div role="radiogroup" aria-label="Trade mode" className="flex">
-          {(
-            [
-              [false, "Manual", "A window asks you to accept each trade"],
-              [true, "Automatic", "Your TEMPs keep trading inside your caps"],
-            ] as const
-          ).map(([auto, label, hint]) => (
-            <button
-              key={label}
-              type="button"
-              role="radio"
-              aria-checked={c.automatic === auto}
-              title={hint}
-              disabled={busy}
-              onClick={() => {
-                if (c.automatic === auto) return;
-                if (auto) setConfirmAuto(true);
-                else void toggleAuto(false);
-              }}
-              className={cn(
-                "stencil border-2 border-line px-2 py-1 text-[11px] disabled:opacity-50 [&+&]:border-l-0",
-                c.automatic === auto ? "bg-lime" : "bg-paper",
-              )}
-            >
-              {label}
-            </button>
-          ))}
+          <span className="mx-1 h-5 w-[2px] bg-line" aria-hidden />
+
+          <div role="radiogroup" aria-label="Trade mode" className="flex">
+            {(
+              [
+                [false, "Manual", "Request per trade: a window asks you to accept each one"],
+                [true, "Automatic", "Your TEMPs trade autonomously inside your caps"],
+              ] as const
+            ).map(([auto, label, hint]) => (
+              <button
+                key={label}
+                type="button"
+                role="radio"
+                aria-checked={c.automatic === auto}
+                title={hint}
+                disabled={busy}
+                onClick={() => {
+                  if (c.automatic === auto) return;
+                  if (auto) setConfirmAuto(true);
+                  else void toggleAuto(false);
+                }}
+                className={cn(
+                  CHIP,
+                  "disabled:opacity-50 [&+&]:border-l-0",
+                  c.automatic === auto ? "bg-lime" : "bg-paper",
+                )}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+
+          {c.automatic && (
+            <label className="ml-1 flex h-7 items-center gap-1 font-mono text-[10px]">
+              <input
+                type="checkbox"
+                checked={c.automaticNotices}
+                disabled={busy}
+                onChange={(e) => void toggleAuto(true, e.target.checked)}
+              />
+              email me each trade
+            </label>
+          )}
         </div>
-        {c.automatic && (
-          <label className="flex items-center gap-1 font-mono text-[11px]">
-            <input
-              type="checkbox"
-              checked={c.automaticNotices}
-              disabled={busy}
-              onChange={(e) => void toggleAuto(true, e.target.checked)}
-            />
-            email me after each trade
-          </label>
-        )}
       </div>
 
       {confirmAuto && (
@@ -166,16 +178,16 @@ export function TradingControl() {
                 type="button"
                 disabled={busy}
                 onClick={() => void toggleAuto(true)}
-                className="stencil border-2 border-line bg-lime px-3 py-1 hard-sm"
+                className="stencil border-2 border-line bg-lime px-3 py-1"
               >
-                Trade without asking
+                Autonomously
               </button>
               <button
                 type="button"
                 onClick={() => setConfirmAuto(false)}
                 className="stencil border-2 border-line bg-paper px-3 py-1"
               >
-                Keep asking me
+                Request per trade
               </button>
             </div>
           </div>
