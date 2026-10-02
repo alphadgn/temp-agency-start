@@ -158,7 +158,7 @@ function AgencyPage() {
           <p className="mt-3 max-w-3xl border-2 border-line bg-sunk p-3 font-mono text-xs">
             The rule that is not negotiable: a solo agent never leaves a live position open to go
             and do research. It watches the trade, exits it, and only then goes looking. This is
-            enforced by <span className="font-bold">mayLeaveDeskForResearch</span> in the plan
+            enforced by <span className="font-bold">‘mayLeaveDeskForResearch’</span> in the plan
             module, not by a branch in this page.
           </p>
           {!solo && (
