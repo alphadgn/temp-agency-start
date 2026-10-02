@@ -44,23 +44,24 @@ export function PnlChart({
   const H = height;
   const PAD = { top: 14, right: 96, bottom: 34, left: 8 };
 
-  if (points.length === 0) {
-    return (
-      <div className="flex h-28 items-center justify-center border border-dashed border-white/15 p-3 text-center font-mono text-xs text-white/50">
-        No closed trade yet: the line starts at the first one.
-      </div>
-    );
-  }
-
+  // Nothing closed yet: a flat $0 line over the last week, so the chart is
+  // there from the start and fills in as trades close.
+  const empty = points.length === 0;
+  const end = nowMs > 0 ? nowMs : Date.UTC(2026, 0, 1);
+  const series: PnlPoint[] = empty ? [{ atMs: end - 7 * 86_400_000, cumUsd: 0 }] : [...points];
   // Carry the last total to now, so the line ends today.
-  const series: PnlPoint[] = [...points];
   const lastPoint = series[series.length - 1]!;
-  if (nowMs > lastPoint.atMs) series.push({ atMs: nowMs, cumUsd: lastPoint.cumUsd });
+  if (end > lastPoint.atMs) series.push({ atMs: end, cumUsd: lastPoint.cumUsd });
   if (series.length === 1) series.unshift({ atMs: lastPoint.atMs - 3_600_000, cumUsd: 0 });
 
   const values = series.map((p) => p.cumUsd);
-  const min = Math.min(0, ...values);
-  const max = Math.max(0, ...values);
+  let min = Math.min(0, ...values);
+  let max = Math.max(0, ...values);
+  // All at zero: keep the $0 line in the middle, not on the floor.
+  if (min === 0 && max === 0) {
+    min = -1;
+    max = 1;
+  }
   const span = max - min || 1;
   const t0 = series[0]!.atMs;
   const t1 = series[series.length - 1]!.atMs;
@@ -80,7 +81,7 @@ export function PnlChart({
   const marks = points;
   const onMove = (clientX: number) => {
     const svg = svgRef.current;
-    if (!svg) return;
+    if (!svg || marks.length === 0) return;
     const box = svg.getBoundingClientRect();
     const at = t0 + ((((clientX - box.left) / box.width) * W - PAD.left) / innerW) * tSpan;
     let best = 0;
@@ -91,7 +92,7 @@ export function PnlChart({
   };
   const h = hover === null ? null : marks[hover]!;
 
-  const ticks = [max, 0, min].filter((v, i, a) => a.indexOf(v) === i);
+  const ticks = (empty ? [0] : [max, 0, min]).filter((v, i, a) => a.indexOf(v) === i);
 
   return (
     <div className="relative">
@@ -108,10 +109,10 @@ export function PnlChart({
       >
         <defs>
           <clipPath id={`${clipId}-up`}>
-            <rect x={0} y={0} width={W} height={zeroY} />
+            <rect x={0} y={0} width={W} height={zeroY + 1} />
           </clipPath>
           <clipPath id={`${clipId}-down`}>
-            <rect x={0} y={zeroY} width={W} height={H - zeroY} />
+            <rect x={0} y={zeroY + 1} width={W} height={H - zeroY} />
           </clipPath>
         </defs>
 
@@ -202,6 +203,12 @@ export function PnlChart({
         </div>
       )}
 
+      {empty && (
+        <p className="pointer-events-none absolute inset-x-0 top-2 text-center font-mono text-[11px] text-white/50">
+          $0.00 so far: the line moves as trades close.
+        </p>
+      )}
+
       <table id={tableId} className="sr-only">
         <caption>Realised P&L after each close</caption>
         <tbody>
@@ -223,7 +230,20 @@ export function PnlSparkline({ points }: { points: readonly PnlPoint[] }) {
   const W = 120;
   const H = 32;
   if (points.length === 0) {
-    return <div className="h-8 border-b border-dashed border-white/15" aria-hidden />;
+    // At zero: a flat line through the middle.
+    return (
+      <svg viewBox="0 0 120 32" className="block h-8 w-full" preserveAspectRatio="none" aria-hidden>
+        <line
+          x1={0}
+          x2={120}
+          y1={16}
+          y2={16}
+          stroke="#3ddc84"
+          strokeWidth={1.5}
+          vectorEffect="non-scaling-stroke"
+        />
+      </svg>
+    );
   }
   const series =
     points.length === 1 ? [{ atMs: points[0]!.atMs - 1, cumUsd: 0 }, ...points] : points;
@@ -246,10 +266,10 @@ export function PnlSparkline({ points }: { points: readonly PnlPoint[] }) {
     >
       <defs>
         <clipPath id={`${clipId}-up`}>
-          <rect x={0} y={0} width={W} height={zeroY} />
+          <rect x={0} y={0} width={W} height={zeroY + 1} />
         </clipPath>
         <clipPath id={`${clipId}-down`}>
-          <rect x={0} y={zeroY} width={W} height={H - zeroY} />
+          <rect x={0} y={zeroY + 1} width={W} height={H - zeroY} />
         </clipPath>
       </defs>
       <line x1={0} x2={W} y1={zeroY} y2={zeroY} stroke="rgba(255,255,255,0.15)" />

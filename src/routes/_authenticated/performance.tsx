@@ -1,5 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { useServerFn } from "@tanstack/react-start";
 import { foldCareer } from "@/domain/career";
 import { RANK_TITLE } from "@/domain/events";
 import { foldRoster } from "@/domain/roster";
@@ -8,6 +10,7 @@ import { money, signedMoney } from "@/domain/agent-card";
 import { startOfUtcDay } from "@/domain/desk-run";
 import { curveSince, pnlBook, winRatePct, type PnlBook, type PnlTrade } from "@/domain/pnl";
 import { useLedger } from "@/lib/ledger";
+import { myTemps } from "@/lib/chain.functions";
 import { cn } from "@/lib/utils";
 import { SectionTabs } from "@/components/SectionTabs";
 import { HouseReplay } from "@/components/HouseReplay";
@@ -109,7 +112,21 @@ function Trades({
   );
 }
 
-function TempPnlCard({ book, rank, featured }: { book: PnlBook; rank: string; featured: boolean }) {
+function TempPnlCard({
+  book,
+  rank,
+  featured,
+  preview,
+  rarity,
+  imageUrl,
+}: {
+  book: PnlBook;
+  rank: string;
+  featured: boolean;
+  preview?: boolean;
+  rarity?: number | undefined;
+  imageUrl?: string | undefined;
+}) {
   const id = book.tempId ?? 0;
   const net = book.unrealisedUsd === null ? null : book.realisedUsd + book.unrealisedUsd;
   const rate = winRatePct(book);
@@ -127,16 +144,23 @@ function TempPnlCard({ book, rank, featured }: { book: PnlBook; rank: string; fe
             params={{ id: String(id) }}
             className="block w-[4.5rem] shrink-0 border-2 border-[#10151c] bg-[#10151c]"
           >
-            <TempPortrait tokenId={id} />
+            <TempPortrait tokenId={id} src={imageUrl} />
           </Link>
           <div className="min-w-0">
             <div className="text-[9px] uppercase tracking-[0.15em] opacity-70">Track record</div>
             <div className="font-display text-lg font-black leading-tight">
               TEMP#{padTokenId(id).replace(/^#/, "")}
             </div>
-            <span className="mt-1.5 inline-block border-2 border-[#10151c] bg-white/70 px-1 text-[9px] uppercase">
-              {rank}
-            </span>
+            <div className="mt-1.5 flex flex-wrap gap-1">
+              <span className="border-2 border-[#10151c] bg-white/70 px-1 text-[9px] uppercase">
+                {preview ? "Not hired yet" : rank}
+              </span>
+              {rarity !== undefined && (
+                <span className="border-2 border-[#10151c] bg-white/70 px-1 text-[9px] uppercase">
+                  Rarity #{rarity}
+                </span>
+              )}
+            </div>
           </div>
         </div>
         <div className="mt-2 text-[9px] uppercase tracking-[0.15em] opacity-70">Net P&amp;L</div>
@@ -170,13 +194,32 @@ function TempPnlCard({ book, rank, featured }: { book: PnlBook; rank: string; fe
         <Row label="In open trades" value={money(book.costBasisUsd)} />
         <Trades title="Active trades" rows={book.open} empty="No open trade." />
         <Trades title="Trade history" rows={book.closed} empty="Nothing closed yet." />
+        {preview && (
+          <Link
+            to="/hire"
+            className="stencil mt-3 block border-2 border-lime px-2 py-1.5 text-center text-lime"
+          >
+            Hire TEMP#{padTokenId(id).replace(/^#/, "")}
+          </Link>
+        )}
       </section>
     </article>
   );
 }
 
 function PerformancePage() {
-  const { events } = useLedger();
+  const { events, reload } = useLedger();
+  const holdingsFn = useServerFn(myTemps);
+  const held = useQuery({
+    queryKey: ["held-temps"],
+    queryFn: () => holdingsFn({ data: { refresh: false } }),
+    staleTime: 60_000,
+  });
+  // Re-read the record while the page is open, so the figures move live.
+  useEffect(() => {
+    const t = setInterval(reload, 15_000);
+    return () => clearInterval(t);
+  }, [reload]);
   const [range, setRange] = useState<Range>("all");
   const [nowMs, setNowMs] = useState<number | null>(null);
   useEffect(() => {
@@ -199,8 +242,16 @@ function PerformancePage() {
         (a, b) =>
           b.book.realisedUsd - a.book.realisedUsd || (a.book.tempId ?? 0) - (b.book.tempId ?? 0),
       );
-    return { total, temps };
-  }, [events, nowMs]);
+    // Nothing hired yet: the wallet's TEMPs at zero, so the cards show.
+    const previews =
+      temps.length > 0
+        ? []
+        : (held.data?.tokenIds ?? []).slice(0, 12).map((id) => ({
+            book: pnlBook([], [id], dayStart),
+            rank: RANK_TITLE.intern,
+          }));
+    return { total, temps, previews };
+  }, [events, nowMs, held.data]);
 
   const { total } = model;
   const net = total.unrealisedUsd === null ? null : total.realisedUsd + total.unrealisedUsd;
@@ -290,22 +341,44 @@ function PerformancePage() {
         <h2 className="mt-6 font-mono text-[11px] uppercase tracking-wider text-white/70">
           By TEMP
         </h2>
-        {model.temps.length === 0 ? (
+        {model.temps.length === 0 && model.previews.length === 0 ? (
           <div className="mt-2 border border-white/15 p-4 font-mono text-sm">
-            No TEMP hired yet.{" "}
-            <Link to="/hire" className="text-lime underline">
-              Hire from your wallet
-            </Link>{" "}
-            and its record appears here.
+            {held.isLoading ? (
+              "Reading the TEMPs in your wallet…"
+            ) : (
+              <>
+                No TEMP hired yet.{" "}
+                <Link to="/hire" className="text-lime underline">
+                  Hire from your wallet
+                </Link>{" "}
+                and its record appears here.
+              </>
+            )}
           </div>
         ) : (
-          <div className="-mx-4 mt-2 flex snap-x snap-mandatory gap-3 overflow-x-auto px-4 pb-2 sm:mx-0 sm:px-0">
-            {model.temps.map((t, i) => (
-              <TempPnlCard key={t.book.tempId} book={t.book} rank={t.rank} featured={i === 0} />
-            ))}
-          </div>
+          <>
+            {model.temps.length === 0 && (
+              <p className="mt-2 font-mono text-xs text-white/60">
+                No TEMP hired yet. These are the TEMPs in your wallet, at zero: each record fills in
+                live once it is hired and trading.
+              </p>
+            )}
+            <div className="-mx-4 mt-2 flex snap-x snap-mandatory gap-3 overflow-x-auto px-4 pb-2 sm:mx-0 sm:px-0">
+              {(model.temps.length > 0 ? model.temps : model.previews).map((t, i) => (
+                <TempPnlCard
+                  key={t.book.tempId}
+                  book={t.book}
+                  rank={t.rank}
+                  featured={i === 0}
+                  preview={model.temps.length === 0}
+                  rarity={held.data?.rarity?.[t.book.tempId ?? 0]}
+                  imageUrl={held.data?.images?.[t.book.tempId ?? 0]}
+                />
+              ))}
+            </div>
+          </>
         )}
-        {model.temps.length > 1 && (
+        {model.temps.length + model.previews.length > 1 && (
           <p className="mt-2 font-mono text-[10px] text-white/50 sm:hidden">
             Swipe for the next TEMP →
           </p>

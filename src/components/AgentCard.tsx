@@ -141,14 +141,14 @@ export function AgentCard({
           Floor progress{card.promotable ? " · ready for promotion" : ""}
         </div>
         <div className="flex items-center gap-2">
-          <span className="font-display text-xl font-black">{card.floorProgressPct}%</span>
+          <span className="font-display text-xl font-black">{preview ? 0 : card.floorProgressPct}%</span>
           <div className="flex flex-1 gap-[3px]" aria-hidden>
             {Array.from({ length: FLOOR_CELLS }, (_, i) => (
               <span
                 key={i}
                 className={cn(
                   "h-2 flex-1 border border-[#10151c]",
-                  i < card.floorCells ? "bg-[#1f8f4e]" : "bg-[#10151c]/15",
+                  i < (preview ? 0 : card.floorCells) ? "bg-[#1f8f4e]" : "bg-[#10151c]/15",
                 )}
               />
             ))}

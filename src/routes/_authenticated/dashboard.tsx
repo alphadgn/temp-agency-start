@@ -22,6 +22,8 @@ import { listAssignments } from "@/lib/assignments.functions";
 import { listStrategies } from "@/lib/strategy.functions";
 import { readFunds } from "@/lib/funds.functions";
 import { myTemps } from "@/lib/chain.functions";
+import { pnlBook } from "@/domain/pnl";
+import { PnlChart } from "@/components/PnlChart";
 
 /** How often the desk re-reads everything on it. */
 const LIVE_MS = 15_000;
@@ -161,6 +163,15 @@ function Dashboard() {
       );
   }, [cards.length, held.data]);
   const heldCount = held.data?.tokenIds.length ?? 0;
+  const book = useMemo(
+    () =>
+      pnlBook(
+        events,
+        foldRoster(events).map((r) => r.tempId),
+        startOfUtcDay(nowMs),
+      ),
+    [events, nowMs],
+  );
 
   const onDuty = cards.filter((c) => c.onDuty).length;
   // Everything at the venues: cash plus coins at the bid.
@@ -278,6 +289,30 @@ function Dashboard() {
             Swipe for the next agent →
           </p>
         )}
+      </section>
+
+      <section className="-mx-4 mt-4 bg-[#0b0f14] px-4 py-4 font-mono text-white sm:mx-0 sm:border-2 sm:border-line sm:px-6">
+        <div className="flex flex-wrap items-baseline justify-between gap-2">
+          <div>
+            <div className="text-[11px] uppercase tracking-wider text-white">
+              Realised P&amp;L, after fees
+            </div>
+            <div
+              className={
+                "text-2xl tabular-nums " +
+                (book.realisedUsd < 0 ? "text-[#ff5a5a]" : "text-[#3ddc84]")
+              }
+            >
+              {signedMoney(book.realisedUsd)}
+            </div>
+          </div>
+          <Link to="/performance" className="text-[11px] text-lime underline">
+            Full track record
+          </Link>
+        </div>
+        <div className="mt-3">
+          <PnlChart points={book.curve} nowMs={nowMs} height={180} />
+        </div>
       </section>
 
       <h2 className="mt-8 text-xl">Desk details</h2>
