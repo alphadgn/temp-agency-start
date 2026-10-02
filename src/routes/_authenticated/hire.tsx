@@ -4,7 +4,6 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 
 import { TempPortrait } from "@/components/TempPortrait";
-import { WalletConnect } from "@/components/WalletConnect";
 import { padTokenId } from "@/domain/token";
 import { DESK_TITLE, RANK_TITLE, type Desk } from "@/domain/events";
 import { DESK_BRIEF, deskGateReason, rankReaches } from "@/domain/desks";
@@ -231,7 +230,6 @@ function HirePage() {
         <h2 className="text-xl">Wallet</h2>
         <p className="mt-1 font-mono text-xs text-ink-muted">{SIGNING_MEANS}</p>
         <div className="mt-3 flex flex-wrap items-center gap-2">
-          <WalletConnect />
           {connected && (
             <button
               type="button"
@@ -266,7 +264,7 @@ function HirePage() {
         <h2 className="text-xl">What this wallet holds</h2>
         {!connected ? (
           <p className="mt-2 border-2 border-line bg-sunk p-3 text-sm">
-            Step one: connect your wallet above. Your TEMPs appear here the moment it is verified,
+            Step one: tap Connect wallet at the top of the page. Your TEMPs appear here the moment it is verified,
             read straight from the contract.
           </p>
         ) : heldQuery.isLoading ? (

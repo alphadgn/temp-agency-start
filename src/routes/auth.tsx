@@ -1,7 +1,6 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useEffect } from "react";
 
-import { WalletConnect } from "@/components/WalletConnect";
 import { useAuth } from "@/lib/auth";
 import { SIGN_IN_STATEMENT, walletOfUser } from "@/domain/wallet-auth";
 
@@ -55,8 +54,8 @@ function AuthPage() {
 
       <ol className="panel mt-6 space-y-3 p-4 font-mono text-xs">
         <li>
-          <span className="stencil">1. Connect.</span> Pick your wallet: browser extension, mobile
-          app or WalletConnect QR.
+          <span className="stencil">1. Connect.</span> Tap Connect wallet at the top of the page
+          and pick your wallet: browser extension, mobile app or WalletConnect QR.
         </li>
         <li>
           <span className="stencil">2. Verify.</span> Sign the message your wallet shows you.{" "}
@@ -68,9 +67,6 @@ function AuthPage() {
         </li>
       </ol>
 
-      <div className="mt-6">
-        <WalletConnect />
-      </div>
 
       <p className="mt-6 font-mono text-[10px] text-ink-faint">
         TEMP Agency never asks for a seed phrase, a private key, or a token approval. If anything
