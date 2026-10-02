@@ -4,14 +4,18 @@ import { useServerFn } from "@tanstack/react-start";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { getTradingControl, setAutomatic, setTradingState } from "@/lib/trading.functions";
+import { listAssignments, standDown } from "@/lib/assignments.functions";
+import { DESK_TITLE } from "@/domain/events";
+import { padTokenId } from "@/domain/token";
 import { cn } from "@/lib/utils";
 
 /**
  * The holder's kill switch and the trade mode (Manual or Automatic), on every
  * signed-in page. Manual: each trade waits for the holder in a window.
  * Automatic: trades are placed as soon as they clear every check.
- * Running, Paused, Stopped. Stop cancels this app's open orders; nothing ever
- * sells, withdraws or transfers.
+ * Running, Paused, Stopped. Stop asks first: stop everything (this app's open
+ * orders are cancelled), or pick jobs by number and stand only those TEMPs
+ * down. Nothing ever sells, withdraws or transfers.
  */
 
 type State = "running" | "paused" | "stopped";
@@ -41,6 +45,16 @@ export function TradingControl() {
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const [confirmAuto, setConfirmAuto] = useState(false);
+  /** The Stop window: closed, asking "Stop all or #", or listing the running jobs. */
+  const [stopStep, setStopStep] = useState<"closed" | "ask" | "pick">("closed");
+  const postingsFn = useServerFn(listAssignments);
+  const standDownFn = useServerFn(standDown);
+  const jobs = useQuery({
+    queryKey: ["assignments"],
+    queryFn: () => postingsFn(),
+    enabled: stopStep === "pick",
+  });
+  const running = (jobs.data ?? []).filter((a) => a.active);
 
   const c = query.data;
   const refreshAll = () => {
@@ -60,6 +74,21 @@ export function TradingControl() {
       if (state === "stopped") parts.push(`${r.cancelled} open order(s) cancelled.`);
       if (r.cancelFailures.length > 0) parts.push(`Not cancelled: ${r.cancelFailures.join("; ")}`);
       setNotice(parts.join(" "));
+      refreshAll();
+    } catch (e) {
+      setNotice(e instanceof Error ? e.message : "That did not complete.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const stopOne = async (assignmentId: string, tempId: number) => {
+    setBusy(true);
+    setNotice(null);
+    try {
+      await standDownFn({ data: { assignmentId } });
+      setNotice(`${padTokenId(tempId)} stopped. Its orders already placed stay open.`);
+      await qc.invalidateQueries({ queryKey: ["assignments"] });
       refreshAll();
     } catch (e) {
       setNotice(e instanceof Error ? e.message : "That did not complete.");
@@ -112,8 +141,12 @@ export function TradingControl() {
                 key={s}
                 type="button"
                 disabled={busy}
-                onClick={() => void change(s)}
-                title={s === "stopped" ? "Stop trading and cancel open orders" : undefined}
+                onClick={() => {
+                  if (s === "stopped") return setStopStep("ask");
+                  setStopStep("closed");
+                  void change(s);
+                }}
+                title={s === "stopped" ? "Stop all trading, or pick jobs to stop" : undefined}
                 className={cn(CHIP, "bg-paper disabled:opacity-50")}
               >
                 {s === "running" ? "Resume" : s === "paused" ? "Pause" : "Stop"}
@@ -170,18 +203,123 @@ export function TradingControl() {
         </div>
       </div>
 
+      {stopStep !== "closed" && (
+        <div className="mx-auto max-w-6xl px-4 pb-3">
+          <div
+            className="border-2 border-line bg-paper p-3 hard-sm"
+            role="alertdialog"
+            aria-label="Stop"
+          >
+            {stopStep === "ask" ? (
+              <>
+                <p className="text-sm">Stop everything, or pick the jobs to stop by number?</p>
+                <div className="mt-2 flex flex-wrap gap-2">
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() => {
+                      setStopStep("closed");
+                      void change("stopped");
+                    }}
+                    className="stencil border-2 border-line bg-tie px-3 py-1 text-background disabled:opacity-50"
+                  >
+                    Stop all
+                  </button>
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() => setStopStep("pick")}
+                    className="stencil border-2 border-line bg-lime px-3 py-1 disabled:opacity-50"
+                  >
+                    #
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setStopStep("closed")}
+                    className="stencil border-2 border-line bg-paper px-3 py-1"
+                  >
+                    Cancel
+                  </button>
+                </div>
+              </>
+            ) : (
+              <>
+                <p className="text-sm">
+                  Running jobs. Stop the ones you choose; the rest keep working.
+                </p>
+                {jobs.isLoading ? (
+                  <p className="mt-2 font-mono text-xs">Reading your jobs…</p>
+                ) : running.length === 0 ? (
+                  <p className="mt-2 font-mono text-xs">
+                    No job is running.{" "}
+                    <Link to="/hire" className="underline" onClick={() => setStopStep("closed")}>
+                      Hire a TEMP
+                    </Link>{" "}
+                    to start one.
+                  </p>
+                ) : (
+                  <ul className="mt-2 divide-y-2 divide-line-soft border-2 border-line">
+                    {running.map((a) => (
+                      <li
+                        key={a.id}
+                        className="flex items-center justify-between gap-2 px-2 py-1.5"
+                      >
+                        <span className="font-mono text-xs">
+                          <strong>{padTokenId(a.tempId)}</strong> · {DESK_TITLE[a.desk]}
+                        </span>
+                        <button
+                          type="button"
+                          disabled={busy}
+                          onClick={() => void stopOne(a.id, a.tempId)}
+                          className={cn(CHIP, "bg-paper disabled:opacity-50")}
+                        >
+                          Stop
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+                <div className="mt-2 flex flex-wrap gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setStopStep("ask")}
+                    className="stencil border-2 border-line bg-paper px-3 py-1"
+                  >
+                    Back
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setStopStep("closed")}
+                    className="stencil border-2 border-line bg-paper px-3 py-1"
+                  >
+                    Done
+                  </button>
+                </div>
+              </>
+            )}
+          </div>
+        </div>
+      )}
+
       {confirmAuto && (
         <div className="mx-auto max-w-6xl px-4 pb-3">
-          <div className="border-2 border-line bg-paper p-3 hard-sm" role="alertdialog" aria-label="Switch Automatic on">
+          <div
+            className="border-2 border-line bg-paper p-3 hard-sm"
+            role="alertdialog"
+            aria-label="Switch Automatic on"
+          >
             <p className="text-sm">
-              With Automatic on, your TEMPs trade real money without asking you. Every order still passes
-              the live re-price, your strategy's per-trade and daily caps, the funds check and the venue's
-              own check. Those caps are the only brake. You can switch it off or pause at any time. With no
-              strategy armed yet, the Cautious house strategy is armed for you.
+              With Automatic on, your TEMPs trade real money without asking you. Every order still
+              passes the live re-price, your strategy's per-trade and daily caps, the funds check
+              and the venue's own check. Those caps are the only brake. You can switch it off or
+              pause at any time. With no strategy armed yet, the Cautious house strategy is armed
+              for you.
             </p>
             <p className="mt-2 font-mono text-xs">
               Current mode:{" "}
-              <strong>{c.automatic ? "Autonomously (Automatic)" : "Request per trade (Manual)"}</strong>
+              <strong>
+                {c.automatic ? "Autonomously (Automatic)" : "Request per trade (Manual)"}
+              </strong>
             </p>
             <div className="mt-2 flex flex-wrap gap-2">
               <button

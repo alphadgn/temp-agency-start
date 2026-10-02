@@ -1,15 +1,18 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useMemo, useState } from "react";
-import { foldFinancial, formatCents, formatUsd, type PositionValuation } from "@/domain/financial";
+import { useEffect, useMemo, useState } from "react";
+import { foldCareer } from "@/domain/career";
+import { RANK_TITLE } from "@/domain/events";
 import { foldRoster } from "@/domain/roster";
 import { padTokenId } from "@/domain/token";
+import { money, signedMoney } from "@/domain/agent-card";
+import { startOfUtcDay } from "@/domain/desk-run";
+import { curveSince, pnlBook, winRatePct, type PnlBook, type PnlTrade } from "@/domain/pnl";
 import { useLedger } from "@/lib/ledger";
-import { combinedSeries, historySeries, type SeriesKey } from "@/domain/history";
-import { toLedgers } from "@/domain/dashboard";
-import { HistoryChart, type SeriesSpec } from "@/components/HistoryChart";
 import { cn } from "@/lib/utils";
 import { SectionTabs } from "@/components/SectionTabs";
 import { HouseReplay } from "@/components/HouseReplay";
+import { TempPortrait } from "@/components/TempPortrait";
+import { PnlChart, PnlSparkline } from "@/components/PnlChart";
 
 export const Route = createFileRoute("/_authenticated/performance")({
   head: () => ({
@@ -32,315 +35,333 @@ export const Route = createFileRoute("/_authenticated/performance")({
   component: PerformancePage,
 });
 
-interface Row extends PositionValuation {
-  readonly tempId: number;
+const RANGES = [
+  ["all", "All", Number.NEGATIVE_INFINITY],
+  ["30d", "30D", 30 * 86_400_000],
+  ["7d", "7D", 7 * 86_400_000],
+] as const;
+type Range = (typeof RANGES)[number][0];
+
+function tone(v: number | null): string {
+  if (v === null) return "text-white/50";
+  return v < 0 ? "text-[#ff5a5a]" : "text-[#3ddc84]";
 }
 
-function Tile({
+function Kpi({
   label,
   value,
   note,
-  tone,
+  v,
 }: {
   label: string;
   value: string;
   note: string;
-  tone?: "warn" | undefined;
+  v: number | null;
 }) {
   return (
-    <div className="bg-paper p-4">
-      <div className="stencil text-ink-muted">{label}</div>
-      <div
-        className={cn(
-          "mt-2 font-mono text-2xl font-medium tabular-nums",
-          tone === "warn" && "text-tie",
-        )}
-      >
-        {value}
-      </div>
-      <div className="mt-1 font-mono text-[11px] text-ink-faint">{note}</div>
+    <div className="p-2.5 sm:p-3">
+      <dt className="text-[9px] uppercase tracking-wider text-white/60">{label}</dt>
+      <dd className={cn("mt-1 text-base tabular-nums sm:text-lg", tone(v))}>{value}</dd>
+      <dd className="mt-0.5 text-[9px] text-white/40">{note}</dd>
     </div>
   );
 }
 
-const SERIES: readonly SeriesSpec[] = [
-  {
-    key: "xp",
-    label: "XP",
-    kind: "career",
-    format: (v) => `${Math.round(v)} xp`,
-    axis: (v) => v,
-  },
-  {
-    key: "unitsOfWork",
-    label: "Units of work",
-    kind: "career",
-    format: (v) => `${Math.round(v)} units`,
-    axis: (v) => v,
-  },
-  {
-    key: "sealed",
-    label: "Sealed assignments",
-    kind: "career",
-    format: (v) => `${Math.round(v)} sealed`,
-    axis: (v) => v,
-  },
-  {
-    key: "workedSecs",
-    label: "Hours worked",
-    kind: "career",
-    format: (v) => `${v.toFixed(1)}h`,
-    axis: (v) => v / 3600,
-  },
-  {
-    key: "netPnlCents",
-    label: "Net P&L",
-    kind: "money",
-    format: (v) => `${v >= 0 ? "+" : "-"}$${Math.abs(v).toFixed(2)}`,
-    axis: (v) => v / 100,
-  },
-];
+function Row({ label, value, v }: { label: string; value: string; v?: number | null }) {
+  return (
+    <div className="flex items-baseline justify-between gap-2 py-[3px]">
+      <span className="text-white/60">{label}</span>
+      <span className={cn("tabular-nums", v === undefined ? "text-white" : tone(v))}>{value}</span>
+    </div>
+  );
+}
+
+function Trades({
+  title,
+  rows,
+  empty,
+}: {
+  title: string;
+  rows: readonly PnlTrade[];
+  empty: string;
+}) {
+  return (
+    <div className="mt-3">
+      <div className="text-white/60">
+        {title} ({rows.length})
+      </div>
+      {rows.length === 0 ? (
+        <div className="mt-1 text-white/35">{empty}</div>
+      ) : (
+        <ul className="mt-1 space-y-[3px]">
+          {rows.slice(0, 3).map((t) => (
+            <li key={t.positionId} className="grid grid-cols-[1fr_auto_auto] items-baseline gap-2">
+              <span className="truncate text-white" title={t.market}>
+                {t.market}
+              </span>
+              <span className="tabular-nums text-white/60">{t.shares.toLocaleString()}</span>
+              <span className={cn("tabular-nums", tone(t.pnlUsd))}>{signedMoney(t.pnlUsd)}</span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
+function TempPnlCard({ book, rank, featured }: { book: PnlBook; rank: string; featured: boolean }) {
+  const id = book.tempId ?? 0;
+  const net = book.unrealisedUsd === null ? null : book.realisedUsd + book.unrealisedUsd;
+  const rate = winRatePct(book);
+  return (
+    <article
+      className={cn(
+        "flex w-[17.5rem] shrink-0 snap-start flex-col border-2 bg-[#0f141b] font-mono text-[11px] sm:w-[18.5rem]",
+        featured ? "border-lime" : "border-white/15",
+      )}
+    >
+      <header className="bg-lime p-3 text-[#10151c]">
+        <div className="flex gap-3">
+          <Link
+            to="/temps/$id"
+            params={{ id: String(id) }}
+            className="block w-[4.5rem] shrink-0 border-2 border-[#10151c] bg-[#10151c]"
+          >
+            <TempPortrait tokenId={id} />
+          </Link>
+          <div className="min-w-0">
+            <div className="text-[9px] uppercase tracking-[0.15em] opacity-70">Track record</div>
+            <div className="font-display text-lg font-black leading-tight">
+              TEMP#{padTokenId(id).replace(/^#/, "")}
+            </div>
+            <span className="mt-1.5 inline-block border-2 border-[#10151c] bg-white/70 px-1 text-[9px] uppercase">
+              {rank}
+            </span>
+          </div>
+        </div>
+        <div className="mt-2 text-[9px] uppercase tracking-[0.15em] opacity-70">Net P&amp;L</div>
+        <div className="font-display text-xl font-black tabular-nums">
+          {net === null ? "unpriced" : signedMoney(net)}
+        </div>
+      </header>
+
+      <section className="m-2 border border-white/15 p-2.5">
+        <div className="uppercase tracking-wider text-white">Realised P&amp;L</div>
+        <div className="mt-1.5">
+          <PnlSparkline points={book.curve} />
+        </div>
+        <div className="mt-1.5">
+          <Row
+            label="Realised, after fees"
+            value={signedMoney(book.realisedUsd)}
+            v={book.realisedUsd}
+          />
+          <Row label="Open P&L" value={signedMoney(book.unrealisedUsd)} v={book.unrealisedUsd} />
+          <Row label="Fees paid" value={money(book.feesUsd)} />
+          <Row
+            label="Win rate"
+            value={rate === null ? "no closes" : `${rate}% · ${book.wins}W ${book.losses}L`}
+          />
+        </div>
+      </section>
+
+      <section className="m-2 mt-0 flex-1 border border-white/15 p-2.5">
+        <div className="uppercase tracking-wider text-white">Live trading</div>
+        <Row label="In open trades" value={money(book.costBasisUsd)} />
+        <Trades title="Active trades" rows={book.open} empty="No open trade." />
+        <Trades title="Trade history" rows={book.closed} empty="Nothing closed yet." />
+      </section>
+    </article>
+  );
+}
 
 function PerformancePage() {
   const { events } = useLedger();
-  const [seriesKey, setSeriesKey] = useState<SeriesKey>("xp");
-
-  const history = useMemo(() => {
-    const staff = foldRoster(events).map((r) => ({ tempId: r.tempId, name: r.name }));
-    const h = historySeries(
-      staff,
-      toLedgers(
-        staff.map((s) => s.tempId),
-        events,
-      ),
-    );
-    return { ...h, points: combinedSeries(h) };
-  }, [events]);
-
-  const spec = SERIES.find((s) => s.key === seriesKey) ?? SERIES[0]!;
+  const [range, setRange] = useState<Range>("all");
+  const [nowMs, setNowMs] = useState<number | null>(null);
+  useEffect(() => {
+    setNowMs(Date.now());
+    const t = setInterval(() => setNowMs(Date.now()), 60_000);
+    return () => clearInterval(t);
+  }, []);
 
   const model = useMemo(() => {
-    const tempIds = foldRoster(events).map((r) => r.tempId);
-    const books = tempIds.map((id) => foldFinancial(id, events));
+    const dayStart = startOfUtcDay(nowMs ?? 0);
+    const ids = foldRoster(events).map((r) => r.tempId);
+    const total = pnlBook(events, ids, dayStart);
+    const temps = ids
+      .map((id) => ({
+        book: pnlBook(events, [id], dayStart),
+        rank: RANK_TITLE[foldCareer(id, events).rank],
+      }))
+      // Best performers first; TEMPs with no trades at the end.
+      .sort(
+        (a, b) =>
+          b.book.realisedUsd - a.book.realisedUsd || (a.book.tempId ?? 0) - (b.book.tempId ?? 0),
+      );
+    return { total, temps };
+  }, [events, nowMs]);
 
-    const rows: Row[] = books.flatMap((b) => b.positions.map((p) => ({ ...p, tempId: b.tempId })));
-
-    const costBasisUsd = books.reduce((s, b) => s + b.costBasisUsd, 0);
-    const markedValueUsd = books.reduce((s, b) => s + b.markedValueUsd, 0);
-    const unpricedOpen = rows.filter((r) => !r.settled && r.markCents === null);
-    const unpricedSettled = rows.filter((r) => r.settled && r.markCents === null);
-
-    const realisedUsd =
-      unpricedSettled.length > 0 ? null : books.reduce((s, b) => s + (b.realisedUsd ?? 0), 0);
-
-    const pricedOpenCost = rows
-      .filter((r) => !r.settled && r.markCents !== null)
-      .reduce((s, r) => s + (r.shares * r.costCents) / 100, 0);
-    const unrealisedUsd = unpricedOpen.length > 0 ? null : markedValueUsd - pricedOpenCost;
-
-    return {
-      rows: rows.sort((a, b) => a.tempId - b.tempId || a.market.localeCompare(b.market)),
-      costBasisUsd,
-      markedValueUsd,
-      realisedUsd,
-      unrealisedUsd,
-      unpricedOpen,
-      unpricedSettled,
-      complete: books.every((b) => b.valuationComplete),
-    };
-  }, [events]);
-
-  const incomplete = !model.complete;
+  const { total } = model;
+  const net = total.unrealisedUsd === null ? null : total.realisedUsd + total.unrealisedUsd;
+  const rate = winRatePct(total);
+  const span = RANGES.find((r) => r[0] === range)![2];
+  const curve = nowMs === null ? total.curve : curveSince(total.curve, nowMs - span);
+  const rows = [...total.open, ...total.closed];
 
   return (
     <main className="mx-auto max-w-6xl px-4 py-6">
       <SectionTabs section="jobs" />
-      <h1 className="text-2xl">Track record</h1>
-      <p className="mt-2 max-w-3xl text-sm">
-        Money only. Nothing on this page contributes to XP or rank; career is folded separately from
-        work quality and never reads a number from here.
-      </p>
 
-      {incomplete && (
-        <p className="mt-3 max-w-3xl border-2 border-tie bg-paper p-3 font-mono text-xs text-tie">
-          This valuation is incomplete. {model.unpricedOpen.length} open and{" "}
-          {model.unpricedSettled.length} settled position(s) had no usable price and are excluded
-          from every total below. They are named in the table as unpriced.
-        </p>
-      )}
-
-      <section className="mt-5 border-2 border-line bg-line">
-        <div className="grid grid-cols-2 gap-[2px] md:grid-cols-4">
-          <Tile
-            label="Cost basis"
-            value={formatUsd(model.costBasisUsd)}
-            note="paid for open positions"
-          />
-          <Tile
-            label="Marked value"
-            value={formatUsd(model.markedValueUsd)}
-            note={
-              model.unpricedOpen.length === 0
-                ? "every open position has a usable price"
-                : `${model.unpricedOpen.length} open position(s) excluded: no usable price`
-            }
-          />
-          <Tile
-            label="Unrealised"
-            value={formatUsd(model.unrealisedUsd, true)}
-            note={
-              model.unrealisedUsd === null
-                ? "unpriced: an open position has no usable mark"
-                : "marked value less the cost of priced open positions"
-            }
-            tone={model.unrealisedUsd === null ? "warn" : undefined}
-          />
-          <Tile
-            label="Realised"
-            value={formatUsd(model.realisedUsd, true)}
-            note={
-              model.realisedUsd === null
-                ? `unpriced: ${model.unpricedSettled
-                    .map((p) => `${padTokenId(p.tempId)} ${p.market}`)
-                    .join(", ")} settled with no usable price`
-                : "settled positions, proceeds less cost"
-            }
-            tone={model.realisedUsd === null ? "warn" : undefined}
-          />
+      <section className="-mx-4 bg-[#0b0f14] px-4 py-6 text-white sm:mx-0 sm:border-2 sm:border-line sm:px-6">
+        <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
+          <h1 className="font-display text-3xl font-black uppercase leading-none tracking-tight text-white sm:text-4xl">
+            Track record. <span className="text-lime">Real P&amp;L.</span>
+          </h1>
+          <dl className="grid grid-cols-2 border border-white/15 font-mono sm:grid-cols-4 [&>div]:border-white/15 [&>div:nth-child(odd)]:border-r sm:[&>div]:border-r sm:[&>div:last-child]:border-r-0 [&>div:nth-child(-n+2)]:border-b sm:[&>div:nth-child(-n+2)]:border-b-0">
+            <Kpi
+              label="Total P&L"
+              value={total.closed.length + total.open.length === 0 ? "no trades" : signedMoney(net)}
+              note="closed + open"
+              v={net}
+            />
+            <Kpi
+              label="Today"
+              value={signedMoney(total.todayUsd)}
+              note="closed today, UTC"
+              v={total.todayUsd}
+            />
+            <Kpi
+              label="Open P&L"
+              value={signedMoney(total.unrealisedUsd)}
+              note="at the last mark"
+              v={total.unrealisedUsd}
+            />
+            <Kpi
+              label="Win rate"
+              value={rate === null ? "none yet" : `${rate}%`}
+              note={`${total.wins} won · ${total.losses} lost`}
+              v={null}
+            />
+          </dl>
         </div>
-      </section>
 
-      {model.realisedUsd === null && (
-        <p className="mt-3 max-w-3xl font-mono text-xs text-tie">
-          Realised P&L is unpriced, not zero. These settled positions had no usable settlement
-          price:{" "}
-          {model.unpricedSettled
-            .map(
-              (p) =>
-                `${padTokenId(p.tempId)} ${p.market} (${p.shares} shares at ${formatCents(p.costCents)})`,
-            )
-            .join("; ")}
-          . Nothing is substituted for the missing mark.
-        </p>
-      )}
-
-      <section className="panel mt-6 p-4">
-        <h2 className="text-base">History</h2>
-        <p className="mt-1 max-w-3xl font-mono text-xs text-ink-muted">
-          The same events folded a second time, keeping the running total at every point. A mark
-          exists where an event moved the total and nowhere else: the line is a step function drawn
-          straight between marks, not a resampled curve. Career and money never share an axis: one
-          series is plotted at a time.
-        </p>
-
-        <fieldset className="mt-3 border-2 border-line p-3">
-          <legend className="stencil px-1 text-ink-muted">Series plotted</legend>
-          <div className="flex flex-wrap gap-2">
-            {SERIES.map((s) => (
-              <label
-                key={s.key}
-                className={cn(
-                  "stencil cursor-pointer border-2 border-line px-2 py-1",
-                  seriesKey === s.key ? "bg-lime text-ink" : "bg-paper text-ink-muted",
-                )}
-              >
-                <input
-                  type="radio"
-                  name="series"
-                  className="sr-only"
-                  checked={seriesKey === s.key}
-                  onChange={() => setSeriesKey(s.key)}
-                />
-                {s.label}
-                {s.kind === "money" ? " · money" : " · career"}
-              </label>
-            ))}
+        <div className="mt-6 border border-white/15 p-3 font-mono">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <div className="text-[11px] uppercase tracking-wider text-white">
+                Realised P&amp;L, after fees
+              </div>
+              <div className={cn("text-2xl tabular-nums", tone(total.realisedUsd))}>
+                {signedMoney(total.realisedUsd)}
+              </div>
+            </div>
+            <div role="radiogroup" aria-label="Chart range" className="flex">
+              {RANGES.map(([key, label]) => (
+                <button
+                  key={key}
+                  type="button"
+                  role="radio"
+                  aria-checked={range === key}
+                  onClick={() => setRange(key)}
+                  className={cn(
+                    "border border-white/25 px-2.5 py-1 text-[11px] [&+&]:border-l-0",
+                    range === key ? "bg-lime text-[#10151c]" : "text-white/70",
+                  )}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
           </div>
-        </fieldset>
+          <div className="mt-3">
+            <PnlChart points={curve} nowMs={nowMs ?? 0} />
+          </div>
+        </div>
 
-        {spec.kind === "money" && (
-          <p className="mt-3 border-2 border-tie bg-paper p-3 font-mono text-xs text-tie">
-            {history.skippedResults} financial result(s) had no usable price and were skipped, not
-            zeroed. They do not move this line.
+        {total.unpriced > 0 && (
+          <p className="mt-3 border border-[#ff5a5a]/60 p-2.5 font-mono text-[11px] text-[#ff9a9a]">
+            {total.unpriced} position{total.unpriced === 1 ? " has" : "s have"} no usable price yet
+            and {total.unpriced === 1 ? "is" : "are"} left out of the totals, never counted at cost
+            or at zero.
           </p>
         )}
 
-        <HistoryChart points={history.points} spec={spec} />
+        <h2 className="mt-6 font-mono text-[11px] uppercase tracking-wider text-white/70">
+          By TEMP
+        </h2>
+        {model.temps.length === 0 ? (
+          <div className="mt-2 border border-white/15 p-4 font-mono text-sm">
+            No TEMP hired yet.{" "}
+            <Link to="/hire" className="text-lime underline">
+              Hire from your wallet
+            </Link>{" "}
+            and its record appears here.
+          </div>
+        ) : (
+          <div className="-mx-4 mt-2 flex snap-x snap-mandatory gap-3 overflow-x-auto px-4 pb-2 sm:mx-0 sm:px-0">
+            {model.temps.map((t, i) => (
+              <TempPnlCard key={t.book.tempId} book={t.book} rank={t.rank} featured={i === 0} />
+            ))}
+          </div>
+        )}
+        {model.temps.length > 1 && (
+          <p className="mt-2 font-mono text-[10px] text-white/50 sm:hidden">
+            Swipe for the next TEMP →
+          </p>
+        )}
 
-        <p className="mt-2 max-w-3xl font-mono text-xs text-ink-muted">
-          Plotted: {spec.label} across the whole roster, {history.points.length} mark
-          {history.points.length === 1 ? "" : "s"} on the record.
-          {spec.kind === "money"
-            ? " This is money. It contributes nothing to XP or rank."
-            : " This is work. Profit contributes nothing to it."}
-        </p>
-      </section>
-
-      <section className="mt-6">
-        <h2 className="text-xl">Positions</h2>
-        <div className="mt-3 overflow-x-auto border-2 border-line bg-paper">
-          <table className="w-full min-w-[54rem] border-collapse text-left">
-            <caption className="sr-only">
-              Every position folded from the record, with unpriced rows named.
-            </caption>
-            <thead>
-              <tr className="border-b-2 border-line">
-                {["TEMP", "Market", "Outcome", "Shares", "Cost", "Mark", "State", "Unrealised"].map(
-                  (h) => (
-                    <th key={h} scope="col" className="stencil px-3 py-2 text-ink-muted">
+        <h2 className="mt-6 font-mono text-[11px] uppercase tracking-wider text-white/70">
+          Every trade
+        </h2>
+        {rows.length === 0 ? (
+          <p className="mt-2 font-mono text-xs text-white/50">No trade on the record yet.</p>
+        ) : (
+          <div className="mt-2 overflow-x-auto border border-white/15">
+            <table className="w-full min-w-[34rem] border-collapse text-left font-mono text-[11px]">
+              <thead>
+                <tr className="border-b border-white/15 text-white/60">
+                  {["TEMP", "Market", "Size", "Cost", "State", "P&L"].map((h) => (
+                    <th
+                      key={h}
+                      scope="col"
+                      className="px-2.5 py-2 font-normal uppercase tracking-wider"
+                    >
                       {h}
                     </th>
-                  ),
-                )}
-              </tr>
-            </thead>
-            <tbody>
-              {model.rows.map((row) => (
-                <tr key={`${row.tempId}-${row.positionId}`} className="border-b-2 border-line-soft">
-                  <td className="px-3 py-2 font-mono text-xs">
-                    <Link to="/temps/$id" params={{ id: String(row.tempId) }} className="underline">
-                      {padTokenId(row.tempId)}
-                    </Link>
-                  </td>
-                  <td className="px-3 py-2 text-sm">
-                    {row.market}
-                  </td>
-                  <td className="px-3 py-2 font-mono text-xs uppercase">{row.outcome}</td>
-                  <td className="px-3 py-2 font-mono text-xs tabular-nums">{row.shares}</td>
-                  <td className="px-3 py-2 font-mono text-xs tabular-nums">
-                    {formatCents(row.costCents)}
-                  </td>
-                  <td
-                    className={cn(
-                      "px-3 py-2 font-mono text-xs tabular-nums",
-                      row.markCents === null && "text-tie",
-                    )}
-                  >
-                    {formatCents(row.markCents)}
-                  </td>
-                  <td className="px-3 py-2 font-mono text-xs">
-                    {row.settled ? "settled" : "open"}
-                    {row.markCents === null && " · excluded from totals"}
-                  </td>
-                  <td
-                    className={cn(
-                      "px-3 py-2 font-mono text-xs tabular-nums",
-                      row.unrealisedUsd === null && "text-ink-muted",
-                    )}
-                  >
-                    {row.settled ? "-" : formatUsd(row.unrealisedUsd, true)}
-                  </td>
+                  ))}
                 </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+              </thead>
+              <tbody>
+                {rows.map((t) => (
+                  <tr key={`${t.tempId}-${t.positionId}`} className="border-b border-white/10">
+                    <td className="px-2.5 py-1.5">
+                      <Link to="/temps/$id" params={{ id: String(t.tempId) }} className="underline">
+                        {padTokenId(t.tempId)}
+                      </Link>
+                    </td>
+                    <td className="px-2.5 py-1.5 text-white">{t.market}</td>
+                    <td className="px-2.5 py-1.5 tabular-nums text-white/70">
+                      {t.shares.toLocaleString()}
+                    </td>
+                    <td className="px-2.5 py-1.5 tabular-nums text-white/70">{money(t.costUsd)}</td>
+                    <td className="px-2.5 py-1.5 text-white/70">
+                      {total.open.includes(t) ? "open" : "closed"}
+                    </td>
+                    <td className={cn("px-2.5 py-1.5 tabular-nums", tone(t.pnlUsd))}>
+                      {signedMoney(t.pnlUsd)}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
       </section>
 
       <p className="mt-6 max-w-3xl text-sm text-ink-muted">
-        The most any position here can lose is exactly what it cost. There is no borrow and no short
-        on this venue: taking the other side means buying the opposite outcome. Career surfaces are
-        on{" "}
+        Money only: nothing here moves XP or rank. Each trade is counted once, at its latest mark,
+        and closed trades are counted after the fees the venue charged. Career is on{" "}
         <Link to="/employment-record" className="underline">
           the employment record
         </Link>

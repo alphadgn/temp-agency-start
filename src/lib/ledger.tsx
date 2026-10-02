@@ -1,4 +1,12 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useState,
+  type ReactNode,
+} from "react";
 
 import type { EmploymentEvent } from "@/domain/events";
 import { supabase } from "@/integrations/supabase/client";
@@ -20,6 +28,8 @@ interface LedgerContextValue {
   /** Monotonic id for appended events. No Math.random, no render-time clock. */
   readonly nextEventId: () => string;
   readonly appendedCount: number;
+  /** Read the record again now, after the server wrote to it. */
+  readonly reload: () => void;
   readonly loading: boolean;
   readonly error: string | null;
 }
@@ -33,6 +43,8 @@ export function LedgerProvider({ children }: { children: ReactNode }) {
   const [events, setEvents] = useState<readonly EmploymentEvent[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [generation, setGeneration] = useState(0);
+  const reload = useCallback(() => setGeneration((g) => g + 1), []);
 
   useEffect(() => {
     if (!ready) return;
@@ -65,7 +77,7 @@ export function LedgerProvider({ children }: { children: ReactNode }) {
       cancelled = true;
       clearInterval(timer);
     };
-  }, [user, ready]);
+  }, [user, ready, generation]);
 
   const nextEventId = useCallback(() => {
     return `ev-${Date.now().toString(36)}-${Math.floor(performance.now() * 1000).toString(36)}`;
@@ -94,8 +106,8 @@ export function LedgerProvider({ children }: { children: ReactNode }) {
   );
 
   const value = useMemo<LedgerContextValue>(
-    () => ({ events, append, nextEventId, appendedCount: events.length, loading, error }),
-    [events, append, nextEventId, loading, error],
+    () => ({ events, append, nextEventId, appendedCount: events.length, reload, loading, error }),
+    [events, append, nextEventId, reload, loading, error],
   );
 
   return <LedgerContext.Provider value={value}>{children}</LedgerContext.Provider>;
