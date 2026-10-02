@@ -1,0 +1,170 @@
+import { Link } from "@tanstack/react-router";
+
+import { TempPortrait } from "@/components/TempPortrait";
+import { DESK_TITLE, RANK_TITLE } from "@/domain/events";
+import {
+  FLOOR_CELLS,
+  money,
+  signedMoney,
+  type AgentCard as Card,
+  type CardTrade,
+} from "@/domain/agent-card";
+import { padTokenId } from "@/domain/token";
+import { cn } from "@/lib/utils";
+
+/** One TEMP on the home desk, in the dark employee-record style. Live money only. */
+
+function pnlClass(v: number | null): string {
+  if (v === null) return "text-white/50";
+  return v < 0 ? "text-[#ff5a5a]" : "text-[#3ddc84]";
+}
+
+function Row({ label, value, tone }: { label: string; value: string; tone?: string | undefined }) {
+  return (
+    <div className="flex items-baseline justify-between gap-2 py-[3px]">
+      <span className={cn("text-white/60", tone)}>{label}</span>
+      <span className={cn("tabular-nums text-white", tone)}>{value}</span>
+    </div>
+  );
+}
+
+function Trades({
+  title,
+  rows,
+  empty,
+}: {
+  title: string;
+  rows: readonly CardTrade[];
+  empty: string;
+}) {
+  return (
+    <div className="mt-3">
+      <div className="text-white/60">
+        {title} ({rows.length})
+      </div>
+      {rows.length === 0 ? (
+        <div className="mt-1 text-white/35">{empty}</div>
+      ) : (
+        <ul className="mt-1 space-y-[3px]">
+          {rows.slice(0, 4).map((t) => (
+            <li key={t.id} className="grid grid-cols-[1fr_auto_auto] items-baseline gap-2">
+              <span className="truncate text-white" title={t.market}>
+                {t.market}
+              </span>
+              <span className="tabular-nums text-white/60">{t.size.toLocaleString()}</span>
+              <span className={cn("tabular-nums", pnlClass(t.pnlUsd))}>
+                {signedMoney(t.pnlUsd)}
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
+export function AgentCard({ card, featured }: { card: Card; featured?: boolean }) {
+  return (
+    <article
+      className={cn(
+        "flex w-[17.5rem] shrink-0 snap-start flex-col border-2 bg-[#0f141b] font-mono text-[11px] sm:w-[18.5rem]",
+        featured ? "border-lime" : "border-white/15",
+      )}
+    >
+      {/* Employee record header */}
+      <header className="bg-lime p-3 text-[#10151c]">
+        <div className="flex gap-3">
+          <Link
+            to="/temps/$id"
+            params={{ id: String(card.tempId) }}
+            className="block w-[4.5rem] shrink-0 border-2 border-[#10151c] bg-[#10151c]"
+          >
+            <TempPortrait tokenId={card.tempId} />
+          </Link>
+          <div className="min-w-0">
+            <div className="text-[9px] uppercase tracking-[0.15em] opacity-70">Employee record</div>
+            <div className="font-display text-lg font-black leading-tight">
+              TEMP#{padTokenId(card.tempId).replace(/^#/, "")}
+            </div>
+            <div className="truncate text-[10px] font-bold uppercase tracking-wider">
+              {card.desk ? DESK_TITLE[card.desk] : "Not posted"}
+            </div>
+            <div className="mt-1.5 flex flex-wrap gap-1">
+              <span className="inline-flex items-center gap-1 border-2 border-[#10151c] bg-white/70 px-1 text-[9px] uppercase">
+                <span
+                  aria-hidden
+                  className={cn(
+                    "inline-block h-1.5 w-1.5 rounded-full",
+                    card.onDuty ? "bg-[#1f8f4e]" : "bg-[#8a8f98]",
+                  )}
+                />
+                {card.onDuty ? "Punched in" : "Off duty"}
+              </span>
+              <span className="border-2 border-[#10151c] bg-white/70 px-1 text-[9px] uppercase">
+                {RANK_TITLE[card.rank]}
+              </span>
+            </div>
+          </div>
+        </div>
+        <div className="mt-2 text-[9px] uppercase tracking-[0.15em] opacity-70">
+          Floor progress{card.promotable ? " · ready for promotion" : ""}
+        </div>
+        <div className="flex items-center gap-2">
+          <span className="font-display text-xl font-black">{card.floorProgressPct}%</span>
+          <div className="flex flex-1 gap-[3px]" aria-hidden>
+            {Array.from({ length: FLOOR_CELLS }, (_, i) => (
+              <span
+                key={i}
+                className={cn(
+                  "h-2 flex-1 border border-[#10151c]",
+                  i < card.floorCells ? "bg-[#1f8f4e]" : "bg-[#10151c]/15",
+                )}
+              />
+            ))}
+          </div>
+        </div>
+      </header>
+
+      {/* Allowable limit */}
+      <section className="m-2 border border-white/15 p-2.5">
+        <div className="uppercase tracking-wider text-white">Allowable limit</div>
+        {card.limits ? (
+          <div className="mt-1.5">
+            <Row label="Per order" value={money(card.limits.perOrderUsd)} />
+            <Row label="Daily ceiling" value={money(card.limits.ceilingUsd)} />
+            <Row label="Used today" value={money(card.limits.usedUsd)} />
+            <Row label="Room left" value={money(card.limits.roomLeftUsd)} tone="text-[#3ddc84]" />
+          </div>
+        ) : (
+          <p className="mt-1.5 text-white/50">
+            No strategy armed.{" "}
+            <Link to="/strategy" className="underline">
+              Arm one
+            </Link>{" "}
+            to set the limits.
+          </p>
+        )}
+      </section>
+
+      {/* Live trading */}
+      <section className="m-2 mt-0 flex-1 border border-white/15 p-2.5">
+        <div className="uppercase tracking-wider text-white">Live trading</div>
+        <div className="mt-1.5">
+          <Row label="In open trades" value={money(card.deployedUsd)} />
+          <Row
+            label="Open P&L"
+            value={card.active.length === 0 ? "none" : signedMoney(card.openPnlUsd)}
+            tone={card.active.length === 0 ? undefined : pnlClass(card.openPnlUsd)}
+          />
+          {card.resting > 0 && <Row label="Orders resting" value={String(card.resting)} />}
+        </div>
+        <Trades
+          title="Active trades"
+          rows={card.active}
+          empty={card.rank === "intern" ? "In training: trades once promoted." : "No open trade."}
+        />
+        <Trades title="Trade history" rows={card.history} empty="Nothing closed yet." />
+      </section>
+    </article>
+  );
+}

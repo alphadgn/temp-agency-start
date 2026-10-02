@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { useServerFn } from "@tanstack/react-start";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useMemo } from "react";
-import { DESK_TITLE, RANK_TITLE } from "@/domain/events";
 import { foldRoster } from "@/domain/roster";
 import { deskSummary, toLedgers, type ExcludedPosition } from "@/domain/dashboard";
 import { ProposalsTable } from "@/components/ProposalsTable";
@@ -13,6 +14,13 @@ import { padTokenId } from "@/domain/token";
 import { useLedger } from "@/lib/ledger";
 import { useMountedNow } from "@/lib/now";
 import { SectionTabs } from "@/components/SectionTabs";
+import { AgentCard } from "@/components/AgentCard";
+import { agentCard, capsFrom, money, signedMoney } from "@/domain/agent-card";
+import { startOfUtcDay } from "@/domain/desk-run";
+import { listProposals } from "@/lib/desk-run.functions";
+import { listAssignments } from "@/lib/assignments.functions";
+import { listStrategies } from "@/lib/strategy.functions";
+import { readFunds } from "@/lib/funds.functions";
 
 export const Route = createFileRoute("/_authenticated/dashboard")({
   head: () => ({
@@ -38,22 +46,6 @@ export const Route = createFileRoute("/_authenticated/dashboard")({
 function usd(cents: number): string {
   const v = cents / 100;
   return `${v < 0 ? "-" : ""}$${Math.abs(v).toFixed(2)}`;
-}
-
-function signedUsd(cents: number | null): string {
-  if (cents === null) return "unpriced";
-  const v = cents / 100;
-  return `${v >= 0 ? "+" : "-"}$${Math.abs(v).toFixed(2)}`;
-}
-
-function Tile({ label, value, note }: { label: string; value: string; note?: string }) {
-  return (
-    <div className="bg-paper p-4">
-      <div className="stencil text-ink-muted">{label}</div>
-      <div className="mt-2 font-mono text-2xl font-medium tabular-nums">{value}</div>
-      {note && <div className="mt-1 font-mono text-[11px] text-ink-faint">{note}</div>}
-    </div>
-  );
 }
 
 function IncompleteNotice({ excluded }: { excluded: readonly ExcludedPosition[] }) {
@@ -96,14 +88,115 @@ function Dashboard() {
     return deskSummary(ledgers, roster, now ?? 0);
   }, [events, now]);
 
+  const proposalsFn = useServerFn(listProposals);
+  const postingsFn = useServerFn(listAssignments);
+  const strategiesFn = useServerFn(listStrategies);
+  const fundsFn = useServerFn(readFunds);
+  const proposals = useQuery({
+    queryKey: ["proposals"],
+    queryFn: () => proposalsFn(),
+    refetchInterval: 60_000,
+  });
+  const postings = useQuery({ queryKey: ["assignments"], queryFn: () => postingsFn() });
+  const strategies = useQuery({ queryKey: ["strategies"], queryFn: () => strategiesFn() });
+  const funds = useQuery({
+    queryKey: ["funds"],
+    queryFn: () => fundsFn({ data: undefined }),
+    refetchInterval: 15_000,
+  });
+
+  const cards = useMemo(() => {
+    const desks = new Map(
+      (postings.data ?? []).filter((a) => a.active).map((a) => [a.tempId, a.desk] as const),
+    );
+    const caps = capsFrom(
+      (strategies.data ?? []).filter((st) => st.armed).flatMap((st) => st.rules),
+    );
+    const rows = proposals.data ?? [];
+    return foldRoster(events).map((r) =>
+      agentCard({
+        tempId: r.tempId,
+        events,
+        desk: desks.get(r.tempId) ?? null,
+        proposals: rows,
+        caps,
+        dayStartMs: startOfUtcDay(nowMs),
+      }),
+    );
+  }, [events, postings.data, strategies.data, proposals.data, nowMs]);
+
+  const onDuty = cards.filter((c) => c.onDuty).length;
+  const balances = (funds.data ?? []).filter((f) => f.balanceUsd !== null);
+  const totalBalance = balances.reduce((sum, f) => sum + (f.balanceUsd ?? 0), 0);
+  const totalPnl = summary.book.totalPnlCents === null ? null : summary.book.totalPnlCents / 100;
+
   return (
     <main className="mx-auto max-w-6xl px-4 py-6">
       <SectionTabs section="agency" />
-      <h1 className="text-2xl">My desk</h1>
-      <p className="mt-2 max-w-3xl text-sm text-ink-muted">
-        Every figure here is folded from the employment record in one read, so each one can be
-        checked against the record it came from. Nothing on this page is stored beside it.
-      </p>
+
+      <section className="-mx-4 bg-[#0b0f14] px-4 py-6 text-white sm:mx-0 sm:border-2 sm:border-line sm:px-6">
+        <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
+          <h1 className="font-display text-3xl font-black uppercase leading-none tracking-tight text-white sm:text-4xl">
+            Your agents. <span className="text-lime">One home desk.</span>
+          </h1>
+          <dl className="grid grid-cols-3 border border-white/15 font-mono">
+            <div className="border-r border-white/15 p-2.5 sm:p-3">
+              <dt className="text-[9px] uppercase tracking-wider text-white/60">Active agents</dt>
+              <dd className="mt-1 text-base text-[#3ddc84] sm:text-lg">
+                {onDuty} / {cards.length}
+              </dd>
+            </div>
+            <div className="border-r border-white/15 p-2.5 sm:p-3">
+              <dt className="text-[9px] uppercase tracking-wider text-white/60">Trading balance</dt>
+              <dd className="mt-1 text-base text-[#3ddc84] sm:text-lg">
+                {funds.isLoading
+                  ? "…"
+                  : balances.length === 0
+                    ? "not connected"
+                    : money(totalBalance)}
+              </dd>
+            </div>
+            <div className="p-2.5 sm:p-3">
+              <dt className="text-[9px] uppercase tracking-wider text-white/60">Total P&amp;L</dt>
+              <dd
+                className={
+                  "mt-1 text-base sm:text-lg " +
+                  (totalPnl === null
+                    ? "text-white/60"
+                    : totalPnl < 0
+                      ? "text-[#ff5a5a]"
+                      : "text-[#3ddc84]")
+                }
+              >
+                {summary.book.positions === 0 ? "no trades" : signedMoney(totalPnl)}
+              </dd>
+            </div>
+          </dl>
+        </div>
+
+        {cards.length === 0 ? (
+          <div className="mt-6 border border-white/15 p-4 font-mono text-sm">
+            No TEMP hired yet.{" "}
+            <Link to="/hire" className="text-lime underline">
+              Hire from your wallet
+            </Link>{" "}
+            and its card appears here.
+          </div>
+        ) : (
+          <div className="-mx-4 mt-6 flex snap-x snap-mandatory gap-3 overflow-x-auto px-4 pb-2 sm:mx-0 sm:px-0">
+            {cards.map((card, i) => (
+              <AgentCard key={card.tempId} card={card} featured={i === 0} />
+            ))}
+          </div>
+        )}
+        {cards.length > 1 && (
+          <p className="mt-2 font-mono text-[10px] text-white/50 sm:hidden">
+            Swipe for the next agent →
+          </p>
+        )}
+      </section>
+
+      <h2 className="mt-8 text-xl">Desk details</h2>
 
       <VenueSwitch className="mt-4" />
 
@@ -118,108 +211,6 @@ function Dashboard() {
       <div className="mt-4">
         <IncompleteNotice excluded={summary.excludedPositions} />
       </div>
-
-      <section className="mt-4 border-2 border-line bg-line">
-        <div className="grid grid-cols-2 gap-[2px] md:grid-cols-4">
-          <Tile
-            label="Staff"
-            value={String(summary.staff)}
-            note={`${summary.onShift} on shift, ${summary.promotable} ready for promotion`}
-          />
-          <Tile
-            label="Books held"
-            value={String(summary.booksHeld)}
-            note="TEMPs holding an open position"
-          />
-          <Tile
-            label="Cost basis"
-            value={usd(summary.costBasisCents)}
-            note="paid for open positions"
-          />
-          <Tile
-            label="Marked value"
-            value={usd(summary.markedValueCents)}
-            note={
-              summary.marksComplete
-                ? "every position has a usable price"
-                : `${summary.excludedPositions.length} position(s) excluded: unpriced`
-            }
-          />
-          <Tile
-            label="P&L"
-            value={summary.book.positions === 0 ? "no position" : signedUsd(summary.book.totalPnlCents)}
-            note={
-              summary.book.positions === 0
-                ? "real money at the venue"
-                : `${signedUsd(summary.book.openPnlCents)} open, ${signedUsd(summary.book.realisedPnlCents)} realised${summary.book.marksComplete ? "" : ": some positions unpriced"}`
-            }
-          />
-          <Tile
-            label="Hit rate"
-            value={
-              summary.hitRate === null
-                ? "no closed positions yet"
-                : `${Math.round(summary.hitRate * 100)}%`
-            }
-            note={`${summary.wins} of ${summary.closedPositions} closed, ${summary.fills} fills, ${summary.refusals} refusals`}
-          />
-        </div>
-      </section>
-
-      <p className="mt-2 font-mono text-xs text-ink-faint">
-        {summary.xp} XP earned across the roster. It is a tally you asked to see: no rank on this
-        page is computed from money, and money never contributes to XP.
-      </p>
-
-      <section className="mt-8">
-        <h2 className="text-xl">Your TEMPs</h2>
-        <div className="mt-3 overflow-x-auto border-2 border-line">
-          <table className="w-full min-w-[46rem] border-collapse bg-paper text-left">
-            <thead>
-              <tr className="border-b-2 border-line">
-                {["TEMP", "Rank", "Desk", "Shift", "XP", "Cost basis", "Marked value"].map((h) => (
-                  <th key={h} scope="col" className="stencil px-3 py-2 text-ink-muted">
-                    {h}
-                  </th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {summary.temps.map((t) => (
-                <tr key={t.tempId} className="border-b-2 border-line-soft">
-                  <td className="px-3 py-2">
-                    <Link
-                      to="/temps/$id"
-                      params={{ id: String(t.tempId) }}
-                      className="font-mono text-sm underline"
-                    >
-                      {padTokenId(t.tempId)}
-                    </Link>
-                    <div className="text-xs text-ink-muted">{t.name}</div>
-                  </td>
-                  <td className="px-3 py-2 font-mono text-sm">
-                    {RANK_TITLE[t.rank]}
-                    {t.promotable && <span className="text-on"> · ready</span>}
-                  </td>
-                  <td className="px-3 py-2 font-mono text-sm">
-                    {t.desk ? DESK_TITLE[t.desk] : "unassigned"}
-                  </td>
-                  <td className="px-3 py-2 font-mono text-sm">
-                    {t.onShift ? <span className="text-on">on shift</span> : "off shift"}
-                  </td>
-                  <td className="px-3 py-2 font-mono text-sm tabular-nums">{t.xp}</td>
-                  <td className="px-3 py-2 font-mono text-sm tabular-nums">
-                    {usd(t.costBasisCents)}
-                  </td>
-                  <td className="px-3 py-2 font-mono text-sm tabular-nums">
-                    {t.markedValueCents === null ? "unpriced" : usd(t.markedValueCents)}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      </section>
 
       <section className="mt-8">
         <h2 className="text-xl">Awaiting your signature</h2>
