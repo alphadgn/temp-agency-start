@@ -73,7 +73,9 @@
   --amber: oklch(0.8442 0.1687 101.12); /* #e4ce25 */
   --tie: oklch(0.5968 0.2228 29.91); /* #e62a1a */
   --status-on: oklch(0.4209 0.0938 143.31); /* #2a5a29 */
-  --page-art-wash: color-mix(in srgb, var(--background) 90%, transparent);
+  --art-strength: 10%;
+  --art-size: 90%;
+  --page-art-wash: color-mix(in srgb, var(--background) calc(100% - var(--art-strength)), transparent);
 
   /* The work log terminal is dark in both themes, on purpose. */
   --terminal-bg: oklch(0.1768 0.007 258.37);
@@ -95,7 +97,6 @@
   --amber: oklch(0.8442 0.1687 101.12);
   --tie: oklch(0.6568 0.2228 29.91);
   --status-on: oklch(0.7209 0.1638 143.31);
-  --page-art-wash: color-mix(in srgb, var(--background) 94%, transparent);
 }
 
 @layer base {
@@ -106,8 +107,9 @@
   body {
     background-color: var(--background);
     background-image: linear-gradient(var(--page-art-wash), var(--page-art-wash)), url("/__l5e/assets-v1/6f041a4f-f504-442a-8cf6-3968b6c1a91f/temp-agency-trading-floor.jpg");
-    background-position: center;
-    background-size: cover;
+    background-position: center, center;
+    background-size: 100% 100%, min(var(--art-size), calc(100vh * 16 / 9)) auto;
+    background-repeat: no-repeat;
     background-attachment: fixed;
     color: var(--foreground);
     font-family: var(--font-sans);
@@ -119,6 +121,10 @@
        than shrinking the whole page on a phone. Wide tables scroll inside
        their own boxes. `clip` keeps the sticky header working. */
     overflow-x: clip;
+  }
+
+  html[data-page-artwork="off"] body {
+    background-image: none;
   }
 
   :where(

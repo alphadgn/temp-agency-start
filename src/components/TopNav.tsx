@@ -6,13 +6,51 @@ import { TradingControl } from "@/components/TradingControl";
 import { MENU } from "@/lib/sections";
 import { ThemeToggle } from "@/components/ThemeToggle";
 
+const ARTWORK_SETTINGS_KEY = "temp-page-artwork";
+const DEFAULT_ARTWORK = { enabled: true, visibility: 10, size: 90 };
 
 
 export function TopNav() {
   const { user } = useAuth();
   const [menu, setMenu] = useState(false);
+  const [artwork, setArtwork] = useState(DEFAULT_ARTWORK);
   const drawerRef = useRef<HTMLElement | null>(null);
   const menuButtonRef = useRef<HTMLButtonElement | null>(null);
+
+  useEffect(() => {
+    try {
+      const stored = localStorage.getItem(ARTWORK_SETTINGS_KEY);
+      if (!stored) return;
+      const saved: unknown = JSON.parse(stored);
+      if (typeof saved !== "object" || saved === null) return;
+      const value = saved as Partial<typeof DEFAULT_ARTWORK>;
+      setArtwork({
+        enabled: typeof value.enabled === "boolean" ? value.enabled : true,
+        visibility: typeof value.visibility === "number" && Number.isFinite(value.visibility)
+          ? Math.min(30, Math.max(0, value.visibility)) : 10,
+        size: typeof value.size === "number" && Number.isFinite(value.size)
+          ? Math.min(100, Math.max(60, value.size)) : 90,
+      });
+    } catch {
+      // Storage can be unavailable in private browsing.
+    }
+  }, []);
+
+  useEffect(() => {
+    const root = document.documentElement;
+    root.dataset.pageArtwork = artwork.enabled ? "on" : "off";
+    root.style.setProperty("--art-strength", `${artwork.visibility}%`);
+    root.style.setProperty("--art-size", `${artwork.size}%`);
+  }, [artwork]);
+
+  function updateArtwork(next: typeof DEFAULT_ARTWORK) {
+    setArtwork(next);
+    try {
+      localStorage.setItem(ARTWORK_SETTINGS_KEY, JSON.stringify(next));
+    } catch {
+      // The settings still work for this page if storage is unavailable.
+    }
+  }
 
   // Escape closes the drawer; Tab is trapped inside it while it is open.
   useEffect(() => {
@@ -29,7 +67,7 @@ export function TopNav() {
       }
       if (e.key !== "Tab" || !node) return;
       const focusable = Array.from(
-        node.querySelectorAll<HTMLElement>("button, a[href], [tabindex]:not([tabindex='-1'])"),
+        node.querySelectorAll<HTMLElement>("button, a[href], input, select, textarea, [tabindex]:not([tabindex='-1'])"),
       ).filter((el) => !el.hasAttribute("disabled"));
       if (focusable.length === 0) return;
       const first = focusable[0]!;
@@ -117,6 +155,46 @@ export function TopNav() {
                 </li>
               ))}
             </ul>
+            <section aria-label="Background artwork" className="mt-6 border-t-2 border-line pt-4">
+              <h2 className="stencil text-ink-muted">Background artwork</h2>
+              <label className="mt-4 flex items-center gap-3 font-mono text-xs">
+                <input
+                  type="checkbox"
+                  checked={artwork.enabled}
+                  onChange={(e) => updateArtwork({ ...artwork, enabled: e.target.checked })}
+                  className="h-4 w-4 accent-ink"
+                />
+                Show artwork
+              </label>
+              <label className="mt-5 block font-mono text-xs" htmlFor="artwork-visibility">
+                Visibility <span className="float-right tabular-nums">{artwork.visibility}%</span>
+              </label>
+              <input
+                id="artwork-visibility"
+                type="range"
+                min="0"
+                max="30"
+                step="1"
+                value={artwork.visibility}
+                disabled={!artwork.enabled}
+                onChange={(e) => updateArtwork({ ...artwork, visibility: Number(e.target.value) })}
+                className="mt-2 w-full accent-ink disabled:opacity-40"
+              />
+              <label className="mt-4 block font-mono text-xs" htmlFor="artwork-size">
+                Size <span className="float-right tabular-nums">{artwork.size}%</span>
+              </label>
+              <input
+                id="artwork-size"
+                type="range"
+                min="60"
+                max="100"
+                step="1"
+                value={artwork.size}
+                disabled={!artwork.enabled}
+                onChange={(e) => updateArtwork({ ...artwork, size: Number(e.target.value) })}
+                className="mt-2 w-full accent-ink disabled:opacity-40"
+              />
+            </section>
           </nav>
         </div>
       )}
