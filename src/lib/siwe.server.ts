@@ -85,6 +85,15 @@ export async function signInWithSiwe(
   });
   if (!ok) throw new Error("The signature does not match that address.");
 
+  // Single use: a nonce that has already opened a session is refused.
+  const nonceExpiry = new Date(Number.parseInt(parsed.nonce.slice(32, 44), 16)).toISOString();
+  const { data: fresh, error: nonceError } = await supabaseAdmin.rpc("consume_siwe_nonce", {
+    _nonce: parsed.nonce,
+    _expires_at: nonceExpiry,
+  });
+  if (nonceError) throw new Error("The sign-in request could not be checked. Try again.");
+  if (!fresh) throw new Error("That sign-in request was already used. Try again.");
+
   const address = parsed.address.toLowerCase();
   const email = walletEmail(address);
 
@@ -103,6 +112,15 @@ export async function signInWithSiwe(
     throw new Error(link.error?.message ?? "A session could not be opened.");
   }
   const userId = link.data.user.id;
+
+  const { data: existing } = await supabaseAdmin
+    .from("wallet_links")
+    .select("user_id")
+    .eq("address", address)
+    .maybeSingle();
+  if (existing && existing.user_id !== userId) {
+    throw new Error("That wallet is already linked to another account.");
+  }
 
   if (created.data.user) {
     // The address is not a mailbox: approval email stays off until the holder

@@ -424,6 +424,24 @@ export type Database = {
         }
         Relationships: []
       }
+      siwe_used_nonces: {
+        Row: {
+          expires_at: string
+          nonce: string
+          used_at: string
+        }
+        Insert: {
+          expires_at: string
+          nonce: string
+          used_at?: string
+        }
+        Update: {
+          expires_at?: string
+          nonce?: string
+          used_at?: string
+        }
+        Relationships: []
+      }
       strategies: {
         Row: {
           armed: boolean
@@ -575,6 +593,10 @@ export type Database = {
     Functions: {
       claim_kraken_read: {
         Args: { _lease_seconds: number; _scope: string }
+        Returns: boolean
+      }
+      consume_siwe_nonce: {
+        Args: { _expires_at: string; _nonce: string }
         Returns: boolean
       }
       next_venue_nonce: {
