@@ -176,7 +176,10 @@ export function TopNav() {
                 <li key={item.to} className="border-b-2 border-line-soft">
                   <Link
                     to={item.to}
-                    onClick={() => setMenu(false)}
+                    onClick={(e) => {
+                      guardMenuItem(e, item.to);
+                      setMenu(false);
+                    }}
                     className="block py-3 font-display text-base font-bold uppercase tracking-tight"
                   >
                     {item.label}
