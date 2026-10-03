@@ -12,7 +12,7 @@ const DEFAULT_ARTWORK = { enabled: true, visibility: 10, size: 100 };
 
 
 export function TopNav() {
-  const { user } = useAuth();
+  const { user, ready } = useAuth();
   const [menu, setMenu] = useState(false);
   const [artwork, setArtwork] = useState(DEFAULT_ARTWORK);
   const [isArtworkAdmin, setIsArtworkAdmin] = useState(false);
