@@ -577,13 +577,6 @@ export type Database = {
         Args: { _lease_seconds: number; _scope: string }
         Returns: boolean
       }
-      has_role: {
-        Args: {
-          _role: Database["public"]["Enums"]["app_role"]
-          _user_id: string
-        }
-        Returns: boolean
-      }
       next_venue_nonce: {
         Args: { _floor: number; _scope: string }
         Returns: number
