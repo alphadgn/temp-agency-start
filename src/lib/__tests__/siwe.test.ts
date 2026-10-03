@@ -89,4 +89,11 @@ describe("wallet sign-in", () => {
     const { message, signature } = await signed({ nonce: "a".repeat(76) });
     await expect(signInWithSiwe(message, signature, ["temp.example"])).rejects.toThrow(/expired/);
   });
+
+  it("refuses a sign-in message that was already used", async () => {
+    const { signInWithSiwe } = await import("@/lib/siwe.server");
+    const { message, signature } = await signed();
+    await signInWithSiwe(message, signature, ["temp.example"]);
+    await expect(signInWithSiwe(message, signature, ["temp.example"])).rejects.toThrow(/already used/);
+  });
 });
