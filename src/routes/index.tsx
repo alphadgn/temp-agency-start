@@ -182,7 +182,7 @@ function Home() {
       </section>
 
       <section className="panel mt-8 max-w-2xl p-5">
-        <h2 className="text-base">What a TEMP is</h2>
+        <h2 className="text-base">What is a TEMP?</h2>
         <p className="mt-2 text-sm">
           A TEMP is a digital worker you own. You hire it, give it assignments, and it works shifts
           on prediction markets: pricing a question from spot, realised volatility and time left,

@@ -11,7 +11,7 @@ export const Route = createFileRoute("/how-it-works")({
       {
         name: "description",
         content:
-          "What a TEMP is, the six ranks and five desks, how XP is earned, the append-only record, the Risk Supervisor, and why the app can never move funds.",
+          "What is a TEMP? The six ranks and five desks, how XP is earned, the append-only record, the Risk Supervisor, and why the app can never move funds.",
       },
       { property: "og:title", content: "How it works: TEMP Agency" },
       {
@@ -58,7 +58,7 @@ function HowItWorksPage() {
       <nav aria-label="On this page" className="mt-5 max-w-3xl border-2 border-line bg-paper p-3">
         <ul className="grid grid-cols-1 gap-1 font-mono text-xs sm:grid-cols-2">
           {[
-            ["what-a-temp-is", "What a TEMP is"],
+            ["what-a-temp-is", "What is a TEMP?"],
             ["the-ladder", "The ladder and the desks"],
             ["xp", "How XP is earned"],
             ["record", "The append-only record"],
@@ -77,7 +77,7 @@ function HowItWorksPage() {
         </ul>
       </nav>
 
-      <Section id="what-a-temp-is" title="What a TEMP is">
+      <Section id="what-a-temp-is" title="What is a TEMP?">
         <p>
           A TEMP is a digital worker you own. There are 2,222 of them and each one is an NFT. You
           are its holder: you hire it onto your roster, give it assignments, and it works shifts on
