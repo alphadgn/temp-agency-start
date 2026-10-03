@@ -3,10 +3,12 @@ import { generatePrivateKey, privateKeyToAccount } from "viem/accounts";
 import { createSiweMessage } from "viem/siwe";
 
 const calls: string[] = [];
+const usedNonces = new Set<string>();
 
 vi.mock("@/integrations/supabase/client.server", () => {
   const table = () => ({
     update: () => ({ eq: async () => ({ error: null }) }),
+    select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: null, error: null }) }) }),
     upsert: async () => {
       calls.push("wallet_links.upsert");
       return { error: null };
@@ -15,6 +17,11 @@ vi.mock("@/integrations/supabase/client.server", () => {
   return {
     supabaseAdmin: {
       from: table,
+      rpc: async (_fn: string, args: { _nonce: string }) => {
+        const fresh = !usedNonces.has(args._nonce);
+        usedNonces.add(args._nonce);
+        return { data: fresh, error: null };
+      },
       auth: {
         admin: {
           createUser: async ({ email }: { email: string }) => {
