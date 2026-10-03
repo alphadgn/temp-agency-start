@@ -82,6 +82,7 @@ export function TopNav() {
           </button>
         </div>
       </div>
+      </div>
       {user && <TradingControl />}
 
       {menu && (
