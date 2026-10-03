@@ -638,22 +638,48 @@ function WalletButton({
 }) {
   const [menu, setMenu] = useState(false);
   const box = useRef<HTMLDivElement | null>(null);
+  const chip = useRef<HTMLButtonElement | null>(null);
+  const panel = useRef<HTMLDivElement | null>(null);
+  const [position, setPosition] = useState({ top: 0, right: 8 });
+
+  const positionMenu = useCallback(() => {
+    const rect = chip.current?.getBoundingClientRect();
+    if (!rect) return;
+    const width = Math.min(288, window.innerWidth - 16);
+    setPosition({
+      top: rect.bottom + 8,
+      right: Math.max(8, Math.min(window.innerWidth - rect.right, window.innerWidth - width - 8)),
+    });
+  }, []);
+
+  const closeMenu = useCallback(() => {
+    setMenu(false);
+    chip.current?.focus();
+  }, []);
 
   useEffect(() => {
     if (!menu) return;
-    const onDown = (event: MouseEvent) => {
-      if (box.current && !box.current.contains(event.target as Node)) setMenu(false);
+    positionMenu();
+    const onDown = (event: PointerEvent) => {
+      const target = event.target as Node;
+      if (!box.current?.contains(target) && !panel.current?.contains(target)) closeMenu();
     };
     const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape") setMenu(false);
+      if (event.key === "Escape") closeMenu();
     };
-    document.addEventListener("mousedown", onDown);
+    document.addEventListener("pointerdown", onDown);
     document.addEventListener("keydown", onKey);
+    window.addEventListener("resize", positionMenu);
+    window.addEventListener("scroll", positionMenu, true);
+    window.addEventListener("orientationchange", positionMenu);
     return () => {
-      document.removeEventListener("mousedown", onDown);
+      document.removeEventListener("pointerdown", onDown);
       document.removeEventListener("keydown", onKey);
+      window.removeEventListener("resize", positionMenu);
+      window.removeEventListener("scroll", positionMenu, true);
+      window.removeEventListener("orientationchange", positionMenu);
     };
-  }, [menu]);
+  }, [menu, closeMenu, positionMenu]);
 
   if (signedInAs === undefined) {
     return (
@@ -674,8 +700,15 @@ function WalletButton({
   return (
     <div ref={box} className="relative">
       <button
+        ref={chip}
         type="button"
-        onClick={() => setMenu((value) => !value)}
+        onClick={() => {
+          if (menu) closeMenu();
+          else {
+            positionMenu();
+            setMenu(true);
+          }
+        }}
         aria-expanded={menu}
         title={signedInAs}
         className={cn(BUTTON, "flex items-center gap-2 bg-paper", mismatch && "border-tie text-tie")}
@@ -687,8 +720,14 @@ function WalletButton({
         {short(signedInAs)}
       </button>
 
-      {menu && (
-        <div className="panel absolute right-0 top-full z-50 mt-2 w-72 p-4">
+      {menu && createPortal(
+        <div
+          ref={panel}
+          role="dialog"
+          aria-label="Wallet"
+          className="panel fixed z-[100] w-[min(18rem,calc(100vw-1rem))] overflow-y-auto p-4"
+          style={{ top: position.top, right: position.right, maxHeight: `calc(100dvh - ${position.top}px - 8px)` }}
+        >
           <p className="stencil text-ink-muted">Signed in</p>
           <p className="mt-1 break-all font-mono text-xs font-semibold">{signedInAs}</p>
           <p className="mt-3 border-l-2 border-on pl-2.5 text-xs leading-snug text-ink-muted">
@@ -709,7 +748,7 @@ function WalletButton({
                 type="button"
                 disabled={signingOut}
                 onClick={() => {
-                  setMenu(false);
+                  closeMenu();
                   onSignInAgain();
                 }}
                 className={cn(BUTTON, "bg-lime")}
@@ -721,7 +760,7 @@ function WalletButton({
               type="button"
               disabled={signingOut}
               onClick={() => {
-                setMenu(false);
+                closeMenu();
                 onSwitch();
               }}
               className={cn(BUTTON, "bg-paper")}
@@ -731,13 +770,17 @@ function WalletButton({
             <button
               type="button"
               disabled={signingOut}
-              onClick={onSignOut}
+              onClick={() => {
+                closeMenu();
+                onSignOut();
+              }}
               className={cn(BUTTON, "bg-paper")}
             >
               {signingOut ? "Signing out…" : "Sign out"}
             </button>
           </div>
-        </div>
+        </div>,
+        document.body,
       )}
     </div>
   );
