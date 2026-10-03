@@ -1,33 +1,8 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { useNavigate } from "@tanstack/react-router";
-import {
-  ConnectButton,
-  RainbowKitAuthenticationProvider,
-  RainbowKitProvider,
-  createAuthenticationAdapter,
-  getDefaultConfig,
-  darkTheme,
-  lightTheme,
-  type AuthenticationStatus,
-} from "@rainbow-me/rainbowkit";
-import "@rainbow-me/rainbowkit/styles.css";
-import {
-  baseAccount,
-  injectedWallet,
-  metaMaskWallet,
-  okxWallet,
-  phantomWallet,
-  rabbyWallet,
-  rainbowWallet,
-  trustWallet,
-  walletConnectWallet,
-  zerionWallet,
-} from "@rainbow-me/rainbowkit/wallets";
-import { WagmiProvider, useAccount, useSignMessage } from "wagmi";
-import { mainnet, robinhood } from "wagmi/chains";
 import { createSiweMessage } from "viem/siwe";
 
 import { supabase } from "@/integrations/supabase/client";
@@ -35,280 +10,1069 @@ import { useAuth } from "@/lib/auth";
 import { myTemps } from "@/lib/chain.functions";
 import { siweNonce, siweSignIn } from "@/lib/siwe.functions";
 import { SIGN_IN_STATEMENT, walletOfUser } from "@/domain/wallet-auth";
-import { markWalletLoaded, useWalletSlots } from "@/lib/wallet-slots";
+import {
+  markWalletLoaded,
+  safeNext,
+  useWalletDialogRequest,
+  useWalletSlots,
+} from "@/lib/wallet-slots";
 import { cn } from "@/lib/utils";
-import { useTheme } from "@/lib/theme";
 
 /**
- * Wallet connect and sign-in, through RainbowKit. Connecting opens the
- * wallet; signing the EIP-4361 message is what logs the holder in. There is no
- * other login.
+ * The staff entrance: wallet connect and sign-in, ported from the original
+ * TEMP Agency app. No connector library. Wallets are discovered with EIP-6963,
+ * so the picker lists what the holder actually has installed, with each
+ * wallet's own name and icon; a legacy `window.ethereum` is the fallback.
+ *
+ * Connecting asks the wallet for an account; the EIP-4361 message goes to the
+ * wallet straight after, and signing it is the login. The signature is checked
+ * on the server (src/lib/siwe.server.ts) before a session is opened. Nothing
+ * else in the app ever asks the wallet to sign.
+ *
+ * States handled, because all of them happen: no wallet, several wallets,
+ * connection cancelled, signature refused, wallet silent, wallet locked,
+ * account switched mid-session, and a phone with no wallet in the browser.
  */
 
-// Public by design: the WalletConnect (Reown) project id ships in the browser bundle.
-const WALLETCONNECT_PROJECT_ID: string =
-  import.meta.env["VITE_WALLETCONNECT_PROJECT_ID"] || "255b819842967ced834e28112f5d3ab2";
+/* ------------------------------------------------------------------ EIP-1193 */
 
-/**
- * The wallet list. RainbowKit's phone layout only shows wallets named here (it
- * skips wallets the browser merely announces), so the wallet whose in-app
- * browser the page is open in must be listed: "Browser Wallet" connects to
- * whatever wallet the browser carries (Zerion, Rabby, Trust, OKX, ...), and is
- * put first whenever there is one.
- */
-const hasBrowserWallet =
-  typeof window !== "undefined" && !!(window as { ethereum?: unknown }).ethereum;
+interface Eip1193 {
+  request(args: { method: string; params?: unknown[] | undefined }): Promise<unknown>;
+  on?(event: string, handler: (...args: never[]) => void): void;
+  removeListener?(event: string, handler: (...args: never[]) => void): void;
+}
 
-const wallets = [
-  ...(hasBrowserWallet ? [{ groupName: "This browser", wallets: [injectedWallet] }] : []),
+interface ProviderInfo {
+  uuid: string;
+  name: string;
+  icon: string;
+  rdns: string;
+}
+
+interface Discovered {
+  info: ProviderInfo;
+  provider: Eip1193;
+}
+
+/** Suggested when not installed. A neutral monogram, no third-party artwork. */
+const RECOMMENDED = [
+  { name: "MetaMask", rdns: "io.metamask", url: "https://metamask.io/download/", tint: "#e2761b" },
+  { name: "Rabby Wallet", rdns: "io.rabby", url: "https://rabby.io/", tint: "#7084ff" },
+  { name: "Rainbow", rdns: "me.rainbow", url: "https://rainbow.me/", tint: "#001e59" },
   {
-    groupName: "Popular",
-    wallets: [
-      zerionWallet,
-      metaMaskWallet,
-      rainbowWallet,
-      baseAccount,
-      trustWallet,
-      okxWallet,
-      rabbyWallet,
-      phantomWallet,
-      walletConnectWallet,
-    ],
+    name: "Coinbase Wallet",
+    rdns: "com.coinbase.wallet",
+    url: "https://www.coinbase.com/wallet/downloads",
+    tint: "#0052ff",
   },
-];
-
-const wagmiConfig = getDefaultConfig({
-  appName: "TEMP Agency",
-  projectId: WALLETCONNECT_PROJECT_ID,
-  chains: [robinhood, mainnet],
-  wallets,
-  ssr: false,
-});
-
-const THEME_OPTIONS = {
-  accentColor: "#b5e425",
-  accentColorForeground: "#1b1f2a",
-  borderRadius: "none",
-  fontStack: "system",
-} as const;
-const walletThemes = { light: lightTheme(THEME_OPTIONS), dark: darkTheme(THEME_OPTIONS) };
+  { name: "Phantom", rdns: "app.phantom", url: "https://phantom.app/download", tint: "#ab9ff2" },
+  {
+    name: "Trust Wallet",
+    rdns: "com.trustwallet.app",
+    url: "https://trustwallet.com/download",
+    tint: "#3375bb",
+  },
+  { name: "OKX Wallet", rdns: "com.okex.wallet", url: "https://www.okx.com/web3", tint: "#000000" },
+] as const;
 
 /**
- * The one wallet tree. It is rendered beside the app, in the browser only, and
- * puts the real wallet button into every <WalletConnect /> slot on the page.
+ * On a phone there is usually no injected wallet: the wallet is an app, not a
+ * browser extension. The way in is to ask the wallet app to open this page in
+ * its own browser, where the provider exists. Only published link formats.
+ */
+function walletBrowserLink(rdns: string, here: string): string | null {
+  let url: URL;
+  try {
+    url = new URL(here);
+  } catch {
+    return null;
+  }
+  const bare = `${url.host}${url.pathname}${url.search}`;
+  switch (rdns) {
+    case "io.metamask":
+      return `https://metamask.app.link/dapp/${bare}`;
+    case "com.coinbase.wallet":
+      return `https://go.cb-w.com/dapp?cb_url=${encodeURIComponent(here)}`;
+    case "com.trustwallet.app":
+      return `https://link.trustwallet.com/open_url?coin_id=60&url=${encodeURIComponent(here)}`;
+    case "app.phantom":
+      return `https://phantom.app/ul/browse/${encodeURIComponent(here)}?ref=${encodeURIComponent(url.origin)}`;
+    default:
+      return null;
+  }
+}
+
+/**
+ * `personal_sign` takes hex. Desktop wallets accept plain text, but MetaMask's
+ * mobile browser can accept a raw multi-line string and never show a prompt.
+ * The wallet decodes it and shows the same text; the signed bytes are identical.
+ */
+function hexMessage(text: string): string {
+  let out = "0x";
+  for (const byte of new TextEncoder().encode(text)) {
+    out += byte.toString(16).padStart(2, "0");
+  }
+  return out;
+}
+
+/** A wallet that took the request and never came back. */
+class WalletSilent extends Error {
+  constructor(readonly method: string) {
+    super(`${method} was never answered.`);
+    this.name = "WalletSilent";
+  }
+}
+
+/** Long enough for an app switch and a considered tap, and no longer. */
+const WALLET_TIMEOUT_MS = 60_000;
+/** When to stop looking like everything is fine and offer a way out. */
+const WALLET_SLOW_MS = 8_000;
+
+function ask<T>(provider: Eip1193, method: string, params?: unknown[]): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const timer = setTimeout(() => reject(new WalletSilent(method)), WALLET_TIMEOUT_MS);
+    provider.request({ method, params }).then(
+      (value) => {
+        clearTimeout(timer);
+        resolve(value as T);
+      },
+      (error: unknown) => {
+        clearTimeout(timer);
+        reject(error);
+      },
+    );
+  });
+}
+
+interface Permission {
+  parentCapability?: string;
+  caveats?: { type?: string; value?: unknown }[];
+}
+
+/**
+ * Drop the wallet's standing grant for this site (EIP-2255). Without it, the
+ * next connect answers instantly with the account just signed out of, and a
+ * second account can never be reached. Wallets without it reject; that is
+ * fine. Never allowed to hold sign-out hostage.
+ */
+function forget(provider: Eip1193): Promise<void> {
+  return new Promise<void>((resolve) => {
+    const done = window.setTimeout(resolve, 4_000);
+    const settle = () => {
+      window.clearTimeout(done);
+      resolve();
+    };
+    try {
+      provider
+        .request({ method: "wallet_revokePermissions", params: [{ eth_accounts: {} }] })
+        .then(settle, settle);
+    } catch {
+      settle();
+    }
+  });
+}
+
+/**
+ * Which account. `eth_requestAccounts` cannot raise a chooser for a site the
+ * wallet already trusts; `wallet_requestPermissions` always prompts, and names
+ * the account picked. Used when the holder asked to switch.
+ */
+async function chooseAccount(provider: Eip1193, chooser: boolean): Promise<string | null> {
+  if (chooser) {
+    try {
+      const granted = await ask<Permission[]>(provider, "wallet_requestPermissions", [
+        { eth_accounts: {} },
+      ]);
+      const picked = granted
+        ?.find((entry) => entry.parentCapability === "eth_accounts")
+        ?.caveats?.find((caveat) => caveat.type === "restrictReturnedAccounts")?.value;
+      if (Array.isArray(picked) && typeof picked[0] === "string") return picked[0];
+    } catch (thrown) {
+      // A cancelled chooser is the holder's answer, not a wallet that cannot.
+      if ((thrown as { code?: number }).code === 4001) throw thrown;
+      if (thrown instanceof WalletSilent) throw thrown;
+    }
+  }
+  const accounts = await ask<string[]>(provider, "eth_requestAccounts");
+  return accounts?.[0] ?? null;
+}
+
+/** The chain the message names: the wallet's own when the server accepts it. */
+const SIGN_IN_CHAINS = new Set([4663, 1]);
+
+async function signInChain(provider: Eip1193): Promise<number> {
+  try {
+    const raw = await ask<string>(provider, "eth_chainId");
+    const id = Number.parseInt(raw, 16);
+    return SIGN_IN_CHAINS.has(id) ? id : 1;
+  } catch {
+    return 1;
+  }
+}
+
+function short(address: string): string {
+  return `${address.slice(0, 6)}…${address.slice(-4)}`;
+}
+
+/** Which wallet was used last, so a reload reconnects to the same one. */
+const LAST_WALLET_KEY = "temp-agency:wallet-rdns";
+
+function readLastWallet(): string | null {
+  try {
+    return window.localStorage.getItem(LAST_WALLET_KEY);
+  } catch {
+    return null;
+  }
+}
+
+function writeLastWallet(rdns: string | null) {
+  try {
+    if (rdns) window.localStorage.setItem(LAST_WALLET_KEY, rdns);
+    else window.localStorage.removeItem(LAST_WALLET_KEY);
+  } catch {
+    /* private mode: reconnecting picks the first wallet instead */
+  }
+}
+
+/* -------------------------------------------------------------- discovery */
+
+function useDiscovery(): { wallets: Discovered[]; legacy: Eip1193 | null } {
+  const [wallets, setWallets] = useState<Discovered[]>([]);
+  const [legacy, setLegacy] = useState<Eip1193 | null>(null);
+
+  useEffect(() => {
+    const seen = new Map<string, Discovered>();
+    const onAnnounce = (event: Event) => {
+      const detail = (event as CustomEvent<Discovered>).detail;
+      if (!detail?.info?.rdns || !detail.provider) return;
+      seen.set(detail.info.rdns, detail);
+      setWallets([...seen.values()].sort((a, b) => a.info.name.localeCompare(b.info.name)));
+    };
+    window.addEventListener("eip6963:announceProvider", onAnnounce);
+    window.dispatchEvent(new Event("eip6963:requestProvider"));
+    const injected = (window as unknown as { ethereum?: Eip1193 }).ethereum;
+    if (injected) setLegacy(injected);
+    return () => window.removeEventListener("eip6963:announceProvider", onAnnounce);
+  }, []);
+
+  return { wallets, legacy };
+}
+
+/* ------------------------------------------------------------------- root */
+
+type Phase =
+  /** The wallet list. Nothing in flight. */
+  | "picking"
+  /** The account request is with the wallet. */
+  | "connecting"
+  /** The sign-in message is with the wallet. */
+  | "signing"
+  /** Connected, message ready, waiting for the holder to tap Sign in. */
+  | "ready";
+
+interface Job {
+  provider: Eip1193;
+  label: string;
+  address: string;
+  message: string;
+}
+
+/**
+ * The one wallet tree. Rendered beside the app, in the browser only: it puts
+ * the wallet button into every <WalletConnect /> slot and owns the one dialog.
  */
 export function Web3Root() {
   const slots = useWalletSlots();
-  useEffect(() => markWalletLoaded(), []);
-  return (
-    <WagmiProvider config={wagmiConfig}>
-      <WalletAuth>
-        {slots.map((slot) => createPortal(<WalletButton />, slot.el, String(slot.id)))}
-      </WalletAuth>
-    </WagmiProvider>
-  );
-}
-
-const BUTTON = "stencil border-2 border-line px-2 py-2 text-[10px] hard-sm sm:px-3 sm:text-xs";
-
-function WalletButton() {
-  return (
-    <ConnectButton.Custom>
-      {({
-        account,
-        chain,
-        mounted,
-        authenticationStatus,
-        openConnectModal,
-        openAccountModal,
-        openChainModal,
-      }) => {
-        const ready = mounted && authenticationStatus !== "loading";
-        const signedIn = ready && !!account && !!chain && authenticationStatus === "authenticated";
-
-        return (
-          <div
-            className="relative"
-            aria-hidden={!ready}
-            style={ready ? undefined : { opacity: 0, pointerEvents: "none", userSelect: "none" }}
-          >
-            {!account || !chain ? (
-              <button type="button" onClick={openConnectModal} className={cn(BUTTON, "bg-lime")}>
-                Connect wallet
-              </button>
-            ) : !signedIn ? (
-              <button type="button" onClick={openConnectModal} className={cn(BUTTON, "bg-lime")}>
-                Verify wallet
-              </button>
-            ) : chain.unsupported ? (
-              <button type="button" onClick={openChainModal} className={cn(BUTTON, "bg-tie")}>
-                Wrong network
-              </button>
-            ) : (
-              <button
-                type="button"
-                onClick={openAccountModal}
-                className={cn(BUTTON, "flex items-center gap-2 bg-paper")}
-              >
-                <span
-                  aria-hidden
-                  className="inline-block h-2 w-2 border border-line bg-[color:var(--status-on,#2a5a29)]"
-                />
-                {account.displayName}
-              </button>
-            )}
-          </div>
-        );
-      }}
-    </ConnectButton.Custom>
-  );
-}
-
-function WalletAuth({ children }: { children: ReactNode }) {
+  const request = useWalletDialogRequest();
   const { user, ready, signOut } = useAuth();
   const queryClient = useQueryClient();
   const nonceFn = useServerFn(siweNonce);
   const signInFn = useServerFn(siweSignIn);
   const holdingsFn = useServerFn(myTemps);
   const navigate = useNavigate();
-  const siteTheme = useTheme();
+  const { wallets, legacy } = useDiscovery();
 
-  const signedInAs = walletOfUser(user);
-  const status: AuthenticationStatus = !ready
-    ? "loading"
-    : signedInAs
-      ? "authenticated"
-      : "unauthenticated";
+  useEffect(() => markWalletLoaded(), []);
 
-  const adapter = useMemo(
-    () =>
-      createAuthenticationAdapter({
-        getNonce: () => nonceFn(),
-        createMessage: ({ nonce, address, chainId }) =>
-          createSiweMessage({
-            domain: window.location.host,
-            uri: window.location.origin,
-            address,
-            chainId,
-            nonce,
-            statement: SIGN_IN_STATEMENT,
-            version: "1",
-            issuedAt: new Date(),
-            expirationTime: new Date(Date.now() + 10 * 60 * 1000),
-          }),
-        verify: async ({ message, signature }) => {
-          const { tokenHash } = await signInFn({ data: { message, signature } });
-          const { error } = await supabase.auth.verifyOtp({
-            token_hash: tokenHash,
-            type: "magiclink",
-          });
-          if (error) throw new Error(error.message);
-          await queryClient.invalidateQueries();
-          // A fresh read of the contract for the wallet that just signed in.
-          void holdingsFn({ data: { refresh: true } })
-            .then((held) => queryClient.setQueryData(["held-temps"], held))
-            .catch(() => undefined);
-          // Signed in from the front page: take the holder straight to their TEMPs.
-          if (window.location.pathname === "/") void navigate({ to: "/hire" });
-          return true;
-        },
-        signOut: async () => {
-          await signOut();
-          queryClient.clear();
-        },
-      }),
-    [nonceFn, signInFn, holdingsFn, queryClient, signOut, navigate],
+  const signedInAs = ready ? walletOfUser(user) : null;
+
+  const [open, setOpen] = useState(false);
+  const [phase, setPhase] = useState<Phase>("picking");
+  const [error, setError] = useState<string | null>(null);
+  const [busyWith, setBusyWith] = useState<string | null>(null);
+  const [busyRdns, setBusyRdns] = useState<string | null>(null);
+  const [job, setJob] = useState<Job | null>(null);
+  const [slow, setSlow] = useState(false);
+  const [connected, setConnected] = useState<string | null>(null);
+  const [active, setActive] = useState<Eip1193 | null>(null);
+  const [chooseAgain, setChooseAgain] = useState(false);
+  const [signingOut, setSigningOut] = useState(false);
+  const next = useRef<string | null>(null);
+
+  const [here, setHere] = useState("");
+  const [handheld, setHandheld] = useState(false);
+  useEffect(() => {
+    setHere(window.location.href);
+    const ua = navigator.userAgent;
+    setHandheld(
+      /android|iphone|ipod/i.test(ua) ||
+        (/ipad|macintosh/i.test(ua) && navigator.maxTouchPoints > 1),
+    );
+  }, [open]);
+
+  const openDialog = useCallback((target: string | null) => {
+    next.current = target;
+    setError(null);
+    setOpen(true);
+  }, []);
+
+  /* Asked for from elsewhere on the page. */
+  const answered = useRef(0);
+  useEffect(() => {
+    if (!request || request.seq === answered.current) return;
+    answered.current = request.seq;
+    openDialog(request.next);
+  }, [request, openDialog]);
+
+  /* Sent here by a page that needs a wallet: `/?connect=1&next=/hire`. */
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    if (params.get("connect") !== "1") return;
+    const target = safeNext(params.get("next"));
+    params.delete("connect");
+    params.delete("next");
+    const rest = params.toString();
+    window.history.replaceState(
+      window.history.state,
+      "",
+      `${window.location.pathname}${rest ? `?${rest}` : ""}${window.location.hash}`,
+    );
+    openDialog(target);
+  }, [openDialog]);
+
+  /* An old email-and-password session: the wallet is the only login now. */
+  useEffect(() => {
+    if (ready && user && !walletOfUser(user)) {
+      void signOut().then(() => queryClient.clear());
+    }
+  }, [ready, user, signOut, queryClient]);
+
+  /* Already signed in, and a page asks for the dialog: go where it wanted. */
+  useEffect(() => {
+    if (!open || !signedInAs || phase !== "picking") return;
+    setOpen(false);
+    if (next.current) {
+      const target = next.current;
+      next.current = null;
+      window.location.assign(target);
+    }
+  }, [open, signedInAs, phase]);
+
+  /* Track the wallet's account, so a switch in the wallet shows here. */
+  useEffect(() => {
+    const provider = active ?? legacy;
+    if (!provider?.on) return;
+    const onAccounts = (...args: never[]) => {
+      const accounts = args[0] as unknown as string[] | undefined;
+      setConnected(accounts?.[0]?.toLowerCase() ?? null);
+    };
+    provider.on("accountsChanged", onAccounts);
+    return () => provider.removeListener?.("accountsChanged", onAccounts);
+  }, [active, legacy]);
+
+  /* Reconnect quietly on reload when the wallet already trusts this site. */
+  useEffect(() => {
+    if (!signedInAs || active) return;
+    const last = readLastWallet();
+    const provider =
+      wallets.find((entry) => entry.info.rdns === last)?.provider ?? wallets[0]?.provider ?? legacy;
+    if (!provider) return;
+    let cancelled = false;
+    void (async () => {
+      try {
+        const accounts = (await provider.request({ method: "eth_accounts" })) as string[];
+        if (cancelled) return;
+        setActive(provider);
+        setConnected(accounts?.[0]?.toLowerCase() ?? null);
+      } catch {
+        /* a wallet that refuses to answer is the same as no wallet */
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [signedInAs, active, wallets, legacy]);
+
+  /* Only a wallet gets timed; a holder may take as long as they like. */
+  useEffect(() => {
+    setSlow(false);
+    if (phase !== "connecting" && phase !== "signing") return;
+    const timer = window.setTimeout(() => setSlow(true), WALLET_SLOW_MS);
+    return () => window.clearTimeout(timer);
+  }, [phase]);
+
+  const reset = useCallback(() => {
+    setPhase("picking");
+    setBusyWith(null);
+    setBusyRdns(null);
+  }, []);
+
+  const report = useCallback(
+    (thrown: unknown, label: string) => {
+      const err = thrown as { code?: number; message?: string };
+      setError(
+        thrown instanceof WalletSilent
+          ? `${label} never answered. Open it, check for a pending request, and try again.`
+          : err.code === 4001
+            ? "Cancelled. Nothing was signed and nothing changed."
+            : err.message || `Could not complete sign-in with ${label}.`,
+      );
+      reset();
+    },
+    [reset],
+  );
+
+  /** The signature, checked by the server, exchanged for a session. */
+  const sign = useCallback(
+    async (current: Job) => {
+      setError(null);
+      setBusyWith(current.label);
+      setPhase("signing");
+      try {
+        const signature = await ask<string>(current.provider, "personal_sign", [
+          hexMessage(current.message),
+          current.address,
+        ]);
+        const { tokenHash } = await signInFn({ data: { message: current.message, signature } });
+        const { error: otp } = await supabase.auth.verifyOtp({
+          token_hash: tokenHash,
+          type: "magiclink",
+        });
+        if (otp) throw new Error(otp.message);
+
+        setJob(null);
+        setOpen(false);
+        reset();
+        await queryClient.invalidateQueries();
+        // A fresh read of the contract for the wallet that just signed in.
+        void holdingsFn({ data: { refresh: true } })
+          .then((held) => queryClient.setQueryData(["held-temps"], held))
+          .catch(() => undefined);
+
+        const target = next.current;
+        next.current = null;
+        if (target) window.location.assign(target);
+        else if (window.location.pathname === "/") void navigate({ to: "/hire" });
+      } catch (thrown) {
+        if (thrown instanceof WalletSilent || (thrown as { code?: number }).code === 4001) {
+          // Keep the message: the retry is one tap, inside a real gesture.
+          report(thrown, current.label);
+          setPhase("ready");
+          setBusyWith(current.label);
+          return;
+        }
+        report(thrown, current.label);
+      }
+    },
+    [signInFn, holdingsFn, queryClient, navigate, reset, report],
+  );
+
+  const connectWith = useCallback(
+    async (provider: Eip1193, label: string, rdns?: string) => {
+      setError(null);
+      setBusyWith(label);
+      setBusyRdns(rdns ?? null);
+      setPhase("connecting");
+      setActive(provider);
+      try {
+        const address = await chooseAccount(provider, chooseAgain);
+        if (!address) {
+          setError(`${label} returned no account. It may be locked. Unlock it and try again.`);
+          reset();
+          return;
+        }
+        setChooseAgain(false);
+        setConnected(address.toLowerCase());
+        writeLastWallet(rdns ?? null);
+
+        const [nonce, chainId] = await Promise.all([nonceFn(), signInChain(provider)]);
+        const message = createSiweMessage({
+          domain: window.location.host,
+          uri: window.location.origin,
+          address: address as `0x${string}`,
+          chainId,
+          nonce,
+          statement: SIGN_IN_STATEMENT,
+          version: "1",
+          issuedAt: new Date(),
+          expirationTime: new Date(Date.now() + 10 * 60 * 1000),
+        });
+        const current = { provider, label, address, message };
+        setJob(current);
+        // Straight on to the signature. If the wallet drops a request made
+        // outside a tap (some phones do), "Sign in" is the one-tap retry.
+        await sign(current);
+      } catch (thrown) {
+        report(thrown, label);
+      }
+    },
+    [chooseAgain, nonceFn, sign, reset, report],
+  );
+
+  /**
+   * Our session and the wallet's grant, both, or the next connect is not real.
+   * Resolves once the session is gone; `revoking` is the wallet housekeeping,
+   * which sign-out does not wait for and switching does.
+   */
+  const forgetEverything = useCallback(async (): Promise<{ revoking: Promise<unknown> }> => {
+    const providers = new Set<Eip1193>(wallets.map((entry) => entry.provider));
+    if (legacy) providers.add(legacy);
+    const revoking = Promise.all([...providers].map(forget));
+    await signOut();
+    queryClient.clear();
+    writeLastWallet(null);
+    setConnected(null);
+    setActive(null);
+    setJob(null);
+    setError(null);
+    reset();
+    return { revoking };
+  }, [wallets, legacy, signOut, queryClient, reset]);
+
+  const disconnect = useCallback(async () => {
+    setSigningOut(true);
+    try {
+      await forgetEverything();
+      // A full load: no signed-in state survives in memory behind the session.
+      window.location.assign("/");
+    } catch {
+      setSigningOut(false);
+      setError("Sign out could not be confirmed. Reload the page and try again.");
+    }
+  }, [forgetEverything]);
+
+  const switchWallet = useCallback(async () => {
+    await (await forgetEverything()).revoking;
+    setChooseAgain(true);
+    openDialog(null);
+  }, [forgetEverything, openDialog]);
+
+  /** The wallet moved to another account: sign that one in. */
+  const signInAgain = useCallback(async () => {
+    await signOut();
+    queryClient.clear();
+    setJob(null);
+    reset();
+    openDialog(null);
+  }, [signOut, queryClient, reset, openDialog]);
+
+  const mismatch = signedInAs !== null && connected !== null && connected !== signedInAs;
+
+  const button = (
+    <WalletButton
+      signedInAs={ready ? signedInAs : undefined}
+      mismatch={mismatch}
+      connected={connected}
+      signingOut={signingOut}
+      onConnect={() => openDialog(null)}
+      onSignOut={() => void disconnect()}
+      onSwitch={() => void switchWallet()}
+      onSignInAgain={() => void signInAgain()}
+    />
   );
 
   return (
-    <RainbowKitAuthenticationProvider adapter={adapter} status={status}>
-      <RainbowKitProvider theme={walletThemes[siteTheme]} modalSize="compact" appInfo={{ appName: "TEMP Agency" }}>
-        <SessionFollowsWallet />
-        <VerifyOnConnect adapter={adapter} />
-        {children}
-      </RainbowKitProvider>
-    </RainbowKitAuthenticationProvider>
+    <>
+      {slots.map((slot) => createPortal(button, slot.el, String(slot.id)))}
+      {open && !signedInAs && (
+        <Overlay onClose={() => setOpen(false)}>
+          <Dialog
+            phase={phase}
+            error={error}
+            busyWith={busyWith}
+            busyRdns={busyRdns}
+            job={job}
+            slow={slow}
+            handheld={handheld}
+            here={here}
+            chooseAgain={chooseAgain}
+            wallets={wallets}
+            legacy={legacy}
+            onClose={() => setOpen(false)}
+            onConnect={(provider, label, rdns) => void connectWith(provider, label, rdns)}
+            onSign={() => job && void sign(job)}
+            onStartOver={() => {
+              setJob(null);
+              reset();
+            }}
+          />
+        </Overlay>
+      )}
+    </>
   );
 }
 
-/**
- * Connecting is verifying: the moment the holder connects a wallet (or
- * switches account in it), the sign-in message goes to the wallet straight
- * away, with no second tap on "Verify wallet". Only a connection the holder
- * just made triggers it; a wallet quietly reconnecting on page load does not.
- * A refusal is not repeated: the Verify wallet button stays for a retry.
- */
-function VerifyOnConnect({ adapter }: { adapter: ReturnType<typeof createAuthenticationAdapter<string>> }) {
-  const { user, ready } = useAuth();
-  const { address, status, chainId } = useAccount();
-  const { signMessageAsync } = useSignMessage();
-  const previous = useRef({ status, address });
-  const [pending, setPending] = useState<string | null>(null);
-  const running = useRef(false);
+/* ----------------------------------------------------------------- button */
 
-  // Arm on a fresh connection or an account switch.
+const BUTTON = "stencil border-2 border-line px-2 py-2 text-[10px] hard-sm sm:px-3 sm:text-xs";
+
+function WalletButton({
+  signedInAs,
+  mismatch,
+  connected,
+  signingOut,
+  onConnect,
+  onSignOut,
+  onSwitch,
+  onSignInAgain,
+}: {
+  /** undefined while the session is still being read. */
+  signedInAs: string | null | undefined;
+  mismatch: boolean;
+  connected: string | null;
+  signingOut: boolean;
+  onConnect: () => void;
+  onSignOut: () => void;
+  onSwitch: () => void;
+  onSignInAgain: () => void;
+}) {
+  const [menu, setMenu] = useState(false);
+  const box = useRef<HTMLDivElement | null>(null);
+
   useEffect(() => {
-    const was = previous.current;
-    previous.current = { status, address };
-    if (status !== "connected" || !address) return;
-    const freshConnect = was.status === "connecting" || was.status === "disconnected";
-    const switched = was.status === "connected" && !!was.address && was.address !== address;
-    if (freshConnect || switched) setPending(address.toLowerCase());
-  }, [status, address]);
+    if (!menu) return;
+    const onDown = (event: MouseEvent) => {
+      if (box.current && !box.current.contains(event.target as Node)) setMenu(false);
+    };
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setMenu(false);
+    };
+    document.addEventListener("mousedown", onDown);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("mousedown", onDown);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [menu]);
 
-  useEffect(() => {
-    if (!pending || running.current || !ready || !address || !chainId) return;
-    if (address.toLowerCase() !== pending) return setPending(null);
-    // Already signed in as this address: nothing to verify.
-    if (walletOfUser(user) === pending) return setPending(null);
-    // Still signed in as another address: wait for that session to end.
-    if (walletOfUser(user)) return;
+  if (signedInAs === undefined) {
+    return (
+      <button type="button" disabled className={cn(BUTTON, "bg-lime opacity-70")}>
+        Connect wallet
+      </button>
+    );
+  }
 
-    running.current = true;
-    setPending(null);
-    void (async () => {
-      try {
-        const nonce = await adapter.getNonce();
-        const message = await adapter.createMessage({ nonce, address, chainId });
-        const signature = await signMessageAsync({ message });
-        await adapter.verify({ message, signature });
-      } catch (e) {
-        // Refused in the wallet, or it failed: the Verify wallet button is the retry.
-        console.info("[wallet] verify on connect did not complete:", e instanceof Error ? e.message : e);
-      } finally {
-        running.current = false;
-      }
-    })();
-  }, [pending, ready, user, address, chainId, adapter, signMessageAsync]);
+  if (signedInAs === null) {
+    return (
+      <button type="button" onClick={onConnect} className={cn(BUTTON, "bg-lime")}>
+        Connect wallet
+      </button>
+    );
+  }
 
-  return null;
+  return (
+    <div ref={box} className="relative">
+      <button
+        type="button"
+        onClick={() => setMenu((value) => !value)}
+        aria-expanded={menu}
+        title={signedInAs}
+        className={cn(BUTTON, "flex items-center gap-2 bg-paper", mismatch && "border-tie text-tie")}
+      >
+        <span
+          aria-hidden
+          className={cn("inline-block h-2 w-2 border border-line", mismatch ? "bg-tie" : "bg-on")}
+        />
+        {short(signedInAs)}
+      </button>
+
+      {menu && (
+        <div className="panel absolute right-0 top-full z-50 mt-2 w-72 p-4">
+          <p className="stencil text-ink-muted">Signed in</p>
+          <p className="mt-1 break-all font-mono text-xs font-semibold">{signedInAs}</p>
+          <p className="mt-3 border-l-2 border-on pl-2.5 text-xs leading-snug text-ink-muted">
+            Signature verified. You control this address, and the TEMPs on your roster are read
+            from the collection contract.
+          </p>
+
+          {mismatch && (
+            <p className="mt-3 border-l-2 border-tie pl-2.5 text-xs leading-snug text-tie">
+              Your wallet has switched to {connected ? short(connected) : "another account"}. Sign
+              in again to act as that address.
+            </p>
+          )}
+
+          <div className="mt-4 flex flex-wrap gap-2">
+            {mismatch && (
+              <button
+                type="button"
+                disabled={signingOut}
+                onClick={() => {
+                  setMenu(false);
+                  onSignInAgain();
+                }}
+                className={cn(BUTTON, "bg-lime")}
+              >
+                Sign in again
+              </button>
+            )}
+            <button
+              type="button"
+              disabled={signingOut}
+              onClick={() => {
+                setMenu(false);
+                onSwitch();
+              }}
+              className={cn(BUTTON, "bg-paper")}
+            >
+              Switch wallet
+            </button>
+            <button
+              type="button"
+              disabled={signingOut}
+              onClick={onSignOut}
+              className={cn(BUTTON, "bg-paper")}
+            >
+              {signingOut ? "Signing out…" : "Sign out"}
+            </button>
+          </div>
+        </div>
+      )}
+    </div>
+  );
 }
 
-/**
- * The session belongs to one address. Switching account in the wallet, or
- * disconnecting it, ends the session so the next address has to sign again.
- * An old email-and-password session is ended too: the wallet is the only login.
- */
-function SessionFollowsWallet() {
-  const { user, ready, signOut } = useAuth();
-  const queryClient = useQueryClient();
-  const { address, status } = useAccount();
-  const previous = useRef(status);
+/* ----------------------------------------------------------------- dialog */
 
+/** Into document.body, so no ancestor's filter or transform can move it. */
+function Overlay({ children, onClose }: { children: ReactNode; onClose: () => void }) {
   useEffect(() => {
-    const was = previous.current;
-    previous.current = status;
-    if (!ready || !user) return;
-
-    const signedInAs = walletOfUser(user);
-    const end = () => {
-      void signOut().then(() => queryClient.clear());
+    const body = document.body;
+    const previous = body.style.overflow;
+    body.style.overflow = "hidden";
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") onClose();
     };
+    document.addEventListener("keydown", onKey);
+    return () => {
+      body.style.overflow = previous;
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [onClose]);
 
-    if (!signedInAs) return end();
-    if (status === "connected" && address && address.toLowerCase() !== signedInAs) return end();
-    if (was === "connected" && status === "disconnected") return end();
-  }, [ready, user, address, status, signOut, queryClient]);
+  return createPortal(
+    <div
+      className="fixed inset-0 z-[100] flex items-center justify-center overflow-y-auto bg-black/50 p-4"
+      onClick={onClose}
+    >
+      {children}
+    </div>,
+    document.body,
+  );
+}
 
-  return null;
+/** Three squares, not a spinner: the building is drawn with straight edges. */
+function Waiting() {
+  return (
+    <span aria-hidden className="inline-flex shrink-0 items-center gap-1">
+      {[0, 1, 2].map((step) => (
+        <span
+          key={step}
+          className="inline-block h-1.5 w-1.5 animate-pulse bg-lime"
+          style={{ animationDelay: `${step * 160}ms` }}
+        />
+      ))}
+    </span>
+  );
+}
+
+function Monogram({ label, tint }: { label: string; tint: string }) {
+  return (
+    <span
+      aria-hidden
+      className="flex h-8 w-8 shrink-0 items-center justify-center border border-line-soft font-mono text-sm font-bold text-white"
+      style={{ background: tint }}
+    >
+      {label}
+    </span>
+  );
+}
+
+const ROW =
+  "flex w-full items-center gap-3 border-2 border-line-soft px-3 py-2.5 text-left transition-colors hover:border-line hover:bg-sunk disabled:opacity-50";
+const SMALL = "stencil border-2 border-line px-3 py-1.5 text-[10px] hard-sm";
+
+function Dialog({
+  phase,
+  error,
+  busyWith,
+  busyRdns,
+  job,
+  slow,
+  handheld,
+  here,
+  chooseAgain,
+  wallets,
+  legacy,
+  onClose,
+  onConnect,
+  onSign,
+  onStartOver,
+}: {
+  phase: Phase;
+  error: string | null;
+  busyWith: string | null;
+  busyRdns: string | null;
+  job: Job | null;
+  slow: boolean;
+  handheld: boolean;
+  here: string;
+  chooseAgain: boolean;
+  wallets: Discovered[];
+  legacy: Eip1193 | null;
+  onClose: () => void;
+  onConnect: (provider: Eip1193, label: string, rdns?: string) => void;
+  onSign: () => void;
+  onStartOver: () => void;
+}) {
+  const known = useMemo(() => new Set(wallets.map((entry) => entry.info.rdns)), [wallets]);
+  const missing = RECOMMENDED.filter((entry) => !known.has(entry.rdns));
+  const nothingInstalled = wallets.length === 0 && legacy === null;
+
+  // A way into the wallet being waited on, unless it is already in this browser.
+  const outsideLink =
+    busyRdns !== null && known.has(busyRdns)
+      ? null
+      : walletBrowserLink(busyRdns ?? "io.metamask", here);
+
+  return (
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="wallet-title"
+      onClick={(event) => event.stopPropagation()}
+      className="panel hard relative z-[101] flex max-h-[calc(100dvh-2rem)] w-full max-w-md flex-col overflow-hidden"
+    >
+      <div className="flex shrink-0 items-center justify-between gap-3 border-b-2 border-line bg-lime px-5 py-4 text-[#222834]">
+        <div className="min-w-0">
+          <p className="stencil opacity-70">Staff entrance</p>
+          <h2 id="wallet-title" className="mt-0.5 font-display text-xl font-extrabold uppercase">
+            Connect a wallet
+          </h2>
+        </div>
+        <button
+          type="button"
+          onClick={onClose}
+          aria-label="Close"
+          className="flex h-9 w-9 shrink-0 items-center justify-center border-2 border-[#222834] text-lg leading-none hover:bg-white/40"
+        >
+          ×
+        </button>
+      </div>
+
+      <div className="min-h-0 flex-1 overflow-y-auto">
+        {phase !== "picking" && (
+          <div className="border-b-2 border-line-soft bg-sunk px-5 py-4">
+            <p className="stencil text-ink-muted">
+              {phase === "connecting" ? "Step 1 of 2" : "Step 2 of 2"}
+            </p>
+
+            {(phase === "connecting" || phase === "signing") && (
+              <>
+                <p className="mt-1 flex items-center gap-2 text-sm font-semibold">
+                  <Waiting />
+                  {phase === "connecting"
+                    ? `Waiting for ${busyWith} to connect…`
+                    : `Waiting for ${busyWith} to sign…`}
+                </p>
+                <p className="mt-1 text-xs leading-relaxed text-ink-muted">
+                  {phase === "connecting"
+                    ? "Approve the connection request. Nothing is signed at this step."
+                    : "Your wallet is asking you to sign in. It is plain text, not a transaction."}
+                </p>
+              </>
+            )}
+
+            {phase === "ready" && job !== null && (
+              <>
+                <p className="mt-1 text-sm font-semibold">Connected as {short(job.address)}</p>
+                <p className="mt-1 text-xs leading-relaxed text-ink-muted">
+                  One signature proves the address is yours. It is plain text, not a transaction:
+                  it costs nothing and grants no permission to move funds or assets.
+                </p>
+                <button type="button" onClick={onSign} className={cn(SMALL, "mt-3 w-full bg-lime py-2.5")}>
+                  Sign in with {job.label}
+                </button>
+              </>
+            )}
+
+            {slow && (
+              <div className="mt-3 border-t-2 border-line-soft pt-3">
+                <p className="text-xs leading-relaxed text-ink-muted">
+                  No answer from {busyWith} yet. Check it for a pending request, or ask again.
+                  {handheld && outsideLink !== null
+                    ? ` ${busyWith} is not in this browser, so it may need to open the agency itself.`
+                    : ""}
+                </p>
+                <div className="mt-2 flex flex-wrap gap-2">
+                  {phase === "signing" && job !== null && (
+                    <button type="button" onClick={onSign} className={cn(SMALL, "bg-lime")}>
+                      Ask again
+                    </button>
+                  )}
+                  {handheld && outsideLink !== null && (
+                    <a href={outsideLink} className={cn(SMALL, "bg-paper")}>
+                      Open in {busyWith}
+                    </a>
+                  )}
+                  <button type="button" onClick={onStartOver} className={cn(SMALL, "bg-paper")}>
+                    Start over
+                  </button>
+                </div>
+              </div>
+            )}
+          </div>
+        )}
+
+        {error && (
+          <div className="border-b-2 border-line-soft px-5 py-3">
+            <p role="alert" className="border-l-2 border-tie pl-2.5 text-xs leading-relaxed text-tie">
+              {error}
+            </p>
+          </div>
+        )}
+
+        {chooseAgain && phase === "picking" && error === null && (
+          <div className="border-b-2 border-line-soft px-5 py-3">
+            <p className="border-l-2 border-on pl-2.5 text-xs leading-relaxed text-ink-muted">
+              Signed out, and this site&rsquo;s access has been handed back to your wallet. Pick a
+              wallet below and it will ask which account you want to use.
+            </p>
+          </div>
+        )}
+
+        {nothingInstalled ? (
+          <div className="px-5 py-5">
+            <p className="text-sm leading-relaxed text-ink-muted">
+              {handheld
+                ? "No wallet can be reached from this browser. On a phone, wallets are apps rather than extensions, so the agency has to be opened inside one of them to sign in."
+                : "No browser wallet detected. Every page of the agency is readable without one. You only need a wallet to sign in and put TEMPs to work."}
+            </p>
+            {handheld && here !== "" && (
+              <div className="mt-3 flex flex-wrap gap-2">
+                {RECOMMENDED.map((entry) => {
+                  const link = walletBrowserLink(entry.rdns, here);
+                  return link === null ? null : (
+                    <a key={entry.rdns} href={link} className={cn(SMALL, "bg-paper")}>
+                      Open in {entry.name}
+                    </a>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+        ) : (
+          <section className="px-5 pb-4 pt-4">
+            <p className="stencil text-on">Installed</p>
+            <ul className="mt-2.5 space-y-1.5">
+              {wallets.map((entry) => (
+                <li key={entry.info.rdns}>
+                  <button
+                    type="button"
+                    disabled={phase !== "picking"}
+                    onClick={() => onConnect(entry.provider, entry.info.name, entry.info.rdns)}
+                    className={ROW}
+                  >
+                    {/* Supplied by the wallet as a data URI. No external request. */}
+                    <img
+                      src={entry.info.icon}
+                      alt=""
+                      width={32}
+                      height={32}
+                      className="h-8 w-8 shrink-0 border border-line-soft"
+                    />
+                    <span className="min-w-0 flex-1 truncate text-sm font-semibold">
+                      {entry.info.name}
+                    </span>
+                    <span className="stencil shrink-0 text-ink-faint">
+                      {busyWith === entry.info.name ? "…" : "Connect"}
+                    </span>
+                  </button>
+                </li>
+              ))}
+
+              {wallets.length === 0 && legacy !== null && (
+                <li>
+                  <button
+                    type="button"
+                    disabled={phase !== "picking"}
+                    onClick={() => onConnect(legacy, "your wallet")}
+                    className={ROW}
+                  >
+                    <Monogram label="?" tint="#8bb45f" />
+                    <span className="min-w-0 flex-1">
+                      <span className="block text-sm font-semibold">Browser wallet</span>
+                      <span className="block text-xs text-ink-muted">
+                        Detected, but it did not announce a name
+                      </span>
+                    </span>
+                    <span className="stencil shrink-0 text-ink-faint">Connect</span>
+                  </button>
+                </li>
+              )}
+            </ul>
+          </section>
+        )}
+
+        {missing.length > 0 && (
+          <section className="border-t-2 border-line-soft px-5 pb-4 pt-4">
+            <p className="stencil text-ink-muted">Recommended</p>
+            <ul className="mt-2.5 space-y-1.5">
+              {missing.map((entry) => {
+                // On a phone, open the agency inside the wallet app, not the app store.
+                const inApp = handheld ? walletBrowserLink(entry.rdns, here) : null;
+                return (
+                  <li key={entry.rdns}>
+                    <a
+                      href={inApp ?? entry.url}
+                      target={inApp === null ? "_blank" : undefined}
+                      rel={inApp === null ? "noopener noreferrer" : undefined}
+                      className="flex items-center gap-3 border-2 border-transparent px-3 py-2 transition-colors hover:border-line-soft hover:bg-sunk"
+                    >
+                      <Monogram label={entry.name.slice(0, 1)} tint={entry.tint} />
+                      <span className="min-w-0 flex-1 truncate text-sm font-semibold text-ink-muted">
+                        {entry.name}
+                      </span>
+                      <span className="stencil shrink-0 text-ink-faint">
+                        {inApp === null ? "Install ↗" : "Open ↗"}
+                      </span>
+                    </a>
+                  </li>
+                );
+              })}
+            </ul>
+          </section>
+        )}
+      </div>
+
+      <div className="shrink-0 border-t-2 border-line px-5 py-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <p className="stencil text-ink-muted">New to Ethereum wallets?</p>
+          <a
+            href="https://ethereum.org/en/wallets/"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="stencil underline"
+          >
+            Learn more ↗
+          </a>
+        </div>
+        <p className="mt-2 text-xs leading-relaxed text-ink-faint">
+          TEMP Agency never asks for a seed phrase, a private key, or a token approval. If anything
+          ever does, it is not us.
+        </p>
+      </div>
+    </div>
+  );
 }

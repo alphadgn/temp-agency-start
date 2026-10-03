@@ -11,6 +11,7 @@ import { useAuth } from "@/lib/auth";
 import { SESSION_NOTICE, useLedger } from "@/lib/ledger";
 import { ShiftControls } from "@/components/ShiftControls";
 import { cn } from "@/lib/utils";
+import { requestWalletDialog } from "@/lib/wallet-slots";
 
 export const Route = createFileRoute("/")({
   head: () => ({
@@ -172,12 +173,22 @@ function Home() {
             );
           })}
 
-          <Link
-            to={user ? "/hire" : "/auth"}
-            className="flex min-h-[16rem] items-center justify-center border-2 border-dashed border-line bg-transparent p-3 font-display text-base font-bold uppercase tracking-tight text-ink-muted"
-          >
-            + Hire another
-          </Link>
+          {user ? (
+            <Link
+              to="/hire"
+              className="flex min-h-[16rem] items-center justify-center border-2 border-dashed border-line bg-transparent p-3 font-display text-base font-bold uppercase tracking-tight text-ink-muted"
+            >
+              + Hire another
+            </Link>
+          ) : (
+            <button
+              type="button"
+              onClick={() => requestWalletDialog("/hire")}
+              className="flex min-h-[16rem] items-center justify-center border-2 border-dashed border-line bg-transparent p-3 font-display text-base font-bold uppercase tracking-tight text-ink-muted"
+            >
+              + Hire another
+            </button>
+          )}
         </div>
       </section>
 
