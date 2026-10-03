@@ -38,7 +38,7 @@ export function TopNav() {
 
   useEffect(() => {
     const root = document.documentElement;
-    root.dataset.pageArtwork = artwork.enabled ? "on" : "off";
+    root.dataset["pageArtwork"] = artwork.enabled ? "on" : "off";
     root.style.setProperty("--art-strength", `${artwork.visibility}%`);
     root.style.setProperty("--art-size", `${artwork.size}%`);
   }, [artwork]);
