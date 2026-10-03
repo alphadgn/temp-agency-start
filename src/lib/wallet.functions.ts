@@ -137,7 +137,10 @@ export const disarmEverything = createServerFn({ method: "POST" })
         .from("automation_settings")
         .update({ enabled: false })
         .eq("user_id", context.userId);
-      await context.supabase.from("profiles").update({ automatic: false }).eq("id", context.userId);
+      {
+        const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+        await supabaseAdmin.from("profiles").update({ automatic: false }).eq("id", context.userId);
+      }
       const { applyTradingState } = await import("@/lib/trading-state.server");
       const paused = await applyTradingState(context.userId, "paused");
       return {
