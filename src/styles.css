@@ -73,7 +73,7 @@
   --amber: oklch(0.8442 0.1687 101.12); /* #e4ce25 */
   --tie: oklch(0.5968 0.2228 29.91); /* #e62a1a */
   --status-on: oklch(0.4209 0.0938 143.31); /* #2a5a29 */
-  --page-art-wash: color-mix(in srgb, var(--background) 78%, transparent);
+  --page-art-wash: color-mix(in srgb, var(--background) 90%, transparent);
 
   /* The work log terminal is dark in both themes, on purpose. */
   --terminal-bg: oklch(0.1768 0.007 258.37);
@@ -95,7 +95,7 @@
   --amber: oklch(0.8442 0.1687 101.12);
   --tie: oklch(0.6568 0.2228 29.91);
   --status-on: oklch(0.7209 0.1638 143.31);
-  --page-art-wash: color-mix(in srgb, var(--background) 86%, transparent);
+  --page-art-wash: color-mix(in srgb, var(--background) 94%, transparent);
 }
 
 @layer base {
