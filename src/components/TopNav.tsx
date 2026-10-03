@@ -69,6 +69,18 @@ export function TopNav() {
     }, 250);
   }
 
+  // Signed-out visitors are sent to the wallet connect dialog instead of the
+  // page, so they land on it once the wallet sign-in succeeds. Auth still
+  // loading counts as signed out here; the connect flow forwards signed-in
+  // visitors on their way anyway.
+  function guardMenuItem(e: MouseEvent<HTMLAnchorElement>, to: string) {
+    if (user || to === "/how-it-works") return;
+    e.preventDefault();
+    setMenu(false);
+    requestWalletDialog(to);
+  }
+
+
   // Escape closes the drawer; Tab is trapped inside it while it is open.
   useEffect(() => {
     if (!menu) return;
