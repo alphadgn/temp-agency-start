@@ -1,6 +1,7 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type MouseEvent } from "react";
 import { Link } from "@tanstack/react-router";
 import { useAuth } from "@/lib/auth";
+import { requestWalletDialog } from "@/lib/wallet-slots";
 import { WalletConnect } from "@/components/WalletConnect";
 import { TradingControl } from "@/components/TradingControl";
 import { MENU } from "@/lib/sections";
@@ -11,7 +12,7 @@ const DEFAULT_ARTWORK = { enabled: true, visibility: 10, size: 100 };
 
 
 export function TopNav() {
-  const { user } = useAuth();
+  const { user, ready } = useAuth();
   const [menu, setMenu] = useState(false);
   const [artwork, setArtwork] = useState(DEFAULT_ARTWORK);
   const [isArtworkAdmin, setIsArtworkAdmin] = useState(false);
@@ -67,6 +68,18 @@ export function TopNav() {
       }
     }, 250);
   }
+
+  // Signed-out visitors are sent to the wallet connect dialog instead of the
+  // page, so they land on it once the wallet sign-in succeeds. Auth still
+  // loading counts as signed out here; the connect flow forwards signed-in
+  // visitors on their way anyway.
+  function guardMenuItem(e: MouseEvent<HTMLAnchorElement>, to: string) {
+    if (user || to === "/how-it-works") return;
+    e.preventDefault();
+    setMenu(false);
+    requestWalletDialog(to);
+  }
+
 
   // Escape closes the drawer; Tab is trapped inside it while it is open.
   useEffect(() => {
@@ -163,7 +176,10 @@ export function TopNav() {
                 <li key={item.to} className="border-b-2 border-line-soft">
                   <Link
                     to={item.to}
-                    onClick={() => setMenu(false)}
+                    onClick={(e) => {
+                      guardMenuItem(e, item.to);
+                      setMenu(false);
+                    }}
                     className="block py-3 font-display text-base font-bold uppercase tracking-tight"
                   >
                     {item.label}
