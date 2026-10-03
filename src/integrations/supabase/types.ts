@@ -14,6 +14,33 @@ export type Database = {
   }
   public: {
     Tables: {
+      artwork_settings: {
+        Row: {
+          created_at: string
+          enabled: boolean
+          key: string
+          size: number
+          updated_at: string
+          visibility: number
+        }
+        Insert: {
+          created_at?: string
+          enabled?: boolean
+          key?: string
+          size?: number
+          updated_at?: string
+          visibility?: number
+        }
+        Update: {
+          created_at?: string
+          enabled?: boolean
+          key?: string
+          size?: number
+          updated_at?: string
+          visibility?: number
+        }
+        Relationships: []
+      }
       assignments: {
         Row: {
           active: boolean
@@ -478,6 +505,30 @@ export type Database = {
         }
         Relationships: []
       }
+      user_roles: {
+        Row: {
+          created_at: string
+          id: string
+          role: Database["public"]["Enums"]["app_role"]
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          role: Database["public"]["Enums"]["app_role"]
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          role?: Database["public"]["Enums"]["app_role"]
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       venue_nonces: {
         Row: {
           last_nonce: number
@@ -532,7 +583,7 @@ export type Database = {
       }
     }
     Enums: {
-      [_ in never]: never
+      app_role: "admin" | "moderator" | "user"
     }
     CompositeTypes: {
       [_ in never]: never
@@ -659,6 +710,8 @@ export type CompositeTypes<
 
 export const Constants = {
   public: {
-    Enums: {},
+    Enums: {
+      app_role: ["admin", "moderator", "user"],
+    },
   },
 } as const

@@ -1,0 +1,3 @@
+DROP POLICY "artwork_settings_admin_update" ON public.artwork_settings;
+DROP FUNCTION public.has_role(uuid, public.app_role);
+CREATE POLICY "artwork_settings_admin_update" ON public.artwork_settings FOR UPDATE TO authenticated USING (EXISTS (SELECT 1 FROM public.user_roles WHERE user_id = auth.uid() AND role = 'admin'::public.app_role)) WITH CHECK (EXISTS (SELECT 1 FROM public.user_roles WHERE user_id = auth.uid() AND role = 'admin'::public.app_role));
