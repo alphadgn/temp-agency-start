@@ -50,7 +50,14 @@ export function TopNav() {
 
   return (
     <header className="sticky top-0 z-40 border-b-2 border-line bg-paper">
-      <div className="mx-auto flex h-14 max-w-6xl items-center justify-between gap-2 px-4">
+      <div className="relative isolate overflow-hidden">
+        {/* The TEMP Agency banner, faded behind the top bar on every page. */}
+        <div
+          aria-hidden
+          className="pointer-events-none absolute inset-0 -z-10 bg-cover bg-[center_38%] opacity-25 dark:opacity-30"
+          style={{ backgroundImage: "url(/header-banner.webp)" }}
+        />
+        <div className="mx-auto flex h-14 max-w-6xl items-center justify-between gap-2 px-4">
         <Link
           to="/"
           className="shrink-0 font-display text-base font-extrabold uppercase tracking-tight [word-spacing:0.2em] sm:text-lg"
@@ -74,6 +81,7 @@ export function TopNav() {
             Menu
           </button>
         </div>
+      </div>
       </div>
       {user && <TradingControl />}
 
