@@ -7,6 +7,9 @@
 - [x] Automatic mode (server-side decision step, notice emails, caps required)
 - [x] Arming creates the schedule; 5-minute cron; no wallet signatures
 
+## Done 2026-10-03
+- [x] Shared artwork controls restricted to the designated administrator wallet; full image fits the fixed viewport behind pages, with the header unchanged
+
 ## Open
 - [ ] Live end-to-end Kraken order, auto placement and Stop cancel: waits on a real Kraken key being connected
 - [ ] Approval and notice emails: wait on a mail sender key
