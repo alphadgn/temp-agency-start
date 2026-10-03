@@ -7,7 +7,7 @@ import { MENU } from "@/lib/sections";
 import { ThemeToggle } from "@/components/ThemeToggle";
 
 const ARTWORK_SETTINGS_KEY = "temp-page-artwork";
-const DEFAULT_ARTWORK = { enabled: true, visibility: 10, size: 90 };
+const DEFAULT_ARTWORK = { enabled: true, visibility: 10, size: 75 };
 
 
 export function TopNav() {
@@ -29,7 +29,7 @@ export function TopNav() {
         visibility: typeof value.visibility === "number" && Number.isFinite(value.visibility)
           ? Math.min(30, Math.max(0, value.visibility)) : 10,
         size: typeof value.size === "number" && Number.isFinite(value.size)
-          ? Math.min(100, Math.max(60, value.size)) : 90,
+          ? Math.min(100, Math.max(60, value.size)) : 75,
       });
     } catch {
       // Storage can be unavailable in private browsing.
@@ -41,6 +41,7 @@ export function TopNav() {
     root.dataset["pageArtwork"] = artwork.enabled ? "on" : "off";
     root.style.setProperty("--art-strength", `${artwork.visibility}%`);
     root.style.setProperty("--art-size", `${artwork.size}%`);
+    root.style.setProperty("--art-mobile-height", `${artwork.size}vh`);
   }, [artwork]);
 
   function updateArtwork(next: typeof DEFAULT_ARTWORK) {

@@ -74,7 +74,8 @@
   --tie: oklch(0.5968 0.2228 29.91); /* #e62a1a */
   --status-on: oklch(0.4209 0.0938 143.31); /* #2a5a29 */
   --art-strength: 10%;
-  --art-size: 90%;
+  --art-size: 75%;
+  --art-mobile-height: 75vh;
   --page-art-wash: color-mix(in srgb, var(--background) calc(100% - var(--art-strength)), transparent);
 
   /* The work log terminal is dark in both themes, on purpose. */
@@ -108,7 +109,7 @@
     background-color: var(--background);
     background-image: linear-gradient(var(--page-art-wash), var(--page-art-wash)), url("/__l5e/assets-v1/6f041a4f-f504-442a-8cf6-3968b6c1a91f/temp-agency-trading-floor.jpg");
     background-position: center, center;
-    background-size: 100% 100%, min(var(--art-size), calc(100vh * 16 / 9)) auto;
+    background-size: 100% 100%, var(--art-size) auto;
     background-repeat: no-repeat;
     background-attachment: fixed;
     color: var(--foreground);
@@ -125,6 +126,12 @@
 
   html[data-page-artwork="off"] body {
     background-image: none;
+  }
+
+  @media (max-width: 640px) {
+    body {
+      background-size: 100% 100%, auto var(--art-mobile-height);
+    }
   }
 
   :where(
