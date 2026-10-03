@@ -5,36 +5,45 @@ import { WalletConnect } from "@/components/WalletConnect";
 import { TradingControl } from "@/components/TradingControl";
 import { MENU } from "@/lib/sections";
 import { ThemeToggle } from "@/components/ThemeToggle";
+import { supabase } from "@/integrations/supabase/client";
 
-const ARTWORK_SETTINGS_KEY = "temp-page-artwork";
-const DEFAULT_ARTWORK = { enabled: true, visibility: 10, size: 75 };
+const DEFAULT_ARTWORK = { enabled: true, visibility: 10, size: 100 };
 
 
 export function TopNav() {
   const { user } = useAuth();
   const [menu, setMenu] = useState(false);
   const [artwork, setArtwork] = useState(DEFAULT_ARTWORK);
+  const [isArtworkAdmin, setIsArtworkAdmin] = useState(false);
+  const [artworkError, setArtworkError] = useState("");
+  const artworkSaveRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const drawerRef = useRef<HTMLElement | null>(null);
   const menuButtonRef = useRef<HTMLButtonElement | null>(null);
 
   useEffect(() => {
-    try {
-      const stored = localStorage.getItem(ARTWORK_SETTINGS_KEY);
-      if (!stored) return;
-      const saved: unknown = JSON.parse(stored);
-      if (typeof saved !== "object" || saved === null) return;
-      const value = saved as Partial<typeof DEFAULT_ARTWORK>;
-      setArtwork({
-        enabled: typeof value.enabled === "boolean" ? value.enabled : true,
-        visibility: typeof value.visibility === "number" && Number.isFinite(value.visibility)
-          ? Math.min(30, Math.max(0, value.visibility)) : 10,
-        size: typeof value.size === "number" && Number.isFinite(value.size)
-          ? Math.min(100, Math.max(60, value.size)) : 75,
-      });
-    } catch {
-      // Storage can be unavailable in private browsing.
-    }
+    let active = true;
+    const load = async () => {
+      const { data } = await supabase.from("artwork_settings").select("enabled, visibility, size").eq("key", "page").maybeSingle();
+      if (active && data) setArtwork({ enabled: data.enabled, visibility: data.visibility, size: data.size });
+    };
+    void load();
+    return () => { active = false; };
   }, []);
+
+  useEffect(() => {
+    let active = true;
+    setIsArtworkAdmin(false);
+    if (user) {
+      void supabase.from("user_roles").select("role").eq("user_id", user.id).eq("role", "admin").maybeSingle()
+        .then(({ data, error }) => {
+          if (active && !error) setIsArtworkAdmin(data?.role === "admin");
+        });
+    }
+    return () => {
+      active = false;
+      if (artworkSaveRef.current) clearTimeout(artworkSaveRef.current);
+    };
+  }, [user?.id]);
 
   useEffect(() => {
     const root = document.documentElement;
@@ -44,12 +53,19 @@ export function TopNav() {
   }, [artwork]);
 
   function updateArtwork(next: typeof DEFAULT_ARTWORK) {
+    if (!isArtworkAdmin) return;
     setArtwork(next);
-    try {
-      localStorage.setItem(ARTWORK_SETTINGS_KEY, JSON.stringify(next));
-    } catch {
-      // The settings still work for this page if storage is unavailable.
-    }
+    setArtworkError("");
+    if (artworkSaveRef.current) clearTimeout(artworkSaveRef.current);
+    artworkSaveRef.current = setTimeout(async () => {
+      const { data, error } = await supabase.from("artwork_settings").update(next).eq("key", "page")
+        .select("enabled, visibility, size").maybeSingle();
+      if (error || !data) {
+        setArtworkError("Could not save artwork settings.");
+        const { data: saved } = await supabase.from("artwork_settings").select("enabled, visibility, size").eq("key", "page").maybeSingle();
+        if (saved) setArtwork({ enabled: saved.enabled, visibility: saved.visibility, size: saved.size });
+      }
+    }, 250);
   }
 
   // Escape closes the drawer; Tab is trapped inside it while it is open.
@@ -155,7 +171,7 @@ export function TopNav() {
                 </li>
               ))}
             </ul>
-            <section aria-label="Background artwork" className="mt-6 border-t-2 border-line pt-4">
+            {isArtworkAdmin && <section aria-label="Background artwork" className="mt-6 border-t-2 border-line pt-4">
               <h2 className="stencil text-ink-muted">Background artwork</h2>
               <label className="mt-4 flex items-center gap-3 font-mono text-xs">
                 <input
@@ -194,7 +210,8 @@ export function TopNav() {
                 onChange={(e) => updateArtwork({ ...artwork, size: Number(e.target.value) })}
                 className="mt-2 w-full accent-ink disabled:opacity-40"
               />
-            </section>
+              {artworkError && <p role="alert" className="mt-3 font-mono text-xs text-tie">{artworkError}</p>}
+            </section>}
           </nav>
         </div>
       )}

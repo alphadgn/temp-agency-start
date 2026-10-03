@@ -17,3 +17,4 @@
 - A holder's TEMPs and their images are listed through `src/lib/alchemy.server.ts` (Alchemy NFT API, server secret `ALCHEMY_API_KEY`, never committed), falling back to the chain read when it is missing or fails. Hiring still verifies each TEMP on-chain with `ownersOf` in `src/lib/chain.server.ts`.
 - Training is automatic: `trainingStep` in `src/domain/auto-training.ts` (pure) is run by `src/lib/training.server.ts` on hire, on every desk tick and from the cron. Promotion still goes through `evaluatePromotion` unchanged; training never loosens the gate.
 - The MCP server (`src/lib/mcp/`) is read-only and authenticates with backend OAuth so RLS runs as the holder: assistants must never place, approve or cancel orders.
+- Shared page artwork settings are stored in `artwork_settings` and may only be changed by a holder with a separate `user_roles` admin row: UI visibility alone does not authorize writes.
