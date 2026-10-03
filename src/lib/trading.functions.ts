@@ -65,7 +65,8 @@ export const setAutomatic = createServerFn({ method: "POST" })
     }
     const patch: { automatic: boolean; automatic_notices?: boolean } = { automatic: data.automatic };
     if (data.notices !== undefined) patch.automatic_notices = data.notices;
-    const { error } = await context.supabase.from("profiles").update(patch).eq("id", context.userId);
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { error } = await supabaseAdmin.from("profiles").update(patch).eq("id", context.userId);
     if (error) throw new Error(error.message);
     return {
       ok: true,
