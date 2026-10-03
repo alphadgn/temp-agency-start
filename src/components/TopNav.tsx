@@ -41,7 +41,6 @@ export function TopNav() {
     root.dataset["pageArtwork"] = artwork.enabled ? "on" : "off";
     root.style.setProperty("--art-strength", `${artwork.visibility}%`);
     root.style.setProperty("--art-size", `${artwork.size}%`);
-    root.style.setProperty("--art-mobile-height", `${artwork.size}vh`);
   }, [artwork]);
 
   function updateArtwork(next: typeof DEFAULT_ARTWORK) {

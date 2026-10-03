@@ -75,7 +75,6 @@
   --status-on: oklch(0.4209 0.0938 143.31); /* #2a5a29 */
   --art-strength: 10%;
   --art-size: 75%;
-  --art-mobile-height: 75vh;
   --page-art-wash: color-mix(in srgb, var(--background) calc(100% - var(--art-strength)), transparent);
 
   /* The work log terminal is dark in both themes, on purpose. */
@@ -128,11 +127,6 @@
     background-image: none;
   }
 
-  @media (max-width: 640px) {
-    body {
-      background-size: 100% 100%, auto var(--art-mobile-height);
-    }
-  }
 
   :where(
     a,
