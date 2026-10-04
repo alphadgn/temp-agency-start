@@ -4,6 +4,8 @@ import {
   parseBestBidAsk,
   parseHoldings,
   parseOrder,
+  parseTradingPairs,
+  type RhTradingPair,
   type RhAccount,
   type RhHolding,
   type RhOrder,
@@ -165,4 +167,10 @@ export async function getOrder(key: RobinhoodKey | null, id: string): Promise<Rh
 
 export async function cancelOrder(key: RobinhoodKey | null, id: string): Promise<void> {
   await call(key, "POST", `/api/v1/crypto/trading/orders/${encodeURIComponent(id)}/cancel/`);
+}
+
+/** The pairs Robinhood lists for trading, optionally filtered by symbol. */
+export async function getTradingPairs(key: RobinhoodKey | null, symbols: readonly string[] = []): Promise<RhTradingPair[]> {
+  const q = symbols.map((s) => `symbol=${encodeURIComponent(s.toUpperCase())}`).join("&");
+  return parseTradingPairs(await call(key, "GET", `/api/v1/crypto/trading/trading_pairs/${q ? `?${q}` : ""}`));
 }

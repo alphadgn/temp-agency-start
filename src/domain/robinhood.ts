@@ -164,3 +164,124 @@ export function krakenPairForRobinhood(symbol: string): string | null {
   const map: Record<string, string> = { BTC: "XBT", DOGE: "XDG" };
   return `${map[base] ?? base}USD`;
 }
+
+/* ---------------------------------------------------------- the desk side */
+
+export interface RhTradingPair {
+  readonly symbol: string;
+  readonly status: string;
+  readonly minOrderSize: number | null;
+  readonly maxOrderSize: number | null;
+  readonly assetIncrement: number | null;
+  readonly quoteIncrement: number | null;
+}
+
+/** GET /api/v1/crypto/trading/trading_pairs/ (paginated `results`). */
+export function parseTradingPairs(raw: unknown): RhTradingPair[] {
+  const results = (raw as { results?: unknown[] } | null)?.results;
+  if (!Array.isArray(results)) return [];
+  return (results as Record<string, unknown>[])
+    .filter((r) => typeof r["symbol"] === "string")
+    .map((r) => ({
+      symbol: (r["symbol"] as string).toUpperCase(),
+      status: String(r["status"] ?? "unknown").toLowerCase(),
+      minOrderSize: num(r["min_order_size"]),
+      maxOrderSize: num(r["max_order_size"]),
+      assetIncrement: num(r["asset_increment"]),
+      quoteIncrement: num(r["quote_increment"]),
+    }));
+}
+
+/** A strategy asset (`BTC`, `XBT`, `ETH`) as a Robinhood symbol (`BTC-USD`). */
+export function robinhoodSymbolForAsset(asset: string): string {
+  const a = asset.trim().toUpperCase().replace(/[-/]?USD[CT]?$/, "");
+  const map: Record<string, string> = { XBT: "BTC", XDG: "DOGE" };
+  return `${map[a] ?? a}-USD`;
+}
+
+function decimals(step: number): number {
+  const s = String(step);
+  if (s.includes("e-")) return Number(s.split("e-")[1]);
+  return s.includes(".") ? s.split(".")[1]!.length : 0;
+}
+
+export type RhSize =
+  | { ok: true; quantity: number; limitPrice: number; costUsd: number }
+  | { ok: false; reason: string };
+
+/**
+ * Size a buy against Robinhood's own pair rules: quantity rounded DOWN to the
+ * asset increment, limit rounded UP to the quote increment (a buy that rounds
+ * under the ask does not fill), min and max order size enforced.
+ */
+export function sizeRobinhoodOrder(args: { stakeUsd: number; ask: number; pair: RhTradingPair }): RhSize {
+  const { stakeUsd, ask, pair } = args;
+  if (!(ask > 0)) return { ok: false, reason: "Robinhood quoted no ask" };
+  const q = pair.quoteIncrement && pair.quoteIncrement > 0 ? pair.quoteIncrement : 0.01;
+  const limitPrice = Number((Math.ceil(ask / q - 1e-9) * q).toFixed(decimals(q)));
+  const inc = pair.assetIncrement && pair.assetIncrement > 0 ? pair.assetIncrement : 1e-8;
+  let quantity = Number((Math.floor(stakeUsd / limitPrice / inc + 1e-9) * inc).toFixed(decimals(inc)));
+  if (pair.maxOrderSize !== null && quantity > pair.maxOrderSize) quantity = pair.maxOrderSize;
+  if (!(quantity > 0)) {
+    return { ok: false, reason: `a stake of $${stakeUsd.toFixed(2)} buys less than one ${pair.symbol} step of ${inc}` };
+  }
+  if (pair.minOrderSize !== null && quantity < pair.minOrderSize) {
+    return { ok: false, reason: `Robinhood's minimum order on ${pair.symbol} is ${pair.minOrderSize} and this stake buys only ${quantity}` };
+  }
+  return { ok: true, quantity, limitPrice, costUsd: quantity * limitPrice };
+}
+
+/** (fair - cost) / cost in points of a percent: the same measure Kraken uses. */
+export function spotEdgeAt(fairValue: number, costPrice: number): number {
+  return ((fairValue - costPrice) / costPrice) * 100;
+}
+
+/**
+ * Robinhood's v1 API charges no separate fee: the ask it quotes already
+ * includes its spread. Kraken charges its taker rate on top of the ask.
+ */
+export const ROBINHOOD_V1_FEE_RATE = 0;
+
+export interface VenueQuote {
+  readonly ask: number;
+  readonly feeRate: number;
+}
+
+export type SpotVenuePick =
+  | { venue: "kraken" | "robinhood"; reason: string; krakenAllIn: number | null; robinhoodAllIn: number | null }
+  | { venue: null; reason: string; krakenAllIn: null; robinhoodAllIn: null };
+
+/**
+ * For a TEMP posted to both spot venues: buy where one unit costs least after
+ * fees. Ties go to Kraken (the venue with a reported per-fill fee). A venue
+ * with no real quote cannot win; with neither, nothing is bought.
+ */
+export function chooseSpotVenue(q: { kraken: VenueQuote | null; robinhood: VenueQuote | null; robinhoodMissing?: string }): SpotVenuePick {
+  const all = (v: VenueQuote | null) => (v && v.ask > 0 ? v.ask * (1 + v.feeRate) : null);
+  const k = all(q.kraken);
+  const r = all(q.robinhood);
+  const fmt = (n: number) => n.toFixed(n < 1 ? 6 : 2);
+  if (k === null && r === null) return { venue: null, reason: "neither venue quoted a usable ask", krakenAllIn: null, robinhoodAllIn: null };
+  if (r === null) {
+    return { venue: "kraken", reason: `Kraken: ${q.robinhoodMissing ?? "Robinhood quoted no ask"}; Kraken costs ${fmt(k!)} a unit after fees`, krakenAllIn: k, robinhoodAllIn: null };
+  }
+  if (k === null) {
+    return { venue: "robinhood", reason: `Robinhood: Kraken quoted no ask; Robinhood costs ${fmt(r)} a unit (spread included, no separate fee)`, krakenAllIn: null, robinhoodAllIn: r };
+  }
+  return r < k
+    ? { venue: "robinhood", reason: `Robinhood is cheaper after fees: ${fmt(r)} vs Kraken ${fmt(k)} a unit`, krakenAllIn: k, robinhoodAllIn: r }
+    : { venue: "kraken", reason: `Kraken is ${r === k ? "level" : "cheaper"} after fees: ${fmt(k)} vs Robinhood ${fmt(r)} a unit`, krakenAllIn: k, robinhoodAllIn: r };
+}
+
+/**
+ * Whether a Robinhood decision may go ahead at all. LIVE needs a stored,
+ * verified key; without one the decision is a logged stand-aside.
+ */
+export function robinhoodGate(args: { execution: "paper" | "live"; connected: boolean }):
+  | { ok: true; priceSource: "robinhood" | "kraken_public" }
+  | { ok: false; standAside: string } {
+  if (args.execution === "live") {
+    return args.connected ? { ok: true, priceSource: "robinhood" } : { ok: false, standAside: "Robinhood not connected" };
+  }
+  return { ok: true, priceSource: args.connected ? "robinhood" : "kraken_public" };
+}
