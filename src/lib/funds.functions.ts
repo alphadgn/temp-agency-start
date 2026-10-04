@@ -8,7 +8,7 @@ import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
  */
 
 export interface FundsView {
-  readonly venue: "polymarket" | "kraken";
+  readonly venue: "polymarket" | "kraken" | "robinhood";
   readonly connected: boolean;
   readonly balanceUsd: number | null;
   readonly committedUsd: number;
