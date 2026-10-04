@@ -415,7 +415,9 @@ export function CollectionChart() {
               </svg>
               <span>
                 {s.label} <strong>{s.mode === "live" ? "LIVE · real funds" : "PAPER"}</strong>:{" "}
-                {pl.published && l ? (
+                {pl.published && !pl.movement ? (
+                  <span className="text-ink-muted">total {formatUsd(pl.carryInUsd)} · Not enough holders active in this range to show movement</span>
+                ) : pl.published && l ? (
                   <>
                     total {formatUsd(l.current.cumUsd)} (realised {formatUsd(l.current.realisedUsd)}, open {formatUsd(l.current.unrealisedUsd)}, estimated)
                   </>
