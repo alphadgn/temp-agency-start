@@ -187,7 +187,7 @@ export function CollectionChart() {
   return (
     <section className="panel p-3 sm:p-4">
       <div className="flex items-center justify-between gap-2">
-        <h2 className="min-w-0 truncate text-xl">Collection performance</h2>
+        <h2 className="min-w-0 text-base leading-tight sm:text-xl">Collection performance</h2>
         <div className="shrink-0">
           <label htmlFor="perf-range" className="sr-only">
             Time range
