@@ -1,7 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/integrations/supabase/types";
 import type { Desk, EmploymentEvent } from "@/domain/events";
-import { contextFor } from "@/domain/desk";
+import { contextFor, spotFloorFor } from "@/domain/desk";
 import { adjudicate, parseIntent } from "@/domain/supervisor";
 import { checkVenueFunds, readVenueFunds } from "@/lib/funds.server";
 import { capBreach } from "@/domain/desk-run";
@@ -139,7 +139,7 @@ export async function runKrakenPass(input: KrakenPassInput): Promise<KrakenPassO
     if (!entry) continue;
     const { strategy, rule, index } = entry;
     // Spot is measured against a mean, not a share price: its own floor applies.
-    const floor = effectiveEdgeFloor(spotEdgeFloorPoints(rule), input.calibratedPoints);
+    const floor = spotFloorFor(rule, input.calibratedPoints);
 
     const record = (
       type: Parameters<typeof proposalEvent>[0]["type"],

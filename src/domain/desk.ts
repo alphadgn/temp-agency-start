@@ -1,7 +1,8 @@
 import { foldCareer } from "./career";
 import { foldFinancial } from "./financial";
 import type { AdjudicationEvent, EmploymentEvent } from "./events";
-import { calibrateEdgeFloor, type Assessment, type ClosedPosition, type EdgeFloor } from "./pricing";
+import { BASE_EDGE_FLOOR_POINTS, calibrateEdgeFloor, type Assessment, type ClosedPosition, type EdgeFloor } from "./pricing";
+import { effectiveEdgeFloor, spotEdgeFloorPoints, type EffectiveFloor, type StrategyRule } from "./strategy";
 import { holdingKey, type Intent, type SupervisorContext, type Verdict } from "./supervisor";
 
 /**
@@ -31,6 +32,22 @@ export function edgeFloorFor(
   events: readonly EmploymentEvent[],
 ): EdgeFloor {
   return calibrateEdgeFloor(closedPositions(tempId, events));
+}
+
+/**
+ * The floor a spot decision works to. The strategy's spot floor is the base;
+ * calibration scales it by the same ratio the TEMP's own closed book moved the
+ * prediction-market floor away from its 6pt base. The prediction-market floor
+ * itself is never applied to spot: a spot edge is a percent of notional, a
+ * different unit, and 6pt there would refuse almost every trade.
+ */
+export function spotFloorFor(
+  rule: Pick<StrategyRule, "edge_floor_points" | "spot_edge_floor_points">,
+  calibratedPmPoints: number,
+): EffectiveFloor {
+  const base = spotEdgeFloorPoints(rule);
+  const scaled = Math.round(base * (calibratedPmPoints / BASE_EDGE_FLOOR_POINTS) * 10) / 10;
+  return effectiveEdgeFloor(base, scaled);
 }
 
 /** An assessment becomes a typed intent. Nothing else can be said. */

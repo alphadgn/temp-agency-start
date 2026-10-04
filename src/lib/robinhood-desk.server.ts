@@ -1,7 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/integrations/supabase/types";
 import type { Desk, EmploymentEvent } from "@/domain/events";
-import { contextFor } from "@/domain/desk";
+import { contextFor, spotFloorFor } from "@/domain/desk";
 import { adjudicate, parseIntent } from "@/domain/supervisor";
 import { capBreach } from "@/domain/desk-run";
 import { effectiveEdgeFloor, spotEdgeFloorPoints, type StrategyMode, type StrategyRule } from "@/domain/strategy";
@@ -253,7 +253,7 @@ export async function runRobinhoodPass(input: RobinhoodPassInput): Promise<Robin
   for (const [asset, { strategy, rule, index }] of wanted) {
     const symbol = robinhoodSymbolForAsset(asset);
     const market = board.priceable.find((p) => p.pairId === pairForAsset(asset, "USD"));
-    const floor = effectiveEdgeFloor(spotEdgeFloorPoints(rule), input.calibratedPoints);
+    const floor = spotFloorFor(rule, input.calibratedPoints);
     const base = { strategyId: strategy.id, ruleIndex: index, floor: floor.points };
     if (!market) {
       notes.push(`${symbol}: the model has no public price history for it, so it was not priced`);
