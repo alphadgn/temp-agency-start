@@ -96,7 +96,7 @@ export async function recordFills(userId: string, tempId: number, fills: readonl
         continue;
       }
       written += 1;
-      await broadcastFill({ venue: f.venue, mode: f.mode, notionalUsd: f.notionalUsd, realisedUsd: realised, at: f.filledAt });
+      await broadcastFill();
     }
   }
   return written;
