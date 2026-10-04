@@ -31,11 +31,18 @@ Every TEMP trains on **PAPER** by default: fills are simulated at the real Krake
 
 ## Robinhood venue
 
-Robinhood implements the same `VenueAdapter` interface as Kraken (`src/domain/venue.ts`: `capability`, `quote`, `balance`, `placeOrder`, `orderStatus`, `fills`).
+Robinhood implements the same `VenueAdapter` interface as Kraken (`src/domain/venue.ts`), against the official Robinhood Crypto Trading API (https://docs.robinhood.com/crypto/trading/, v1 endpoints, base `https://trading.robinhood.com`).
 
-- Adapter: `src/lib/robinhood.server.ts`. Each method is the plug-in point for the CLI worker or MCP call. Until configured, `capability()` reports "not connected" and every order call throws "Robinhood is not connected".
-- Credentials: `robinhood_credentials` (mirrors `kraken_credentials`; encrypted with `TRADING_KEY_ENCRYPTION_KEY`, service_role only).
-- Env vars (server only, optional): `ROBINHOOD_CLI_BIN`, `ROBINHOOD_AGENT_URL`, `ROBINHOOD_AGENT_TOKEN`, `ROBINHOOD_MCP_URL`. The CLI cannot run in the edge runtime, so it must sit behind `ROBINHOOD_AGENT_URL`.
-- UI: `src/components/RobinhoodPanel.tsx` on Live trading and the Robinhood page. Server functions: `src/lib/venues.functions.ts`.
-- Reconciliation hook: `reconcileRobinhood()` (no-op until connected).
-- Paper on Robinhood is unavailable until a public quote source is added.
+- Signing: `src/lib/robinhood-sign.server.ts`. Message `${apiKey}${timestamp}${path}${method}${body}`, Ed25519 with the holder's base64 private key, sent as `x-api-key`, `x-timestamp`, `x-signature`. A test reproduces the documented example signature.
+- Client: `src/lib/robinhood-api.server.ts` (accounts, holdings, best bid/ask, place limit buy GTC, get order, cancel). Parsing is pure in `src/domain/robinhood.ts`.
+- Credentials: the holder pastes API key + private key on Live trading > Robinhood. `saveRobinhoodKey` verifies with account + holdings before storing; the private key is encrypted with `TRADING_KEY_ENCRYPTION_KEY` in `robinhood_credentials` (service_role only). Disconnect deletes the row.
+- Orders: `placeRobinhoodOrder` in `approval.functions.ts`, behind the same `confirmCore` gates as Kraken (kill switch, caps, re-price, funds). `client_order_id` = proposal id, so a retry is never a second order.
+- Fills: every execution on the order becomes one `fill` event through `recordFills` (tradeId = order id + execution time, quantity and price, since Robinhood executions carry no id). Captured right after placement and by the per-minute schedule `/api/public/cron/reconcile-orders`.
+
+### Worker / CLI / MCP transport (optional)
+
+No official Robinhood CLI was found, so none is bundled. An operator can route every call through their own service instead of the direct API:
+
+- `ROBINHOOD_AGENT_URL` (+ `ROBINHOOD_AGENT_TOKEN` as a bearer): the app POSTs `{url}/v1/request` with `{ method, path, body, auth }`, where `auth` is the signed header set for the holder's key (or null). The worker relays it and answers `{ status, json }`.
+- `ROBINHOOD_MCP_URL` (+ `ROBINHOOD_AGENT_TOKEN`): JSON-RPC `tools/call` of tool `robinhood_request` with the same arguments; `result.structuredContent` must be `{ status, json }`.
+- Neither set: direct signed HTTPS. The interface is covered by `src/lib/__tests__/robinhood.test.ts`.
