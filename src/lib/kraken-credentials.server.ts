@@ -110,7 +110,7 @@ export async function forgetKraken(userId: string): Promise<void> {
  */
 export async function addAllowedPairs(userId: string, pairs: readonly string[]): Promise<string[] | null> {
   const stored = await loadKraken(userId);
-  if (!stored || stored.allowlist === null) return stored?.allowlist ?? null;
+  if (!stored || stored.allowlist === null) return stored?.allowlist ? [...stored.allowlist] : null;
   const next = [...new Set([...stored.allowlist, ...pairs])];
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
   const { error } = await supabaseAdmin
