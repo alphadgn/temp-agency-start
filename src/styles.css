@@ -288,3 +288,17 @@
   outline: none;
   box-shadow: inset 0 0 0 2px var(--lime);
 }
+
+/* Range dropdown: appears as a plain fade, never a shape change. */
+.range-pill-menu {
+  border-radius: 2px;
+  animation: range-menu-in 120ms ease-out;
+}
+@keyframes range-menu-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
