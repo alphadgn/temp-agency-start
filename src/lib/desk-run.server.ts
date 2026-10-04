@@ -542,6 +542,7 @@ export async function runDeskFor(input: RunDeskInput): Promise<DeskRunOutcome> {
         supabase,
         userId,
         mode,
+        execution,
         now,
         origin,
         desk,
@@ -565,7 +566,7 @@ export async function runDeskFor(input: RunDeskInput): Promise<DeskRunOutcome> {
     } else {
       notes.push("Kraken is switched off, so no spot pair was read this run.");
     }
-    if (!workPolymarket) {
+    if (!workPolymarket && venueChoice === "kraken") {
       notes.push("The prediction market is switched off, so no Polymarket book was read this run.");
     }
 
