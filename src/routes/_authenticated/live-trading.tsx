@@ -3,6 +3,8 @@ import { createFileRoute } from "@tanstack/react-router";
 import { SectionTabs } from "@/components/SectionTabs";
 import { SigningKeyPanel } from "@/components/SigningKeyPanel";
 import { KrakenPanel } from "@/components/KrakenPanel";
+import { RobinhoodPanel } from "@/components/RobinhoodPanel";
+import { LiveOptIn } from "@/components/LiveOptIn";
 
 export const Route = createFileRoute("/_authenticated/live-trading")({
   head: () => ({
@@ -34,7 +36,9 @@ function LiveTradingPage() {
       <div className="mt-6 grid gap-6 lg:grid-cols-2">
         <SigningKeyPanel />
         <KrakenPanel />
+        <RobinhoodPanel />
       </div>
+      <LiveOptIn />
     </main>
   );
 }
