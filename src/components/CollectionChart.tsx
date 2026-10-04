@@ -34,7 +34,7 @@ interface Style {
 }
 
 const STYLE: Record<LineId, Style> = {
-  collection_paper: { label: "Collection training", mode: "paper", color: "#8a909b", dash: "6 5", width: 2 },
+  collection_paper: { label: "Collection total", mode: "paper", color: "#8a909b", dash: "6 5", width: 2 },
   kraken_live: { label: "Kraken", mode: "live", color: "#7b3fe4", width: 3.5 },
   robinhood_live: { label: "Robinhood", mode: "live", color: "#00c805", width: 3.5 },
   mine_paper: { label: "My agents", mode: "paper", color: "#9bbf2a", dash: "2 5", width: 2 },
@@ -377,9 +377,7 @@ export function CollectionChart() {
               const p = pointAt(l, hoverAt);
               const bs = pubBuckets.get(l.id);
               if (bs) {
-                let b: PublicBucket | null = null;
-                for (const x of bs) if (x.atMs <= hoverAt || !b) b = x.atMs <= hoverAt || !b ? x : b;
-                if (b && b.atMs > hoverAt) b = null;
+                const b: PublicBucket | null = bs.find((x) => x.atMs >= hoverAt) ?? null;
                 return (
                   <span key={l.id} className="block">
                     Collection {STYLE[l.id].label} {STYLE[l.id].mode === "live" ? "LIVE" : "PAPER"}:{" "}
@@ -416,7 +414,7 @@ export function CollectionChart() {
                 <line x1="0" x2="28" y1="5" y2="5" stroke={s.color} strokeWidth={s.width} strokeDasharray={s.dash} />
               </svg>
               <span>
-                {pl.id === "collection_paper" ? "Collection total" : `${s.label}`} <strong>{s.mode === "live" ? "LIVE · real funds" : "PAPER"}</strong>:{" "}
+                {s.label} <strong>{s.mode === "live" ? "LIVE · real funds" : "PAPER"}</strong>:{" "}
                 {pl.published && l ? (
                   <>
                     total {formatUsd(l.current.cumUsd)} (realised {formatUsd(l.current.realisedUsd)}, open {formatUsd(l.current.unrealisedUsd)}, estimated)
