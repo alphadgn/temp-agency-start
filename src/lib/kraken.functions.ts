@@ -20,6 +20,10 @@ export interface KrakenStatus {
   readonly allowlist: readonly string[] | null;
   readonly balancesUsd: number | null;
   readonly balanceDetail: string | null;
+  /** The cash the desk buys with (largest free balance), e.g. "USDC". */
+  readonly cashQuote: string | null;
+  /** Pairs the armed strategy needs in that quote that the allowlist does not permit. */
+  readonly missingPairs: readonly string[];
 }
 
 export const krakenStatus = createServerFn({ method: "GET" })
@@ -40,15 +44,19 @@ export const krakenStatus = createServerFn({ method: "GET" })
         allowlist: null,
         balancesUsd: null,
         balanceDetail: null,
+        cashQuote: null,
+        missingPairs: [],
       };
     }
 
     let balancesUsd: number | null = null;
     let balanceDetail: string | null = null;
+    let cashQuote: string | null = null;
     if (stored.key) {
       const { readKrakenBook } = await import("@/lib/kraken-book.server");
       const book = await readKrakenBook(stored.key);
       if (book.ok) {
+        cashQuote = book.quote?.asset ?? null;
         balancesUsd = book.freeCashUsd;
         balanceDetail =
           book.cash.length === 0
@@ -69,7 +77,46 @@ export const krakenStatus = createServerFn({ method: "GET" })
       allowlist: stored.allowlist,
       balancesUsd,
       balanceDetail,
+      cashQuote,
+      missingPairs: await missingPairsFor(context.supabase, stored.allowlist, cashQuote),
     };
+  });
+
+async function missingPairsFor(
+  supabase: { from: (t: "strategies") => any },
+  allowlist: readonly string[] | null,
+  quote: string | null,
+): Promise<string[]> {
+  if (allowlist === null || quote === null) return [];
+  const { pairForAsset } = await import("@/lib/kraken-board.server");
+  const { allowlistPermits } = await import("@/domain/kraken");
+  const { data } = await supabase.from("strategies").select("params").eq("armed", true);
+  const assets = new Set<string>();
+  for (const row of (data ?? []) as { params: { rules?: { asset?: string }[] } }[]) {
+    for (const r of row.params?.rules ?? []) if (r.asset) assets.add(r.asset.trim().toUpperCase());
+  }
+  const out: string[] = [];
+  for (const a of assets) {
+    const pair = pairForAsset(a, quote);
+    if (!allowlistPermits(allowlist, pair).allowed) out.push(pair);
+  }
+  return out;
+}
+
+/** The holder adds exactly the pairs shown to them. Never called by the desk. */
+export const addKrakenPairs = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((data: unknown) =>
+    z.object({ pairs: z.array(z.string().min(3).max(20)).min(1).max(20) }).parse(data),
+  )
+  .handler(async ({ data, context }): Promise<{ ok: boolean; detail: string }> => {
+    const { canonicalPair } = await import("@/domain/kraken");
+    const ids = data.pairs.map((p) => canonicalPair(p));
+    if (ids.some((p) => p === null)) return { ok: false, detail: "One of those pairs could not be read." };
+    const { addAllowedPairs } = await import("@/lib/kraken-credentials.server");
+    const clean = ids.map((p) => (p as { id: string }).id);
+    await addAllowedPairs(context.userId, clean);
+    return { ok: true, detail: `Added ${clean.join(", ")} to your allowed pairs.` };
   });
 
 const connectInput = (data: unknown) =>
