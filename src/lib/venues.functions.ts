@@ -16,15 +16,36 @@ export const verifyRobinhood = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }): Promise<{ ok: boolean; detail: string }> => {
     const { robinhoodAdapter } = await import("@/lib/robinhood.server");
-    const cap = await robinhoodAdapter.capability(context.userId);
-    return { ok: cap.connected, detail: cap.detail };
+    try {
+      const b = await robinhoodAdapter.balance(context.userId);
+      return {
+        ok: true,
+        detail: `Robinhood answered: buying power ${b.cashUsd === null ? "unknown" : `$${b.cashUsd.toFixed(2)}`}${b.complete ? "" : " (some holdings have no Robinhood price, so the total is incomplete)"}.`,
+      };
+    } catch (e) {
+      return { ok: false, detail: e instanceof Error ? e.message : "Robinhood did not answer" };
+    }
+  });
+
+/** Paste a key: verified read-only (account + holdings) before it is stored. */
+export const connectRobinhood = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d) =>
+    z.object({ apiKey: z.string().trim().min(8).max(200), privateKey: z.string().trim().min(40).max(200) }).parse(d),
+  )
+  .handler(async ({ data, context }): Promise<{ ok: boolean; detail: string }> => {
+    const { saveRobinhoodKey } = await import("@/lib/robinhood-credentials.server");
+    const r = await saveRobinhoodKey({ userId: context.userId, apiKey: data.apiKey, privateKeyB64: data.privateKey });
+    if (r.ok) return { ok: true, detail: `Connected ${r.accountLabel}. ${r.holdings} coin holding(s) read.` };
+    const prefix = r.stage === "robinhood" ? "Robinhood rejected the key" : r.stage === "format" ? "Not a valid key" : r.stage === "encryption" ? "The server cannot encrypt keys" : "Could not save";
+    return { ok: false, detail: `${prefix}: ${r.detail}` };
   });
 
 export const disconnectRobinhood = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }): Promise<{ ok: true }> => {
-    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    await supabaseAdmin.from("robinhood_credentials" as never).delete().eq("user_id", context.userId);
+    const { forgetRobinhood } = await import("@/lib/robinhood-credentials.server");
+    await forgetRobinhood(context.userId);
     return { ok: true };
   });
 
