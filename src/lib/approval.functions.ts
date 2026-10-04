@@ -384,6 +384,17 @@ async function confirmCore(
     }
     const shape = shapeOf(proposal);
 
+    // GUARD: a PAPER proposal can never reach a venue order API.
+    if ((proposal as { mode?: string }).mode !== "live") {
+      return {
+        state: "already_decided",
+        headline: "PAPER proposals are never sent to a venue",
+        detail: "This is a PAPER trade. Nothing was sent to any real account.",
+        ...shape,
+        liveCents: null,
+      };
+    }
+
     // The kill switch, read now: a pause lands even between two orders.
     if (!(await isRunning(proposal.user_id))) {
       return {
