@@ -575,7 +575,10 @@ export function RangePill({
   };
 
   const onTriggerKeyDown = (e: React.KeyboardEvent) => {
-    if (open) return;
+    if (open) {
+      onMenuKeyDown(e);
+      return;
+    }
     if (e.key === "ArrowDown" || e.key === "ArrowUp" || e.key === "Enter" || e.key === " ") {
       e.preventDefault();
       openMenu();
