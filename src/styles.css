@@ -104,6 +104,11 @@
     border-color: var(--line);
   }
 
+  html {
+    /* Keep wide data grids locally scrollable without letting Safari pan the page. */
+    overflow-x: clip;
+  }
+
   body {
     background-color: var(--background);
     color: var(--foreground);
@@ -276,4 +281,10 @@
 .range-pill-kraken + svg,
 .range-pill-both + svg {
   color: #fff;
+}
+
+/* The range's keyboard focus stays inside its border, never around the pill. */
+.range-pill-control:focus-visible {
+  outline: none;
+  box-shadow: inset 0 0 0 2px var(--lime);
 }

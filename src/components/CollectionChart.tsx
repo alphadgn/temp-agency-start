@@ -485,7 +485,8 @@ export function CollectionChart() {
         </div>
       )}
 
-      <table id={tableId} className="sr-only">
+      <div className="sr-only overflow-hidden">
+      <table id={tableId}>
         <caption>Your own fills and cumulative P&L (collection lines are aggregated and have no per-fill rows)</caption>
         <tbody>
           {lines.flatMap((l) =>
@@ -504,6 +505,7 @@ export function CollectionChart() {
           )}
         </tbody>
       </table>
+      </div>
     </section>
   );
 }
@@ -552,7 +554,7 @@ export function RangePill({
         value={range}
         aria-label={`Time range, ${RANGE_WORDS[range]}${live}`}
         onChange={(e) => onChange(e.target.value as RangeKey)}
-        className={`stencil h-[22px] appearance-none rounded-full border-2 border-line py-0 pl-2.5 pr-5 text-[10px] leading-none ${look}`}
+        className={`range-pill-control stencil h-[22px] appearance-none rounded-full border-2 border-line py-0 pl-2.5 pr-5 text-[10px] leading-none ${look}`}
       >
         {RANGES.map((r) => (
           <option key={r} value={r} className="bg-paper text-ink">
