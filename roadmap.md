@@ -11,5 +11,6 @@
 - [x] Shared artwork controls restricted to the designated administrator wallet; full image fits the fixed viewport behind pages, with the header unchanged
 
 ## Open
+- [ ] Match Robinhood chart legend to its brand colour and confine active venue colour to the range pill, with paper-only remaining uncoloured
 - [ ] Live end-to-end Kraken order, auto placement and Stop cancel: waits on a real Kraken key being connected
 - [ ] Approval and notice emails: wait on a mail sender key
