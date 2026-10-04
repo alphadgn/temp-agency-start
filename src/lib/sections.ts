@@ -47,6 +47,7 @@ export const SECTIONS: Record<
       { label: "Robinhood", to: "/robinhood" },
       { label: "Strategy", to: "/strategy" },
       { label: "Proposals", to: "/proposals" },
+      { label: "Risk review", to: "/risk-review" },
       { label: "The Floor", to: "/floor" },
       { label: "Settings", to: "/agency" },
     ],

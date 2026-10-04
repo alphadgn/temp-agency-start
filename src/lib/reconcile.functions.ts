@@ -470,6 +470,17 @@ async function reconcileKrakenOrders(
         .eq("id", id);
     }
 
+    if (executed > 0) {
+      // One fill event per Kraken trade id, whatever this pass's state says.
+      try {
+        const { captureKrakenFills } = await import("@/lib/kraken-fills.server");
+        const got = await captureKrakenFills({ userId, tempId: row["temp_id"] as number, txid, key: account.key });
+        if (got.skipped > 0) out.notes.push(`${question.slice(0, 60)}: ${got.skipped} fill(s) not in dollars were not charted.`);
+      } catch {
+        out.notes.push(`${question.slice(0, 60)}: Kraken's trade list could not be read; fills will be recorded on the next pass.`);
+      }
+    }
+
     if (executed > 0 && executed !== previous && priceCents !== null) {
       await supabaseAdmin.from("employment_events").insert([
         ledgerRow({

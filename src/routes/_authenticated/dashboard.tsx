@@ -183,6 +183,11 @@ function Dashboard() {
   return (
     <main className="mx-auto max-w-6xl px-4 py-6">
       <SectionTabs section="agency" />
+      <div className="mb-2 flex justify-end">
+        <Link to="/risk-review" className="stencil border-2 border-line bg-paper px-3 py-1">
+          Risk review
+        </Link>
+      </div>
 
       <section className="-mx-4 bg-[#0b0f14] px-4 py-6 text-white sm:mx-0 sm:border-2 sm:border-line sm:px-6">
         <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
