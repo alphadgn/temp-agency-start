@@ -52,7 +52,7 @@ export function transportKind(): RhTransportKind {
 export function buildTransportCall(
   kind: RhTransportKind,
   req: RhRequest,
-  env: { agentUrl?: string; agentToken?: string; mcpUrl?: string },
+  env: { agentUrl?: string | undefined; agentToken?: string | undefined; mcpUrl?: string | undefined },
 ): { url: string; init: RequestInit } {
   const json = { "Content-Type": "application/json; charset=utf-8" };
   if (kind === "agent") {
