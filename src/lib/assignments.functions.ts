@@ -83,7 +83,7 @@ export const hireTemps = createServerFn({ method: "POST" })
         tempIds: z.array(z.number().int().min(1).max(2222)).min(1).max(2222),
         desk: z.enum(DESKS),
         mode: z.literal("live").default("live"),
-        venue: z.enum(["polymarket", "kraken", "both"]).default("both"),
+        venue: z.enum(["polymarket", "kraken", "robinhood", "both"]).default("both"),
       })
       .parse(data),
   )
@@ -196,10 +196,12 @@ export const hireTemps = createServerFn({ method: "POST" })
         active: true,
         note: `posted to ${DESK_TITLE[desk]} on ${
           data.venue === "both"
-            ? "the prediction market and Kraken"
+            ? "the prediction market, Kraken and Robinhood (spot buys where cheapest after fees)"
             : data.venue === "kraken"
               ? "Kraken"
-              : "the prediction market"
+              : data.venue === "robinhood"
+                ? "Robinhood"
+                : "the prediction market"
         }, ${data.mode} book`,
       };
       inserts.push({

@@ -875,51 +875,38 @@ async function placeRobinhoodOrder(
 ): Promise<DecisionResult> {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
   const { loadRobinhood } = await import("@/lib/robinhood-credentials.server");
-  const account = await loadRobinhood(proposal.user_id);
-  if (!account || !account.key)
-    return stop("Approved, but Robinhood is not connected", "No Robinhood key is stored on this account, so no order was sent.");
-  const symbol = (proposal.symbol ?? proposal.pair ?? "").toUpperCase();
-  if (!symbol || !proposal.size)
-    return stop("Approved, but this proposal has no symbol to trade", "The symbol or the quantity is missing, so no order was sent.");
-  if (account.allowlist !== null && !account.allowlist.includes(symbol))
-    return stop("Approved, but the symbol is not permitted", `${symbol} is not on your Robinhood allowlist, so no order was sent.`);
-
-  const limit = proposal.limit_cents / 100;
-  await record(proposal, "placing", Date.now(), `sending BUY ${proposal.size} ${symbol} at ${limit.toFixed(2)} to Robinhood`);
-  try {
-    const { placeLimitBuy } = await import("@/lib/robinhood-api.server");
-    const order = await placeLimitBuy(account.key, { clientOrderId: proposal.id, symbol, quantity: proposal.size, limitPrice: limit });
-    await supabaseAdmin
-      .from("proposals")
-      .update({ state: "placed", order_id: order.id, venue_order_id: order.id, error: null })
-      .eq("id", proposal.id);
-    const detail = `order ${order.id} accepted by Robinhood: BUY ${proposal.size} ${symbol} at ${limit.toFixed(2)}`;
-    await record(proposal, "placed", Date.now(), detail);
-    try {
-      const { captureRobinhoodFills } = await import("@/lib/robinhood.server");
-      await captureRobinhoodFills({ userId: proposal.user_id, tempId: proposal.temp_id, orderId: order.id });
-    } catch {
-      // The per-minute reconciliation reads the order again.
-    }
+  const { placeLimitBuy } = await import("@/lib/robinhood-api.server");
+  const { captureRobinhoodFills } = await import("@/lib/robinhood.server");
+  const { executeRobinhoodProposal } = await import("@/lib/robinhood-execute.server");
+  const out = await executeRobinhoodProposal(proposal, {
+    loadAccount: loadRobinhood,
+    placeLimitBuy,
+    captureFills: captureRobinhoodFills,
+    markPlaced: async (id, orderId) => {
+      await supabaseAdmin.from("proposals").update({ state: "placed", order_id: orderId, venue_order_id: orderId, error: null }).eq("id", id);
+    },
+    markUnknown: async (id, detail) => {
+      await supabaseAdmin.from("proposals").update({ state: "unknown", error: detail }).eq("id", id);
+    },
+    record: (type, detail) => record(proposal, type, Date.now(), detail),
+  });
+  if (out.kind === "stopped") return stop(out.headline, out.detail);
+  if (out.kind === "placed") {
     return {
       state: "placed",
       headline: "Sent to Robinhood",
-      detail: `${detail}. It is a resting limit order until Robinhood fills it: you do not own this yet.`,
-      ...shape,
-      liveCents,
-    };
-  } catch (err) {
-    const detail = err instanceof Error ? err.message : "the request to Robinhood did not complete";
-    await supabaseAdmin.from("proposals").update({ state: "unknown", error: detail }).eq("id", proposal.id);
-    await record(proposal, "unknown", Date.now(), detail);
-    return {
-      state: "unknown",
-      headline: "The outcome of this order is unknown",
-      detail: `${detail}. Check your open orders on Robinhood before doing anything else.`,
+      detail: `${out.detail}. It is a resting limit order until Robinhood fills it: you do not own this yet.`,
       ...shape,
       liveCents,
     };
   }
+  return {
+    state: "unknown",
+    headline: "The outcome of this order is unknown",
+    detail: `${out.detail}. Check your open orders on Robinhood before doing anything else.`,
+    ...shape,
+    liveCents,
+  };
 }
 
 /* -------------------------------------------------------------- automatic */
