@@ -9,14 +9,16 @@ import { readFunds } from "@/lib/funds.functions";
  * no opening gift: what is shown here is what the holder actually has.
  */
 
-const LABEL: Record<"polymarket" | "kraken", string> = {
+const LABEL: Record<"polymarket" | "kraken" | "robinhood", string> = {
   polymarket: "Prediction market",
   kraken: "Kraken",
+  robinhood: "Robinhood",
 };
 
-const SETUP: Record<"polymarket" | "kraken", { to: string; label: string }> = {
+const SETUP: Record<"polymarket" | "kraken" | "robinhood", { to: string; label: string }> = {
   polymarket: { to: "/live-trading", label: "Set up the prediction market" },
   kraken: { to: "/live-trading", label: "Connect Kraken" },
+  robinhood: { to: "/live-trading", label: "Connect Robinhood" },
 };
 
 function usd(value: number): string {

@@ -7,9 +7,10 @@ import {
   RANGES,
   RANGE_MS,
   type LineId,
-  type PerfLine,
   type PerfMarker,
   type RangeKey,
+  type TotalLine,
+  type TotalPoint,
 } from "@/domain/performance";
 import { formatUsd } from "@/domain/fills";
 import { myPerformance, publicPerformance } from "@/lib/performance.functions";
@@ -135,7 +136,26 @@ export function CollectionChart() {
     };
   }, [user, qc]);
 
-  const lines: PerfLine[] = useMemo(
+  // Active LIVE venues for the range pill: live opted in and active live assignments.
+  const liveVenues = useQuery({
+    queryKey: ["live-venues", user?.id],
+    enabled: !!user,
+    refetchInterval: 30_000,
+    refetchOnWindowFocus: true,
+    queryFn: async () => {
+      const [{ data: prof }, { data: rows }] = await Promise.all([
+        supabase.from("profiles").select("live_enabled").eq("id", user!.id).maybeSingle(),
+        supabase.from("assignments").select("venue,mode").eq("user_id", user!.id).eq("active", true).eq("mode", "live"),
+      ]);
+      if (!(prof as { live_enabled?: boolean } | null)?.live_enabled) return [] as string[];
+      return [...new Set((rows ?? []).map((r) => r.venue))];
+    },
+  });
+  const lv = user ? (liveVenues.data ?? []) : [];
+  const pill: "kraken" | "robinhood" | "both" | "none" =
+    lv.includes("kraken") && lv.includes("robinhood") ? "both" : lv.includes("kraken") ? "kraken" : lv.includes("robinhood") ? "robinhood" : "none";
+
+  const lines: TotalLine[] = useMemo(
     () => [...(pub.data?.lines ?? []), ...(user ? (mine.data?.lines ?? []) : [])],
     [pub.data, mine.data, user],
   );
@@ -147,7 +167,7 @@ export function CollectionChart() {
   const span = RANGE_MS[range];
   const t0 = pub.data?.startMs ?? now - (span ?? 7 * DAY);
   const t1 = Math.max(now, t0 + 60_000);
-  const vals = lines.flatMap((l) => [l.carryInUsd, ...l.points.map((p) => p.cumUsd)]);
+  const vals = lines.flatMap((l) => (l.totals ?? []).flatMap((p) => [p.cumUsd, p.realisedUsd]));
   const hasData = lines.some((l) => l.points.length > 0 || l.markers.length > 0 || l.carryInUsd !== 0);
   let min = Math.min(0, ...vals);
   let max = Math.max(0, ...vals);
@@ -160,11 +180,17 @@ export function CollectionChart() {
   const x = (t: number) => PAD.left + ((t - t0) / (t1 - t0)) * iw;
   const y = (v: number) => PAD.top + (1 - (v - min) / (max - min)) * ih;
 
-  const valueAt = (l: PerfLine, t: number) => {
-    let v = l.carryInUsd;
-    for (const p of l.points) if (p.atMs <= t) v = p.cumUsd;
+  const pointAt = (l: TotalLine, t: number): TotalPoint | null => {
+    let v: TotalPoint | null = l.totals?.[0] ?? null;
+    for (const p of l.totals ?? []) if (p.atMs <= t) v = p;
     return v;
   };
+  const markLabel = (p: TotalPoint | null) =>
+    p && p.open > 0
+      ? p.markSource && p.markAtMs !== null
+        ? `marked at ${p.markSource} ${new Date(p.markAtMs).toLocaleTimeString()}${p.stale ? " (last known price, carried)" : ""}${p.unpriced ? `, ${p.unpriced} unpriced and excluded` : ""}`
+        : `${p.unpriced} open position(s) have no price: excluded`
+      : "no open positions";
 
   // Nearest marker to the pointer, for the fill readout.
   const nearest = useMemo(() => {
@@ -189,40 +215,11 @@ export function CollectionChart() {
       <div className="flex items-center justify-between gap-2">
         <h2 className="min-w-0 text-base leading-tight sm:text-xl">Collection performance</h2>
         <div className="shrink-0">
-          <label htmlFor="perf-range" className="sr-only">
-            Time range
-          </label>
-          <select
-            id="perf-range"
-            value={range}
-            onChange={(e) => setRange(e.target.value as RangeKey)}
-            className="stencil border-2 border-line bg-paper px-2 py-1 text-xs sm:hidden"
-          >
-            {RANGES.map((r) => (
-              <option key={r} value={r}>
-                {r === "all" ? "All" : r}
-              </option>
-            ))}
-          </select>
-          <div role="group" aria-label="Time range" className="hidden border-2 border-line sm:flex">
-            {RANGES.map((r) => (
-              <button
-                key={r}
-                type="button"
-                aria-pressed={range === r}
-                onClick={() => setRange(r)}
-                className={`stencil border-l-2 border-line px-1.5 py-0.5 text-[11px] first:border-l-0 ${
-                  range === r ? "bg-lime text-ink" : "bg-paper"
-                }`}
-              >
-                {r === "all" ? "All" : r}
-              </button>
-            ))}
-          </div>
+          <RangePill range={range} onChange={setRange} venue={pill} />
         </div>
       </div>
       <div className="mt-1 flex flex-wrap items-baseline justify-between gap-2">
-        <p className="text-xs text-ink-muted">Cumulative realised P&L after fees, in USD. Real records only.</p>
+        <p className="text-xs text-ink-muted">Total P&L in USD: realised after fees plus open positions marked at the venue's public price, less an estimated closing fee (lighter band = open, estimated). Real records only.</p>
         <span className="font-mono text-[11px] text-ink-muted">
           {pub.isError && updated ? (
             `Last updated ${updated}: retrying`
@@ -275,8 +272,24 @@ export function CollectionChart() {
               const s = STYLE[l.id];
               const last = l.points.length ? l.points[l.points.length - 1]!.cumUsd : l.carryInUsd;
               const pts = [{ atMs: t0, cumUsd: l.carryInUsd }, ...l.points, { atMs: t1, cumUsd: last }];
+              const tot = l.totals ?? [];
+              const band =
+                tot.length > 1 && tot.some((p) => Math.abs(p.unrealisedUsd) > 0.005)
+                  ? (() => {
+                      const top = tot.map((p, i) => {
+                        const nx = x(tot[i + 1]?.atMs ?? p.atMs);
+                        return `L${x(p.atMs).toFixed(1)},${y(p.cumUsd).toFixed(1)}L${nx.toFixed(1)},${y(p.cumUsd).toFixed(1)}`;
+                      });
+                      const bottom = [...tot].reverse().map((p, j, arr) => {
+                        const nx = x(arr[j - 1]?.atMs ?? p.atMs);
+                        return `L${nx.toFixed(1)},${y(p.realisedUsd).toFixed(1)}L${x(p.atMs).toFixed(1)},${y(p.realisedUsd).toFixed(1)}`;
+                      });
+                      return `M${x(tot[0]!.atMs).toFixed(1)},${y(tot[0]!.realisedUsd).toFixed(1)}${top.join("")}${bottom.join("")}Z`;
+                    })()
+                  : null;
               return (
                 <g key={l.id}>
+                  {band && <path d={band} fill={s.color} opacity={0.14} stroke="none" pointerEvents="none" />}
                   <path
                     d={step(pts.map((p) => ({ x: x(p.atMs), y: y(p.cumUsd) })))}
                     fill="none"
@@ -333,16 +346,23 @@ export function CollectionChart() {
           </div>
           <div>
             {STYLE[nearest.line].label} {STYLE[nearest.line].mode === "live" ? "LIVE" : "PAPER"} cumulative:{" "}
-            {formatUsd(nearest.m.cumUsd)}
+            {formatUsd(nearest.m.cumUsd)} total
           </div>
         </div>
       ) : (
         hoverAt !== null && (
           <p className="mt-1 font-mono text-[11px]">
             {new Date(hoverAt).toLocaleString()}:{" "}
-            {lines
-              .map((l) => `${STYLE[l.id].label} ${STYLE[l.id].mode === "live" ? "LIVE" : "PAPER"} ${formatUsd(valueAt(l, hoverAt))}`)
-              .join(" · ")}
+            {lines.map((l) => {
+              const p = pointAt(l, hoverAt);
+              return (
+                <span key={l.id} className="block">
+                  {STYLE[l.id].label} {STYLE[l.id].mode === "live" ? "LIVE" : "PAPER"}: Total {formatUsd(p?.cumUsd ?? 0)} · Realised{" "}
+                  {formatUsd(p?.realisedUsd ?? 0)} · Unrealised {formatUsd(p?.unrealisedUsd ?? 0)} (estimated) · {p?.open ?? 0} open ·{" "}
+                  {markLabel(p)}
+                </span>
+              );
+            })}
           </p>
         )
       )}
@@ -360,14 +380,21 @@ export function CollectionChart() {
                   ? "no live trades yet"
                   : "no paper trades yet";
           return (
-            <li key={l.id} className="flex items-center gap-2">
+            <li key={l.id} className="flex items-start gap-2">
               <svg width="28" height="10" aria-hidden>
                 <line x1="0" x2="28" y1="5" y2="5" stroke={s.color} strokeWidth={s.width} strokeDasharray={s.dash} />
               </svg>
               <span>
                 {s.label} <strong>{s.mode === "live" ? "LIVE · real funds" : "PAPER"}</strong>:{" "}
-                {l.markers.length === 0 && l.carryInUsd === 0 ? (
+                {l.totalFills === 0 ? (
                   <span className="text-ink-muted">{empty}</span>
+                ) : l.current ? (
+                  <>
+                    total {formatUsd(l.current.cumUsd)} (realised {formatUsd(l.current.realisedUsd)}, open{" "}
+                    {formatUsd(l.current.unrealisedUsd)}
+                    {l.current.open > 0 ? ", estimated" : ""})
+                    {l.current.open > 0 && <span className="block text-ink-faint">{markLabel(l.current)}</span>}
+                  </>
                 ) : (
                   formatUsd(last)
                 )}
@@ -397,5 +424,72 @@ export function CollectionChart() {
         </tbody>
       </table>
     </section>
+  );
+}
+
+const RANGE_WORDS: Record<RangeKey, string> = {
+  "15m": "15 minutes",
+  "30m": "30 minutes",
+  "1h": "1 hour",
+  "4h": "4 hours",
+  "8h": "8 hours",
+  "24h": "24 hours",
+  "3d": "3 days",
+  "7d": "7 days",
+  "30d": "30 days",
+  "1y": "1 year",
+  all: "all time",
+};
+
+/**
+ * Range control: a small pill coloured by the holder's active LIVE venue.
+ * The visible pill is ~22px; the surrounding label keeps a 32px tap target.
+ */
+export function RangePill({
+  range,
+  onChange,
+  venue,
+}: {
+  range: RangeKey;
+  onChange: (r: RangeKey) => void;
+  venue: "kraken" | "robinhood" | "both" | "none";
+}) {
+  const live =
+    venue === "both" ? " (live on Kraken and Robinhood)" : venue === "kraken" ? " (live on Kraken)" : venue === "robinhood" ? " (live on Robinhood)" : "";
+  const look =
+    venue === "kraken"
+      ? "range-pill-kraken"
+      : venue === "robinhood"
+        ? "range-pill-robinhood"
+        : venue === "both"
+          ? "range-pill-both"
+          : "bg-paper text-ink";
+  return (
+    <label className="relative inline-flex min-h-8 items-center" data-venue={venue}>
+      <select
+        id="perf-range"
+        value={range}
+        aria-label={`Time range, ${RANGE_WORDS[range]}${live}`}
+        onChange={(e) => onChange(e.target.value as RangeKey)}
+        className={`stencil h-[22px] appearance-none rounded-full border-2 border-line py-0 pl-2.5 pr-5 text-[10px] leading-none ${look}`}
+      >
+        {RANGES.map((r) => (
+          <option key={r} value={r} className="bg-paper text-ink">
+            {r === "all" ? "All" : r.toUpperCase()}
+          </option>
+        ))}
+      </select>
+      <svg
+        aria-hidden
+        viewBox="0 0 8 10"
+        className="pointer-events-none absolute right-2 h-[7px] w-[6px]"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.5"
+        style={{ color: venue === "kraken" ? "#fff" : undefined }}
+      >
+        <path d="M1 4l3-3 3 3M1 6l3 3 3-3" />
+      </svg>
+    </label>
   );
 }

@@ -4,6 +4,8 @@
  */
 
 import type { FillPayload } from "@/domain/fills";
+import { applyFill as applyLotFill, type LotBook as Book } from "@/domain/fills";
+
 
 export type LineId = "collection_paper" | "kraken_live" | "robinhood_live" | "mine_paper" | "mine_live";
 
@@ -132,5 +134,141 @@ export function foldLine(id: LineId, fills: readonly FillPayload[], win: Window)
     markers: markers.slice(-MAX_MARKERS),
     fills: markers.length,
     totalFills: sorted.length,
+  };
+}
+
+/* ------------------------------------------------------- unrealised P&L */
+
+
+export interface MarkSeries {
+  /** Plain words: where these prices come from. */
+  readonly source: string;
+  /** Sorted by time. Each is a real venue price at that time. */
+  readonly points: readonly { atMs: number; price: number }[];
+}
+
+/** Key is `${venue}:${symbol}` exactly as recorded on the fill. */
+export type Marks = ReadonlyMap<string, MarkSeries>;
+
+export interface TotalPoint extends PerfPoint {
+  readonly realisedUsd: number;
+  readonly unrealisedUsd: number;
+  readonly open: number;
+  /** Open positions with no price at or before this time: excluded, not guessed. */
+  readonly unpriced: number;
+  /** Mark older than the gap allowed for this range: carried, flagged. */
+  readonly stale: boolean;
+  readonly markSource: string | null;
+  readonly markAtMs: number | null;
+}
+
+export interface TotalLine extends PerfLine {
+  readonly totals: readonly TotalPoint[];
+  readonly current: TotalPoint;
+}
+
+function markAt(s: MarkSeries | undefined, t: number): { atMs: number; price: number } | null {
+  if (!s) return null;
+  let best: { atMs: number; price: number } | null = null;
+  for (const p of s.points) {
+    if (p.atMs > t) break;
+    best = p;
+  }
+  return best;
+}
+
+/** Unrealised USD of every open lot at time t, marked at the venue price less the estimated closing fee. */
+export function valueBook(book: Book, marks: Marks, t: number, closeFeeRate: number, maxGapMs: number) {
+  let unrealised = 0;
+  let open = 0;
+  let unpriced = 0;
+  let stale = false;
+  let source: string | null = null;
+  let markAtMs: number | null = null;
+  for (const [key, lots] of book) {
+    const size = lots.reduce((s, l) => s + l.size, 0);
+    if (size <= 1e-12) continue;
+    open += 1;
+    const series = marks.get(key);
+    const m = markAt(series, t);
+    if (!m) {
+      unpriced += 1;
+      continue;
+    }
+    if (t - m.atMs > maxGapMs) stale = true;
+    const cost = lots.reduce((s, l) => s + l.size * l.unitCostUsd, 0);
+    unrealised += size * m.price * (1 - closeFeeRate) - cost;
+    source = series!.source;
+    markAtMs = markAtMs === null ? m.atMs : Math.min(markAtMs, m.atMs);
+  }
+  return { unrealised, open, unpriced, stale, source, markAtMs };
+}
+
+/**
+ * Total = cumulative realised after fees + unrealised of open FIFO lots,
+ * sampled on the range's grid (or 120 even steps for raw ranges) plus every
+ * fill time, plus the window end, which uses the latest quote.
+ */
+export function foldTotalLine(
+  id: LineId,
+  fills: readonly FillPayload[],
+  win: Window,
+  marks: Marks,
+  closeFeeRate: number,
+): TotalLine {
+  const base = foldLine(id, fills, win);
+  const sorted = [...fills]
+    .filter((f) => Number.isFinite(Date.parse(f.filledAt)))
+    .sort((a, b) => Date.parse(a.filledAt) - Date.parse(b.filledAt));
+  const step = win.bucketMs > 0 ? win.bucketMs : Math.max(1000, (win.endMs - win.startMs) / 120);
+  const samples = new Set<number>([win.startMs, win.endMs]);
+  const first = Math.ceil(win.startMs / step) * step;
+  for (let t = first, n = 0; t < win.endMs && n < 900; t += step, n++) samples.add(t);
+  for (const f of sorted) {
+    const t = Date.parse(f.filledAt);
+    if (t >= win.startMs && t <= win.endMs) samples.add(t);
+  }
+  const times = [...samples].sort((a, b) => a - b);
+  const book: Book = new Map();
+  let realised = 0;
+  let i = 0;
+  const maxGap = Math.max(2 * step, 30 * 60_000);
+  const totals: TotalPoint[] = [];
+  for (const t of times) {
+    while (i < sorted.length && Date.parse(sorted[i]!.filledAt) <= t) {
+      const f = sorted[i]!;
+      const r = applyLotFill(book, f);
+      realised += f.realisedUsd ?? r ?? 0;
+      i++;
+    }
+    const v = valueBook(book, marks, t, closeFeeRate, maxGap);
+    totals.push({
+      atMs: t,
+      cumUsd: realised + v.unrealised,
+      realisedUsd: realised,
+      unrealisedUsd: v.unrealised,
+      open: v.open,
+      unpriced: v.unpriced,
+      stale: v.stale,
+      markSource: v.source,
+      markAtMs: v.markAtMs,
+    });
+  }
+  // Markers sit on the total line.
+  const totalAt = (t: number) => {
+    let v = totals[0]?.cumUsd ?? 0;
+    for (const p of totals) {
+      if (p.atMs > t) break;
+      v = p.cumUsd;
+    }
+    return v;
+  };
+  return {
+    ...base,
+    carryInUsd: totals[0]?.cumUsd ?? 0,
+    points: totals.slice(1).map((p) => ({ atMs: p.atMs, cumUsd: p.cumUsd })),
+    markers: base.markers.map((m) => ({ ...m, cumUsd: totalAt(m.atMs) })),
+    totals,
+    current: totals[totals.length - 1]!,
   };
 }

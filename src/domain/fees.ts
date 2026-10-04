@@ -27,12 +27,12 @@ export function spotFeeCents(size: number, priceCents: number, rate: number): nu
 }
 
 export function feeForFill(args: {
-  readonly venue: "polymarket" | "kraken";
+  readonly venue: "polymarket" | "kraken" | "robinhood";
   readonly size: number;
   readonly priceCents: number;
   readonly rate: number;
 }): number {
-  return args.venue === "kraken"
+  return args.venue !== "polymarket"
     ? spotFeeCents(args.size, args.priceCents, args.rate)
     : predictionFeeCents(args.size, args.priceCents, args.rate);
 }

@@ -1,97 +1,131 @@
-import type {
-  VenueAdapter,
-  VenueCapability,
-  VenueOrderRequest,
-} from "@/domain/venue";
+import type { VenueAdapter, VenueCapability, VenueOrderRequest } from "@/domain/venue";
+import { executionsToFills } from "@/domain/robinhood";
 
 /**
- * Robinhood venue adapter. Same interface as Kraken (`src/domain/venue.ts`).
- *
- * Plug-in points (all server-only env vars, all optional):
- * - ROBINHOOD_CLI_BIN      path to a Robinhood CLI on a worker host
- * - ROBINHOOD_AGENT_URL    HTTPS worker that wraps the CLI
- * - ROBINHOOD_AGENT_TOKEN  bearer token for that worker
- * - ROBINHOOD_MCP_URL      a Robinhood MCP server
- *
- * Credentials live in `robinhood_credentials` (encrypted, service_role only).
- *
- * Until a transport is configured AND the holder has credentials, every call
- * that would touch an account refuses with a plain message. Nothing here
- * fakes a quote, a balance or a fill.
+ * Robinhood venue adapter, same interface as Kraken (`src/domain/venue.ts`).
+ * Talks to the official Crypto Trading API with the holder's own key, or
+ * through an operator's worker / MCP server (see robinhood-api.server.ts).
+ * Nothing here fakes a quote, a balance or a fill.
  */
 
 export const ROBINHOOD_NOT_CONNECTED = "Robinhood is not connected";
 
 export interface RobinhoodTransport {
-  readonly kind: "agent" | "mcp" | "cli";
+  readonly kind: "agent" | "mcp" | "direct";
   readonly url: string | null;
 }
 
-export function robinhoodTransport(): RobinhoodTransport | null {
+/** The direct API is always available; a worker or MCP server is optional. */
+export function robinhoodTransport(): RobinhoodTransport {
   const agent = process.env["ROBINHOOD_AGENT_URL"];
   if (agent) return { kind: "agent", url: agent };
   const mcp = process.env["ROBINHOOD_MCP_URL"];
   if (mcp) return { kind: "mcp", url: mcp };
-  // A CLI binary cannot run inside the edge runtime; it only counts once a
-  // worker exposes it through ROBINHOOD_AGENT_URL.
-  return null;
+  return { kind: "direct", url: null };
 }
 
-async function storedCredentials(userId: string) {
-  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-  const { data } = await supabaseAdmin
-    .from("robinhood_credentials" as never)
-    .select("account_label,can_trade")
-    .eq("user_id", userId)
-    .maybeSingle();
-  return (data as { account_label: string; can_trade: boolean } | null) ?? null;
-}
-
-function refuse(): never {
-  throw new Error(`${ROBINHOOD_NOT_CONNECTED}: no order was sent.`);
+async function keyFor(userId: string) {
+  const { loadRobinhood } = await import("@/lib/robinhood-credentials.server");
+  const stored = await loadRobinhood(userId);
+  if (!stored?.key && robinhoodTransport().kind === "direct") throw new Error(`${ROBINHOOD_NOT_CONNECTED}: no key is stored.`);
+  return stored?.key ?? null;
 }
 
 export const robinhoodAdapter: VenueAdapter = {
   id: "robinhood",
 
   async capability(userId: string): Promise<VenueCapability> {
-    const transport = robinhoodTransport();
-    const creds = transport ? await storedCredentials(userId) : null;
+    const { loadRobinhood } = await import("@/lib/robinhood-credentials.server");
+    let stored = null;
+    try {
+      stored = await loadRobinhood(userId);
+    } catch {
+      stored = null;
+    }
+    const t = robinhoodTransport();
     return {
       venue: "robinhood",
-      configured: transport !== null,
-      connected: transport !== null && creds !== null,
-      canTrade: false,
+      configured: true,
+      connected: stored !== null,
+      canTrade: stored?.canTrade === true,
       paperAvailable: false,
       detail:
-        transport === null
-          ? "Not connected: no Robinhood CLI worker or MCP server is configured on this server. PAPER is unavailable too: there is no public Robinhood quote source."
-          : creds === null
-            ? "A Robinhood transport is configured, but you have not connected an account."
-            : "Account stored. Order placement waits on the transport implementation.",
+        stored === null
+          ? "Not connected. Paste your Robinhood Crypto API key and private key to connect."
+          : `Connected: ${stored.accountLabel}${t.kind === "direct" ? "" : ` (calls routed through the ${t.kind === "agent" ? "worker" : "MCP server"})`}.`,
     };
   },
 
-  // Each call below is where the worker / MCP request goes once configured.
-  async quote() {
-    throw new Error(`${ROBINHOOD_NOT_CONNECTED}: no quote source is configured.`);
+  async quote(symbol: string) {
+    throw new Error(`Robinhood quotes need a holder key; use quoteFor(userId, "${symbol}")`);
   },
-  async balance() {
-    throw new Error(`${ROBINHOOD_NOT_CONNECTED}: balance unknown.`);
+
+  async balance(userId: string) {
+    const { getAccount, getHoldings, bestBidAsk } = await import("@/lib/robinhood-api.server");
+    const key = await keyFor(userId);
+    const account = await getAccount(key);
+    const holdings = await getHoldings(key);
+    const tops = await bestBidAsk(key, holdings.map((h) => `${h.asset}-USD`));
+    let coins = 0;
+    let complete = account.buyingPowerUsd !== null;
+    for (const h of holdings) {
+      const bid = tops.find((t) => t.symbol === `${h.asset}-USD`)?.bid ?? null;
+      if (bid === null) complete = false;
+      else coins += bid * h.quantity;
+    }
+    return {
+      cashUsd: account.buyingPowerUsd,
+      totalUsd: account.buyingPowerUsd === null ? null : account.buyingPowerUsd + coins,
+      complete,
+    };
   },
-  async placeOrder(_userId: string, _req: VenueOrderRequest) {
-    return refuse();
+
+  async placeOrder(userId: string, req: VenueOrderRequest) {
+    const { placeLimitBuy } = await import("@/lib/robinhood-api.server");
+    const o = await placeLimitBuy(await keyFor(userId), {
+      clientOrderId: crypto.randomUUID(),
+      symbol: req.symbol,
+      quantity: req.volume,
+      limitPrice: req.limitPrice,
+    });
+    return { orderId: o.id };
   },
-  async orderStatus() {
-    return refuse();
+
+  async orderStatus(userId: string, orderId: string) {
+    const { getOrder } = await import("@/lib/robinhood-api.server");
+    const o = await getOrder(await keyFor(userId), orderId);
+    if (!o) return null;
+    const fills = executionsToFills(o);
+    return {
+      orderId: o.id,
+      status: o.state,
+      volume: o.filledQuantity,
+      volumeExecuted: o.filledQuantity,
+      averagePrice: o.averagePrice,
+      feeQuote: fills.reduce((s, f) => s + f.feeUsd, 0),
+    };
   },
+
   async fills() {
-    return refuse();
+    // Fills are read per order (getOrder executions) in captureRobinhoodFills.
+    return [];
   },
 };
 
-/** Reconciliation hook: same slot as Kraken's, a no-op until connected. */
-export async function reconcileRobinhood(userId: string): Promise<{ checked: number; detail: string }> {
-  const cap = await robinhoodAdapter.capability(userId);
-  return { checked: 0, detail: cap.connected ? "nothing placed at Robinhood yet" : "not connected" };
+/** Live Robinhood ask/bid for one symbol with the holder's key. */
+export async function quoteFor(userId: string, symbol: string) {
+  const { bestBidAsk } = await import("@/lib/robinhood-api.server");
+  const top = (await bestBidAsk(await keyFor(userId), [symbol]))[0];
+  return { bid: top?.bid ?? null, ask: top?.ask ?? null, readAt: Date.now() };
+}
+
+/** Record every execution Robinhood reports for one order as a `fill` event. */
+export async function captureRobinhoodFills(args: { userId: string; tempId: number; orderId: string }) {
+  const { getOrder } = await import("@/lib/robinhood-api.server");
+  const { recordFills } = await import("@/lib/fills.server");
+  const order = await getOrder(await keyFor(args.userId), args.orderId);
+  if (!order) return { order: null, written: 0 };
+  const fills = executionsToFills(order).map((f) => ({ mode: "live" as const, venue: "robinhood", ...f }));
+  const written = await recordFills(args.userId, args.tempId, fills);
+  return { order, written };
 }

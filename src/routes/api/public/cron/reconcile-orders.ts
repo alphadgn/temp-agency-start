@@ -1,0 +1,54 @@
+import { createFileRoute } from "@tanstack/react-router";
+
+/**
+ * Per-minute schedule: reads every open live Kraken and Robinhood order and
+ * records any fill the venue reports, so fills appear without anyone pressing
+ * a button. Public by placement; the shared secret is checked first.
+ */
+export const Route = createFileRoute("/api/public/cron/reconcile-orders")({
+  server: {
+    handlers: {
+      POST: async ({ request }) => {
+        const given = request.headers.get("x-cron-secret");
+        if (!given) return new Response("Unauthorized", { status: 401 });
+        const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+        const { timingSafeEqual } = await import("node:crypto");
+        const same = (a: string, b: string) => {
+          const x = Buffer.from(a);
+          const y = Buffer.from(b);
+          return x.length === y.length && timingSafeEqual(x, y);
+        };
+        const platform = process.env["LOVABLE_CRON_SECRET"] ?? null;
+        let allowed = platform !== null && same(given, platform);
+        if (!allowed) {
+          const { data: cfg } = await supabaseAdmin.from("service_config").select("value").eq("key", "cron_token").maybeSingle();
+          allowed = cfg?.value !== undefined && same(given, cfg.value);
+        }
+        if (!allowed) return new Response("Unauthorized", { status: 401 });
+
+        const { data: open } = await supabaseAdmin
+          .from("proposals")
+          .select("user_id")
+          .eq("mode", "live")
+          .in("venue", ["kraken", "robinhood"])
+          .in("state", ["placed", "resting"])
+          .limit(5000);
+        const users = [...new Set((open ?? []).map((r) => r.user_id))];
+        const { reconcileVenueOrdersFor } = await import("@/lib/reconcile-venues.server");
+        let checked = 0;
+        let filled = 0;
+        let failed = 0;
+        for (const u of users) {
+          try {
+            const r = await reconcileVenueOrdersFor(u);
+            checked += r.checked;
+            filled += r.filled;
+          } catch {
+            failed += 1;
+          }
+        }
+        return Response.json({ holders: users.length, checked, filled, failed });
+      },
+    },
+  },
+});
