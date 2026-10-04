@@ -59,7 +59,6 @@ export async function broadcastFill() {
     // The 15s poll still picks the fill up.
   }
 }
-}
 
 /**
  * Record fills for one TEMP. Already-recorded trade ids are skipped; a
