@@ -12,8 +12,8 @@
 
 ## Done 2026-10-04
 - [x] Robinhood chart legend uses the brand token; active live venue colour stays inside the time pill, including the combined venue and paper-only states
+- [x] Range pill focus indicator stays inside the border; hidden chart table cannot widen the page; global page cannot pan horizontally on phones
 
 ## Open
-- [ ] Remove the range pill's outer focus ring and prevent whole-page sideways scrolling on mobile across the app
 - [ ] Live end-to-end Kraken order, auto placement and Stop cancel: waits on a real Kraken key being connected
 - [ ] Approval and notice emails: wait on a mail sender key
