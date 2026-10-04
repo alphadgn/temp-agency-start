@@ -71,7 +71,7 @@ interface HireDraft {
   everything: boolean;
   oneDesk: Desk;
   perTemp: Record<number, Desk>;
-  venue: "polymarket" | "kraken" | "both";
+  venue: "polymarket" | "kraken" | "robinhood" | "both";
   strategyChoice: PresetId | "own";
   limits: LimitInputs;
 }
@@ -125,7 +125,7 @@ function HirePage() {
   const [oneDesk, setOneDesk] = useState<Desk>("research");
   const [perTemp, setPerTemp] = useState<Record<number, Desk>>({});
   const mode = "live" as const;
-  const [venue, setVenueChoice] = useState<"polymarket" | "kraken" | "both">("both");
+  const [venue, setVenueChoice] = useState<"polymarket" | "kraken" | "robinhood" | "both">("both");
   const [strategyChoice, setStrategyChoice] = useState<PresetId | "own">("balanced");
   const [hired, setHired] = useState(false);
   const [limitInputs, setLimitInputs] = useState<LimitInputs>(defaultLimitInputs);
@@ -690,7 +690,8 @@ function HirePage() {
                 [
                   ["polymarket", "Prediction market"],
                   ["kraken", "Kraken spot"],
-                  ["both", "Both"],
+                  ["robinhood", "Robinhood spot"],
+                  ["both", "All (spot buys where cheapest)"],
                 ] as const
               ).map(([key, label]) => (
                 <button
