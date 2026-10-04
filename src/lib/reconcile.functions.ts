@@ -57,9 +57,24 @@ export const reconcileOrders = createServerFn({ method: "POST" })
       (rows ?? []).filter((r) => r.mode === "live" && (r as { venue?: string }).venue === "kraken"),
     );
     notes.push(...kraken.notes);
+    const { reconcileRobinhoodOrders } = await import("@/lib/reconcile-venues.server");
+    const rh = await reconcileRobinhoodOrders(
+      context.userId,
+      (rows ?? []).filter((r) => r.mode === "live" && (r as { venue?: string }).venue === "robinhood"),
+    );
+    notes.push(...rh.notes);
+    kraken.checked += rh.checked;
+    kraken.filled += rh.filled;
+    kraken.resting += rh.resting;
+    kraken.cancelled += rh.cancelled;
+    kraken.unreadable += rh.unreadable;
 
     const open = (rows ?? []).filter(
-      (r) => r.mode === "live" && r.order_id && (r as { venue?: string }).venue !== "kraken",
+      (r) =>
+        r.mode === "live" &&
+        r.order_id &&
+        (r as { venue?: string }).venue !== "kraken" &&
+        (r as { venue?: string }).venue !== "robinhood",
     );
     if (open.length === 0) {
       return {
@@ -375,7 +390,7 @@ interface KrakenReconciliation {
  * stamped on the order. The financial result is written on the venue's own
  * average price, never on submission.
  */
-async function reconcileKrakenOrders(
+export async function reconcileKrakenOrders(
   userId: string,
   rows: readonly Record<string, unknown>[],
 ): Promise<KrakenReconciliation> {
