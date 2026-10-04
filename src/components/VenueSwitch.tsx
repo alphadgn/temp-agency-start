@@ -71,7 +71,7 @@ export function VenueSwitch({ className }: { className?: string }) {
             aria-pressed={choice === c.key}
             onClick={() => void pick(c.key)}
             className={cn(
-              "stencil min-h-8 border-2 border-line px-1 py-1 text-[10px] leading-tight tracking-normal hard-sm disabled:opacity-40 sm:text-xs",
+              "stencil min-h-8 border-2 border-line px-1 py-1 text-[9px] leading-tight tracking-normal hard-sm disabled:opacity-40 sm:text-xs",
               choice === c.key ? "bg-lime" : "bg-paper",
             )}
           >
