@@ -128,7 +128,7 @@ function RiskReviewPage() {
 
   const chosen =
     strategyId === "armed" ? (strategies.data ?? []).find((s) => s.armed) : (strategies.data ?? []).find((s) => s.id === strategyId);
-  const baseText = chosen ? (chosen.raw_text ?? chosen.raw_csv ?? null) : null;
+  const baseText = chosen ? (chosen.rawText ?? chosen.rawCsv ?? null) : null;
 
   const submit = async () => {
     setBusy(true);
