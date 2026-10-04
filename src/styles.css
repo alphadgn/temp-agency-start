@@ -104,6 +104,11 @@
     border-color: var(--line);
   }
 
+  html {
+    /* Keep wide data grids locally scrollable without letting Safari pan the page. */
+    overflow-x: clip;
+  }
+
   body {
     background-color: var(--background);
     color: var(--foreground);
