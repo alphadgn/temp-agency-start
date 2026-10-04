@@ -3,7 +3,8 @@ import { z } from "zod";
 
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { parseFillPayload, type FillPayload } from "@/domain/fills";
-import { DEFAULT_RANGE, RANGES, foldLine, windowFor, type PerfLine, type RangeKey } from "@/domain/performance";
+import { DEFAULT_RANGE, RANGES, foldTotalLine, windowFor, type RangeKey, type TotalLine } from "@/domain/performance";
+import { DEFAULT_TAKER_RATE } from "@/domain/fees";
 
 /**
  * Home page chart data. The public function returns collection-wide
@@ -12,7 +13,7 @@ import { DEFAULT_RANGE, RANGES, foldLine, windowFor, type PerfLine, type RangeKe
  */
 
 export interface PublicPerformance {
-  readonly lines: readonly PerfLine[];
+  readonly lines: readonly TotalLine[];
   readonly robinhoodConfigured: boolean;
   readonly computedAt: number;
   readonly range: RangeKey;
@@ -54,14 +55,16 @@ export const publicPerformance = createServerFn({ method: "GET" })
       .map((r) => parseFillPayload((r.payload ?? {}) as Record<string, unknown>))
       .filter((f): f is FillPayload => f !== null);
     const win = windowFor(input.range, now, earliest(fills));
-    const { robinhoodTransport } = await import("@/lib/robinhood.server");
+    const { marksFor } = await import("@/lib/marks.server");
+    const marks = await marksFor(fills, win.startMs, win.endMs);
+    const { count } = await supabaseAdmin.from("robinhood_credentials").select("user_id", { count: "exact", head: true });
     const value: PublicPerformance = {
       lines: [
-        foldLine("collection_paper", fills.filter((f) => f.mode === "paper"), win),
-        foldLine("kraken_live", fills.filter((f) => f.mode === "live" && f.venue === "kraken"), win),
-        foldLine("robinhood_live", fills.filter((f) => f.mode === "live" && f.venue === "robinhood"), win),
+        foldTotalLine("collection_paper", fills.filter((f) => f.mode === "paper"), win, marks, DEFAULT_TAKER_RATE),
+        foldTotalLine("kraken_live", fills.filter((f) => f.mode === "live" && f.venue === "kraken"), win, marks, DEFAULT_TAKER_RATE),
+        foldTotalLine("robinhood_live", fills.filter((f) => f.mode === "live" && f.venue === "robinhood"), win, marks, DEFAULT_TAKER_RATE),
       ],
-      robinhoodConfigured: robinhoodTransport() !== null,
+      robinhoodConfigured: (count ?? 0) > 0,
       computedAt: now,
       range: input.range,
       startMs: win.startMs,
@@ -74,7 +77,7 @@ export const publicPerformance = createServerFn({ method: "GET" })
 export const myPerformance = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .inputValidator(rangeInput)
-  .handler(async ({ context, data: input }): Promise<{ lines: readonly PerfLine[]; startMs: number }> => {
+  .handler(async ({ context, data: input }): Promise<{ lines: readonly TotalLine[]; startMs: number }> => {
     const { data, error } = await context.supabase
       .from("employment_events")
       .select("payload")
@@ -87,11 +90,13 @@ export const myPerformance = createServerFn({ method: "GET" })
       .map((r) => parseFillPayload((r.payload ?? {}) as Record<string, unknown>))
       .filter((f): f is FillPayload => f !== null);
     const win = windowFor(input.range, Date.now(), earliest(fills));
+    const { marksFor } = await import("@/lib/marks.server");
+    const marks = await marksFor(fills, win.startMs, win.endMs);
     return {
       startMs: win.startMs,
       lines: [
-        foldLine("mine_paper", fills.filter((f) => f.mode === "paper"), win),
-        foldLine("mine_live", fills.filter((f) => f.mode === "live"), win),
+        foldTotalLine("mine_paper", fills.filter((f) => f.mode === "paper"), win, marks, DEFAULT_TAKER_RATE),
+        foldTotalLine("mine_live", fills.filter((f) => f.mode === "live"), win, marks, DEFAULT_TAKER_RATE),
       ],
     };
   });
