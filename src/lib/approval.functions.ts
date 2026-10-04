@@ -100,8 +100,8 @@ type ProposalRow = {
 };
 
 /** Which venue this proposal belongs to. Polymarket unless it says otherwise. */
-function venueOf(p: ProposalRow): "polymarket" | "kraken" {
-  return p.venue === "kraken" ? "kraken" : "polymarket";
+function venueOf(p: ProposalRow): "polymarket" | "kraken" | "robinhood" {
+  return p.venue === "kraken" ? "kraken" : p.venue === "robinhood" ? "robinhood" : "polymarket";
 }
 
 async function loadByToken(column: "approve_token_hash" | "reject_token_hash", token: string) {
@@ -143,7 +143,7 @@ async function record(
         market: proposal.question,
         conditionId: proposal.condition_id,
         outcome:
-          venueOf(proposal) === "kraken" ? null : proposal.outcome === "no" ? "no" : "yes",
+          venueOf(proposal) !== "polymarket" ? null : proposal.outcome === "no" ? "no" : "yes",
         limitCents: proposal.limit_cents,
         shares: proposal.size,
         modelCents: proposal.model_cents,
@@ -183,6 +183,7 @@ async function ruleForProposal(p: ProposalRow): Promise<StrategyRule | null> {
 /** Live YES/NO cents for the proposal's own outcome, or null when unreadable. */
 async function livePrice(p: ProposalRow): Promise<number | null> {
   if (venueOf(p) === "kraken") return krakenAskCents(p);
+  if (venueOf(p) === "robinhood") return robinhoodAskCents(p);
   const { liveCostCents } = await import("@/lib/board.server");
   if (!p.token_id) return null;
   return liveCostCents(p.token_id, p.outcome === "yes" ? "yes" : "no");
@@ -197,6 +198,19 @@ async function krakenAskCents(p: ProposalRow): Promise<number | null> {
     if (!spec) return null;
     const top = await ticker(spec);
     return top.ask === null ? null : top.ask * 100;
+  } catch {
+    return null;
+  }
+}
+
+/** What it costs to buy one unit at Robinhood right now, in cents. */
+async function robinhoodAskCents(p: ProposalRow): Promise<number | null> {
+  const symbol = p.symbol ?? p.pair;
+  if (!symbol) return null;
+  try {
+    const { quoteFor } = await import("@/lib/robinhood.server");
+    const q = await quoteFor(p.user_id, symbol);
+    return q.ask === null ? null : q.ask * 100;
   } catch {
     return null;
   }
@@ -617,6 +631,9 @@ async function confirmCore(
     if (venueOf(proposal) === "kraken") {
       return placeKrakenOrder(proposal, shape, liveCents, stop);
     }
+    if (venueOf(proposal) === "robinhood") {
+      return placeRobinhoodOrder(proposal, shape, liveCents, stop);
+    }
     if (!proposal.token_id) {
       return stop(
         "Approved, but this market has no tradable token",
@@ -844,6 +861,66 @@ async function placeKrakenOrder(
   }
 }
 
+
+/**
+ * Robinhood: same gates as Kraken (they ran in confirmCore before this), then
+ * a buy-only limit GTC with the proposal id as client_order_id so a retry is
+ * never a second order. Fills come only from the executions Robinhood reports.
+ */
+async function placeRobinhoodOrder(
+  proposal: ProposalRow,
+  shape: ReturnType<typeof shapeOf>,
+  liveCents: number,
+  stop: (headline: string, detail: string) => Promise<DecisionResult>,
+): Promise<DecisionResult> {
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  const { loadRobinhood } = await import("@/lib/robinhood-credentials.server");
+  const account = await loadRobinhood(proposal.user_id);
+  if (!account || !account.key)
+    return stop("Approved, but Robinhood is not connected", "No Robinhood key is stored on this account, so no order was sent.");
+  const symbol = (proposal.symbol ?? proposal.pair ?? "").toUpperCase();
+  if (!symbol || !proposal.size)
+    return stop("Approved, but this proposal has no symbol to trade", "The symbol or the quantity is missing, so no order was sent.");
+  if (account.allowlist !== null && !account.allowlist.includes(symbol))
+    return stop("Approved, but the symbol is not permitted", `${symbol} is not on your Robinhood allowlist, so no order was sent.`);
+
+  const limit = proposal.limit_cents / 100;
+  await record(proposal, "placing", Date.now(), `sending BUY ${proposal.size} ${symbol} at ${limit.toFixed(2)} to Robinhood`);
+  try {
+    const { placeLimitBuy } = await import("@/lib/robinhood-api.server");
+    const order = await placeLimitBuy(account.key, { clientOrderId: proposal.id, symbol, quantity: proposal.size, limitPrice: limit });
+    await supabaseAdmin
+      .from("proposals")
+      .update({ state: "placed", order_id: order.id, venue_order_id: order.id, error: null })
+      .eq("id", proposal.id);
+    const detail = `order ${order.id} accepted by Robinhood: BUY ${proposal.size} ${symbol} at ${limit.toFixed(2)}`;
+    await record(proposal, "placed", Date.now(), detail);
+    try {
+      const { captureRobinhoodFills } = await import("@/lib/robinhood.server");
+      await captureRobinhoodFills({ userId: proposal.user_id, tempId: proposal.temp_id, orderId: order.id });
+    } catch {
+      // The per-minute reconciliation reads the order again.
+    }
+    return {
+      state: "placed",
+      headline: "Sent to Robinhood",
+      detail: `${detail}. It is a resting limit order until Robinhood fills it: you do not own this yet.`,
+      ...shape,
+      liveCents,
+    };
+  } catch (err) {
+    const detail = err instanceof Error ? err.message : "the request to Robinhood did not complete";
+    await supabaseAdmin.from("proposals").update({ state: "unknown", error: detail }).eq("id", proposal.id);
+    await record(proposal, "unknown", Date.now(), detail);
+    return {
+      state: "unknown",
+      headline: "The outcome of this order is unknown",
+      detail: `${detail}. Check your open orders on Robinhood before doing anything else.`,
+      ...shape,
+      liveCents,
+    };
+  }
+}
 
 /* -------------------------------------------------------------- automatic */
 
