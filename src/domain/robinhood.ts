@@ -14,7 +14,7 @@ export function robinhoodMessage(args: {
   timestamp: number | string;
   path: string;
   method: "GET" | "POST";
-  body?: string;
+  body?: string | undefined;
 }): string {
   return `${args.apiKey}${args.timestamp}${args.path}${args.method}${args.body ?? ""}`;
 }

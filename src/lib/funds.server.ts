@@ -9,7 +9,7 @@ import type { Database } from "@/integrations/supabase/types";
 
 type DB = SupabaseClient<Database>;
 
-export type FundsVenue = "polymarket" | "kraken";
+export type FundsVenue = "polymarket" | "kraken" | "robinhood";
 
 export interface VenueFunds {
   readonly venue: FundsVenue;
@@ -35,7 +35,7 @@ const OPEN_STATES = ["pending", "approved", "placing", "placed", "resting"];
 async function committedCents(supabase: DB, userId: string, venue: FundsVenue): Promise<number> {
   // Kraken already subtracts resting orders from free cash (hold_trade), so
   // only orders not yet at the venue are counted there.
-  const states = venue === "kraken" ? ["pending", "approved", "placing"] : OPEN_STATES;
+  const states = venue !== "polymarket" ? ["pending", "approved", "placing"] : OPEN_STATES;
   const { data } = await supabase
     .from("proposals")
     .select("state,limit_cents,size,filled_size")
@@ -82,6 +82,22 @@ async function krakenBalanceUsd(userId: string): Promise<SourceRead> {
   };
 }
 
+/** Robinhood buying power (already net of its own open orders), plus coins at bid. */
+async function robinhoodBalanceUsd(userId: string): Promise<SourceRead> {
+  const { loadRobinhood } = await import("@/lib/robinhood-credentials.server");
+  const stored = await loadRobinhood(userId);
+  if (!stored?.key) {
+    return { connected: false, balanceUsd: null, reason: "No Robinhood account is connected, so there is nothing to spend there yet." };
+  }
+  try {
+    const { robinhoodAdapter } = await import("@/lib/robinhood.server");
+    const b = await robinhoodAdapter.balance(userId);
+    return { connected: true, balanceUsd: b.cashUsd, reason: b.cashUsd === null ? "Robinhood did not report buying power in USD." : "", totalUsd: b.complete ? b.totalUsd : null };
+  } catch (e) {
+    return { connected: true, balanceUsd: null, reason: e instanceof Error ? e.message : "The Robinhood balance could not be read." };
+  }
+}
+
 /** The prediction market collateral balance, in dollars. */
 async function polymarketBalanceUsd(userId: string): Promise<SourceRead> {
   const { loadCredentials } = await import("@/lib/credentials.server");
@@ -124,7 +140,7 @@ export async function readVenueFunds(
   venue: FundsVenue,
 ): Promise<VenueFunds> {
   const [source, committed] = await Promise.all([
-    venue === "kraken" ? krakenBalanceUsd(userId) : polymarketBalanceUsd(userId),
+    venue === "kraken" ? krakenBalanceUsd(userId) : venue === "robinhood" ? robinhoodBalanceUsd(userId) : polymarketBalanceUsd(userId),
     committedCents(supabase, userId, venue),
   ]);
   const committedUsd = committed / 100;

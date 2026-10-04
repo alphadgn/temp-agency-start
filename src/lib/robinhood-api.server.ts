@@ -36,7 +36,7 @@ const TIMEOUT_MS = 12_000;
 export interface RhRequest {
   readonly method: "GET" | "POST";
   readonly path: string;
-  readonly body?: string;
+  readonly body?: string | undefined;
   readonly auth: Record<string, string> | null;
 }
 

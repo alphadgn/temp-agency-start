@@ -18,7 +18,7 @@ export function robinhoodHeaders(args: {
   privateKeyB64: string;
   path: string;
   method: "GET" | "POST";
-  body?: string;
+  body?: string | undefined;
   timestamp?: number;
 }): Record<string, string> {
   const timestamp = args.timestamp ?? Math.floor(Date.now() / 1000);
