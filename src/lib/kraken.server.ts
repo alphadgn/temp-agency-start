@@ -447,3 +447,50 @@ export async function cancelOwnOrder(
     return { ok: false, detail: e instanceof Error ? e.message : "Kraken did not answer" };
   }
 }
+
+export interface KrakenTrade {
+  readonly tradeId: string;
+  readonly orderId: string;
+  readonly pair: string;
+  readonly side: "buy" | "sell";
+  /** Fill price in quote units, as Kraken reported it. */
+  readonly price: number;
+  readonly volume: number;
+  /** price x volume in quote units, as Kraken reported it. */
+  readonly cost: number;
+  /** Fee Kraken charged, quote units. */
+  readonly fee: number;
+  readonly timeMs: number;
+}
+
+/** Every trade (full or partial fill) Kraken reports for one order. */
+export async function orderTrades(txid: string, key: KrakenKey): Promise<KrakenTrade[]> {
+  const orders = await privatePost<Record<string, { trades?: string[] }>>(
+    "QueryOrders",
+    { txid, trades: "true" },
+    key,
+  );
+  const ids = orders[txid]?.trades ?? [];
+  if (ids.length === 0) return [];
+  const out: KrakenTrade[] = [];
+  for (let i = 0; i < ids.length; i += 20) {
+    const batch = ids.slice(i, i + 20);
+    const res = await privatePost<
+      Record<string, { ordertxid: string; pair: string; time: number; type: string; price: string; cost: string; fee: string; vol: string }>
+    >("QueryTrades", { txid: batch.join(",") }, key);
+    for (const [tradeId, t] of Object.entries(res)) {
+      out.push({
+        tradeId,
+        orderId: t.ordertxid,
+        pair: t.pair,
+        side: t.type === "sell" ? "sell" : "buy",
+        price: Number(t.price),
+        volume: Number(t.vol),
+        cost: Number(t.cost),
+        fee: Number(t.fee) || 0,
+        timeMs: Math.round(Number(t.time) * 1000),
+      });
+    }
+  }
+  return out;
+}
