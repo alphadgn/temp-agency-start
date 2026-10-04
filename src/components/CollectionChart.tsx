@@ -35,8 +35,8 @@ interface Style {
 
 const STYLE: Record<LineId, Style> = {
   collection_paper: { label: "Collection total", mode: "paper", color: "#8a909b", dash: "6 5", width: 2 },
-  kraken_live: { label: "Kraken", mode: "live", color: "#7b3fe4", width: 3.5 },
-  robinhood_live: { label: "Robinhood", mode: "live", color: "#00c805", width: 3.5 },
+  kraken_live: { label: "Kraken", mode: "live", color: "var(--venue-kraken)", width: 3.5 },
+  robinhood_live: { label: "Robinhood", mode: "live", color: "var(--venue-robinhood)", width: 3.5 },
   mine_paper: { label: "My agents", mode: "paper", color: "#9bbf2a", dash: "2 5", width: 2 },
   mine_live: { label: "My agents", mode: "live", color: "#f0a020", width: 3.5 },
 };
@@ -144,17 +144,27 @@ export function CollectionChart() {
     refetchInterval: 30_000,
     refetchOnWindowFocus: true,
     queryFn: async () => {
+      if (!user?.id) return [] as string[];
       const [{ data: prof }, { data: rows }] = await Promise.all([
-        supabase.from("profiles").select("live_enabled").eq("id", user!.id).maybeSingle(),
-        supabase.from("assignments").select("venue,mode").eq("user_id", user!.id).eq("active", true).eq("mode", "live"),
+        supabase.from("profiles").select("live_enabled").eq("id", user.id).maybeSingle(),
+        supabase.from("assignments").select("venue,mode").eq("user_id", user.id).eq("active", true).eq("mode", "live"),
       ]);
       if (!(prof as { live_enabled?: boolean } | null)?.live_enabled) return [] as string[];
       return [...new Set((rows ?? []).map((r) => r.venue))];
     },
   });
+  useEffect(() => {
+    if (!user?.id) return;
+    const refresh = () => void qc.invalidateQueries({ queryKey: ["live-venues", user.id] });
+    const channel = supabase.channel(`chart-live-venues-${user.id}`)
+      .on("postgres_changes", { event: "*", schema: "public", table: "assignments", filter: `user_id=eq.${user.id}` }, refresh)
+      .on("postgres_changes", { event: "*", schema: "public", table: "profiles", filter: `id=eq.${user.id}` }, refresh)
+      .subscribe();
+    return () => { void supabase.removeChannel(channel); };
+  }, [user?.id, qc]);
   const lv = user ? (liveVenues.data ?? []) : [];
   const pill: "kraken" | "robinhood" | "both" | "none" =
-    lv.includes("kraken") && lv.includes("robinhood") ? "both" : lv.includes("kraken") ? "kraken" : lv.includes("robinhood") ? "robinhood" : "none";
+    lv.includes("both") || (lv.includes("kraken") && lv.includes("robinhood")) ? "both" : lv.includes("kraken") ? "kraken" : lv.includes("robinhood") ? "robinhood" : "none";
 
   // Public lines arrive as masked buckets; draw them with the same renderer, no markers.
   const pubLines: PublicLine[] = useMemo(() => [...(pub.data?.lines ?? [])], [pub.data]);
@@ -536,7 +546,7 @@ export function RangePill({
           ? "range-pill-both"
           : "bg-paper text-ink";
   return (
-    <label className="relative inline-flex min-h-8 items-center" data-venue={venue}>
+    <label className="relative inline-flex min-h-8 items-center bg-transparent" data-venue={venue}>
       <select
         id="perf-range"
         value={range}
@@ -557,7 +567,6 @@ export function RangePill({
         fill="none"
         stroke="currentColor"
         strokeWidth="1.5"
-        style={{ color: venue === "kraken" ? "#fff" : undefined }}
       >
         <path d="M1 4l3-3 3 3M1 6l3 3 3-3" />
       </svg>

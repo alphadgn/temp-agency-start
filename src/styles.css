@@ -260,13 +260,20 @@
 .range-pill-kraken {
   background-color: var(--venue-kraken);
   color: #fff;
+  background-clip: padding-box;
 }
 .range-pill-robinhood {
   background-color: var(--venue-robinhood);
   color: #111;
+  background-clip: padding-box;
 }
 .range-pill-both {
   background-image: linear-gradient(90deg, var(--venue-kraken) 0 50%, var(--venue-robinhood) 50% 100%);
   color: #fff;
   text-shadow: 0 0 2px #000, 0 0 1px #000;
+  background-clip: padding-box;
+}
+.range-pill-kraken + svg,
+.range-pill-both + svg {
+  color: #fff;
 }
