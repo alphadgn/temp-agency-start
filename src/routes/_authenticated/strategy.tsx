@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 import {
   CANONICAL_HEADERS,
@@ -101,6 +101,20 @@ function StrategyPage() {
   const [draft, setDraft] = useState<Draft | null>(null);
   const [name, setName] = useState("");
   const [prose, setProse] = useState("");
+  const [applyNote, setApplyNote] = useState<string | null>(null);
+  // A suggestion from Risk review arrives pre-filled; it is saved only through this page's normal confirm and save.
+  useEffect(() => {
+    try {
+      const v = window.sessionStorage.getItem("temp-risk-apply");
+      if (v) {
+        window.sessionStorage.removeItem("temp-risk-apply");
+        setProse(v);
+        setApplyNote(v);
+      }
+    } catch {
+      // storage unavailable
+    }
+  }, []);
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
