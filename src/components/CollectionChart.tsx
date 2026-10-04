@@ -13,6 +13,7 @@ import {
   type TotalPoint,
 } from "@/domain/performance";
 import { formatUsd } from "@/domain/fills";
+import type { PublicBucket, PublicLine } from "@/domain/collection-performance";
 import { myPerformance, publicPerformance } from "@/lib/performance.functions";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/lib/auth";
@@ -33,7 +34,7 @@ interface Style {
 }
 
 const STYLE: Record<LineId, Style> = {
-  collection_paper: { label: "Collection training", mode: "paper", color: "#8a909b", dash: "6 5", width: 2 },
+  collection_paper: { label: "Collection total", mode: "paper", color: "#8a909b", dash: "6 5", width: 2 },
   kraken_live: { label: "Kraken", mode: "live", color: "#7b3fe4", width: 3.5 },
   robinhood_live: { label: "Robinhood", mode: "live", color: "#00c805", width: 3.5 },
   mine_paper: { label: "My agents", mode: "paper", color: "#9bbf2a", dash: "2 5", width: 2 },
@@ -117,7 +118,7 @@ export function CollectionChart() {
       refetch();
       window.setTimeout(refetch, 10_500);
     };
-    const pubCh = supabase.channel("perf-public").on("broadcast", { event: "fill" }, later).subscribe();
+    const pubCh = supabase.channel("perf-public").on("broadcast", { event: "updated" }, later).subscribe();
     const own = user
       ? supabase
           .channel(`perf-${user.id}`)
@@ -155,10 +156,29 @@ export function CollectionChart() {
   const pill: "kraken" | "robinhood" | "both" | "none" =
     lv.includes("kraken") && lv.includes("robinhood") ? "both" : lv.includes("kraken") ? "kraken" : lv.includes("robinhood") ? "robinhood" : "none";
 
-  const lines: TotalLine[] = useMemo(
-    () => [...(pub.data?.lines ?? []), ...(user ? (mine.data?.lines ?? []) : [])],
-    [pub.data, mine.data, user],
-  );
+  // Public lines arrive as masked buckets; draw them with the same renderer, no markers.
+  const pubLines: PublicLine[] = useMemo(() => [...(pub.data?.lines ?? [])], [pub.data]);
+  const pubBuckets = useMemo(() => {
+    const m = new Map<LineId, PublicBucket[]>();
+    for (const l of pubLines) if (l.published) m.set(l.id, [...l.buckets]);
+    return m;
+  }, [pubLines]);
+  const mineLines: TotalLine[] = useMemo(() => (user ? [...(mine.data?.lines ?? [])] : []), [mine.data, user]);
+  const lines: TotalLine[] = useMemo(() => {
+    const start = pub.data?.startMs ?? 0;
+    const conv = pubLines.flatMap((l): TotalLine[] => {
+      if (!l.published) return [];
+      const tp = (atMs: number, total: number, realised: number, unrealised: number): TotalPoint => ({
+        atMs, cumUsd: total, realisedUsd: realised, unrealisedUsd: unrealised, open: 0, unpriced: 0, stale: false, markSource: null, markAtMs: null,
+      });
+      const totals = [tp(start, l.carryInUsd, l.carryInUsd, 0), ...l.buckets.map((b) => tp(b.atMs, b.totalUsd, b.realisedUsd, b.unrealisedUsd))];
+      return [{
+        id: l.id, carryInUsd: l.carryInUsd, points: l.buckets.map((b) => ({ atMs: b.atMs, cumUsd: b.totalUsd })), markers: [],
+        fills: l.buckets.reduce((s, b) => s + b.fills, 0), totalFills: 1, totals, current: totals[totals.length - 1]!,
+      }];
+    });
+    return [...conv, ...mineLines];
+  }, [pubLines, mineLines, pub.data]);
 
   const W = 720;
   const H = 260;
@@ -219,7 +239,7 @@ export function CollectionChart() {
         </div>
       </div>
       <div className="mt-1 flex flex-wrap items-baseline justify-between gap-2">
-        <p className="text-xs text-ink-muted">Total P&L in USD: realised after fees plus open positions marked at the venue's public price, less an estimated closing fee (lighter band = open, estimated). Real records only.</p>
+        <p className="text-xs text-ink-muted">Collective realised + open P&L of TEMP Agency holders, in USD. Aggregated across the collection; no individual TEMP or holder is shown. Lighter band = open positions, estimated. Real records only.</p>
         <span className="font-mono text-[11px] text-ink-muted">
           {pub.isError && updated ? (
             `Last updated ${updated}: retrying`
@@ -355,6 +375,23 @@ export function CollectionChart() {
             {new Date(hoverAt).toLocaleString()}:{" "}
             {lines.map((l) => {
               const p = pointAt(l, hoverAt);
+              const bs = pubBuckets.get(l.id);
+              if (bs) {
+                const b: PublicBucket | null = bs.find((x) => x.atMs >= hoverAt) ?? null;
+                return (
+                  <span key={l.id} className="block">
+                    Collection {STYLE[l.id].label} {STYLE[l.id].mode === "live" ? "LIVE" : "PAPER"}:{" "}
+                    {b ? (
+                      <>
+                        bucket to {new Date(b.atMs).toLocaleString()} · Total {formatUsd(b.totalUsd)} · Realised {formatUsd(b.realisedUsd)} · Unrealised{" "}
+                        {formatUsd(b.unrealisedUsd)} (estimated) · {b.temps} TEMPs · {b.fills} fill{b.fills === 1 ? "" : "s"} in bucket
+                      </>
+                    ) : (
+                      <>start of range · Total {formatUsd(l.carryInUsd)}</>
+                    )}
+                  </span>
+                );
+              }
               return (
                 <span key={l.id} className="block">
                   {STYLE[l.id].label} {STYLE[l.id].mode === "live" ? "LIVE" : "PAPER"}: Total {formatUsd(p?.cumUsd ?? 0)} · Realised{" "}
@@ -367,8 +404,38 @@ export function CollectionChart() {
         )
       )}
 
-      <ul className="mt-3 grid gap-1 font-mono text-[11px] sm:grid-cols-2">
-        {lines.map((l) => {
+      <ul className="mt-3 grid gap-1 font-mono text-[11px] sm:grid-cols-2" aria-label="Collection lines">
+        {pubLines.map((pl) => {
+          const s = STYLE[pl.id];
+          const l = lines.find((x) => x.id === pl.id);
+          return (
+            <li key={pl.id} className="flex items-start gap-2">
+              <svg width="28" height="10" aria-hidden>
+                <line x1="0" x2="28" y1="5" y2="5" stroke={s.color} strokeWidth={s.width} strokeDasharray={s.dash} />
+              </svg>
+              <span>
+                {s.label} <strong>{s.mode === "live" ? "LIVE · real funds" : "PAPER"}</strong>:{" "}
+                {pl.published && l ? (
+                  <>
+                    total {formatUsd(l.current.cumUsd)} (realised {formatUsd(l.current.realisedUsd)}, open {formatUsd(l.current.unrealisedUsd)}, estimated)
+                  </>
+                ) : !pl.published && pl.reason === "not_enough_holders" ? (
+                  <span className="text-ink-muted">Not enough holders trading yet to publish without identifying anyone</span>
+                ) : (
+                  <span className="text-ink-muted">
+                    {pl.id === "robinhood_live" && !pub.data?.robinhoodConfigured ? "not connected yet" : s.mode === "live" ? "no live trades yet" : "no paper trades yet"}
+                  </span>
+                )}
+              </span>
+            </li>
+          );
+        })}
+      </ul>
+      {mineLines.length > 0 && (
+        <div className="mt-2 border-t-2 border-line-soft pt-2">
+          <div className="stencil text-[10px] text-ink-muted">My agents · only you see these</div>
+      <ul className="mt-1 grid gap-1 font-mono text-[11px] sm:grid-cols-2">
+        {mineLines.map((l) => {
           const s = STYLE[l.id];
           const last = l.points.length ? l.points[l.points.length - 1]!.cumUsd : l.carryInUsd;
           const empty =
@@ -403,9 +470,11 @@ export function CollectionChart() {
           );
         })}
       </ul>
+        </div>
+      )}
 
       <table id={tableId} className="sr-only">
-        <caption>Fills and cumulative realised P&L per line</caption>
+        <caption>Your own fills and cumulative P&L (collection lines are aggregated and have no per-fill rows)</caption>
         <tbody>
           {lines.flatMap((l) =>
             l.markers.map((m, i) => (

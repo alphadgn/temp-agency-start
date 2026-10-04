@@ -40,8 +40,10 @@ async function lotBook(userId: string, tempId: number, venue: string, mode: stri
   return { book, seen };
 }
 
-/** Public, aggregate-only broadcast so every visitor's chart updates at once. */
-export async function broadcastFill(f: { venue: string; mode: string; notionalUsd: number; realisedUsd: number | null; at: string }) {
+/** The public "collection updated" ping: payload-free, clients refetch the aggregate. */
+export const COLLECTION_PING = { topic: "perf-public", event: "updated", private: false, payload: {} } as const;
+
+export async function broadcastFill() {
   const url = process.env["SUPABASE_URL"];
   const key = process.env["SUPABASE_SERVICE_ROLE_KEY"];
   if (!url || !key) return;
@@ -51,16 +53,7 @@ export async function broadcastFill(f: { venue: string; mode: string; notionalUs
     await fetch(`${url}/realtime/v1/api/broadcast`, {
       method: "POST",
       headers,
-      body: JSON.stringify({
-        messages: [
-          {
-            topic: "perf-public",
-            event: "fill",
-            private: false,
-            payload: { venue: f.venue, mode: f.mode, notionalUsd: f.notionalUsd, realisedUsd: f.realisedUsd, at: f.at },
-          },
-        ],
-      }),
+      body: JSON.stringify({ messages: [COLLECTION_PING] }),
     });
   } catch {
     // The 15s poll still picks the fill up.
@@ -103,7 +96,7 @@ export async function recordFills(userId: string, tempId: number, fills: readonl
         continue;
       }
       written += 1;
-      await broadcastFill({ venue: f.venue, mode: f.mode, notionalUsd: f.notionalUsd, realisedUsd: realised, at: f.filledAt });
+      await broadcastFill();
     }
   }
   return written;
