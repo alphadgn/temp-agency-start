@@ -34,7 +34,7 @@ export const APPLY_KEY = "temp-risk-apply";
 
 const SEV: Record<string, string> = { high: "bg-tie text-paper", medium: "bg-amber", low: "bg-sunk" };
 
-function ReviewView({ rec }: { rec: ReviewRecord }) {
+function ReviewView({ rec, baseText }: { rec: ReviewRecord; baseText: string | null }) {
   const navigate = useNavigate();
   const r = rec.review;
   return (
@@ -76,7 +76,7 @@ function ReviewView({ rec }: { rec: ReviewRecord }) {
                 try {
                   window.sessionStorage.setItem(
                     APPLY_KEY,
-                    `Keep my current rules, but change ${a.setting} from ${a.current} to ${a.suggested}.`,
+                    `${baseText ? `${baseText}\n\n` : ""}Change ${a.setting} from ${a.current} to ${a.suggested}.`,
                   );
                 } catch {
                   // storage unavailable
@@ -125,6 +125,10 @@ function RiskReviewPage() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [current, setCurrent] = useState<ReviewRecord | null>(null);
+
+  const chosen =
+    strategyId === "armed" ? (strategies.data ?? []).find((s) => s.armed) : (strategies.data ?? []).find((s) => s.id === strategyId);
+  const baseText = chosen ? (chosen.raw_text ?? chosen.raw_csv ?? null) : null;
 
   const submit = async () => {
     setBusy(true);
@@ -205,13 +209,13 @@ function RiskReviewPage() {
         </div>
       )}
 
-      {current && <ReviewView rec={current} />}
+      {current && <ReviewView rec={current} baseText={baseText} />}
 
       <h2 className="mt-8 text-xl">Past reviews</h2>
       {past.isError && <p className="font-mono text-xs text-tie">Past reviews could not be read.</p>}
       {past.data?.length === 0 && <p className="text-sm text-ink-muted">None yet.</p>}
       {(past.data ?? []).filter((r) => r.id !== current?.id).map((r) => (
-        <ReviewView key={r.id} rec={r} />
+        <ReviewView key={r.id} rec={r} baseText={baseText} />
       ))}
     </main>
   );

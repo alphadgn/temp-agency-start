@@ -30,6 +30,7 @@ import { Route as AuthenticatedPerformanceRouteImport } from './routes/_authenti
 import { Route as AuthenticatedProfileRouteImport } from './routes/_authenticated/profile'
 import { Route as AuthenticatedProposalsRouteImport } from './routes/_authenticated/proposals'
 import { Route as AuthenticatedRiskRouteImport } from './routes/_authenticated/risk'
+import { Route as AuthenticatedRiskReviewRouteImport } from './routes/_authenticated/risk-review'
 import { Route as AuthenticatedRobinhoodRouteImport } from './routes/_authenticated/robinhood'
 import { Route as AuthenticatedStartRouteImport } from './routes/_authenticated/start'
 import { Route as AuthenticatedStrategyRouteImport } from './routes/_authenticated/strategy'
@@ -153,6 +154,11 @@ const AuthenticatedRiskRoute = AuthenticatedRiskRouteImport.update({
   path: '/risk',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const AuthenticatedRiskReviewRoute = AuthenticatedRiskReviewRouteImport.update({
+  id: '/risk-review',
+  path: '/risk-review',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
 const AuthenticatedRobinhoodRoute = AuthenticatedRobinhoodRouteImport.update({
   id: '/robinhood',
   path: '/robinhood',
@@ -240,6 +246,7 @@ export interface FileRoutesByFullPath {
   '/profile': typeof AuthenticatedProfileRoute
   '/proposals': typeof AuthenticatedProposalsRoute
   '/risk': typeof AuthenticatedRiskRoute
+  '/risk-review': typeof AuthenticatedRiskReviewRoute
   '/robinhood': typeof AuthenticatedRobinhoodRoute
   '/start': typeof AuthenticatedStartRoute
   '/strategy': typeof AuthenticatedStrategyRoute
@@ -275,6 +282,7 @@ export interface FileRoutesByTo {
   '/profile': typeof AuthenticatedProfileRoute
   '/proposals': typeof AuthenticatedProposalsRoute
   '/risk': typeof AuthenticatedRiskRoute
+  '/risk-review': typeof AuthenticatedRiskReviewRoute
   '/robinhood': typeof AuthenticatedRobinhoodRoute
   '/start': typeof AuthenticatedStartRoute
   '/strategy': typeof AuthenticatedStrategyRoute
@@ -312,6 +320,7 @@ export interface FileRoutesById {
   '/_authenticated/profile': typeof AuthenticatedProfileRoute
   '/_authenticated/proposals': typeof AuthenticatedProposalsRoute
   '/_authenticated/risk': typeof AuthenticatedRiskRoute
+  '/_authenticated/risk-review': typeof AuthenticatedRiskReviewRoute
   '/_authenticated/robinhood': typeof AuthenticatedRobinhoodRoute
   '/_authenticated/start': typeof AuthenticatedStartRoute
   '/_authenticated/strategy': typeof AuthenticatedStrategyRoute
@@ -349,6 +358,7 @@ export interface FileRouteTypes {
     | '/profile'
     | '/proposals'
     | '/risk'
+    | '/risk-review'
     | '/robinhood'
     | '/start'
     | '/strategy'
@@ -384,6 +394,7 @@ export interface FileRouteTypes {
     | '/profile'
     | '/proposals'
     | '/risk'
+    | '/risk-review'
     | '/robinhood'
     | '/start'
     | '/strategy'
@@ -420,6 +431,7 @@ export interface FileRouteTypes {
     | '/_authenticated/profile'
     | '/_authenticated/proposals'
     | '/_authenticated/risk'
+    | '/_authenticated/risk-review'
     | '/_authenticated/robinhood'
     | '/_authenticated/start'
     | '/_authenticated/strategy'
@@ -600,6 +612,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedRiskRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/risk-review': {
+      id: '/_authenticated/risk-review'
+      path: '/risk-review'
+      fullPath: '/risk-review'
+      preLoaderRoute: typeof AuthenticatedRiskReviewRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/robinhood': {
       id: '/_authenticated/robinhood'
       path: '/robinhood'
@@ -709,6 +728,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedProfileRoute: typeof AuthenticatedProfileRoute
   AuthenticatedProposalsRoute: typeof AuthenticatedProposalsRoute
   AuthenticatedRiskRoute: typeof AuthenticatedRiskRoute
+  AuthenticatedRiskReviewRoute: typeof AuthenticatedRiskReviewRoute
   AuthenticatedRobinhoodRoute: typeof AuthenticatedRobinhoodRoute
   AuthenticatedStartRoute: typeof AuthenticatedStartRoute
   AuthenticatedStrategyRoute: typeof AuthenticatedStrategyRoute
@@ -733,6 +753,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedProfileRoute: AuthenticatedProfileRoute,
   AuthenticatedProposalsRoute: AuthenticatedProposalsRoute,
   AuthenticatedRiskRoute: AuthenticatedRiskRoute,
+  AuthenticatedRiskReviewRoute: AuthenticatedRiskReviewRoute,
   AuthenticatedRobinhoodRoute: AuthenticatedRobinhoodRoute,
   AuthenticatedStartRoute: AuthenticatedStartRoute,
   AuthenticatedStrategyRoute: AuthenticatedStrategyRoute,

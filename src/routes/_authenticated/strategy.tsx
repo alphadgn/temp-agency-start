@@ -316,6 +316,11 @@ function StrategyPage() {
           Say what you want in your own words. It is mapped onto the same schema and shown back to
           you before anything is saved. What you write is kept with the strategy.
         </p>
+        {applyNote && (
+          <p className="mt-2 border-2 border-amber bg-sunk p-2 font-mono text-xs">
+            Pre-filled from a Risk review suggestion (AI-generated, not financial advice). Check it, map it, confirm the rows, then save. Nothing has changed yet.
+          </p>
+        )}
         <textarea
           value={prose}
           onChange={(e) => setProse(e.target.value)}
