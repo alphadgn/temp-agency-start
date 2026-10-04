@@ -38,6 +38,29 @@ describe("public collection line", () => {
     expect(l.buckets.reduce((s, b) => s + b.fills, 0)).toBe(3);
     expect(l.buckets.some((b) => b.totalUsd > 0 && b.totalUsd < 3)).toBe(false);
   });
+  it("3 historical TEMPs, 1 active in window: no movement", () => {
+    const old = END - 2 * 3600_000;
+    const rows = [f(1, "a", old), f(2, "a", old), f(3, "b", old), f(1, "a", END - 600_000)];
+    const l = aggregatePublicLine("kraken_live", rows, win, marks, 0);
+    if (!l.published) throw new Error("expected published carry-in");
+    expect(l.movement).toBe(false);
+    expect(l.buckets).toEqual([]);
+    expect(l.carryInUsd).toBeCloseTo(3);
+  });
+  it("1 active TEMP and carry-in not publishable: suppressed", () => {
+    const old = END - 2 * 3600_000;
+    const rows = [f(1, "a", old), f(2, "b", END - 600_000), f(3, "b", END - 600_000), f(2, "b", END - 300_000)];
+    const l = aggregatePublicLine("kraken_live", rows, { ...win, startMs: END - 900_000 }, marks, 0);
+    expect(l).toMatchObject({ published: false, reason: "not_enough_holders" });
+  });
+  it("3 active TEMPs from 2 holders in window: movement shown", () => {
+    const old = END - 2 * 3600_000;
+    const rows = [f(1, "a", old), f(2, "a", old), f(3, "b", old), f(1, "a", END - 600_000), f(2, "a", END - 600_000), f(3, "b", END - 600_000)];
+    const l = aggregatePublicLine("kraken_live", rows, win, marks, 0);
+    if (!l.published) throw new Error("expected published");
+    expect(l.movement).toBe(true);
+    expect(l.buckets.at(-1)!.totalUsd).toBeCloseTo(6);
+  });
   it("public JSON has no ids, addresses or fill sizes", () => {
     const rows = [f(11, "0xabc", END - 600_000), f(12, "0xabc", END - 600_000), f(13, "user-b", END - 600_000)];
     const json = JSON.stringify(aggregatePublicLine("kraken_live", rows, win, marks, 0));
