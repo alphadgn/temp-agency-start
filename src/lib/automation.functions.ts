@@ -9,7 +9,7 @@ import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
  * app or by email, and every cap and supervisor check still applies.
  */
 
-export type VenueChoice = "polymarket" | "kraken" | "both";
+export type VenueChoice = "polymarket" | "kraken" | "robinhood" | "both";
 
 export interface AutomationSettings {
   readonly enabled: boolean;
@@ -22,7 +22,7 @@ export interface AutomationSettings {
 export const DEFAULT_INTERVAL_MINUTES = 15;
 
 function venueOf(value: unknown): VenueChoice {
-  return value === "polymarket" || value === "kraken" ? value : "both";
+  return value === "polymarket" || value === "kraken" || value === "robinhood" ? value : "both";
 }
 
 export const getAutomation = createServerFn({ method: "GET" })
@@ -51,7 +51,7 @@ export const setAutomation = createServerFn({ method: "POST" })
         enabled: z.boolean(),
         intervalMinutes: z.number().int().min(5).max(1440).default(DEFAULT_INTERVAL_MINUTES),
         mode: z.literal("live").default("live"),
-        venue: z.enum(["polymarket", "kraken", "both"]).default("both"),
+        venue: z.enum(["polymarket", "kraken", "robinhood", "both"]).default("both"),
       })
       .parse(data),
   )
@@ -88,7 +88,7 @@ export const setAutomation = createServerFn({ method: "POST" })
 export const setVenue = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((data: unknown) =>
-    z.object({ venue: z.enum(["polymarket", "kraken", "both"]) }).parse(data),
+    z.object({ venue: z.enum(["polymarket", "kraken", "robinhood", "both"]) }).parse(data),
   )
   .handler(async ({ data, context }): Promise<{ venue: VenueChoice }> => {
     const { data: current } = await context.supabase
@@ -107,5 +107,14 @@ export const setVenue = createServerFn({ method: "POST" })
       { onConflict: "user_id" },
     );
     if (error) throw new Error(error.message);
+    // The posting each active TEMP works follows the switch, exactly as the
+    // hire page sets it: "both" on an assignment means every spot venue,
+    // each decision buying where it is cheapest after fees.
+    const { error: assignError } = await context.supabase
+      .from("assignments")
+      .update({ venue: data.venue })
+      .eq("user_id", context.userId)
+      .eq("active", true);
+    if (assignError) throw new Error(assignError.message);
     return { venue: data.venue };
   });

@@ -97,7 +97,7 @@ async function settingsFor(
   enabled: boolean;
   intervalMinutes: number;
   mode: "live";
-  venue: "polymarket" | "kraken" | "both";
+  venue: "polymarket" | "kraken" | "robinhood" | "both";
   lastRunAt: string | null;
 }> {
   const { data } = await supabase
@@ -109,7 +109,7 @@ async function settingsFor(
     enabled: data?.enabled === true,
     intervalMinutes: data?.interval_minutes ?? 15,
     mode: "live" as const,
-    venue: data?.venue === "polymarket" || data?.venue === "kraken" ? data.venue : "both",
+    venue: data?.venue === "polymarket" || data?.venue === "kraken" || data?.venue === "robinhood" ? data.venue : "both",
     lastRunAt: data?.last_run_at ?? null,
   };
 }

@@ -121,9 +121,10 @@ export async function runDeskFor(input: RunDeskInput): Promise<DeskRunOutcome> {
     // every other live gate below still applies on top of this one.
     const execution: "paper" | "live" = profile?.live_enabled === true ? "live" : "paper";
     // Polymarket has no paper path yet, so with live off it is not worked at all.
-    const workPolymarket = venueChoice !== "kraken" && execution === "live";
+    const spotOnly = venueChoice === "kraken" || venueChoice === "robinhood";
+    const workPolymarket = !spotOnly && execution === "live";
     const workKraken = venueChoice !== "polymarket";
-    if (venueChoice !== "kraken" && execution === "paper") {
+    if (!spotOnly && execution === "paper") {
       notes.push(
         "PAPER: live trading is off and the prediction market has no paper path yet, so no Polymarket order was proposed.",
       );
@@ -577,7 +578,7 @@ export async function runDeskFor(input: RunDeskInput): Promise<DeskRunOutcome> {
     } else {
       notes.push("Spot is switched off, so no Kraken or Robinhood pair was read this run.");
     }
-    if (!workPolymarket && venueChoice === "kraken") {
+    if (!workPolymarket && spotOnly) {
       notes.push("The prediction market is switched off, so no Polymarket book was read this run.");
     }
 

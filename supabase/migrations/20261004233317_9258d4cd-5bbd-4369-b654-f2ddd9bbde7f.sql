@@ -1,0 +1,2 @@
+ALTER TABLE public.automation_settings DROP CONSTRAINT automation_settings_venue_check;
+ALTER TABLE public.automation_settings ADD CONSTRAINT automation_settings_venue_check CHECK (venue = ANY (ARRAY['polymarket'::text, 'kraken'::text, 'robinhood'::text, 'both'::text]));
