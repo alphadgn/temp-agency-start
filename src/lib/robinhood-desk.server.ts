@@ -4,7 +4,7 @@ import type { Desk, EmploymentEvent } from "@/domain/events";
 import { contextFor, spotFloorFor } from "@/domain/desk";
 import { adjudicate, parseIntent } from "@/domain/supervisor";
 import { capBreach } from "@/domain/desk-run";
-import { effectiveEdgeFloor, spotEdgeFloorPoints, type StrategyMode, type StrategyRule } from "@/domain/strategy";
+import { type StrategyMode, type StrategyRule } from "@/domain/strategy";
 import {
   ROBINHOOD_V1_FEE_RATE,
   chooseSpotVenue,

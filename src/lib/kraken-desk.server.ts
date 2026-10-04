@@ -6,12 +6,11 @@ import { adjudicate, parseIntent } from "@/domain/supervisor";
 import { checkVenueFunds, readVenueFunds } from "@/lib/funds.server";
 import { capBreach } from "@/domain/desk-run";
 import {
-  effectiveEdgeFloor,
-  spotEdgeFloorPoints,
   type StrategyMode,
   type StrategyRule,
 } from "@/domain/strategy";
 import { allowlistPermits, sizeSpotOrder } from "@/domain/kraken";
+import { DEFAULT_TAKER_RATE } from "@/domain/fees";
 import { buildSpotBoard, pairForAsset } from "@/lib/kraken-board.server";
 import { preflightOrder, type KrakenKey } from "@/lib/kraken.server";
 import type { PairAllowlist } from "@/domain/kraken";
@@ -75,10 +74,10 @@ export async function runKrakenPass(input: KrakenPassInput): Promise<KrakenPassO
   // PAPER never reads the key or the account: it prices in USD at the
   // public quote. LIVE buys with the cash the holder actually has.
   let account: { accountLabel: string; key: KrakenKey | null; canTrade: boolean; allowlist: PairAllowlist };
-  let quote: { asset: string; usdRate: number };
+  let quote: { asset: string; usdRate: number; free: number | null };
   if (paper) {
     account = { accountLabel: "PAPER", key: null, canTrade: false, allowlist: null };
-    quote = { asset: "USD", usdRate: 1 };
+    quote = { asset: "USD", usdRate: 1, free: null };
   } else {
     const stored = await loadKraken(userId);
     if (stored === null || stored.key === null) {
@@ -178,13 +177,24 @@ export async function runKrakenPass(input: KrakenPassInput): Promise<KrakenPassO
     const permitted = allowlistPermits(account.allowlist, market.pairId);
     if (!permitted.allowed) {
       refused += 1;
-      record("cap_refused", `pair not permitted: ${permitted.detail}`, null, 0, 0);
+      record(
+        "cap_refused",
+        `pair not permitted: ${permitted.detail}. Your free cash is ${quote.asset}, so this desk buys ${quote.asset}-quoted pairs; add ${market.pairId} to your allowed pairs on the Live trading page to let it trade`,
+        null,
+        0,
+        0,
+      );
       continue;
     }
 
+    // The rule's stake is in dollars; convert it to the quote held. LIVE never
+    // stakes more than the free cash can pay for, fee included: the order is
+    // sized down to what is affordable, and the venue minimum still applies.
+    const ruleStake = rule.max_stake_usd / quote.usdRate;
+    const affordable =
+      quote.free === null ? ruleStake : Math.max(0, (quote.free - committedThisRunCents / 100 / quote.usdRate) / (1 + DEFAULT_TAKER_RATE));
     const sized = sizeSpotOrder({
-      // The rule's stake is in dollars; convert it to the quote held.
-      stakeQuote: rule.max_stake_usd / quote.usdRate,
+      stakeQuote: Math.min(ruleStake, affordable),
       price: market.assessment.costPrice,
       side: "buy",
       spec: market.spec,
