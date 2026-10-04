@@ -595,7 +595,8 @@ export function RangePill({
       setHighlight((h) => Math.max(h - 1, 0));
     } else if (e.key === "Enter" || e.key === " ") {
       e.preventDefault();
-      choose(RANGES[highlight]);
+      const next = RANGES[highlight];
+      if (next) choose(next);
     } else if (e.key === "Tab") {
       setOpen(false);
     }
