@@ -1,75 +1,136 @@
 /**
- * Collection performance: cumulative realised P&L per line, folded from
- * financial_result events. Pure. Returns aggregates only.
+ * Collection performance: cumulative realised USD after fees per line,
+ * folded from `fill` events. Pure. Returns aggregates only.
  */
 
+import type { FillPayload } from "@/domain/fills";
+
 export type LineId = "collection_paper" | "kraken_live" | "robinhood_live" | "mine_paper" | "mine_live";
+
+export const RANGES = ["15m", "30m", "1h", "4h", "8h", "24h", "3d", "7d", "30d", "1y", "all"] as const;
+export type RangeKey = (typeof RANGES)[number];
+export const DEFAULT_RANGE: RangeKey = "7d";
+
+const MIN = 60_000;
+const HOUR = 60 * MIN;
+const DAY = 24 * HOUR;
+
+export const RANGE_MS: Record<RangeKey, number | null> = {
+  "15m": 15 * MIN,
+  "30m": 30 * MIN,
+  "1h": HOUR,
+  "4h": 4 * HOUR,
+  "8h": 8 * HOUR,
+  "24h": DAY,
+  "3d": 3 * DAY,
+  "7d": 7 * DAY,
+  "30d": 30 * DAY,
+  "1y": 365 * DAY,
+  all: null,
+};
+
+/** Bucket width; 0 means raw fills. */
+export const BUCKET_MS: Record<RangeKey, number> = {
+  "15m": 0,
+  "30m": 0,
+  "1h": 0,
+  "4h": 0,
+  "8h": MIN,
+  "24h": 5 * MIN,
+  "3d": 15 * MIN,
+  "7d": HOUR,
+  "30d": 4 * HOUR,
+  "1y": DAY,
+  all: DAY,
+};
 
 export interface PerfPoint {
   readonly atMs: number;
   readonly cumUsd: number;
 }
 
+export interface PerfMarker {
+  readonly atMs: number;
+  readonly venue: string;
+  readonly mode: "paper" | "live";
+  readonly side: "buy" | "sell";
+  readonly size: number;
+  readonly price: number;
+  readonly notionalUsd: number;
+  readonly feeUsd: number;
+  readonly realisedUsd: number | null;
+  readonly cumUsd: number;
+}
+
 export interface PerfLine {
   readonly id: LineId;
+  /** Cumulative realised USD at the window start. */
+  readonly carryInUsd: number;
   readonly points: readonly PerfPoint[];
-  /** Closed trades counted. */
-  readonly closes: number;
-  /** Fills seen (open or closed). */
+  readonly markers: readonly PerfMarker[];
+  /** Fills in the window. */
   readonly fills: number;
+  /** Fills ever on this line. */
+  readonly totalFills: number;
 }
 
-export interface FillRow {
-  /** Opaque key: owner + temp + position. Never returned. */
-  readonly key: string;
-  readonly atMs: number;
-  readonly mode: "paper" | "live";
-  readonly venue: string;
-  readonly shares: number;
-  readonly costCents: number;
-  readonly markCents: number | null;
-  readonly settled: boolean;
-  readonly feeCents: number;
+export interface Window {
+  readonly startMs: number;
+  readonly endMs: number;
+  readonly bucketMs: number;
 }
 
-export function rowFromPayload(key: string, atIso: string, p: Record<string, unknown>): FillRow | null {
-  const shares = Number(p["shares"]);
-  const cost = Number(p["costCents"]);
-  if (!Number.isFinite(shares) || !Number.isFinite(cost)) return null;
-  const mark = p["markCents"] == null ? null : Number(p["markCents"]);
-  const market = String(p["market"] ?? "");
-  const venue =
-    typeof p["venue"] === "string"
-      ? (p["venue"] as string)
-      : market.includes("(Kraken)") || market.includes("(kraken)")
-        ? "kraken"
-        : "polymarket";
-  return {
-    key,
-    atMs: Date.parse(atIso),
-    mode: p["mode"] === "paper" ? "paper" : "live",
-    venue,
-    shares,
-    costCents: cost,
-    markCents: mark !== null && Number.isFinite(mark) ? mark : null,
-    settled: p["settled"] === true,
-    feeCents: Number(p["feeCents"] ?? 0) || 0,
-  };
+export function windowFor(range: RangeKey, nowMs: number, earliestMs: number | null): Window {
+  const span = RANGE_MS[range];
+  const startMs = span === null ? (earliestMs ?? nowMs - 7 * DAY) : nowMs - span;
+  return { startMs, endMs: nowMs, bucketMs: BUCKET_MS[range] };
 }
 
-export function foldLine(id: LineId, rows: readonly FillRow[], pick: (r: FillRow) => boolean): PerfLine {
-  const latest = new Map<string, FillRow>();
-  for (const r of [...rows].filter(pick).sort((a, b) => a.atMs - b.atMs)) latest.set(r.key, r);
-  const closed = [...latest.values()]
-    .filter((r) => r.settled && r.markCents !== null)
-    .sort((a, b) => a.atMs - b.atMs);
-  const points: PerfPoint[] = [];
-  let run = 0;
-  for (const r of closed) {
-    run += (r.shares * (r.markCents! - r.costCents) - r.feeCents) / 100;
-    const last = points[points.length - 1];
-    if (last && last.atMs === r.atMs) points[points.length - 1] = { atMs: r.atMs, cumUsd: run };
-    else points.push({ atMs: r.atMs, cumUsd: run });
+const MAX_MARKERS = 400;
+
+export function foldLine(id: LineId, fills: readonly FillPayload[], win: Window): PerfLine {
+  const sorted = [...fills].sort((a, b) => Date.parse(a.filledAt) - Date.parse(b.filledAt));
+  let cum = 0;
+  let carryIn = 0;
+  const markers: PerfMarker[] = [];
+  const raw: PerfPoint[] = [];
+  for (const f of sorted) {
+    const t = Date.parse(f.filledAt);
+    if (!Number.isFinite(t) || t > win.endMs) continue;
+    cum += f.realisedUsd ?? 0;
+    if (t < win.startMs) {
+      carryIn = cum;
+      continue;
+    }
+    markers.push({
+      atMs: t,
+      venue: f.venue,
+      mode: f.mode,
+      side: f.side,
+      size: f.size,
+      price: f.price,
+      notionalUsd: f.notionalUsd,
+      feeUsd: f.feeUsd,
+      realisedUsd: f.realisedUsd ?? null,
+      cumUsd: cum,
+    });
+    if (f.realisedUsd != null) raw.push({ atMs: t, cumUsd: cum });
   }
-  return { id, points, closes: closed.length, fills: latest.size };
+  let points: PerfPoint[] = raw;
+  if (win.bucketMs > 0) {
+    const byBucket = new Map<number, PerfPoint>();
+    for (const p of raw) {
+      const end = Math.min(win.endMs, Math.floor(p.atMs / win.bucketMs) * win.bucketMs + win.bucketMs);
+      byBucket.set(end, { atMs: end, cumUsd: p.cumUsd });
+    }
+    points = [...byBucket.values()].sort((a, b) => a.atMs - b.atMs);
+  }
+  return {
+    id,
+    carryInUsd: carryIn,
+    points,
+    markers: markers.slice(-MAX_MARKERS),
+    fills: markers.length,
+    totalFills: sorted.length,
+  };
 }
