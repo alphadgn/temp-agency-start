@@ -1,0 +1,113 @@
+import type { SupabaseClient } from "@supabase/supabase-js";
+import type { Database } from "@/integrations/supabase/types";
+import { DEFAULT_TAKER_RATE, feeForFill } from "@/domain/fees";
+import { financialResultRow } from "@/lib/proposals.server";
+
+/**
+ * PAPER execution. The only paper path in the app.
+ *
+ * It receives a price the caller already read from the venue's public quote
+ * (the same board the live desk prices from), adds modelled slippage and the
+ * venue's fee, and writes a proposal row with mode 'paper' plus a PAPER
+ * financial_result on the append-only record.
+ *
+ * GUARD: this module must never import a venue order API, a credential
+ * loader or a signing module. `src/lib/__tests__/paper-guard.test.ts` reads
+ * this file and fails the build's tests if it does.
+ */
+
+export interface PaperFillInput {
+  readonly supabase: SupabaseClient<Database>;
+  readonly userId: string;
+  readonly tempId: number;
+  readonly strategyId: string;
+  readonly ruleIndex: number;
+  readonly venue: "kraken" | "polymarket" | "robinhood";
+  readonly pair: string;
+  readonly symbol: string;
+  /** The real ask at decision time, in quote units. */
+  readonly askPrice: number;
+  readonly volume: number;
+  /** Strategy slippage. On spot one point is one basis point of price. */
+  readonly slippagePoints: number;
+  readonly modelCents: number;
+  readonly edgePoints: number;
+  readonly rationale: string;
+  readonly now: number;
+  readonly ledgerInserts: unknown[];
+}
+
+export interface PaperFill {
+  readonly proposalId: string;
+  readonly priceCents: number;
+  readonly costCents: number;
+  readonly feeCents: number;
+}
+
+export async function simulatePaperFill(input: PaperFillInput): Promise<PaperFill> {
+  if (!(input.askPrice > 0) || !(input.volume > 0)) {
+    throw new Error("PAPER fill refused: no usable quote");
+  }
+  // Slippage always works against the buyer.
+  const filled = input.askPrice * (1 + Math.max(0, input.slippagePoints) / 10_000);
+  const priceCents = filled * 100;
+  const costCents = priceCents * input.volume;
+  const feeCents = feeForFill({
+    venue: input.venue === "polymarket" ? "polymarket" : "kraken",
+    size: input.volume,
+    priceCents,
+    rate: DEFAULT_TAKER_RATE,
+  });
+
+  const { data, error } = await input.supabase
+    .from("proposals")
+    .insert({
+      user_id: input.userId,
+      temp_id: input.tempId,
+      strategy_id: input.strategyId,
+      rule_index: input.ruleIndex,
+      venue: input.venue,
+      pair: input.pair,
+      question: `PAPER: buy ${input.pair} spot (${input.venue})`,
+      outcome: "spot",
+      limit_cents: Math.round(priceCents),
+      size: input.volume,
+      filled_size: input.volume,
+      avg_fill_cents: priceCents,
+      fee_cents: feeCents,
+      max_loss_cents: Math.round(costCents),
+      model_cents: input.modelCents,
+      venue_cents: input.askPrice * 100,
+      edge_points: input.edgePoints,
+      rationale: input.rationale,
+      state: "filled",
+      decided_at: new Date(input.now).toISOString(),
+      decided_via: "paper",
+      symbol: input.symbol,
+      bucket: `${input.venue}:${input.pair}`,
+      mode: "paper",
+    })
+    .select("id")
+    .single();
+  if (error) throw new Error(error.message);
+
+  input.ledgerInserts.push(
+    financialResultRow({
+      userId: input.userId,
+      at: input.now,
+      tempId: input.tempId,
+      positionId: `paper:${data.id}`,
+      market: `${input.pair} spot (${input.venue})`,
+      outcome: null,
+      shares: input.volume,
+      costCents: priceCents,
+      markCents: input.askPrice * 100,
+      settled: false,
+      mode: "paper",
+      venue: input.venue,
+      feeCents,
+    }),
+  );
+
+  return { proposalId: data.id, priceCents, costCents, feeCents };
+}

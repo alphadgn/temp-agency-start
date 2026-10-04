@@ -82,7 +82,7 @@ function moved(event: EmploymentEvent, run: Running, openShifts: Map<string, num
       return true;
     }
     case "financial_result": {
-      if (!event.settled) return false;
+      if (!event.settled || event.mode === "paper") return false;
       // Unpriced: skipped and counted by the caller, never booked as zero.
       if (event.markCents === null) return false;
       run.netPnlCents += event.shares * (event.markCents - event.costCents);
