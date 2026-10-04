@@ -196,10 +196,12 @@ export const hireTemps = createServerFn({ method: "POST" })
         active: true,
         note: `posted to ${DESK_TITLE[desk]} on ${
           data.venue === "both"
-            ? "the prediction market and Kraken"
+            ? "the prediction market, Kraken and Robinhood (spot buys where cheapest after fees)"
             : data.venue === "kraken"
               ? "Kraken"
-              : "the prediction market"
+              : data.venue === "robinhood"
+                ? "Robinhood"
+                : "the prediction market"
         }, ${data.mode} book`,
       };
       inserts.push({
