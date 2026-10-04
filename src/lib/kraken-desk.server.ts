@@ -13,7 +13,8 @@ import {
 } from "@/domain/strategy";
 import { allowlistPermits, sizeSpotOrder } from "@/domain/kraken";
 import { buildSpotBoard, pairForAsset } from "@/lib/kraken-board.server";
-import { preflightOrder } from "@/lib/kraken.server";
+import { preflightOrder, type KrakenKey } from "@/lib/kraken.server";
+import type { PairAllowlist } from "@/domain/kraken";
 import { loadKraken } from "@/lib/kraken-credentials.server";
 
 /**
@@ -70,7 +71,7 @@ export async function runKrakenPass(input: KrakenPassInput): Promise<KrakenPassO
 
   // PAPER never reads the key or the account: it prices in USD at the
   // public quote. LIVE buys with the cash the holder actually has.
-  let account: { accountLabel: string; key: Awaited<ReturnType<typeof loadKraken>> extends infer S ? S extends { key: infer K } ? K : null : null; canTrade: boolean; allowlist: import("@/domain/kraken").PairAllowlist };
+  let account: { accountLabel: string; key: KrakenKey | null; canTrade: boolean; allowlist: PairAllowlist };
   let quote: { asset: string; usdRate: number };
   if (paper) {
     account = { accountLabel: "PAPER", key: null, canTrade: false, allowlist: null };
