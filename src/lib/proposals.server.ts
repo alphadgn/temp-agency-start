@@ -110,7 +110,8 @@ export function financialResultRow(args: {
   costCents: number;
   markCents: number | null;
   settled?: boolean;
-  mode?: "live";
+  mode?: "paper" | "live";
+  venue?: "polymarket" | "kraken" | "robinhood";
   /** The fee actually charged. Never assumed to be nothing. */
   feeCents?: number;
 }) {
@@ -126,7 +127,8 @@ export function financialResultRow(args: {
     costCents: args.costCents,
     markCents: args.markCents,
     settled: args.settled ?? false,
-    mode: "live",
+    mode: args.mode ?? "live",
+    ...(args.venue ? { venue: args.venue } : {}),
     feeCents: args.feeCents ?? 0,
   };
 

@@ -38,7 +38,8 @@ export interface FinancialRecord {
 }
 
 function isFinancial(e: EmploymentEvent): e is FinancialResultEvent {
-  return e.type === "financial_result";
+  // LIVE only: a PAPER fill is never counted as real money.
+  return e.type === "financial_result" && e.mode !== "paper";
 }
 
 /**
