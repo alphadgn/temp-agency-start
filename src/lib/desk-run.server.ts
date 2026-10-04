@@ -87,7 +87,7 @@ function rosterHas(roster: readonly { tempId: number }[], tempId: number): boole
   return roster.some((r) => r.tempId === tempId);
 }
 
-export type VenueChoice = "polymarket" | "kraken" | "both";
+export type VenueChoice = "polymarket" | "kraken" | "robinhood" | "both";
 
 export interface RunDeskInput {
   readonly supabase: SupabaseClient<Database>;
