@@ -409,6 +409,39 @@ export type Database = {
           },
         ]
       }
+      risk_reviews: {
+        Row: {
+          created_at: string
+          id: string
+          input_summary: Json
+          model: string
+          review: Json
+          strategy_id: string | null
+          temp_id: number | null
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          input_summary: Json
+          model: string
+          review: Json
+          strategy_id?: string | null
+          temp_id?: number | null
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          input_summary?: Json
+          model?: string
+          review?: Json
+          strategy_id?: string | null
+          temp_id?: number | null
+          user_id?: string
+        }
+        Relationships: []
+      }
       robinhood_credentials: {
         Row: {
           account_label: string
