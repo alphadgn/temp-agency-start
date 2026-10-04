@@ -148,7 +148,12 @@ export interface FinancialResultEvent extends EventBase {
   /** Last usable venue mark in cents, or null when no price is usable. */
   readonly markCents: number | null;
   readonly settled: boolean;
-  readonly mode?: "live";
+  /**
+   * "paper" fills are simulated at the real quote and never touched a venue.
+   * Absent on older rows, which were all live.
+   */
+  readonly mode?: "paper" | "live";
+  readonly venue?: "polymarket" | "kraken" | "robinhood";
   /** Fee actually charged on the fill, in cents. Never assumed to be zero. */
   readonly feeCents?: number;
 }

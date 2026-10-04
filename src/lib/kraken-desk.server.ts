@@ -13,7 +13,8 @@ import {
 } from "@/domain/strategy";
 import { allowlistPermits, sizeSpotOrder } from "@/domain/kraken";
 import { buildSpotBoard, pairForAsset } from "@/lib/kraken-board.server";
-import { preflightOrder } from "@/lib/kraken.server";
+import { preflightOrder, type KrakenKey } from "@/lib/kraken.server";
+import type { PairAllowlist } from "@/domain/kraken";
 import { loadKraken } from "@/lib/kraken-credentials.server";
 
 /**
@@ -26,6 +27,8 @@ export interface KrakenPassInput {
   readonly supabase: SupabaseClient<Database>;
   readonly userId: string;
   readonly mode: StrategyMode;
+  /** PAPER fills at the real quote and never touches the account; LIVE is opt-in. */
+  readonly execution: "paper" | "live";
   readonly now: number;
   readonly origin: string;
   readonly desk: Desk;
@@ -62,22 +65,31 @@ const NONE: KrakenPassOutcome = {
 export async function runKrakenPass(input: KrakenPassInput): Promise<KrakenPassOutcome> {
   const { supabase, userId, mode, now, desk, worker, events, strategies } = input;
 
-  const stored = await loadKraken(userId);
-  if (stored === null || stored.key === null) {
-    return { ...NONE, notes: ["Kraken is not connected, so no spot order could be proposed this run."] };
-  }
-  const account = stored;
+  const paper = input.execution === "paper";
   const { isRunning } = await import("@/lib/trading-state.server");
   const { autoDecide } = await import("@/lib/approval.functions");
 
-  // Buy with the cash the holder actually has: USDC cash buys XBT/USDC.
-  const { readKrakenBook } = await import("@/lib/kraken-book.server");
-  const book = await readKrakenBook(stored.key);
-  if (!book.ok) return { ...NONE, notes: [`Kraken balance read failed: ${book.error}`] };
-  if (book.quote === null) {
-    return { ...NONE, notes: ["Kraken reports no free cash in USD, USDC, USDT, EUR, GBP or CAD, so nothing can be bought."] };
+  // PAPER never reads the key or the account: it prices in USD at the
+  // public quote. LIVE buys with the cash the holder actually has.
+  let account: { accountLabel: string; key: KrakenKey | null; canTrade: boolean; allowlist: PairAllowlist };
+  let quote: { asset: string; usdRate: number };
+  if (paper) {
+    account = { accountLabel: "PAPER", key: null, canTrade: false, allowlist: null };
+    quote = { asset: "USD", usdRate: 1 };
+  } else {
+    const stored = await loadKraken(userId);
+    if (stored === null || stored.key === null) {
+      return { ...NONE, notes: ["Kraken is not connected, so no spot order could be proposed this run."] };
+    }
+    account = stored;
+    const { readKrakenBook } = await import("@/lib/kraken-book.server");
+    const book = await readKrakenBook(stored.key);
+    if (!book.ok) return { ...NONE, notes: [`Kraken balance read failed: ${book.error}`] };
+    if (book.quote === null) {
+      return { ...NONE, notes: ["Kraken reports no free cash in USD, USDC, USDT, EUR, GBP or CAD, so nothing can be bought."] };
+    }
+    quote = book.quote;
   }
-  const quote = book.quote;
 
   const { mintTokens, buildProposalEmail, sendProposalEmail, proposalEvent, ledgerRow, TOKEN_TTL_MS } =
     await import("@/lib/proposals.server");
@@ -100,7 +112,7 @@ export async function runKrakenPass(input: KrakenPassInput): Promise<KrakenPassO
     .select("pair,state")
     .eq("user_id", userId)
     .eq("venue", "kraken")
-    .eq("mode", mode);
+    .eq("mode", input.execution);
   if (openError) throw new Error(openError.message);
   const pendingPairs = new Set(
     (openRows ?? [])
@@ -233,6 +245,55 @@ export async function runKrakenPass(input: KrakenPassInput): Promise<KrakenPassO
     if (!(sized.volume > 0)) {
       tooSmall += 1;
       record("cap_refused", "the sized order came out at nothing", null, limitCents, 0);
+      continue;
+    }
+
+    if (paper) {
+      const breachPaper = capBreach({
+        rule,
+        costCents,
+        openPositions: input.openPositions + placedThisRun,
+        spentTodayCents: input.spentTodayCents + committedThisRunCents,
+      });
+      if (breachPaper) {
+        capRefused += 1;
+        record("cap_refused", `PAPER ${breachPaper.cap}: ${breachPaper.detail}`, null, limitCents, sized.volume);
+        continue;
+      }
+      if (!(await isRunning(userId))) {
+        notes.push("Trading was paused during this run; nothing further was filled on paper.");
+        break;
+      }
+      const { simulatePaperFill } = await import("@/lib/paper.server");
+      const fill = await simulatePaperFill({
+        supabase,
+        userId,
+        tempId: worker.tempId,
+        strategyId: strategy.id,
+        ruleIndex: index,
+        venue: "kraken",
+        pair: market.pairId,
+        symbol: market.spec.base,
+        askPrice: market.assessment.costPrice,
+        volume: sized.volume,
+        slippagePoints: rule.slippage_points ?? 0,
+        modelCents: market.assessment.fairValue * 100,
+        edgePoints: market.assessment.edgePoints,
+        rationale: market.assessment.rationale,
+        now,
+        ledgerInserts: input.ledgerInserts,
+      });
+      placedThisRun += 1;
+      committedThisRunCents += Math.round(fill.costCents + fill.feeCents);
+      pendingPairs.add(market.pairId);
+      proposed += 1;
+      record(
+        "placed",
+        `PAPER fill at the real Kraken ask ${market.assessment.costPrice} plus ${rule.slippage_points ?? 0} points slippage and a modelled fee; no real account was touched`,
+        fill.proposalId,
+        fill.priceCents,
+        sized.volume,
+      );
       continue;
     }
 

@@ -247,6 +247,7 @@ export type Database = {
           created_at: string
           email: string
           id: string
+          live_enabled: boolean
           trading_state: string
           trading_state_changed_at: string
         }
@@ -257,6 +258,7 @@ export type Database = {
           created_at?: string
           email: string
           id: string
+          live_enabled?: boolean
           trading_state?: string
           trading_state_changed_at?: string
         }
@@ -267,6 +269,7 @@ export type Database = {
           created_at?: string
           email?: string
           id?: string
+          live_enabled?: boolean
           trading_state?: string
           trading_state_changed_at?: string
         }
@@ -405,6 +408,48 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
+      }
+      robinhood_credentials: {
+        Row: {
+          account_label: string
+          api_key: string | null
+          api_secret_enc: string | null
+          can_trade: boolean
+          connection: string
+          created_at: string
+          oauth_access_enc: string | null
+          oauth_expires_at: string | null
+          oauth_refresh_enc: string | null
+          symbol_allowlist: string[] | null
+          user_id: string
+        }
+        Insert: {
+          account_label: string
+          api_key?: string | null
+          api_secret_enc?: string | null
+          can_trade?: boolean
+          connection?: string
+          created_at?: string
+          oauth_access_enc?: string | null
+          oauth_expires_at?: string | null
+          oauth_refresh_enc?: string | null
+          symbol_allowlist?: string[] | null
+          user_id: string
+        }
+        Update: {
+          account_label?: string
+          api_key?: string | null
+          api_secret_enc?: string | null
+          can_trade?: boolean
+          connection?: string
+          created_at?: string
+          oauth_access_enc?: string | null
+          oauth_expires_at?: string | null
+          oauth_refresh_enc?: string | null
+          symbol_allowlist?: string[] | null
+          user_id?: string
+        }
+        Relationships: []
       }
       service_config: {
         Row: {

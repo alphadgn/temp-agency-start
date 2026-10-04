@@ -57,6 +57,8 @@ function latestPositions(
   const latest = new Map<string, FinancialResultEvent>();
   for (const e of [...events].sort((a, b) => a.at - b.at)) {
     if (e.type !== "financial_result") continue;
+    // LIVE books only. PAPER is charted separately and never mixed in.
+    if (e.mode === "paper") continue;
     if (tempId !== null && e.tempId !== tempId) continue;
     latest.set(`${e.tempId}:${e.positionId}`, e);
   }

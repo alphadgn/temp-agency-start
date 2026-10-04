@@ -229,7 +229,7 @@ export function standings(
           break;
         }
         case "financial_result": {
-          if (!event.settled || event.markCents === null) break;
+          if (!event.settled || event.markCents === null || event.mode === "paper") break;
           acc.pnlCents += event.shares * (event.markCents - event.costCents);
           acc.pricedResults += 1;
           break;

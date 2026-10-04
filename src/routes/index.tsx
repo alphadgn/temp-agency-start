@@ -9,6 +9,7 @@ import { padTokenId } from "@/domain/token";
 import { foldRoster } from "@/domain/roster";
 import { useAuth } from "@/lib/auth";
 import { SESSION_NOTICE, useLedger } from "@/lib/ledger";
+import { CollectionChart } from "@/components/CollectionChart";
 import { ShiftControls } from "@/components/ShiftControls";
 import { cn } from "@/lib/utils";
 import { requestWalletDialog } from "@/lib/wallet-slots";
@@ -86,30 +87,7 @@ function Home() {
 
   return (
     <main className="mx-auto max-w-6xl px-4 py-6">
-      <section className="border-2 border-line bg-line">
-        <div className="grid grid-cols-2 gap-[2px] md:grid-cols-4">
-          <Tile label="TEMPs hired" value={String(roster.length)} note="of 2,222 issued" />
-          <Tile
-            label="Units of work"
-            value={String(totals.units)}
-            note={`${totals.decisions} decisions, ${totals.asides} stand-asides`}
-          />
-          <Tile
-            label="Cost basis"
-            value={formatUsd(purse.costBasisUsd)}
-            note="paid for open positions"
-          />
-          <Tile
-            label="Marked value"
-            value={formatUsd(purse.markedValueUsd)}
-            note={
-              purse.complete
-                ? "every open position has a usable price"
-                : `valuation incomplete: ${purse.unpriced} position(s) excluded, no usable price`
-            }
-          />
-        </div>
-      </section>
+      <CollectionChart />
 
       <section className="mt-6">
         <h1 className="text-xl">Work log</h1>
@@ -173,18 +151,42 @@ function Home() {
             );
           })}
 
+        </div>
+        <div className="mt-4">
+          <div className="border-2 border-line bg-line">
+        <div className="grid grid-cols-2 gap-[2px] md:grid-cols-4">
+          <Tile label="TEMPs hired" value={String(roster.length)} note="of 2,222 issued" />
+          <Tile
+            label="Units of work"
+            value={String(totals.units)}
+            note={`${totals.decisions} decisions, ${totals.asides} stand-asides`}
+          />
+          <Tile
+            label="Cost basis"
+            value={formatUsd(purse.costBasisUsd)}
+            note="LIVE · real funds, paid for open positions"
+          />
+          <Tile
+            label="Marked value"
+            value={formatUsd(purse.markedValueUsd)}
+            note={
+              purse.complete
+                ? "every open position has a usable price"
+                : `valuation incomplete: ${purse.unpriced} position(s) excluded, no usable price`
+            }
+          />
+        </div>
+          </div>
+
           {user ? (
-            <Link
-              to="/hire"
-              className="flex min-h-[16rem] items-center justify-center border-2 border-dashed border-line bg-transparent p-3 font-display text-base font-bold uppercase tracking-tight text-ink-muted"
-            >
+            <Link to="/hire" className="mt-2 inline-block border-2 border-line bg-lime px-3 py-1 font-mono text-xs hard-sm">
               + Hire another
             </Link>
           ) : (
             <button
               type="button"
               onClick={() => requestWalletDialog("/hire")}
-              className="flex min-h-[16rem] items-center justify-center border-2 border-dashed border-line bg-transparent p-3 font-display text-base font-bold uppercase tracking-tight text-ink-muted"
+              className="mt-2 inline-block border-2 border-line bg-lime px-3 py-1 font-mono text-xs hard-sm"
             >
               + Hire another
             </button>

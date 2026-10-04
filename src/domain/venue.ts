@@ -1,0 +1,69 @@
+/**
+ * The shape every trading venue implements. Kraken implements it today;
+ * Robinhood implements it and reports "not connected" until a CLI, worker
+ * or MCP server is configured. Pure types: no I/O.
+ */
+
+export type VenueId = "polymarket" | "kraken" | "robinhood";
+
+export interface VenueCapability {
+  readonly venue: VenueId;
+  /** Server configuration exists (env vars / transport). */
+  readonly configured: boolean;
+  /** The holder has stored credentials. */
+  readonly connected: boolean;
+  readonly canTrade: boolean;
+  /** Paper can price against a public quote at this venue. */
+  readonly paperAvailable: boolean;
+  /** Plain words: what works and what does not. */
+  readonly detail: string;
+}
+
+export interface VenueQuote {
+  readonly symbol: string;
+  readonly bid: number | null;
+  readonly ask: number | null;
+  readonly readAt: number;
+}
+
+export interface VenueBalance {
+  readonly cashUsd: number | null;
+  readonly totalUsd: number | null;
+  readonly complete: boolean;
+}
+
+export interface VenueOrderRequest {
+  readonly symbol: string;
+  /** Buy-only, limit-only, no leverage. */
+  readonly side: "buy";
+  readonly volume: number;
+  readonly limitPrice: number;
+  readonly clientRef: number;
+}
+
+export interface VenueOrderStatus {
+  readonly orderId: string;
+  readonly status: string;
+  readonly volume: number;
+  readonly volumeExecuted: number;
+  readonly averagePrice: number | null;
+  readonly feeQuote: number;
+}
+
+export interface VenueFill {
+  readonly orderId: string;
+  readonly at: number;
+  readonly volume: number;
+  readonly price: number;
+  readonly feeQuote: number;
+}
+
+export interface VenueAdapter {
+  readonly id: VenueId;
+  capability(userId: string): Promise<VenueCapability>;
+  quote(symbol: string): Promise<VenueQuote>;
+  balance(userId: string): Promise<VenueBalance>;
+  placeOrder(userId: string, req: VenueOrderRequest): Promise<{ orderId: string }>;
+  orderStatus(userId: string, orderId: string): Promise<VenueOrderStatus | null>;
+  fills(userId: string, sinceMs: number): Promise<readonly VenueFill[]>;
+}
