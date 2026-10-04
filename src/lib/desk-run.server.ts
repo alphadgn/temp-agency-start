@@ -107,18 +107,27 @@ export async function runDeskFor(input: RunDeskInput): Promise<DeskRunOutcome> {
     const { supabase, userId, mode } = input;
     const now = input.now;
     const venueChoice: VenueChoice = input.venue ?? "both";
-    const workPolymarket = venueChoice !== "kraken";
-    const workKraken = venueChoice !== "polymarket";
     const notes: string[] = [];
 
 
     const { data: profile, error: profileError } = await supabase
       .from("profiles")
-      .select("approval_email")
+      .select("approval_email,live_enabled")
       .eq("id", userId)
       .maybeSingle();
     if (profileError) throw new Error(profileError.message);
     const approvalEmail = profile?.approval_email ?? null;
+    // PAPER is the default. Real funds only once the holder has opted in;
+    // every other live gate below still applies on top of this one.
+    const execution: "paper" | "live" = profile?.live_enabled === true ? "live" : "paper";
+    // Polymarket has no paper path yet, so with live off it is not worked at all.
+    const workPolymarket = venueChoice !== "kraken" && execution === "live";
+    const workKraken = venueChoice !== "polymarket";
+    if (venueChoice !== "kraken" && execution === "paper") {
+      notes.push(
+        "PAPER: live trading is off and the prediction market has no paper path yet, so no Polymarket order was proposed.",
+      );
+    }
     const { readTradingControl, isRunning } = await import("@/lib/trading-state.server");
     const control = await readTradingControl(userId);
     if (control.state !== "running") {
