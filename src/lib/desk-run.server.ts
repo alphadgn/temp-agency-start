@@ -189,7 +189,7 @@ export async function runDeskFor(input: RunDeskInput): Promise<DeskRunOutcome> {
     // decision the holder made; nothing works off the back of being owned.
     const { data: postings, error: postingError } = await supabase
       .from("assignments")
-      .select("temp_id,job,mode,active")
+      .select("temp_id,job,mode,active,venue")
       .eq("user_id", userId)
       .eq("active", true)
       .eq("mode", mode);
@@ -207,7 +207,7 @@ export async function runDeskFor(input: RunDeskInput): Promise<DeskRunOutcome> {
     // The most senior posted TEMP works the run, at the desk it was posted to
     //: capped by the desk its rank actually reaches.
     const ranked = assigned
-      .map((p) => ({ tempId: p.temp_id, job: p.job, career: foldCareer(p.temp_id, events) }))
+      .map((p) => ({ tempId: p.temp_id, job: p.job, venue: p.venue, career: foldCareer(p.temp_id, events) }))
       .sort((a, b) => b.career.xp - a.career.xp);
     const worker = ranked[0]!;
     const wanted = (["research", "research_ii", "copilot", "floor", "training"] as const).includes(
@@ -536,35 +536,46 @@ export async function runDeskFor(input: RunDeskInput): Promise<DeskRunOutcome> {
     // ------------------------------------------------------------- Kraken
     // Same pipeline, one venue more: assessment, typed intent, parseIntent,
     // adjudicate, proposal, holder approval. Nothing here places an order.
+    // The TEMP's own posting picks the spot venue: "kraken", "robinhood", or
+    // "both" (each decision buys where it is cheapest after fees).
+    const spotVenue: "kraken" | "robinhood" | "both" =
+      worker.venue === "robinhood" ? "robinhood" : worker.venue === "both" ? "both" : "kraken";
     if (workKraken) {
-      const { runKrakenPass } = await import("@/lib/kraken-desk.server");
-      const kraken = await runKrakenPass({
-        supabase,
-        userId,
-        mode,
-        execution,
-        now,
-        origin,
-        desk,
-        worker,
-        events,
-        strategies,
-        calibratedPoints: calibrated.points,
-        openPositions,
-        spentTodayCents,
-        approvalEmail,
-        emailing,
-        automatic,
-        ledgerInserts,
-      });
-      proposed += kraken.proposed;
-      refused += kraken.refused;
-      capRefused += kraken.capRefused;
-      tooSmall += kraken.tooSmall;
-      suppressed += kraken.suppressed;
-      for (const n of kraken.notes) notes.push(n);
+      const shared = {
+        supabase, userId, mode, execution, now, origin, desk, worker, events, strategies,
+        calibratedPoints: calibrated.points, openPositions, spentTodayCents,
+        approvalEmail, emailing, automatic, ledgerInserts,
+      };
+      let krakenAssets: ReadonlySet<string> | undefined;
+      let robinhoodAssets: ReadonlySet<string> | undefined;
+      let venueReason: ((a: string) => string | undefined) | undefined;
+      if (spotVenue === "both") {
+        const { planSpotVenues } = await import("@/lib/robinhood-desk.server");
+        const plan = await planSpotVenues({ userId, execution, strategies, now });
+        krakenAssets = plan.kraken;
+        robinhoodAssets = plan.robinhood;
+        venueReason = (a) => plan.reasons.get(a);
+      }
+      const passes: { proposed: number; refused: number; capRefused: number; tooSmall: number; suppressed: number; notes: readonly string[]; stoodAside?: number }[] = [];
+      if (spotVenue !== "robinhood" && (!krakenAssets || krakenAssets.size > 0)) {
+        const { runKrakenPass } = await import("@/lib/kraken-desk.server");
+        passes.push(await runKrakenPass({ ...shared, ...(krakenAssets ? { onlyAssets: krakenAssets } : {}), ...(venueReason ? { venueReason } : {}) }));
+      }
+      if (spotVenue !== "kraken" && (!robinhoodAssets || robinhoodAssets.size > 0)) {
+        const { runRobinhoodPass } = await import("@/lib/robinhood-desk.server");
+        passes.push(await runRobinhoodPass({ ...shared, ...(robinhoodAssets ? { onlyAssets: robinhoodAssets } : {}), ...(venueReason ? { venueReason } : {}) }));
+      }
+      for (const p of passes) {
+        proposed += p.proposed;
+        refused += p.refused;
+        capRefused += p.capRefused;
+        tooSmall += p.tooSmall;
+        suppressed += p.suppressed;
+        stoodAside += p.stoodAside ?? 0;
+        for (const n of p.notes) notes.push(n);
+      }
     } else {
-      notes.push("Kraken is switched off, so no spot pair was read this run.");
+      notes.push("Spot is switched off, so no Kraken or Robinhood pair was read this run.");
     }
     if (!workPolymarket && venueChoice === "kraken") {
       notes.push("The prediction market is switched off, so no Polymarket book was read this run.");

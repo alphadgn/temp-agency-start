@@ -42,6 +42,9 @@ export interface KrakenPassInput {
   readonly emailing: boolean;
   readonly automatic: boolean;
   readonly ledgerInserts: unknown[];
+  /** For a TEMP posted to both spot venues: only these assets, and why. */
+  readonly onlyAssets?: ReadonlySet<string>;
+  readonly venueReason?: (asset: string) => string | undefined;
 }
 
 export interface KrakenPassOutcome {
@@ -98,6 +101,7 @@ export async function runKrakenPass(input: KrakenPassInput): Promise<KrakenPassO
   const wanted = new Map<string, { strategy: (typeof strategies)[number]; rule: StrategyRule; index: number }>();
   for (const strategy of strategies) {
     strategy.rules.forEach((rule, index) => {
+      if (input.onlyAssets && !input.onlyAssets.has(rule.asset.trim().toUpperCase())) return;
       const pairId = pairForAsset(rule.asset, quote.asset);
       if (!wanted.has(pairId)) wanted.set(pairId, { strategy, rule, index });
     });
@@ -163,7 +167,9 @@ export async function runKrakenPass(input: KrakenPassInput): Promise<KrakenPassO
             edgeFloorPoints: floor.points,
             strategyId: strategy.id,
             ruleIndex: index,
-            detail,
+            detail: input.venueReason?.(rule.asset.trim().toUpperCase())
+              ? `${detail} (${input.venueReason(rule.asset.trim().toUpperCase())})`
+              : detail,
           }),
         }),
       );

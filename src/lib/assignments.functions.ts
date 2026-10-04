@@ -83,7 +83,7 @@ export const hireTemps = createServerFn({ method: "POST" })
         tempIds: z.array(z.number().int().min(1).max(2222)).min(1).max(2222),
         desk: z.enum(DESKS),
         mode: z.literal("live").default("live"),
-        venue: z.enum(["polymarket", "kraken", "both"]).default("both"),
+        venue: z.enum(["polymarket", "kraken", "robinhood", "both"]).default("both"),
       })
       .parse(data),
   )
