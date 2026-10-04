@@ -41,6 +41,7 @@ import { Route as ApproveTokenRouteImport } from './routes/approve/$token'
 import { Route as RejectTokenRouteImport } from './routes/reject/$token'
 import { Route as DotlovableOauthConsentRouteImport } from './routes/[.]lovable.oauth.consent'
 import { Route as AuthenticatedTempsIdRouteImport } from './routes/_authenticated/temps.$id'
+import { Route as ApiPublicCronReconcileOrdersRouteImport } from './routes/api/public/cron/reconcile-orders'
 import { Route as ApiPublicCronRunDesksRouteImport } from './routes/api/public/cron/run-desks'
 import { Route as ApiPublicTempImageIdRouteImport } from './routes/api/public/temp-image/$id'
 import { Route as ApiPublicTempMetaIdRouteImport } from './routes/api/public/temp-meta/$id'
@@ -209,6 +210,12 @@ const AuthenticatedTempsIdRoute = AuthenticatedTempsIdRouteImport.update({
   path: '/temps/$id',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const ApiPublicCronReconcileOrdersRoute =
+  ApiPublicCronReconcileOrdersRouteImport.update({
+    id: '/api/public/cron/reconcile-orders',
+    path: '/api/public/cron/reconcile-orders',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiPublicCronRunDesksRoute = ApiPublicCronRunDesksRouteImport.update({
   id: '/api/public/cron/run-desks',
   path: '/api/public/cron/run-desks',
@@ -257,6 +264,7 @@ export interface FileRoutesByFullPath {
   '/reject/$token': typeof RejectTokenRoute
   '/.lovable/oauth/consent': typeof DotlovableOauthConsentRoute
   '/temps/$id': typeof AuthenticatedTempsIdRoute
+  '/api/public/cron/reconcile-orders': typeof ApiPublicCronReconcileOrdersRoute
   '/api/public/cron/run-desks': typeof ApiPublicCronRunDesksRoute
   '/api/public/temp-image/$id': typeof ApiPublicTempImageIdRoute
   '/api/public/temp-meta/$id': typeof ApiPublicTempMetaIdRoute
@@ -293,6 +301,7 @@ export interface FileRoutesByTo {
   '/reject/$token': typeof RejectTokenRoute
   '/.lovable/oauth/consent': typeof DotlovableOauthConsentRoute
   '/temps/$id': typeof AuthenticatedTempsIdRoute
+  '/api/public/cron/reconcile-orders': typeof ApiPublicCronReconcileOrdersRoute
   '/api/public/cron/run-desks': typeof ApiPublicCronRunDesksRoute
   '/api/public/temp-image/$id': typeof ApiPublicTempImageIdRoute
   '/api/public/temp-meta/$id': typeof ApiPublicTempMetaIdRoute
@@ -331,6 +340,7 @@ export interface FileRoutesById {
   '/reject/$token': typeof RejectTokenRoute
   '/.lovable/oauth/consent': typeof DotlovableOauthConsentRoute
   '/_authenticated/temps/$id': typeof AuthenticatedTempsIdRoute
+  '/api/public/cron/reconcile-orders': typeof ApiPublicCronReconcileOrdersRoute
   '/api/public/cron/run-desks': typeof ApiPublicCronRunDesksRoute
   '/api/public/temp-image/$id': typeof ApiPublicTempImageIdRoute
   '/api/public/temp-meta/$id': typeof ApiPublicTempMetaIdRoute
@@ -369,6 +379,7 @@ export interface FileRouteTypes {
     | '/reject/$token'
     | '/.lovable/oauth/consent'
     | '/temps/$id'
+    | '/api/public/cron/reconcile-orders'
     | '/api/public/cron/run-desks'
     | '/api/public/temp-image/$id'
     | '/api/public/temp-meta/$id'
@@ -405,6 +416,7 @@ export interface FileRouteTypes {
     | '/reject/$token'
     | '/.lovable/oauth/consent'
     | '/temps/$id'
+    | '/api/public/cron/reconcile-orders'
     | '/api/public/cron/run-desks'
     | '/api/public/temp-image/$id'
     | '/api/public/temp-meta/$id'
@@ -442,6 +454,7 @@ export interface FileRouteTypes {
     | '/reject/$token'
     | '/.lovable/oauth/consent'
     | '/_authenticated/temps/$id'
+    | '/api/public/cron/reconcile-orders'
     | '/api/public/cron/run-desks'
     | '/api/public/temp-image/$id'
     | '/api/public/temp-meta/$id'
@@ -458,6 +471,7 @@ export interface RootRouteChildren {
   ApproveTokenRoute: typeof ApproveTokenRoute
   RejectTokenRoute: typeof RejectTokenRoute
   DotlovableOauthConsentRoute: typeof DotlovableOauthConsentRoute
+  ApiPublicCronReconcileOrdersRoute: typeof ApiPublicCronReconcileOrdersRoute
   ApiPublicCronRunDesksRoute: typeof ApiPublicCronRunDesksRoute
   ApiPublicTempImageIdRoute: typeof ApiPublicTempImageIdRoute
   ApiPublicTempMetaIdRoute: typeof ApiPublicTempMetaIdRoute
@@ -689,6 +703,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedTempsIdRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/api/public/cron/reconcile-orders': {
+      id: '/api/public/cron/reconcile-orders'
+      path: '/api/public/cron/reconcile-orders'
+      fullPath: '/api/public/cron/reconcile-orders'
+      preLoaderRoute: typeof ApiPublicCronReconcileOrdersRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/cron/run-desks': {
       id: '/api/public/cron/run-desks'
       path: '/api/public/cron/run-desks'
@@ -778,6 +799,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApproveTokenRoute: ApproveTokenRoute,
   RejectTokenRoute: RejectTokenRoute,
   DotlovableOauthConsentRoute: DotlovableOauthConsentRoute,
+  ApiPublicCronReconcileOrdersRoute: ApiPublicCronReconcileOrdersRoute,
   ApiPublicCronRunDesksRoute: ApiPublicCronRunDesksRoute,
   ApiPublicTempImageIdRoute: ApiPublicTempImageIdRoute,
   ApiPublicTempMetaIdRoute: ApiPublicTempMetaIdRoute,
