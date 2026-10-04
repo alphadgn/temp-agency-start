@@ -164,7 +164,7 @@ function Home() {
           <Tile
             label="Cost basis"
             value={formatUsd(purse.costBasisUsd)}
-            note="paid for open positions"
+            note="LIVE · real funds, paid for open positions"
           />
           <Tile
             label="Marked value"

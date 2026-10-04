@@ -112,7 +112,7 @@ export function CollectionChart() {
   return (
     <section className="panel p-3 sm:p-4">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <h1 className="text-xl">Collection performance</h1>
+        <h2 className="text-xl">Collection performance</h2>
         <span className="font-mono text-[11px] text-ink-muted">
           {pub.isError && updated
             ? `Last updated ${updated}: retrying`

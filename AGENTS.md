@@ -19,3 +19,6 @@
 - The MCP server (`src/lib/mcp/`) is read-only and authenticates with backend OAuth so RLS runs as the holder: assistants must never place, approve or cancel orders.
 - Shared page artwork settings are stored in `artwork_settings` and may only be changed by a holder with a separate `user_roles` admin row: UI visibility alone does not authorize writes.
 - `wallet_links` is written only by `src/lib/siwe.server.ts` after a verified, single-use (`consume_siwe_nonce`), site-bound signature; holders can only read their own links, so a wallet cannot be claimed from the browser.
+- Paper trading exists and is the default: `src/lib/paper.server.ts` is the only paper execution path and must never import a venue order or credential module (guarded by `paper-guard.test.ts`); every `financial_result` carries `mode` and `venue`, and live books filter out `mode = "paper"`: paper and live must never mix.
+- Venues implement `VenueAdapter` in `src/domain/venue.ts`; Robinhood (`src/lib/robinhood.server.ts`) refuses every account call until a transport env var and credentials exist: a new venue plugs in without app changes.
+- The home chart's public aggregate (`src/lib/performance.functions.ts`) returns folded lines only, cached ~10s: no per-holder data leaves the server.
