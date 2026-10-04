@@ -816,6 +816,13 @@ async function placeKrakenOrder(
       .eq("id", proposal.id);
     const detail = `order ${placed.txid} accepted by Kraken: BUY ${proposal.size} ${proposal.pair} at ${(proposal.limit_cents / 100).toFixed(2)}`;
     await record(proposal, "placed", Date.now(), detail);
+    // A marketable limit can fill at once: record any fill Kraken already reports.
+    try {
+      const { captureKrakenFills } = await import("@/lib/kraken-fills.server");
+      await captureKrakenFills({ userId: proposal.user_id, tempId: proposal.temp_id, txid: placed.txid, key: account.key });
+    } catch {
+      // Reconciliation reads the order again and records the fill then.
+    }
     return {
       state: "placed",
       headline: "Sent to Kraken",

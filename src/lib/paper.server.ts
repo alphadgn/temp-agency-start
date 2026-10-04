@@ -2,6 +2,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/integrations/supabase/types";
 import { DEFAULT_TAKER_RATE, feeForFill } from "@/domain/fees";
 import { financialResultRow } from "@/lib/proposals.server";
+import { recordFills } from "@/lib/fills.server";
 
 /**
  * PAPER execution. The only paper path in the app.
@@ -108,6 +109,23 @@ export async function simulatePaperFill(input: PaperFillInput): Promise<PaperFil
       feeCents,
     }),
   );
+
+  // Same fill shape as a venue fill, mode "paper": it stays on the paper lines.
+  await recordFills(input.userId, input.tempId, [
+    {
+      mode: "paper",
+      venue: input.venue,
+      symbol: input.pair,
+      side: "buy",
+      size: input.volume,
+      price: filled,
+      notionalUsd: costCents / 100,
+      feeUsd: feeCents / 100,
+      orderId: `paper:${data.id}`,
+      tradeId: `paper:${data.id}`,
+      filledAt: new Date(input.now).toISOString(),
+    },
+  ]);
 
   return { proposalId: data.id, priceCents, costCents, feeCents };
 }
