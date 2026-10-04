@@ -633,7 +633,7 @@ export function RangePill({
           aria-label="Time range"
           tabIndex={-1}
           onKeyDown={onMenuKeyDown}
-          className="range-pill-menu animate-fade-in absolute right-0 top-[calc(100%+4px)] z-50 m-0 min-w-[7rem] list-none border-2 border-line bg-paper p-1 shadow-hard"
+          className="range-pill-menu absolute right-0 top-[calc(100%+4px)] z-50 m-0 min-w-[7rem] list-none border-2 border-line bg-paper p-1 hard-sm"
         >
           {RANGES.map((r, i) => (
             <li key={r} role="none">
@@ -645,7 +645,7 @@ export function RangePill({
                 onClick={() => choose(r)}
                 onMouseEnter={() => setHighlight(i)}
                 className={`stencil flex w-full items-center justify-between gap-2 border-2 px-2 py-1 text-[10px] leading-none ${
-                  i === highlight ? "border-line bg-bg-sunk" : "border-transparent"
+                  i === highlight ? "border-line bg-sunk" : "border-transparent"
                 } ${r === range ? "text-ink" : "text-ink-muted"}`}
               >
                 <span>{RANGE_WORDS[r]}</span>
