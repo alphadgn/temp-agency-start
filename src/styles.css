@@ -251,3 +251,22 @@
 .dark .auto-glow {
   color: #0b2a17;
 }
+
+/* Range pill: coloured by the holder's active LIVE venue (brand colours). */
+:root {
+  --venue-kraken: #7132f5;
+  --venue-robinhood: #ccff00;
+}
+.range-pill-kraken {
+  background-color: var(--venue-kraken);
+  color: #fff;
+}
+.range-pill-robinhood {
+  background-color: var(--venue-robinhood);
+  color: #111;
+}
+.range-pill-both {
+  background-image: linear-gradient(90deg, var(--venue-kraken) 0 50%, var(--venue-robinhood) 50% 100%);
+  color: #fff;
+  text-shadow: 0 0 2px #000, 0 0 1px #000;
+}
