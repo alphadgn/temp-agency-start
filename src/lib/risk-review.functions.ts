@@ -42,7 +42,8 @@ export interface ReviewRecord {
   tempId: number | null;
   strategyId: string | null;
   model: string;
-  inputSummary: Record<string, unknown>;
+  /** The scrubbed data the model saw, as JSON text. */
+  inputSummary: string;
   review: RiskReview;
 }
 
@@ -87,7 +88,7 @@ export const listRiskReviews = createServerFn({ method: "GET" })
           tempId: r.temp_id,
           strategyId: r.strategy_id,
           model: r.model,
-          inputSummary: (r.input_summary ?? {}) as Record<string, unknown>,
+          inputSummary: JSON.stringify(r.input_summary ?? {}, null, 2),
           review: parsed.data,
         },
       ];
@@ -264,7 +265,7 @@ export const runRiskReview = createServerFn({ method: "POST" })
         tempId: input.tempId,
         strategyId: input.strategyId,
         model: MODEL,
-        inputSummary: scrubbed,
+        inputSummary: JSON.stringify(scrubbed, null, 2),
         review: parsed,
       },
     };

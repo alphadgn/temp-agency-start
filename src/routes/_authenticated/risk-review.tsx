@@ -102,7 +102,7 @@ function ReviewView({ rec, baseText }: { rec: ReviewRecord; baseText: string | n
       <details className="mt-3">
         <summary className="stencil cursor-pointer">Data the model saw</summary>
         <pre className="mt-2 max-h-80 overflow-auto bg-sunk p-2 font-mono text-[11px]">
-          {JSON.stringify(rec.inputSummary, null, 2)}
+          {rec.inputSummary}
         </pre>
       </details>
     </div>
