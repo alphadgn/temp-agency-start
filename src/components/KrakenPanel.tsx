@@ -3,9 +3,9 @@ import { useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 
-import { connectKrakenApiKey, disconnectKraken, krakenStatus } from "@/lib/kraken.functions";
+import { addKrakenPairs, connectKrakenApiKey, disconnectKraken, krakenStatus } from "@/lib/kraken.functions";
 import { checkKrakenKeyPair, cleanKeyText, keyProblemText } from "@/domain/kraken-key";
-import { PairPicker } from "@/components/PairPicker";
+import { PairPicker, pairLabel } from "@/components/PairPicker";
 
 /** The browser gives up waiting after this, and says so, rather than spinning forever. */
 const CONNECT_TIMEOUT_MS = 90_000;
@@ -14,6 +14,7 @@ export function KrakenPanel() {
   const status = useServerFn(krakenStatus);
   const connect = useServerFn(connectKrakenApiKey);
   const disconnect = useServerFn(disconnectKraken);
+  const addPairs = useServerFn(addKrakenPairs);
   const queryClient = useQueryClient();
 
   const query = useQuery({
@@ -77,6 +78,32 @@ export function KrakenPanel() {
               {data.balancesUsd === null ? "unknown" : `$${data.balancesUsd.toFixed(2)}`}
             </p>
             {data.balanceDetail && <p className="text-fg-muted">{data.balanceDetail}</p>}
+            {data.missingPairs.length > 0 && (
+              <div className="border-2 border-line bg-amber p-3" role="alert">
+                <p>
+                  Your free cash is {data.cashQuote}, so TEMPs buy {data.cashQuote}-quoted pairs.
+                  These pairs from your armed strategy are not on your allowed list, so they are
+                  refused: {data.missingPairs.map(pairLabel).join(", ")}.
+                </p>
+                <button
+                  type="button"
+                  className="mt-2 border-2 border-line bg-paper px-3 py-2 text-xs font-bold uppercase tracking-wide"
+                  disabled={busy}
+                  onClick={async () => {
+                    setBusy(true);
+                    try {
+                      const r = await addPairs({ data: { pairs: [...data.missingPairs] } });
+                      setNotice(r.detail);
+                      await refresh();
+                    } finally {
+                      setBusy(false);
+                    }
+                  }}
+                >
+                  Allow {data.missingPairs.map(pairLabel).join(", ")}
+                </button>
+              </div>
+            )}
             <button
               type="button"
               className="mt-2 border-2 border-line px-3 py-2 text-xs uppercase tracking-wide"
