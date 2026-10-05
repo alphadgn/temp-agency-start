@@ -378,3 +378,18 @@
     min-height: 44px;
   }
 }
+
+/* Tables that scroll sideways show a visible bar, so the rest is findable. */
+.overflow-x-auto {
+  scrollbar-width: thin;
+  scrollbar-color: var(--line) var(--bg-sunk);
+}
+.overflow-x-auto::-webkit-scrollbar {
+  height: 8px;
+}
+.overflow-x-auto::-webkit-scrollbar-track {
+  background: var(--bg-sunk);
+}
+.overflow-x-auto::-webkit-scrollbar-thumb {
+  background: var(--line);
+}
