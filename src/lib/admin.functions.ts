@@ -137,12 +137,13 @@ export const adminUsers = createServerFn({ method: "GET" })
     let ids: string[] | null = null;
     if (q) {
       const { data: w } = await d.from("wallet_links").select("user_id").ilike("address", `%${q}%`).limit(50);
-      ids = (w ?? []).map((r: { user_id: string }) => r.user_id);
+      const found: string[] = (w ?? []).map((r: { user_id: string }) => r.user_id);
+      ids = found;
       if (/^[0-9a-f-]{8,36}$/.test(q)) {
         const { data: p } = await d.from("profiles").select("id").limit(1000);
-        ids.push(...(p ?? []).map((r: { id: string }) => r.id).filter((id: string) => id.startsWith(q)));
+        found.push(...(p ?? []).map((r: { id: string }) => r.id).filter((id: string) => id.startsWith(q)));
       }
-      if (ids.length === 0) return [];
+      if (found.length === 0) return [];
     }
     let pq = d
       .from("profiles")
