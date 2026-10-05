@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 
@@ -28,6 +28,12 @@ export function ProposalsSection() {
     queryFn: () => fetchProposals(),
     refetchInterval: 30_000,
   });
+
+  // Old /proposals links land here: scroll once the list has loaded.
+  useEffect(() => {
+    if (isLoading || window.location.hash !== "#proposals") return;
+    document.getElementById("proposals")?.scrollIntoView({ block: "start" });
+  }, [isLoading]);
 
   const pending = (data ?? []).filter((p) => p.state === "pending");
 
