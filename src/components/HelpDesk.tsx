@@ -84,7 +84,7 @@ function HelpDeskChat({ close }: { close: () => void }) {
         <PromptInputTextarea ref={inputRef} aria-label="Ask the Help Desk" placeholder="Ask the Help Desk..." maxLength={2000} className="min-h-12 resize-none text-base" />
         <PromptInputFooter className="justify-between">
           <span className="stencil text-ink-muted">{busy ? "Replying" : "Help Desk"}</span>
-          <PromptInputSubmit status={status} onStop={stop} disabled={!busy && status === "error" ? false : undefined} className="size-9 rounded-none bg-lime text-ink" />
+          <PromptInputSubmit status={status} onStop={stop} className="h-9 w-auto rounded-none bg-lime px-3 font-mono text-xs text-ink">{busy ? "Stop" : "Send"}</PromptInputSubmit>
         </PromptInputFooter>
       </PromptInput>
       <p className="mt-2 font-mono text-[10px] leading-relaxed text-ink-muted">The Help Desk explains how TEMP Agency works. It does not give financial advice.</p>
