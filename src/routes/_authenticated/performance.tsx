@@ -267,9 +267,12 @@ function PerformancePage() {
 
       <section className="-mx-4 bg-[#0b0f14] px-4 py-6 text-white sm:mx-0 sm:border-2 sm:border-line sm:px-6">
         <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
-          <h1 className="font-display text-3xl font-black uppercase leading-none tracking-tight text-white sm:text-4xl">
-            Employment record
-          </h1>
+          <div>
+            <h1 className="font-display text-3xl font-black uppercase leading-none tracking-tight text-white sm:text-4xl">
+              Employment Record
+            </h1>
+            <h2 className="mt-2 font-display text-xl font-black uppercase text-lime">Real P&amp;L</h2>
+          </div>
           <dl className="grid grid-cols-2 border border-white/15 font-mono sm:grid-cols-4 [&>div]:border-white/15 [&>div:nth-child(odd)]:border-r sm:[&>div]:border-r sm:[&>div:last-child]:border-r-0 [&>div:nth-child(-n+2)]:border-b sm:[&>div:nth-child(-n+2)]:border-b-0">
             <Kpi
               label="Total P&L"
