@@ -62,6 +62,8 @@ export async function handleHelpDesk(request: Request): Promise<Response> {
   const { data: accepted, error: limitError } = await supabaseAdmin.rpc("claim_help_desk_message", { p_identity_hash: fingerprint, p_limit: userId ? 40 : 15 });
   if (limitError) return errorResponse("The Help Desk is temporarily unavailable. Please try again later.", 503);
   if (!accepted) return errorResponse("You've reached the Help Desk hourly limit. Please try again in an hour.", 429);
+  const { logSystemEvent } = await import("@/lib/admin.server");
+  void logSystemEvent("help_desk", true, "message");
   const runIdFetch = createLovableAiGatewayRunIdFetch(getLovableAiGatewayRunId(request));
   const provider = createOpenAI({ baseURL: "https://ai.gateway.lovable.dev/v1", apiKey: key, headers: { "Lovable-API-Key": key, "X-Lovable-AIG-SDK": "vercel-ai-sdk" }, fetch: runIdFetch.fetch });
   const path = /^\/[a-z0-9/_.$-]*$/i.test(parsed.path) ? parsed.path : "/";
@@ -72,6 +74,7 @@ export async function handleHelpDesk(request: Request): Promise<Response> {
     });
     const response = result.toUIMessageStreamResponse({ originalMessages: cleaned, sendReasoning: false, onError: (error) => {
       const status = (error as { statusCode?: number }).statusCode;
+      void logSystemEvent("ai_gateway", false, `help_desk ${status ?? "error"}`);
       if (status === 402) return "The workspace is out of AI credits. Add credits in Settings, Plans & credits.";
       if (status === 429) return "The Help Desk is busy. Try again in a minute.";
       if (status === 403) return "The AI service is unavailable for this workspace. Please contact the workspace administrator.";
@@ -83,6 +86,7 @@ export async function handleHelpDesk(request: Request): Promise<Response> {
     return wrapped;
   } catch (error) {
     const status = (error as { statusCode?: number }).statusCode;
+    void logSystemEvent("ai_gateway", false, `help_desk ${status ?? "error"}`);
     if (status === 402) return errorResponse("The workspace is out of AI credits. Add credits in Settings, Plans & credits.", 402);
     if (status === 429) return errorResponse("The Help Desk is busy. Try again in a minute.", 429);
     if (status === 403) return errorResponse("The AI service is unavailable for this workspace.", 403);

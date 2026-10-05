@@ -223,6 +223,7 @@ export const runRiskReview = createServerFn({ method: "POST" })
       text = await result.text;
     } catch (err) {
       const status = (err as { statusCode?: number }).statusCode;
+      void (await import("@/lib/admin.server")).logSystemEvent("ai_gateway", false, `risk_review ${status ?? "error"}`);
       if (status === 402) return { ok: false, error: "The workspace is out of AI credits. Add credits in Settings, Plans & credits." };
       if (status === 429) return { ok: false, error: "The AI service is busy. Try again in a minute." };
       if (status === 403) return { ok: false, error: "The AI service refused this request." };
