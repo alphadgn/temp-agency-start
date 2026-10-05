@@ -17,6 +17,7 @@ export interface WalletSlot {
 
 let slots: readonly WalletSlot[] = [];
 let loaded = false;
+let walletIdentity: string | null = null;
 const listeners = new Set<() => void>();
 let nextId = 1;
 
@@ -43,6 +44,17 @@ export function markWalletLoaded() {
   if (loaded) return;
   loaded = true;
   emit();
+}
+
+/** Signal from the wallet runtime when the connected address changes. */
+export function setWalletIdentity(address: string | null) {
+  if (walletIdentity === address) return;
+  walletIdentity = address;
+  emit();
+}
+
+export function useWalletIdentity(): string | null {
+  return useSyncExternalStore(subscribe, () => walletIdentity, () => null);
 }
 
 const NO_SLOTS: readonly WalletSlot[] = [];

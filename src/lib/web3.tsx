@@ -12,6 +12,7 @@ import { siweNonce, siweSignIn } from "@/lib/siwe.functions";
 import { SIGN_IN_STATEMENT, walletOfUser } from "@/domain/wallet-auth";
 import {
   markWalletLoaded,
+  setWalletIdentity,
   safeNext,
   useWalletDialogRequest,
   useWalletSlots,
@@ -304,6 +305,10 @@ export function Web3Root() {
   const [job, setJob] = useState<Job | null>(null);
   const [slow, setSlow] = useState(false);
   const [connected, setConnected] = useState<string | null>(null);
+  useEffect(() => {
+    setWalletIdentity(connected);
+    return () => setWalletIdentity(null);
+  }, [connected]);
   const [active, setActive] = useState<Eip1193 | null>(null);
   const [chooseAgain, setChooseAgain] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
