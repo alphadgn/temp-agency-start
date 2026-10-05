@@ -62,6 +62,7 @@ export interface RobinhoodPassOutcome {
   readonly suppressed: number;
   readonly stoodAside: number;
   readonly notes: readonly string[];
+  readonly priced: number;
 }
 
 const assetKey = (a: string) => a.trim().toUpperCase();
@@ -153,6 +154,7 @@ export async function runRobinhoodPass(input: RobinhoodPassInput): Promise<Robin
   const { mintTokens, buildProposalEmail, sendProposalEmail, proposalEvent, ledgerRow, TOKEN_TTL_MS } =
     await import("@/lib/proposals.server");
 
+  let priced = 0;
   let proposed = 0, refused = 0, capRefused = 0, tooSmall = 0, suppressed = 0, stoodAside = 0;
   const notes: string[] = [];
 
@@ -163,7 +165,7 @@ export async function runRobinhoodPass(input: RobinhoodPassInput): Promise<Robin
     const g = governingSpotRule(strategy.rules, a);
     if (g) wanted.set(a, { rule: g.rule, index: g.index });
   }
-  if (wanted.size === 0) return { proposed, refused, capRefused, tooSmall, suppressed, stoodAside, notes };
+  if (wanted.size === 0) return { proposed, refused, capRefused, tooSmall, suppressed, stoodAside, notes, priced };
 
   const stored = await connection(userId);
   const gate = robinhoodGate({ execution: input.execution, connected: Boolean(stored?.key) });
@@ -212,11 +214,12 @@ export async function runRobinhoodPass(input: RobinhoodPassInput): Promise<Robin
       });
     }
     notes.push("Robinhood not connected: every Robinhood decision this run was logged as a stand-aside.");
-    return { proposed, refused, capRefused, tooSmall, suppressed, stoodAside, notes };
+    return { proposed, refused, capRefused, tooSmall, suppressed, stoodAside, notes, priced };
   }
 
   // The model: fair value from public hourly closes, the same as Kraken.
   const board = await buildSpotBoard([...wanted.keys()].map((a) => pairForAsset(a, "USD")), now);
+  priced = board.priceable.length;
   const symbols = [...wanted.keys()].map(robinhoodSymbolForAsset);
 
   // Robinhood's own pair list and quotes, when a key is connected.
@@ -234,7 +237,7 @@ export async function runRobinhoodPass(input: RobinhoodPassInput): Promise<Robin
       const msg = e instanceof Error ? e.message : "Robinhood could not be read";
       if (!paper) {
         notes.push(`Robinhood read failed, nothing proposed there: ${msg}`);
-        return { proposed, refused, capRefused, tooSmall, suppressed, stoodAside, notes };
+        return { proposed, refused, capRefused, tooSmall, suppressed, stoodAside, notes, priced };
       }
       notes.push(`Robinhood read failed (${msg}); PAPER priced at Kraken's public ask instead.`);
     }
@@ -485,5 +488,5 @@ export async function runRobinhoodPass(input: RobinhoodPassInput): Promise<Robin
     );
   }
 
-  return { proposed, refused, capRefused, tooSmall, suppressed, stoodAside, notes };
+  return { proposed, refused, capRefused, tooSmall, suppressed, stoodAside, notes, priced };
 }
