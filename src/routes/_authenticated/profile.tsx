@@ -1,5 +1,9 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { useServerFn } from "@tanstack/react-start";
+import { Button } from "@/components/ui/button";
+import { getMyNotificationEmail, sendMyTestEmail } from "@/lib/mail.functions";
 import { TempPortrait } from "@/components/TempPortrait";
 import { DESK_TITLE, RANK_TITLE } from "@/domain/events";
 import { foldCareer } from "@/domain/career";
@@ -33,6 +37,11 @@ export const Route = createFileRoute("/_authenticated/profile")({
 });
 
 function ProfilePage() {
+  const readEmail = useServerFn(getMyNotificationEmail);
+  const testEmail = useServerFn(sendMyTestEmail);
+  const email = useQuery({ queryKey: ["my-notification-email"], queryFn: () => readEmail() });
+  const [testStatus, setTestStatus] = useState("");
+  const [sending, setSending] = useState(false);
   const { events, appendedCount } = useLedger();
   const wallet = walletOfUser(useAuth().user);
 
@@ -104,6 +113,13 @@ function ProfilePage() {
             </p>
           </div>
         </div>
+      </section>
+
+      <section className="mt-6 border-t-2 border-line pt-4">
+        <h2 className="text-xl">Notification email</h2>
+        <p className="mt-2 break-all font-mono text-sm">{email.data ?? "No notification email on file"}</p>
+        <Button type="button" variant="outline" disabled={sending || !email.data} className="mt-3 min-h-11 rounded-none border-2" onClick={async () => { setSending(true); setTestStatus(""); try { const r = await testEmail(); setTestStatus(`Accepted by Resend (id ${r.id}) — check your inbox and spam folder`); } catch (e) { setTestStatus(e instanceof Error ? e.message : "The test email failed."); } finally { setSending(false); } }}>Send me a test email</Button>
+        {testStatus && <p role="status" className="mt-2 break-all font-mono text-sm">{testStatus}</p>}
       </section>
 
       <p className="mt-3 font-mono text-xs text-ink-faint">

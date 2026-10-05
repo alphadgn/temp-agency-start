@@ -12,6 +12,7 @@ import {
   grantStaffRole,
   pauseUserDesk,
   revokeStaffRole,
+  sendFounderTestEmail,
   setKillSwitch,
 } from "@/lib/admin.functions";
 
@@ -196,11 +197,15 @@ function UserDetail({ userId, onClose }: { userId: string; onClose: () => void }
 
 function Health() {
   const fn = useServerFn(adminHealth);
+  const sendTest = useServerFn(sendFounderTestEmail);
+  const [testStatus, setTestStatus] = useState("");
+  const [sending, setSending] = useState(false);
   const { data, error } = useQuery({ queryKey: ["admin-health"], queryFn: () => fn(), refetchInterval: 60_000 });
   if (error) return <Err e={error} />;
   if (!data) return <Loading />;
   return (
     <div className="space-y-6">
+      {data.sender && <section className="border-b-2 border-line pb-4"><h2 className="text-xl">Email sender</h2><p className="font-mono text-sm">API key set: {data.sender.keyConfigured ? "yes" : "no"} · From domain: {data.sender.fromDomain ?? "not configured"}</p><button type="button" disabled={sending} className="stencil mt-3 min-h-11 border-2 border-line bg-paper px-3" onClick={async () => { setSending(true); try { const r = await sendTest(); setTestStatus(`Accepted by Resend (id ${r.id}) — check your inbox and spam folder`); } catch (e) { setTestStatus(e instanceof Error ? e.message : "Test email failed."); } finally { setSending(false); } }}>Send founder test email</button>{testStatus && <p role="status" className="mt-2 break-all font-mono text-sm">{testStatus}</p>}</section>}
       <h2 className="text-xl">Jobs and upstream reads (last 24h)</h2>
       <Table head={["Source", "Last run", "Last status", "Detail", "Failures", "Total"]} rows={data.sources.map((s) => [s.source, s.lastAt ? s.lastAt.slice(0, 16) : "never recorded", s.lastOk === null ? "-" : s.lastOk ? "ok" : "failed", s.lastDetail, String(s.failures24h), String(s.total24h)])} />
       <h2 className="text-xl">Live venue orders (last 24h)</h2>

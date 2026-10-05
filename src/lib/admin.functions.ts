@@ -222,6 +222,7 @@ export interface AdminHealth {
   sources: { source: string; lastAt: string | null; lastOk: boolean | null; lastDetail: string; failures24h: number; total24h: number }[];
   recentErrors: { source: string; at: string; detail: string }[];
   venues: { venue: string; failed24h: number; lockouts24h: number; total24h: number }[];
+  sender: { keyConfigured: boolean; fromDomain: string | null } | null;
 }
 
 export const adminHealth = createServerFn({ method: "GET" })
@@ -257,7 +258,25 @@ export const adminHealth = createServerFn({ method: "GET" })
       sources: [...bySource.values()],
       recentErrors: (ev ?? []).filter((e: { ok: boolean }) => !e.ok).slice(0, 30).map((e: { source: string; at: string; detail: string }) => ({ source: e.source, at: e.at, detail: e.detail })),
       venues: [...venues.values()],
+      sender: (await requireStaff(context)) === "super_admin" ? (await import("@/lib/mail.server")).senderStatus() : null,
     };
+  });
+
+export const sendFounderTestEmail = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    await requireStaff(context, true);
+    const { FOUNDER_WALLET } = await import("@/domain/admin");
+    const d = await db();
+    const { data: founder } = await d.from("wallet_links").select("user_id").eq("address", FOUNDER_WALLET).maybeSingle();
+    if (!founder) throw new Error("Founder account not found.");
+    const { data: profile } = await d.from("profiles").select("approval_email").eq("id", founder.user_id).maybeSingle();
+    if (!profile?.approval_email) throw new Error("Founder notification email is not set.");
+    const { data: allowed, error } = await d.rpc("claim_help_desk_message", { p_identity_hash: `mail-test:${founder.user_id}`, p_limit: 3 });
+    if (error) throw new Error("The test email limit could not be checked.");
+    if (!allowed) throw new Error("Three test emails per hour is the limit. Try again later.");
+    const { sendMail } = await import("@/lib/mail.server");
+    return { id: await sendMail({ to: profile.approval_email, kind: "test", subject: "TEMP Agency test email", text: "This is a test email from TEMP Agency.", html: "<p>This is a test email from TEMP Agency.</p>" }) };
   });
 
 export const adminAuditLog = createServerFn({ method: "GET" })
@@ -311,10 +330,10 @@ export const pauseUserDesk = createServerFn({ method: "POST" })
     });
     try {
       const { data: prof } = await d.from("profiles").select("approval_email").eq("id", data.userId).maybeSingle();
-      if (prof?.approval_email && process.env["RESEND_API_KEY"]) {
-        const { sendProposalEmail } = await import("@/lib/proposals.server");
+      if (prof?.approval_email) {
+        const { sendMail } = await import("@/lib/mail.server");
         const text = `TEMP Agency staff paused your desk. Reason: ${data.reason}\n\nNo new proposals or orders will be made until you resume trading. Nothing was sold, withdrawn or transferred.`;
-        await sendProposalEmail({ to: prof.approval_email, subject: "Your TEMP Agency desk was paused", text, html: `<p>${text.replace(/[<>&]/g, "").replace(/\n/g, "<br/>")}</p>` });
+        await sendMail({ to: prof.approval_email, kind: "paused_desk", subject: "Your TEMP Agency desk was paused", text, html: `<p>${text.replace(/[<>&]/g, "").replace(/\n/g, "<br/>")}</p>` });
       }
     } catch {
       /* the in-app notice stands */
