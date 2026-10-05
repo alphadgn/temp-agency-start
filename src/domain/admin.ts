@@ -63,3 +63,58 @@ export function maskEmail(email: string | null | undefined): string {
 export function shortWallet(address: string): string {
   return address.length > 12 ? `${address.slice(0, 6)}…${address.slice(-4)}` : address;
 }
+
+export const WALLET_PATTERN = /^0x[0-9a-fA-F]{40}$/;
+
+/** Each control's own reason: 3 to 300 characters after trimming. */
+export function reasonProblem(reason: string): string | null {
+  const n = reason.trim().length;
+  if (n < 3) return "Give a reason of at least 3 characters.";
+  if (n > 300) return "Keep the reason under 300 characters.";
+  return null;
+}
+
+export function walletProblem(wallet: string): string | null {
+  return WALLET_PATTERN.test(wallet.trim()) ? null : "Enter a full wallet address: 0x and 40 hex characters.";
+}
+
+export type ControlField = "reason" | "wallet";
+export type ControlCheck = { readonly field: ControlField; readonly error: string } | null;
+
+/** The first invalid field of a control, or null when it may be sent. */
+export function checkControl(input: { readonly reason: string; readonly wallet?: string }): ControlCheck {
+  if (input.wallet !== undefined) {
+    const w = walletProblem(input.wallet);
+    if (w) return { field: "wallet", error: w };
+  }
+  const r = reasonProblem(input.reason);
+  return r ? { field: "reason", error: r } : null;
+}
+
+/**
+ * Validate, then send once. An invalid control never sends a request; the
+ * caller shows the error next to the field.
+ */
+export async function submitControl<T>(
+  input: { readonly reason: string; readonly wallet?: string },
+  send: () => Promise<T>,
+): Promise<{ readonly sent: false; readonly check: NonNullable<ControlCheck> } | { readonly sent: true; readonly result: T }> {
+  const check = checkControl(input);
+  if (check) return { sent: false, check };
+  return { sent: true, result: await send() };
+}
+
+/** What granting a role would do, before any write. null means: write it. */
+export function grantOutcome(input: {
+  readonly wallet: string;
+  readonly role: string;
+  readonly hasAccount: boolean;
+  readonly alreadyHas: boolean;
+}): { readonly ok: false; readonly detail: string } | null {
+  const problem = grantProblem(input.role);
+  if (problem) return { ok: false, detail: problem };
+  if (isFounderWallet([input.wallet])) return { ok: false, detail: "That's the founder's wallet. It is already super admin." };
+  if (!input.hasAccount) return { ok: false, detail: "No account has verified that wallet. They must sign up at /signup first." };
+  if (input.alreadyHas) return { ok: false, detail: `That wallet already has ${input.role}.` };
+  return null;
+}
