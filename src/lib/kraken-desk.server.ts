@@ -179,7 +179,7 @@ export async function runKrakenPass(input: KrakenPassInput): Promise<KrakenPassO
       refused += 1;
       record(
         "cap_refused",
-        `pair not permitted: ${permitted.detail}. Your free cash is ${quote.asset}, so this desk buys ${quote.asset}-quoted pairs; add ${market.pairId} to your allowed pairs on the Live trading page to let it trade`,
+        `pair not permitted: ${permitted.detail}. Your free cash is ${quote.asset}, so this desk buys ${quote.asset}-quoted pairs; add ${market.pairId} to your allowed pairs on the Live Trading Settings page to let it trade`,
         null,
         0,
         0,

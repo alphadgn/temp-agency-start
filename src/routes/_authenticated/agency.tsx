@@ -33,13 +33,13 @@ import { SectionTabs } from "@/components/SectionTabs";
 export const Route = createFileRoute("/_authenticated/agency")({
   head: () => ({
     meta: [
-      { title: "Agency" },
+      { title: "Agency Settings: TEMP Agency" },
       {
         name: "description",
         content:
           "How you want the agency run: solo or team, what an agent does when it needs information, and who signs orders and promotions.",
       },
-      { property: "og:title", content: "Agency: how the roster is run" },
+      { property: "og:title", content: "Agency Settings: how the roster is run" },
       {
         property: "og:description",
         content:
@@ -56,7 +56,7 @@ const ROLES: readonly AgentRole[] = ["auto", "research", "research_ii", "copilot
 
 function AgencyPage() {
   const { events } = useLedger();
-  const { plan, setMode, setInfoPolicy, setRole, setAutoCountersign, changeAuthority } =
+  const { plan, status, setMode, setInfoPolicy, setRole, setAutoCountersign, changeAuthority } =
     useRosterPlan();
   const { now } = useReferenceNow();
   const [confirming, setConfirming] = useState(false);
@@ -88,13 +88,16 @@ function AgencyPage() {
   return (
     <main className="mx-auto max-w-6xl px-4 py-6">
       <SectionTabs section="agency" />
-      <h1 className="text-2xl">Agency</h1>
+      <h1 className="text-2xl">Agency Settings</h1>
       <p className="mt-2 max-w-3xl text-sm">
         Everything else in this product decides one agent's next move. This decides the shape of the
         whole roster: how the work is divided, what an agent does when it needs information it does
         not have, and who signs.
       </p>
       <p className="mt-2 max-w-3xl font-mono text-xs text-ink-faint">{PLAN_SESSION_NOTICE}</p>
+      <p className="mt-1 font-mono text-xs" role="status" aria-live="polite">
+        {status === "loading" ? "Loading your saved settings." : status === "saving" ? "Saving." : status === "saved" ? "Saved" : status === "error" ? "Couldn't save. Your last saved choice is shown." : ""}
+      </p>
 
       <AutomationPanel />
 

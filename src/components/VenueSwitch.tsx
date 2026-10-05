@@ -84,7 +84,7 @@ export function VenueSwitch({ className }: { className?: string }) {
         {CHOICES.find((c) => c.key === choice)?.body}
       </p>
       {(choice === "robinhood" || choice === "both") && robinhood.data && !robinhood.data.connected && (
-        <p className="mt-2 font-mono text-xs">Connect Robinhood on the Live trading page first.</p>
+        <p className="mt-2 font-mono text-xs">Connect Robinhood on the Live Trading Settings page first.</p>
       )}
       {problem && (
         <p className="mt-2 border-2 border-tie p-2 font-mono text-xs" role="alert">

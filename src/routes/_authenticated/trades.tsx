@@ -379,10 +379,10 @@ function TradesPage() {
         <h2 className="text-xl">Waiting proposals</h2>
         <p className="mt-3 font-mono text-xs text-ink-muted">
           Nothing here is ever signed in your wallet. Proposals are approved on the{" "}
-          <Link to="/proposals" className="underline">
+          <Link to="/dashboard" hash="proposals" className="underline">
             Proposals
           </Link>{" "}
-          page or from the email, or placed automatically when Automatic is on.
+          section of My Desk or from the email, or placed automatically when Automatic is on.
         </p>
       </section>
 
