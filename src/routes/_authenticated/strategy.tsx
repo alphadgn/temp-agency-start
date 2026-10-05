@@ -21,7 +21,8 @@ import {
 } from "@/lib/strategy.functions";
 import { STRATEGIES_KEY, distinctStrategies, useStrategies } from "@/lib/strategies";
 import { SectionTabs } from "@/components/SectionTabs";
-import { spotEdgeFloorPoints } from "@/domain/strategy";
+import { slippageBps, spotEdgeFloorPoints } from "@/domain/strategy";
+import { PRESET_THEME } from "@/domain/presets";
 
 export const Route = createFileRoute("/_authenticated/strategy")({
   head: () => ({

@@ -5,7 +5,7 @@ import type { StoredStrategy } from "../strategy.functions";
 import { presetRules } from "@/domain/presets";
 
 const base = {
-  name: "Value entry: wider net", source: "house", mode: "live" as const,
+  name: "Re-entry strategy", source: "house", mode: "live" as const,
   createdAt: "2026-10-01T00:00:00Z", rawCsv: null, rawText: null,
   rules: presetRules("balanced"),
 };
