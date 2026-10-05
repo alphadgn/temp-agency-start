@@ -6,6 +6,7 @@ import { useMemo } from "react";
 import { foldRoster } from "@/domain/roster";
 import { deskSummary, toLedgers, type ExcludedPosition } from "@/domain/dashboard";
 import { ProposalsSection } from "@/components/ProposalsSection";
+import { OpenPositionsPanel } from "@/components/OpenPositionsPanel";
 import { FundsPanel } from "@/components/FundsPanel";
 import { KrakenPortfolioPanel } from "@/components/KrakenPortfolioPanel";
 import { DeskStatusPanel } from "@/components/DeskStatusPanel";
@@ -368,6 +369,7 @@ function Dashboard() {
         )}
       </section>
 
+      <OpenPositionsPanel />
       <ProposalsSection />
     </main>
   );
