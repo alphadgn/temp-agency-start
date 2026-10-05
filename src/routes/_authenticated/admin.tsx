@@ -134,7 +134,7 @@ function Users() {
       />
       {error ? <Err e={error} /> : !data ? <Loading /> : (
         <div className="mt-3 overflow-x-auto border-2 border-line bg-bg-raised">
-          <table className="w-full min-w-[900px] font-mono text-xs">
+          <table className="stack-sm w-full sm:min-w-[900px] font-mono text-xs">
             <thead>
               <tr className="border-b-2 border-line text-left text-ink-muted">
                 {["Account", "Wallet", "Email", "TEMPs", "State", "Live", "Auto", "Market", "Venues", "Last activity"].map((h) => <th key={h} className="p-2 font-normal">{h}</th>)}

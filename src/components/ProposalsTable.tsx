@@ -63,7 +63,7 @@ export function ProposalsTable({ nowMs }: { nowMs: number }) {
         <p className="mt-3 text-sm">No proposals on the record yet.</p>
       ) : (
         <div className="mt-3 overflow-x-auto border-2 border-line bg-bg-raised">
-          <table className="w-full min-w-[720px] border-collapse font-mono text-xs">
+          <table className="stack-sm w-full sm:min-w-[720px] border-collapse font-mono text-xs">
             <thead>
               <tr className="border-b-2 border-line text-left">
                 <th className="p-2 font-normal text-ink-muted">State</th>

@@ -60,7 +60,7 @@ interface Draft {
 function RuleTable({ rules }: { rules: readonly StrategyRule[] }) {
   return (
     <div className="mt-2 overflow-x-auto border-2 border-line">
-      <table className="w-full min-w-[60rem] border-collapse font-mono text-xs">
+      <table className="stack-sm w-full sm:min-w-[60rem] border-collapse font-mono text-xs">
         <thead className="border-b-2 border-line bg-sunk text-left">
           <tr>
             <th scope="col" className="p-2 font-normal">
@@ -374,7 +374,7 @@ function StrategyPage() {
             <p className="mt-2 font-mono text-xs text-ink-muted">Every row parsed.</p>
           ) : (
             <div className="mt-2 overflow-x-auto border-2 border-line">
-              <table className="w-full min-w-[40rem] border-collapse font-mono text-xs">
+              <table className="stack-sm w-full sm:min-w-[40rem] border-collapse font-mono text-xs">
                 <thead className="border-b-2 border-line bg-sunk text-left">
                   <tr>
                     <th scope="col" className="p-2 font-normal">

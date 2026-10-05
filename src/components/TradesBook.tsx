@@ -289,7 +289,7 @@ export function TradesBook({ closed }: { closed: readonly ClosedTradeRow[] }) {
           </p>
         ) : (
           <div className="mt-3 overflow-x-auto border-2 border-line bg-paper">
-            <table className="w-full min-w-[52rem] border-collapse text-left">
+            <table className="stack-sm w-full sm:min-w-[52rem] border-collapse text-left">
               <thead>
                 <tr className="border-b-2 border-line">
                   {[
@@ -371,7 +371,7 @@ export function TradesBook({ closed }: { closed: readonly ClosedTradeRow[] }) {
           <p className="mt-3 font-mono text-xs text-ink-muted">No closed trade on the record yet.</p>
         ) : (
           <div className="mt-3 overflow-x-auto border-2 border-line bg-paper">
-            <table className="w-full min-w-[34rem] border-collapse text-left">
+            <table className="stack-sm w-full sm:min-w-[34rem] border-collapse text-left">
               <thead>
                 <tr className="border-b-2 border-line">
                   {["temp", "market", "shares", "cost", "p&l"].map((h) => (

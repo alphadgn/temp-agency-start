@@ -27,7 +27,7 @@ export function SpotBoardPanel() {
       {query.isLoading && <p className="mt-3 font-mono text-xs">Reading Kraken…</p>}
 
       {data && data.priceable.length > 0 && (
-        <table className="mt-3 w-full border-2 border-line font-mono text-xs">
+        <div className="mt-3 overflow-x-auto"><table className="w-full border-2 border-line font-mono text-xs">
           <thead className="bg-sunk">
             <tr className="text-left">
               <th className="p-2">Pair</th>
@@ -50,7 +50,7 @@ export function SpotBoardPanel() {
               </tr>
             ))}
           </tbody>
-        </table>
+        </table></div>
       )}
 
       {data && data.priceable.length === 0 && (

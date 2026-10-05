@@ -256,7 +256,7 @@ export function EmploymentRecordTable({
       </p>
 
       <div className="mt-2 overflow-x-auto border-2 border-line bg-paper">
-        <table className="w-full min-w-[44rem] border-collapse text-left">
+        <table className="stack-sm w-full sm:min-w-[44rem] border-collapse text-left">
           <thead>
             <tr className="border-b-2 border-line">
               <th scope="col" className="stencil px-3 py-2 text-ink-muted">

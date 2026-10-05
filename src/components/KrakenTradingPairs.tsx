@@ -44,7 +44,7 @@ export function KrakenTradingPairs({ onChanged }: { onChanged: () => Promise<unk
             </p>
           ) : (
             <div className="mt-3 overflow-x-auto border-2 border-line bg-paper">
-              <table className="w-full min-w-[36rem] border-collapse text-left font-mono text-xs">
+              <table className="stack-sm w-full sm:min-w-[36rem] border-collapse text-left font-mono text-xs">
                 <thead>
                   <tr className="border-b-2 border-line">
                     {["pair", "base", "quote", "tradable now", "min order", "armed strategy", ""].map((h) => (
