@@ -5,3 +5,14 @@
 - `profiles.automatic` is the single truth for who signs orders; `applyAuthority` in `src/lib/authority.server.ts` is the only writer and updates both it and the plan's tradeAuthority: they can never disagree.
 - With autoCountersign off, training writes `promotion_earned` (no rank change); only `countersignPromotion` or a later run with autoCountersign on writes `promotion_granted`, after re-checking `evaluatePromotion`.
 - /signin and /signup pass an intent to `signInWithSiwe`, which refuses the wrong case before creating any account; signup profile fields are written only there.
+
+## Admin console
+- Staff roles live only in `user_roles` (`super_admin | admin | support`), checked server-side through `has_role` by `staffRoleOf` in `src/lib/admin.server.ts`; never on profiles, never from the client or localStorage.
+- The founder is pinned by `FOUNDER_WALLET` in `src/domain/admin.ts` against the SIWE-verified linked wallet; super_admin is never grantable or revocable through the app, and a DB trigger protects the founder's row.
+- Every function in `src/lib/admin.functions.ts` re-checks the role itself; a caller with no role gets "Not found". Support is read-only; controls are super_admin only and need a reason.
+- Staff never place, approve or cancel trades, edit strategies, move funds, or see keys, secrets or full emails (`maskEmail`).
+- Every admin action and every user-detail view is appended to `admin_audit` (server writes only, append-only trigger).
+- The global kill switch (`app_controls.live_kill_switch`) is read fresh by `confirmCore` and `runDeskFor` and fails closed; it stops live placement only.
+
+## Client write lockdown
+- The browser may only read its own rows. Proposals, the employment record, assignments, schedules, strategies, profiles and snapshots are written only by server code with the service client after an explicit owner filter; the few holder-made record entries go through `appendHolderEvent`. Proposal token hashes are not column-readable by holders.

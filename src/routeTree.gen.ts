@@ -18,6 +18,7 @@ import { Route as SigninRouteImport } from './routes/signin'
 import { Route as SignupRouteImport } from './routes/signup'
 import { Route as TrackRecordRouteImport } from './routes/track-record'
 import { Route as Char91DotwellKnownChar93OauthProtectedResourceRouteImport } from './routes/[.well-known]/oauth-protected-resource'
+import { Route as AuthenticatedAdminRouteImport } from './routes/_authenticated/admin'
 import { Route as AuthenticatedAgencyRouteImport } from './routes/_authenticated/agency'
 import { Route as AuthenticatedCollectionRouteImport } from './routes/_authenticated/collection'
 import { Route as AuthenticatedCompetitionRouteImport } from './routes/_authenticated/competition'
@@ -94,6 +95,11 @@ const Char91DotwellKnownChar93OauthProtectedResourceRoute =
     path: '/.well-known/oauth-protected-resource',
     getParentRoute: () => rootRouteImport,
   } as any)
+const AuthenticatedAdminRoute = AuthenticatedAdminRouteImport.update({
+  id: '/admin',
+  path: '/admin',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
 const AuthenticatedAgencyRoute = AuthenticatedAgencyRouteImport.update({
   id: '/agency',
   path: '/agency',
@@ -259,6 +265,7 @@ export interface FileRoutesByFullPath {
   '/signup': typeof SignupRoute
   '/track-record': typeof TrackRecordRoute
   '/.well-known/oauth-protected-resource': typeof Char91DotwellKnownChar93OauthProtectedResourceRoute
+  '/admin': typeof AuthenticatedAdminRoute
   '/agency': typeof AuthenticatedAgencyRoute
   '/collection': typeof AuthenticatedCollectionRoute
   '/competition': typeof AuthenticatedCompetitionRoute
@@ -299,6 +306,7 @@ export interface FileRoutesByTo {
   '/signup': typeof SignupRoute
   '/track-record': typeof TrackRecordRoute
   '/.well-known/oauth-protected-resource': typeof Char91DotwellKnownChar93OauthProtectedResourceRoute
+  '/admin': typeof AuthenticatedAdminRoute
   '/agency': typeof AuthenticatedAgencyRoute
   '/collection': typeof AuthenticatedCollectionRoute
   '/competition': typeof AuthenticatedCompetitionRoute
@@ -341,6 +349,7 @@ export interface FileRoutesById {
   '/signup': typeof SignupRoute
   '/track-record': typeof TrackRecordRoute
   '/.well-known/oauth-protected-resource': typeof Char91DotwellKnownChar93OauthProtectedResourceRoute
+  '/_authenticated/admin': typeof AuthenticatedAdminRoute
   '/_authenticated/agency': typeof AuthenticatedAgencyRoute
   '/_authenticated/collection': typeof AuthenticatedCollectionRoute
   '/_authenticated/competition': typeof AuthenticatedCompetitionRoute
@@ -383,6 +392,7 @@ export interface FileRouteTypes {
     | '/signup'
     | '/track-record'
     | '/.well-known/oauth-protected-resource'
+    | '/admin'
     | '/agency'
     | '/collection'
     | '/competition'
@@ -423,6 +433,7 @@ export interface FileRouteTypes {
     | '/signup'
     | '/track-record'
     | '/.well-known/oauth-protected-resource'
+    | '/admin'
     | '/agency'
     | '/collection'
     | '/competition'
@@ -464,6 +475,7 @@ export interface FileRouteTypes {
     | '/signup'
     | '/track-record'
     | '/.well-known/oauth-protected-resource'
+    | '/_authenticated/admin'
     | '/_authenticated/agency'
     | '/_authenticated/collection'
     | '/_authenticated/competition'
@@ -580,6 +592,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/.well-known/oauth-protected-resource'
       preLoaderRoute: typeof Char91DotwellKnownChar93OauthProtectedResourceRouteImport
       parentRoute: typeof rootRouteImport
+    }
+    '/_authenticated/admin': {
+      id: '/_authenticated/admin'
+      path: '/admin'
+      fullPath: '/admin'
+      preLoaderRoute: typeof AuthenticatedAdminRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/agency': {
       id: '/_authenticated/agency'
@@ -795,6 +814,7 @@ declare module '@tanstack/react-router' {
 }
 
 interface AuthenticatedRouteRouteChildren {
+  AuthenticatedAdminRoute: typeof AuthenticatedAdminRoute
   AuthenticatedAgencyRoute: typeof AuthenticatedAgencyRoute
   AuthenticatedCollectionRoute: typeof AuthenticatedCollectionRoute
   AuthenticatedCompetitionRoute: typeof AuthenticatedCompetitionRoute
@@ -820,6 +840,7 @@ interface AuthenticatedRouteRouteChildren {
 }
 
 const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
+  AuthenticatedAdminRoute: AuthenticatedAdminRoute,
   AuthenticatedAgencyRoute: AuthenticatedAgencyRoute,
   AuthenticatedCollectionRoute: AuthenticatedCollectionRoute,
   AuthenticatedCompetitionRoute: AuthenticatedCompetitionRoute,
