@@ -67,3 +67,32 @@ export interface VenueAdapter {
   orderStatus(userId: string, orderId: string): Promise<VenueOrderStatus | null>;
   fills(userId: string, sinceMs: number): Promise<readonly VenueFill[]>;
 }
+
+/**
+ * Exit-engine methods. Every venue implements them; one that is not set up
+ * yet answers `{ ok: false, configured: false, reason }` and trades nothing.
+ */
+export type VenueResult<T> =
+  | { readonly ok: true; readonly value: T }
+  | { readonly ok: false; readonly configured: boolean; readonly reason: string };
+
+export interface VenueExitOrder {
+  readonly symbol: string;
+  /** Capped by the caller at the position's remaining app-opened quantity. */
+  readonly volume: number;
+  readonly ordertype: "limit" | "market";
+  readonly limitPrice: number | null;
+  readonly clientRef: number;
+}
+
+export interface VenueExitAdapter {
+  ohlc(symbol: string, intervalMinutes: number): Promise<VenueResult<readonly import("./indicators").Candle[]>>;
+  placeSell(userId: string, req: VenueExitOrder): Promise<VenueResult<{ orderId: string }>>;
+  placeStop(userId: string, req: { symbol: string; volume: number; stopPrice: number; clientRef: number }): Promise<VenueResult<{ orderId: string }>>;
+  cancelOrder(userId: string, orderId: string): Promise<VenueResult<true>>;
+  openOrders(userId: string): Promise<VenueResult<readonly string[]>>;
+}
+
+export function notConfigured<T>(reason: string): VenueResult<T> {
+  return { ok: false, configured: false, reason };
+}
