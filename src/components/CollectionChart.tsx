@@ -17,6 +17,7 @@ import type { PublicBucket, PublicLine } from "@/domain/collection-performance";
 import { myPerformance, publicPerformance } from "@/lib/performance.functions";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/lib/auth";
+import { venueSelectedClass } from "@/lib/venue-style";
 
 /**
  * Collection performance. Inline SVG, step lines, same style as PnlChart.
@@ -541,9 +542,9 @@ export function RangePill({
     venue === "both" ? " (live on Kraken and Robinhood)" : venue === "kraken" ? " (live on Kraken)" : venue === "robinhood" ? " (live on Robinhood)" : "";
   const look =
     venue === "kraken"
-      ? "range-pill-kraken"
+      ? venueSelectedClass("kraken")
       : venue === "robinhood"
-        ? "range-pill-robinhood"
+        ? venueSelectedClass("robinhood")
         : venue === "both"
           ? "range-pill-both"
           : "bg-paper text-ink";
@@ -616,7 +617,7 @@ export function RangePill({
         aria-label={`Time range, ${RANGE_WORDS[range]}${live}`}
         onClick={() => (open ? setOpen(false) : openMenu())}
         onKeyDown={onTriggerKeyDown}
-        className={`range-pill-control stencil h-[22px] rounded-full border-2 border-line py-0 pl-2.5 pr-5 text-[10px] leading-none transition-none ${look}`}
+        className={`range-pill-control stencil h-[22px] rounded-full border-2 border-line py-0 pl-2.5 pr-5 text-[10px] leading-none transition-none [background-clip:padding-box] ${look}`}
       >
         {range === "all" ? "All" : range.toUpperCase()}
       </button>

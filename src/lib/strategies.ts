@@ -21,3 +21,15 @@ export function useStrategies() {
 export function armedStrategy(list: readonly StoredStrategy[] | undefined): StoredStrategy | null {
   return list?.find((s) => s.armed) ?? null;
 }
+
+/** Hide identical house copies in a picker, never hiding the armed record. */
+export function distinctStrategies(list: readonly StoredStrategy[]): StoredStrategy[] {
+  const seen = new Set<string>();
+  return [...list].sort((a, b) => Number(b.armed) - Number(a.armed)).filter((s) => {
+    if (s.source !== "house") return true;
+    const key = JSON.stringify(s.rules.map((r) => ({ ...r, notes: undefined })));
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+}

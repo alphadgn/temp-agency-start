@@ -6,6 +6,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { addKrakenPairs, connectKrakenApiKey, disconnectKraken, krakenStatus } from "@/lib/kraken.functions";
 import { checkKrakenKeyPair, cleanKeyText, keyProblemText } from "@/domain/kraken-key";
 import { PairPicker, pairLabel } from "@/components/PairPicker";
+import { venueSelectedClass } from "@/lib/venue-style";
 
 /** The browser gives up waiting after this, and says so, rather than spinning forever. */
 const CONNECT_TIMEOUT_MS = 90_000;
@@ -87,7 +88,7 @@ export function KrakenPanel() {
                 </p>
                 <button
                   type="button"
-                  className="mt-2 border-2 border-line bg-paper px-3 py-2 text-xs font-bold uppercase tracking-wide"
+                  className={`mt-2 border-2 border-line px-3 py-2 text-xs font-bold uppercase tracking-wide ${venueSelectedClass("kraken")}`}
                   disabled={busy}
                   onClick={async () => {
                     setBusy(true);
@@ -170,7 +171,7 @@ export function KrakenPanel() {
             )}
             <button
               type="button"
-              className="border-2 border-line bg-lime px-4 py-2 text-xs font-bold uppercase tracking-wide disabled:cursor-not-allowed disabled:opacity-50"
+              className={`border-2 border-line px-4 py-2 text-xs font-bold uppercase tracking-wide disabled:cursor-not-allowed disabled:opacity-50 ${venueSelectedClass("kraken")}`}
               disabled={busy || !ready}
               onClick={async () => {
                 setBusy(true);

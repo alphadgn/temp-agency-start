@@ -261,15 +261,25 @@
 :root {
   --venue-kraken: #7132f5;
   --venue-robinhood: #ccff00;
+  --venue-kraken-fg: #fff;
+  --venue-robinhood-fg: #111;
+}
+.venue-selected-kraken {
+  background-color: var(--venue-kraken);
+  color: var(--venue-kraken-fg);
+}
+.venue-selected-robinhood {
+  background-color: var(--venue-robinhood);
+  color: var(--venue-robinhood-fg);
 }
 .range-pill-kraken {
   background-color: var(--venue-kraken);
-  color: #fff;
+  color: var(--venue-kraken-fg);
   background-clip: padding-box;
 }
 .range-pill-robinhood {
   background-color: var(--venue-robinhood);
-  color: #111;
+  color: var(--venue-robinhood-fg);
   background-clip: padding-box;
 }
 .range-pill-both {

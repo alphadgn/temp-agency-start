@@ -46,6 +46,11 @@ export interface OwnerMap {
 let cache: OwnerMap | null = null;
 let inFlight: Promise<OwnerMap> | null = null;
 
+/** Last completed owner read only; never starts a costly collection-wide scan. */
+export function cachedOwnerMap(): OwnerMap | null {
+  return cache;
+}
+
 export const OWNER_MAP_TTL_MS = 10 * 60 * 1000;
 
 export async function balanceOf(address: string): Promise<number | null> {

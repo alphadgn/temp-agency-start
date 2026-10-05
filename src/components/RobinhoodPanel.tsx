@@ -4,6 +4,7 @@ import { useServerFn } from "@tanstack/react-start";
 
 import { connectRobinhood, disconnectRobinhood, robinhoodStatus, verifyRobinhood } from "@/lib/venues.functions";
 import { MoneyMode } from "@/components/MoneyMode";
+import { venueSelectedClass } from "@/lib/venue-style";
 
 /** Same pattern as the Kraken panel: paste a key, verify, disconnect. */
 export function RobinhoodPanel() {
@@ -79,7 +80,7 @@ export function RobinhoodPanel() {
           <button
             type="submit"
             disabled={c.isPending || !apiKey || !privateKey}
-            className="w-fit border-2 border-line bg-lime px-3 py-1 font-mono text-xs disabled:opacity-50"
+            className={`w-fit border-2 border-line px-3 py-1 font-mono text-xs disabled:opacity-50 ${venueSelectedClass("robinhood")}`}
           >
             {c.isPending ? "Checking with Robinhood..." : "Connect"}
           </button>

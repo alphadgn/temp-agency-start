@@ -77,19 +77,19 @@ const KNOBS: Record<PresetId, Knobs> = {
 export const PRESETS: Record<PresetId, PresetShape> = {
   cautious: {
     id: "cautious",
-    name: "House: Cautious",
+    name: "Value entry: high conviction",
     summary: `Widest gap demanded, $${KNOBS.cautious.stake} a trade, at most two positions open.`,
     detail: `Acts on a gap of 8 points or more on a prediction market, or 2 percent from fair value on spot, stakes at most $${KNOBS.cautious.stake} a trade, holds two positions at once and spends at most $${KNOBS.cautious.dailyCap} a day. It will stand aside most runs, and that is the point of it.`,
   },
   balanced: {
     id: "balanced",
-    name: "House: Balanced",
+    name: "Value entry: wider net",
     summary: `A middling gap demanded, $${KNOBS.balanced.stake} a trade, three positions.`,
     detail: `Acts on a gap of 6 points or more on a prediction market, or 1.5 percent from fair value on spot, stakes at most $${KNOBS.balanced.stake} a trade, holds three positions at once and spends at most $${KNOBS.balanced.dailyCap} a day.`,
   },
   aggressive: {
     id: "aggressive",
-    name: "House: Aggressive",
+    name: "Value entry: frequent",
     summary: `Smallest gap accepted, $${KNOBS.aggressive.stake} a trade, five positions.`,
     detail: `Acts on a gap of 4 points or more on a prediction market, or 1 percent from fair value on spot, stakes at most $${KNOBS.aggressive.stake} a trade, holds five positions at once and spends at most $${KNOBS.aggressive.dailyCap} a day. It trades more often and loses more often.`,
   },

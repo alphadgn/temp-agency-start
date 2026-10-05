@@ -1,7 +1,7 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 
 import { SectionTabs } from "@/components/SectionTabs";
 import { foldRoster } from "@/domain/roster";
@@ -15,6 +15,8 @@ import {
   type ReviewRecord,
 } from "@/lib/risk-review.functions";
 import { cn } from "@/lib/utils";
+import { useAuth } from "@/lib/auth";
+import { useWalletIdentity } from "@/lib/wallet-slots";
 
 export const Route = createFileRoute("/_authenticated/risk-review")({
   head: () => ({
@@ -110,13 +112,15 @@ function ReviewView({ rec, baseText }: { rec: ReviewRecord; baseText: string | n
 }
 
 function RiskReviewPage() {
+  const { user } = useAuth();
+  const walletIdentity = useWalletIdentity();
   const qc = useQueryClient();
   const { events } = useLedger();
   const strategies = useStrategies();
   const getAccess = useServerFn(riskReviewAccess);
   const getList = useServerFn(listRiskReviews);
   const run = useServerFn(runRiskReview);
-  const access = useQuery({ queryKey: ["risk-access"], queryFn: () => getAccess() });
+  const access = useQuery({ queryKey: ["risk-access", user?.id, walletIdentity], queryFn: () => getAccess(), refetchOnWindowFocus: "always", refetchInterval: (query) => query.state.data?.allowed ? false : 30_000 });
   const past = useQuery({ queryKey: ["risk-reviews"], queryFn: () => getList() });
   const temps = useMemo(() => foldRoster(events), [events]);
   const [tempId, setTempId] = useState<string>("all");
@@ -125,6 +129,10 @@ function RiskReviewPage() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [current, setCurrent] = useState<ReviewRecord | null>(null);
+
+  useEffect(() => {
+    void qc.invalidateQueries({ queryKey: ["risk-access"] });
+  }, [walletIdentity, user?.id, qc]);
 
   const chosen =
     strategyId === "armed" ? (strategies.data ?? []).find((s) => s.armed) : (strategies.data ?? []).find((s) => s.id === strategyId);
@@ -165,11 +173,17 @@ function RiskReviewPage() {
       {access.isLoading ? (
         <p className="mt-4 font-mono text-xs">Checking your wallet on-chain...</p>
       ) : !access.data?.allowed ? (
-        <p className="panel mt-4 p-4 text-sm">
-          Risk review is for holders. Link a wallet that holds at least one TEMP. Read on-chain now: {access.data?.held ?? 0} held.
-        </p>
+        <div className="panel mt-4 p-4 text-sm">
+          {access.isError || access.data?.unreadable ? (
+            <p>Couldn't verify holdings right now. Retrying. No review can run until ownership is verified.</p>
+          ) : (
+            <p>Risk review is for holders. Link a wallet that holds at least one TEMP. {access.data ? `${access.data.held} TEMPs held · read via ${access.data.source} ${access.data.readAt ? new Date(access.data.readAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : ""}` : ""}</p>
+          )}
+          <button type="button" onClick={() => void access.refetch()} className="stencil mt-2 border-2 border-line bg-paper px-3 py-2">Retry</button>
+        </div>
       ) : (
         <div className="panel mt-4 grid gap-3 p-4 sm:grid-cols-2">
+          <p className="font-mono text-xs text-ink-muted sm:col-span-2">{access.data.held} TEMPs held · read via {access.data.source} {access.data.readAt ? new Date(access.data.readAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : ""}</p>
           <label className="text-sm">
             TEMP
             <select value={tempId} onChange={(e) => setTempId(e.target.value)} className="mt-1 block w-full border-2 border-line bg-paper p-2 font-mono text-xs">
