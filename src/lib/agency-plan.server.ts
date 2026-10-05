@@ -12,8 +12,8 @@ const ROLES: readonly AgentRole[] = ["auto", "research", "research_ii", "copilot
 export function normalizePlan(raw: unknown): RosterPlan {
   const r = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
   const roles: Record<number, AgentRole> = {};
-  if (r.roles && typeof r.roles === "object") {
-    for (const [k, v] of Object.entries(r.roles as Record<string, unknown>)) {
+  if (r["roles"] && typeof r["roles"] === "object") {
+    for (const [k, v] of Object.entries(r["roles"] as Record<string, unknown>)) {
       const id = Number(k);
       if (Number.isInteger(id) && id >= 1 && id <= 2222 && ROLES.includes(v as AgentRole)) {
         roles[id] = v as AgentRole;
@@ -21,15 +21,15 @@ export function normalizePlan(raw: unknown): RosterPlan {
     }
   }
   const agreedAt =
-    typeof r.authorityAgreedAt === "number" && Number.isFinite(r.authorityAgreedAt)
-      ? r.authorityAgreedAt
+    typeof r["authorityAgreedAt"] === "number" && Number.isFinite(r["authorityAgreedAt"])
+      ? r["authorityAgreedAt"]
       : null;
-  const autonomous = r.tradeAuthority === "autonomous" && agreedAt !== null;
+  const autonomous = r["tradeAuthority"] === "autonomous" && agreedAt !== null;
   return {
-    mode: r.mode === "team" ? "team" : DEFAULT_PLAN.mode,
-    infoPolicy: r.infoPolicy === "auto" ? "auto" : DEFAULT_PLAN.infoPolicy,
+    mode: r["mode"] === "team" ? "team" : DEFAULT_PLAN.mode,
+    infoPolicy: r["infoPolicy"] === "auto" ? "auto" : DEFAULT_PLAN.infoPolicy,
     roles,
-    autoCountersign: r.autoCountersign === true,
+    autoCountersign: r["autoCountersign"] === true,
     tradeAuthority: autonomous ? "autonomous" : "countersign",
     authorityAgreedAt: autonomous ? agreedAt : null,
   };
