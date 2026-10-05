@@ -29,3 +29,6 @@
 - Robinhood desk decisions run only in `src/lib/robinhood-desk.server.ts` (same intent/adjudicate/caps/funds pipeline as Kraken, ending at confirmCore) and execution only in `src/lib/robinhood-execute.server.ts`; a TEMP posted to "both" picks the spot venue per decision with `chooseSpotVenue`: one path per venue, testable without a key.
 - Spot floors come only from `spotFloorFor` in `src/domain/desk.ts` (strategy spot floor, scaled by the TEMP's calibration ratio): the prediction-market floor is a different unit and must never gate spot.
 - Kraken allowlist additions require the holder's `addKrakenPairs` button; the desk uses the largest free cash quote and never widens the list. Venue selection uses `venueSelectedClass` and semantic tokens.
+
+- When features or routes change, update `src/content/help-desk-guide.md` in the same change: the Help Desk must describe only the app that actually exists.
+- Help Desk chat streams through a public server route with server-side scrubbing and an atomic private per-identity counter; never send holder records or secrets to the model.
