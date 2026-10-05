@@ -98,14 +98,15 @@ async function sendNeedsInfoNotice(userId: string, tempId: number): Promise<void
       .eq("id", userId)
       .maybeSingle();
     if (!profile?.approval_email || profile.automatic_notices === false) return;
-    const { sendProposalEmail } = await import("@/lib/proposals.server");
+    const { sendMail } = await import("@/lib/mail.server");
     const text = [
       `TEMP Agency: TEMP #${tempId} needs information.`,
       "",
       "It has gone two runs without a trade it could propose. Your info policy is Ask, so it stays at the desk and does not leave to research.",
       "Change the policy on Agency Settings if you want it to research on its own once its book is flat.",
     ].join("\n");
-    await sendProposalEmail({
+    await sendMail({
+      kind: "needs_info",
       to: profile.approval_email,
       subject: `TEMP #${tempId} needs information`,
       text,
