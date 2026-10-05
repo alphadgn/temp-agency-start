@@ -266,7 +266,7 @@ export const standDown = createServerFn({ method: "POST" })
       .maybeSingle();
     if (!row) throw new Error("That posting is not on this account.");
 
-    await context.supabase.from("assignments").update({ active: false }).eq("id", row.id);
+    await (await import("@/integrations/supabase/client.server")).supabaseAdmin.from("assignments").update({ active: false }).eq("id", row.id);
     const now = Date.now();
     const event: AssignmentChangedEvent = {
       id: eventId(),
@@ -280,7 +280,7 @@ export const standDown = createServerFn({ method: "POST" })
       active: false,
       note: "stood down by the holder",
     };
-    const { error } = await context.supabase.from("employment_events").insert({
+    const { error } = await (await import("@/integrations/supabase/client.server")).supabaseAdmin.from("employment_events").insert({
       user_id: context.userId,
       temp_id: row.temp_id,
       at: new Date(now).toISOString(),

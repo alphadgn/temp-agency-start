@@ -42,7 +42,7 @@ export const deskBoard = createServerFn({ method: "GET" })
         model_yes_cents: p.assessment.modelYesCents,
         source: "polymarket+coinbase",
       }));
-      await context.supabase.from("market_snapshots").insert(rows);
+      await (await import("@/integrations/supabase/client.server")).supabaseAdmin.from("market_snapshots").insert(rows);
     }
 
     return board;

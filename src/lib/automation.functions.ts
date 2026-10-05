@@ -56,7 +56,7 @@ export const setAutomation = createServerFn({ method: "POST" })
       .parse(data),
   )
   .handler(async ({ data, context }): Promise<AutomationSettings> => {
-    const { error } = await context.supabase.from("automation_settings").upsert(
+    const { error } = await (await import("@/integrations/supabase/client.server")).supabaseAdmin.from("automation_settings").upsert(
       {
         user_id: context.userId,
         enabled: data.enabled,
@@ -96,7 +96,7 @@ export const setVenue = createServerFn({ method: "POST" })
       .select("enabled,interval_minutes,mode")
       .eq("user_id", context.userId)
       .maybeSingle();
-    const { error } = await context.supabase.from("automation_settings").upsert(
+    const { error } = await (await import("@/integrations/supabase/client.server")).supabaseAdmin.from("automation_settings").upsert(
       {
         user_id: context.userId,
         enabled: current?.enabled ?? true,
@@ -110,7 +110,7 @@ export const setVenue = createServerFn({ method: "POST" })
     // The posting each active TEMP works follows the switch, exactly as the
     // hire page sets it: "both" on an assignment means every spot venue,
     // each decision buying where it is cheapest after fees.
-    const { error: assignError } = await context.supabase
+    const { error: assignError } = await (await import("@/integrations/supabase/client.server")).supabaseAdmin
       .from("assignments")
       .update({ venue: data.venue })
       .eq("user_id", context.userId)

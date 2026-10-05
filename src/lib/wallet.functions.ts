@@ -127,13 +127,13 @@ export const disarmEverything = createServerFn({ method: "POST" })
     }> => {
       // Disarm stops new trades only. Orders already at the venue and open
       // positions are left alone to run to their exit.
-      const { data } = await context.supabase
+      const { data } = await (await import("@/integrations/supabase/client.server")).supabaseAdmin
         .from("strategies")
         .update({ armed: false })
         .eq("user_id", context.userId)
         .eq("armed", true)
         .select("id");
-      await context.supabase
+      await (await import("@/integrations/supabase/client.server")).supabaseAdmin
         .from("automation_settings")
         .update({ enabled: false })
         .eq("user_id", context.userId);

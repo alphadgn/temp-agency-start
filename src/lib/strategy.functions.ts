@@ -325,7 +325,7 @@ export const saveStrategy = createServerFn({ method: "POST" })
       .parse(data),
   )
   .handler(async ({ data, context }): Promise<{ id: string }> => {
-    const { data: row, error } = await context.supabase
+    const { data: row, error } = await (await import("@/integrations/supabase/client.server")).supabaseAdmin
       .from("strategies")
       .insert({
         user_id: context.userId,
@@ -384,7 +384,7 @@ export const setStrategyArmed = createServerFn({ method: "POST" })
   )
   .handler(async ({ data, context }): Promise<{ armed: boolean; mode: StrategyMode }> => {
     if (data.armed) {
-      const { error: clearError } = await context.supabase
+      const { error: clearError } = await (await import("@/integrations/supabase/client.server")).supabaseAdmin
         .from("strategies")
         .update({ armed: false })
         .eq("user_id", context.userId)
@@ -392,7 +392,7 @@ export const setStrategyArmed = createServerFn({ method: "POST" })
         .eq("mode", data.mode);
       if (clearError) throw new Error(clearError.message);
     }
-    const { error } = await context.supabase
+    const { error } = await (await import("@/integrations/supabase/client.server")).supabaseAdmin
       .from("strategies")
       .update({ armed: data.armed, mode: data.mode })
       .eq("id", data.id);
