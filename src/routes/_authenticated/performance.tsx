@@ -9,7 +9,8 @@ import { padTokenId } from "@/domain/token";
 import { money, signedMoney } from "@/domain/agent-card";
 import { startOfUtcDay } from "@/domain/desk-run";
 import { curveSince, pnlBook, winRatePct, type PnlBook, type PnlTrade } from "@/domain/pnl";
-import { useLedger } from "@/lib/ledger";
+import { SESSION_NOTICE, useLedger } from "@/lib/ledger";
+import { EmploymentRecordTable } from "@/components/EmploymentRecordTable";
 import { myTemps } from "@/lib/chain.functions";
 import { cn } from "@/lib/utils";
 import { SectionTabs } from "@/components/SectionTabs";
@@ -20,13 +21,13 @@ import { PnlChart, PnlSparkline } from "@/components/PnlChart";
 export const Route = createFileRoute("/_authenticated/performance")({
   head: () => ({
     meta: [
-      { title: "Performance: the money book" },
+      { title: "Employment record: TEMP Agency" },
       {
         name: "description",
         content:
           "Realised and unrealised P&L folded from the record. Positions with no usable price are excluded and named, never valued at a guess.",
       },
-      { property: "og:title", content: "Performance: the money book" },
+      { property: "og:title", content: "Employment record: TEMP Agency" },
       {
         property: "og:description",
         content: "Cost basis, marked value, the position table and the equity curve.",
@@ -266,9 +267,12 @@ function PerformancePage() {
 
       <section className="-mx-4 bg-[#0b0f14] px-4 py-6 text-white sm:mx-0 sm:border-2 sm:border-line sm:px-6">
         <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
-          <h1 className="font-display text-3xl font-black uppercase leading-none tracking-tight text-white sm:text-4xl">
-            Track record. <span className="text-lime">Real P&amp;L.</span>
-          </h1>
+          <div>
+            <h1 className="font-display text-3xl font-black uppercase leading-none tracking-tight text-white sm:text-4xl">
+              Employment Record
+            </h1>
+            <h2 className="mt-2 font-display text-xl font-black uppercase text-lime">Real P&amp;L</h2>
+          </div>
           <dl className="grid grid-cols-2 border border-white/15 font-mono sm:grid-cols-4 [&>div]:border-white/15 [&>div:nth-child(odd)]:border-r sm:[&>div]:border-r sm:[&>div:last-child]:border-r-0 [&>div:nth-child(-n+2)]:border-b sm:[&>div:nth-child(-n+2)]:border-b-0">
             <Kpi
               label="Total P&L"
@@ -435,14 +439,29 @@ function PerformancePage() {
       <p className="mt-6 max-w-3xl text-sm text-ink-muted">
         Money only: nothing here moves XP or rank. Each trade is counted once, at its latest mark,
         and closed trades are counted after the fees the venue charged. Career is on{" "}
-        <Link to="/employment-record" className="underline">
-          the employment record
-        </Link>
+        <a href="#employment-record" className="underline">
+          the employment record below
+        </a>
         .
       </p>
       <div className="mt-10 border-t-2 border-line pt-6">
         <HouseReplay />
       </div>
+
+      <section id="employment-record" className="mt-10 scroll-mt-20 border-t-2 border-line pt-6">
+        <h2 className="text-2xl">The record</h2>
+        <p className="mt-2 max-w-2xl text-sm text-ink-muted">
+          The whole roster, newest last. Every line is an event that was appended when it happened and
+          has never been rewritten. Filter it, but nothing is summarised away: each row you see is
+          one entry on the record.
+        </p>
+        <p className="mt-2 font-mono text-xs text-ink-faint">{SESSION_NOTICE}</p>
+        <EmploymentRecordTable
+          className="mt-5"
+          events={events}
+          tempIds={foldRoster(events).map((t) => t.tempId)}
+        />
+      </section>
     </main>
   );
 }

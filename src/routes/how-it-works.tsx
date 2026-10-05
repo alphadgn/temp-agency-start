@@ -157,7 +157,7 @@ function HowItWorksPage() {
         <p>
           A stand-aside is a logged decision with a price, a model price and a gap, not a gap in the
           log. You can read the whole thing on{" "}
-          <Link to="/employment-record" className="underline">
+          <Link to="/performance" className="underline">
             the employment record
           </Link>
           .
