@@ -50,6 +50,7 @@ export function VenueSwitch({ className }: { className?: string }) {
       await write({ data: { venue: next } });
       await settings.refetch();
     } catch (e) {
+      if (settings.data) setChoice(settings.data.venue);
       setProblem(e instanceof Error ? e.message : "That could not be changed.");
     } finally {
       setBusy(false);
