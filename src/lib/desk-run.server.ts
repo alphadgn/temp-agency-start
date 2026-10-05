@@ -730,6 +730,7 @@ export async function runDeskFor(input: RunDeskInput): Promise<DeskRunOutcome> {
         calibratedPoints: calibrated.points, budget, checklist,
         approvalEmail, emailing, automatic, ledgerInserts,
       };
+      const passes: { proposed: number; refused: number; capRefused: number; tooSmall: number; suppressed: number; notes: readonly string[]; stoodAside?: number; priced: number }[] = [];
       let krakenAssets: ReadonlySet<string> | undefined;
       let robinhoodAssets: ReadonlySet<string> | undefined;
       let venueReason: ((a: string) => string | undefined) | undefined;
@@ -743,7 +744,6 @@ export async function runDeskFor(input: RunDeskInput): Promise<DeskRunOutcome> {
         robinhoodAssets = plan.robinhood;
         venueReason = (a) => plan.reasons.get(a);
       }
-      const passes: { proposed: number; refused: number; capRefused: number; tooSmall: number; suppressed: number; notes: readonly string[]; stoodAside?: number; priced: number }[] = [];
       if (strategy.kind === "reentry" && spotVenue !== "robinhood" && (!krakenAssets || krakenAssets.size > 0)) {
         const { runKrakenPass } = await import("@/lib/kraken-desk.server");
         passes.push(await runKrakenPass({ ...shared, ...(krakenAssets ? { onlyAssets: krakenAssets } : {}), ...(venueReason ? { venueReason } : {}) }));
