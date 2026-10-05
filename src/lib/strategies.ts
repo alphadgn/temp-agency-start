@@ -27,7 +27,7 @@ export function distinctStrategies(list: readonly StoredStrategy[]): StoredStrat
   const seen = new Set<string>();
   return [...list].sort((a, b) => Number(b.armed) - Number(a.armed)).filter((s) => {
     if (s.source !== "house") return true;
-    const key = JSON.stringify(s.rules.map((r) => ({ ...r, notes: undefined })));
+    const key = s.kind + JSON.stringify(s.rules.map((r) => ({ ...r, notes: undefined })));
     if (seen.has(key)) return false;
     seen.add(key);
     return true;

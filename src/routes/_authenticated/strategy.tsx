@@ -20,6 +20,8 @@ import {
   setStrategyArmed,
 } from "@/lib/strategy.functions";
 import { STRATEGIES_KEY, distinctStrategies, useStrategies } from "@/lib/strategies";
+import { PullbackStrategyCard } from "@/components/PullbackStrategyCard";
+import { PULLBACK_THEME } from "@/domain/pullback";
 import { SectionTabs } from "@/components/SectionTabs";
 import { slippageBps, spotEdgeFloorPoints } from "@/domain/strategy";
 import { PRESET_THEME } from "@/domain/presets";
@@ -256,11 +258,12 @@ function StrategyPage() {
     }
   }
 
+  const [exitAgree, setExitAgree] = useState<Record<string, boolean>>({});
   async function onArm(id: string, armed: boolean, mode: StrategyMode) {
     setBusy(armed ? `Arming into ${mode}.` : "Disarming.");
     setError(null);
     try {
-      await arm({ data: { id, armed, mode } });
+      await arm({ data: { id, armed, mode, autoExitAgreed: exitAgree[id] === true } });
       await queryClient.invalidateQueries({ queryKey: STRATEGIES_KEY });
     } catch (e) {
       setError(e instanceof Error ? e.message : "the change failed");
@@ -425,6 +428,8 @@ function StrategyPage() {
         </section>
       )}
 
+      <PullbackStrategyCard />
+
       <section className="mt-8">
         <h2 className="text-xl">Saved strategies</h2>
         {strategies.isLoading && (
@@ -464,7 +469,13 @@ function StrategyPage() {
                 const r = s.rules[0];
                 if (!r) return null;
                 return <>
-                  <p className="mt-2 text-sm text-ink-muted">{s.source === "house" ? PRESET_THEME : "Rules are checked in file order; the first rule that names a market governs it."} Every field below is checked on every run and again when an order is decided.</p>
+                  <p className="stencil mt-2 text-ink-muted">{s.kind === "pullback" ? "Group: Perfect Pullback" : "Group: Re-entry"}</p>
+                  {s.kind === "pullback" && s.pullback && (
+                    <p className="mt-1 font-mono text-[11px]">
+                      {s.pullback.timeframe_minutes}m candles · R:R ≥ {s.pullback.min_reward_risk} · stop buffer {s.pullback.stop_buffer_pct}% · trim {s.pullback.trim_pct}% · tail {s.pullback.topping_tail_wick_ratio}x · exit at target {s.pullback.exit_at_target ? "on" : "off"} · max hold {s.pullback.max_hold_hours}h · risk ${s.pullback.risk_per_trade_usd}/trade (timeframe, R:R, buffer, trim, tail, target and hold are our defaults, not from the video)
+                    </p>
+                  )}
+                  <p className="mt-2 text-sm text-ink-muted">{s.kind === "pullback" ? PULLBACK_THEME : s.source === "house" ? PRESET_THEME : "Rules are checked in file order; the first rule that names a market governs it."} Every field below is checked on every run and again when an order is decided.</p>
                   <p className="mt-1 font-mono text-[11px] text-ink-muted">Not applied on spot: direction, outcome and min/max days describe prediction-market questions; spot is buy-only with no question, no yes/no leg and no expiry. On spot, slippage is the bid-ask spread against the rule's bp tolerance, liquidity is the displayed depth of the top 25 book levels, and 24h volume is Kraken's reported figure. Robinhood publishes neither, so both are read from Kraken's public book for the same coin.</p>
                   <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 border-y-2 border-line-soft py-2 font-mono text-[11px]">
                     <span>Entry: spot {spotEdgeFloorPoints(r)}% / prediction {r.edge_floor_points}pt</span>
@@ -498,10 +509,21 @@ function StrategyPage() {
                   </button>
                 ) : (
                   <>
+                    {s.kind === "pullback" && !s.autoExitAgreedAt && (
+                      <label className="flex min-h-11 w-full items-center gap-2 font-mono text-xs">
+                        <input
+                          type="checkbox"
+                          className="size-5"
+                          checked={exitAgree[s.id] === true}
+                          onChange={(e) => setExitAgree({ ...exitAgree, [s.id]: e.target.checked })}
+                        />
+                        I agree that stop-loss, trim and take-profit sells are placed automatically.
+                      </label>
+                    )}
                     <button
                       type="button"
                       onClick={() => void onArm(s.id, true, "live")}
-                      disabled={busy !== null}
+                      disabled={busy !== null || (s.kind === "pullback" && !s.autoExitAgreedAt && exitAgree[s.id] !== true)}
                       className="stencil border-2 border-line bg-amber px-3 py-2 text-xs hard-sm disabled:opacity-50"
                     >
                       Arm live: real money
