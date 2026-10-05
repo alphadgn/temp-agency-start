@@ -2,7 +2,9 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-import { DESKS, type EmploymentEvent } from "@/domain/events";
+import type { EmploymentEvent } from "@/domain/events";
+
+const DESKS = ["research", "research_ii", "copilot", "floor", "training"] as const;
 import { JOBS } from "@/domain/jobs";
 
 /**
