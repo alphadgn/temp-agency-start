@@ -120,3 +120,17 @@ export async function addAllowedPairs(userId: string, pairs: readonly string[]):
   if (error) throw new Error(error.message);
   return next;
 }
+
+/** Remove one pair from a restricted allowlist, only because the holder confirmed it. */
+export async function removeAllowedPair(userId: string, pair: string): Promise<string[] | null> {
+  const stored = await loadKraken(userId);
+  if (!stored || stored.allowlist === null) return null;
+  const next = stored.allowlist.filter((p) => p !== pair);
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  const { error } = await supabaseAdmin
+    .from("kraken_credentials")
+    .update({ pair_allowlist: next })
+    .eq("user_id", userId);
+  if (error) throw new Error(error.message);
+  return next;
+}

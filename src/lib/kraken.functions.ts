@@ -220,3 +220,108 @@ export const krakenPairList = createServerFn({ method: "GET" })
     };
     return ids.sort((a, b) => quoteRank(a) - quoteRank(b) || a.localeCompare(b));
   });
+
+export interface AllowedPairRow {
+  readonly id: string;
+  readonly base: string;
+  readonly quote: string;
+  /** False when Kraken does not list the pair as online right now. */
+  readonly tradable: boolean;
+  /** Kraken's minimum order in the base asset; null when not listed. */
+  readonly orderMin: number | null;
+  readonly usedByArmedStrategy: boolean;
+}
+
+/** The holder's allowed pairs with Kraken's current status. Never returns key material. */
+export const krakenAllowedPairs = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }): Promise<{ allowlist: AllowedPairRow[] | null; connected: boolean }> => {
+    const { loadKraken } = await import("@/lib/kraken-credentials.server");
+    const stored = await loadKraken(context.userId);
+    if (!stored) return { allowlist: null, connected: false };
+    if (stored.allowlist === null) return { allowlist: null, connected: true };
+    const { assetPairs } = await import("@/lib/kraken.server");
+    const { canonicalPair } = await import("@/domain/kraken");
+    const { pairForAsset } = await import("@/lib/kraken-board.server");
+    let specs: Awaited<ReturnType<typeof assetPairs>> | null = null;
+    try {
+      specs = await assetPairs();
+    } catch {
+      specs = null;
+    }
+    const { data } = await context.supabase.from("strategies").select("params").eq("armed", true);
+    const assets = new Set<string>();
+    for (const row of (data ?? []) as { params: { rules?: { asset?: string }[] } }[]) {
+      for (const r of row.params?.rules ?? []) if (r.asset) assets.add(r.asset.trim().toUpperCase());
+    }
+    const rows = stored.allowlist.map((id): AllowedPairRow => {
+      const canon = canonicalPair(id);
+      const spec = specs?.get(id) ?? null;
+      const base = canon?.base ?? id.split("/")[0] ?? id;
+      const quote = canon?.quote ?? id.split("/")[1] ?? "";
+      const used = [...assets].some((a) => pairForAsset(a, quote) === id);
+      return {
+        id,
+        base,
+        quote,
+        tradable: spec !== null,
+        orderMin: spec ? spec.orderMin : null,
+        usedByArmedStrategy: used,
+      };
+    });
+    return { allowlist: rows, connected: true };
+  });
+
+/**
+ * The holder removes one pair after confirming. Refused while an order on that
+ * pair is open or the account holds the base coin. Never cancels or sells.
+ */
+export const removeKrakenPair = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((data: unknown) => z.object({ pair: z.string().min(3).max(20) }).parse(data))
+  .handler(async ({ data, context }): Promise<{ ok: boolean; detail: string }> => {
+    const { canonicalPair } = await import("@/domain/kraken");
+    const canon = canonicalPair(data.pair);
+    if (!canon) return { ok: false, detail: "That pair could not be read." };
+    const { loadKraken, removeAllowedPair } = await import("@/lib/kraken-credentials.server");
+    const stored = await loadKraken(context.userId);
+    if (!stored) return { ok: false, detail: "Kraken is not connected." };
+    if (stored.allowlist === null) {
+      return { ok: false, detail: "Your pairs are unrestricted, so there is no list to remove from." };
+    }
+    if (!stored.allowlist.includes(canon.id)) {
+      return { ok: false, detail: `${canon.id} is not on your allowed pairs.` };
+    }
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: openRows, error } = await supabaseAdmin
+      .from("proposals")
+      .select("id")
+      .eq("user_id", context.userId)
+      .eq("venue", "kraken")
+      .eq("pair", canon.id)
+      .in("state", ["pending", "approved", "placing", "placed", "resting"])
+      .limit(1);
+    if (error) return { ok: false, detail: "Open orders could not be checked, so nothing was removed." };
+    if ((openRows ?? []).length > 0) {
+      return {
+        ok: false,
+        detail: `${canon.id} has an open proposal or order. Nothing was removed and nothing was cancelled.`,
+      };
+    }
+    if (stored.key) {
+      const { readKrakenBook } = await import("@/lib/kraken-book.server");
+      const book = await readKrakenBook(stored.key);
+      if (!book.ok) {
+        return { ok: false, detail: "Your Kraken holdings could not be read, so nothing was removed." };
+      }
+      const strip = (a: string) => a.toUpperCase().replace(/\.(F|S|M|B|P)$/, "");
+      if (book.coins.some((c) => strip(c.asset) === canon.base && c.amount > 0)) {
+        return {
+          ok: false,
+          detail: `You hold ${canon.base}, an open position on ${canon.id}. Nothing was removed and nothing was sold.`,
+        };
+      }
+    }
+    await removeAllowedPair(context.userId, canon.id);
+    return { ok: true, detail: `Removed ${canon.id} from your allowed pairs. Nothing was cancelled or sold.` };
+  });
