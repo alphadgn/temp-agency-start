@@ -161,13 +161,11 @@ export async function runPullbackPass(input: PullbackPassInput): Promise<Pullbac
     }
     const base = contextFor(worker.tempId, input.events, input.desk, now, now + 365 * 86_400_000);
     const verdict = adjudicate(parsed.intent, { ...base, desk: input.desk, edgeFloorPoints: 0, bookSizeUsd: rule.daily_cap_usd }, now);
-    if (verdict.kind !== "approved" && verdict.kind !== "proposal" && verdict.kind !== ("propose" as string)) {
-      if (verdict.kind === "stood_aside") { out.stoodAside += 1; continue; }
-      if (verdict.kind === "refused") {
-        out.refused += 1;
-        input.checklist.push(`${pairId}: supervisor refused: ${verdict.reason}`);
-        continue;
-      }
+    if (verdict.kind === "stood_aside") { out.stoodAside += 1; continue; }
+    if (verdict.kind === "refused") {
+      out.refused += 1;
+      input.checklist.push(`${pairId}: supervisor refused: ${verdict.reason}: ${verdict.detail}`);
+      continue;
     }
     if (!(await isRunning(userId))) {
       out.notes.push("Trading is paused or stopped; no new Pullback entry was made. Open positions keep their exits.");
