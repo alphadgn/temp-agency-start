@@ -16,6 +16,7 @@ import { cn } from "@/lib/utils";
 import { SectionTabs } from "@/components/SectionTabs";
 import { HouseReplay } from "@/components/HouseReplay";
 import { TempPortrait } from "@/components/TempPortrait";
+import { TradesBook } from "@/components/TradesBook";
 import { PnlChart, PnlSparkline } from "@/components/PnlChart";
 
 export const Route = createFileRoute("/_authenticated/performance")({
@@ -388,53 +389,9 @@ function PerformancePage() {
           </p>
         )}
 
-        <h2 className="mt-6 font-mono text-[11px] uppercase tracking-wider text-white/70">
-          Every trade
-        </h2>
-        {rows.length === 0 ? (
-          <p className="mt-2 font-mono text-xs text-white/50">No trade on the record yet.</p>
-        ) : (
-          <div className="mt-2 overflow-x-auto border border-white/15">
-            <table className="w-full min-w-[34rem] border-collapse text-left font-mono text-[11px]">
-              <thead>
-                <tr className="border-b border-white/15 text-white/60">
-                  {["TEMP", "Market", "Size", "Cost", "State", "P&L"].map((h) => (
-                    <th
-                      key={h}
-                      scope="col"
-                      className="px-2.5 py-2 font-normal uppercase tracking-wider"
-                    >
-                      {h}
-                    </th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody>
-                {rows.map((t) => (
-                  <tr key={`${t.tempId}-${t.positionId}`} className="border-b border-white/10">
-                    <td className="px-2.5 py-1.5">
-                      <Link to="/temps/$id" params={{ id: String(t.tempId) }} className="underline">
-                        {padTokenId(t.tempId)}
-                      </Link>
-                    </td>
-                    <td className="px-2.5 py-1.5 text-white">{t.market}</td>
-                    <td className="px-2.5 py-1.5 tabular-nums text-white/70">
-                      {t.shares.toLocaleString()}
-                    </td>
-                    <td className="px-2.5 py-1.5 tabular-nums text-white/70">{money(t.costUsd)}</td>
-                    <td className="px-2.5 py-1.5 text-white/70">
-                      {total.open.includes(t) ? "open" : "closed"}
-                    </td>
-                    <td className={cn("px-2.5 py-1.5 tabular-nums", tone(t.pnlUsd))}>
-                      {signedMoney(t.pnlUsd)}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
       </section>
+
+      <TradesBook closed={rows.filter((t) => !total.open.includes(t))} />
 
       <p className="mt-6 max-w-3xl text-sm text-ink-muted">
         Money only: nothing here moves XP or rank. Each trade is counted once, at its latest mark,
