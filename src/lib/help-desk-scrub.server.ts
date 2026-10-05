@@ -18,7 +18,8 @@ function scrubSeedPhrases(text: string): { text: string; removed: boolean } {
       // Words must be consecutive: only whitespace between them.
       let contiguous = true;
       for (let k = 1; k < run.length && contiguous; k++) {
-        const gap = text.slice(run[k - 1].index! + run[k - 1][0].length, run[k].index!);
+        const prev = run[k - 1]!, cur = run[k]!;
+        const gap = text.slice(prev.index! + prev[0].length, cur.index!);
         if (!/^\s+$/.test(gap)) contiguous = false;
       }
       if (!contiguous) continue;
@@ -26,7 +27,7 @@ function scrubSeedPhrases(text: string): { text: string; removed: boolean } {
       if (hits * 12 >= len * 11) { matched = len; break; }
     }
     if (matched) {
-      const first = tokens[i], last = tokens[i + matched - 1];
+      const first = tokens[i]!, last = tokens[i + matched - 1]!;
       ranges.push([first.index!, last.index! + last[0].length]);
       i += matched;
     } else i++;

@@ -28,7 +28,7 @@ describe("help desk scrubber", () => {
       { id: "3", role: "user", parts: [{ type: "text", text: "follow up" }] },
     ]);
     expect(r.ok).toBe(true);
-    if (r.ok) expect(r.messages[1].parts[0].text.length).toBeLessThanOrEqual(4001);
+    if (r.ok) expect(r.messages[1]!.parts[0].text.length).toBeLessThanOrEqual(4001);
   });
   it("still rejects a user message over 2,000 characters", () => {
     expect(cleanMessages([{ id: "1", role: "user", parts: [{ type: "text", text: "a".repeat(2001) }] }]).ok).toBe(false);
