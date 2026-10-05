@@ -61,7 +61,7 @@ export async function signInWithSiwe(
   allowedDomains: readonly string[],
   options: {
     readonly intent: "signin" | "signup" | null;
-    readonly profile: { readonly displayName?: string; readonly email?: string } | null;
+    readonly profile: { readonly displayName?: string | undefined; readonly email?: string | undefined } | null;
   } = { intent: null, profile: null },
 ): Promise<SignInResult> {
   const parsed = parseSiweMessage(message);

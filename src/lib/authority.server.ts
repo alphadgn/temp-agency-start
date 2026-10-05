@@ -15,7 +15,7 @@ export async function applyAuthority(input: {
   readonly userId: string;
   readonly automatic: boolean;
   readonly agreed: boolean;
-  readonly notices?: boolean;
+  readonly notices?: boolean | undefined;
 }): Promise<{ ok: boolean; detail: string; control: TradingControl }> {
   const { supabase, userId } = input;
   const { readTradingControl } = await import("@/lib/trading-state.server");

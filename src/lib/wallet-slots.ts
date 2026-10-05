@@ -80,8 +80,8 @@ export function useWalletLoaded(): boolean {
 export type WalletIntent = "signin" | "signup";
 
 export interface SignupProfile {
-  readonly displayName?: string;
-  readonly email?: string;
+  readonly displayName?: string | undefined;
+  readonly email?: string | undefined;
 }
 
 export interface DialogRequest {
@@ -149,7 +149,7 @@ export function connectHref(next: string | null): string {
 /** Open the connect dialog. `next` is where to land after signing in. */
 export function requestWalletDialog(
   next?: string | null,
-  opts?: { intent?: WalletIntent; profile?: SignupProfile },
+  opts?: { intent?: WalletIntent | undefined; profile?: SignupProfile | undefined },
 ) {
   request = {
     seq: (request?.seq ?? 0) + 1,

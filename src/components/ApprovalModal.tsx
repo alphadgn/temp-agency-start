@@ -51,6 +51,7 @@ export function ApprovalModal({
   const [checked, setChecked] = useState<ReviewResult | null>(null);
   const [outcome, setOutcome] = useState<DecisionResult | null>(null);
   const [failure, setFailure] = useState<string | null>(null);
+  const [reason, setReason] = useState("");
 
   useEffect(() => {
     let live = true;
@@ -84,7 +85,7 @@ export function ApprovalModal({
     try {
       const result = kind === "approve"
         ? await confirm({ data: { id: proposal.id } })
-        : await reject({ data: { id: proposal.id } });
+        : await reject({ data: { id: proposal.id, reason: reason.trim() || undefined } });
       setOutcome(result);
       onDecided();
     } catch (e) {
@@ -184,6 +185,15 @@ export function ApprovalModal({
                   Cancel this trade
                 </button>
               </div>
+              <label className="mt-3 block font-mono text-xs">
+                Reason for cancelling (optional, kept on the record)
+                <input
+                  value={reason}
+                  maxLength={200}
+                  onChange={(e) => setReason(e.target.value)}
+                  className="mt-1 block w-full border-2 border-line bg-paper px-2 py-1 text-base"
+                />
+              </label>
               <p className="mt-2 font-mono text-xs text-ink-faint">
                 Rejecting is final and immediate. Approving re-prices, re-checks every cap, and only
                 then acts: the same checks the emailed link runs.

@@ -1,5 +1,9 @@
 import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
+
+import { supabase } from "@/integrations/supabase/client";
+import { useAuth } from "@/lib/auth";
+import { DEFAULT_TAKER_RATE, predictionFeeCents, spotFeeCents } from "@/domain/fees";
 import { useServerFn } from "@tanstack/react-start";
 
 import { listProposals } from "@/lib/desk-run.functions";
@@ -18,16 +22,54 @@ function remaining(iso: string | null, nowMs: number): string {
   return h > 0 ? `${h}h ${m}m left` : `${m}m left`;
 }
 
+/** What pressing Approve does, in plain terms, with an estimated fee. */
+function approvingWill(p: {
+  venue: string;
+  pair: string | null;
+  volume: number | null;
+  shares: number;
+  limitCents: number;
+  outcome: string;
+}): string {
+  const size = p.venue === "polymarket" ? p.shares : (p.volume ?? p.shares);
+  const fee =
+    p.venue === "polymarket"
+      ? predictionFeeCents(size, p.limitCents, 0)
+      : spotFeeCents(size, p.limitCents, DEFAULT_TAKER_RATE);
+  const where = p.venue === "polymarket" ? "the prediction market" : p.venue === "kraken" ? "Kraken" : "Robinhood";
+  const what =
+    p.venue === "polymarket"
+      ? `buy ${size} ${p.outcome.toUpperCase()} at up to ${p.limitCents}c`
+      : `buy ${size} ${p.pair ?? ""} at up to $${(p.limitCents / 100).toFixed(2)}`;
+  return `Re-price, re-check caps and live trading, then send a limit order to ${where}: ${what}. Estimated fee $${(fee / 100).toFixed(2)}${p.venue === "polymarket" ? " (taker fee on this market is usually zero)" : ` at the ${(DEFAULT_TAKER_RATE * 100).toFixed(2)}% entry rate`}.`;
+}
+
 export function ProposalsSection() {
   const fetchProposals = useServerFn(listProposals);
   const [deciding, setDeciding] = useState<PendingProposal | null>(null);
   const nowMs = Date.now();
+  const { user } = useAuth();
 
   const { data, isLoading, error, refetch } = useQuery({
     queryKey: ["proposals"],
     queryFn: () => fetchProposals(),
     refetchInterval: 30_000,
   });
+
+  // Each row moves pending -> approved -> placed/resting -> filled/cancelled
+  // live: the holder's own proposal rows push changes here.
+  useEffect(() => {
+    if (!user) return;
+    const ch = supabase
+      .channel(`proposals-${user.id}`)
+      .on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: "proposals", filter: `user_id=eq.${user.id}` },
+        () => void refetch(),
+      )
+      .subscribe();
+    return () => void supabase.removeChannel(ch);
+  }, [user, refetch]);
 
   // Old /proposals links land here: scroll once the list has loaded.
   useEffect(() => {
@@ -71,11 +113,12 @@ export function ProposalsSection() {
                   <th className="p-2 font-normal text-fg-muted">Price</th>
                   <th className="p-2 font-normal text-fg-muted">Size</th>
                   <th className="p-2 font-normal text-fg-muted">Most it can lose</th>
+                  <th className="p-2 font-normal text-fg-muted">Approving will</th>
                   <th className="p-2 font-normal text-fg-muted">Time left</th>
                   <th className="p-2 font-normal text-fg-muted">Decision</th>
                 </tr>
               </thead>
-              <tbody>
+              <tbody aria-live="polite">
                 {pending.map((p) => (
                   <tr key={p.id} className="border-b-2 border-line-soft align-top last:border-b-0">
                     <td className="p-2 uppercase">{p.venue}</td>
@@ -90,6 +133,7 @@ export function ProposalsSection() {
                     </td>
                     <td className="p-2">{p.venue === "kraken" ? (p.volume ?? "?") : p.shares}</td>
                     <td className="p-2">${(p.maxLossCents / 100).toFixed(2)}</td>
+                    <td className="max-w-[240px] p-2">{approvingWill(p)}</td>
                     <td className="p-2">{remaining(p.tokenExpiresAt, nowMs)}</td>
                     <td className="p-2">
                       <button
