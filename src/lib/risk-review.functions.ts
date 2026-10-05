@@ -47,25 +47,18 @@ export interface ReviewRecord {
   review: RiskReview;
 }
 
-async function heldTemps(supabase: { from: (t: "wallet_links") => any }, userId: string): Promise<number> {
-  const { data } = await supabase.from("wallet_links").select("address").eq("user_id", userId);
-  const { balanceOf } = await import("@/lib/chain.server");
-  let n = 0;
-  for (const row of (data ?? []) as { address: string }[]) n += (await balanceOf(row.address)) ?? 0;
-  return n;
-}
-
 export const riskReviewAccess = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
-    const held = await heldTemps(context.supabase as never, context.userId);
+    const { holderTempCount } = await import("@/lib/holder-count.server");
+    const countRead = await holderTempCount(context.supabase, context.userId);
     const since = new Date(Date.now() - 3_600_000).toISOString();
     const { count } = await context.supabase
       .from("risk_reviews")
       .select("id", { count: "exact", head: true })
       .eq("user_id", context.userId)
       .gte("created_at", since);
-    return { held, allowed: held >= 1, usedThisHour: count ?? 0, perHour: PER_HOUR };
+    return { ...countRead, allowed: !countRead.unreadable && (countRead.held ?? 0) >= 1, usedThisHour: count ?? 0, perHour: PER_HOUR };
   });
 
 export const listRiskReviews = createServerFn({ method: "GET" })
@@ -121,8 +114,10 @@ export const runRiskReview = createServerFn({ method: "POST" })
   )
   .handler(async ({ context, data: input }): Promise<{ ok: true; record: ReviewRecord } | { ok: false; error: string }> => {
     const { supabase, userId } = context;
-    const held = await heldTemps(supabase as never, userId);
-    if (held < 1) return { ok: false, error: "Risk review is for wallet holders: link a wallet that holds at least one TEMP." };
+    const { holderTempCount } = await import("@/lib/holder-count.server");
+    const countRead = await holderTempCount(supabase, userId);
+    if (countRead.unreadable) return { ok: false, error: "Couldn't verify holdings right now. Retry shortly." };
+    if ((countRead.held ?? 0) < 1) return { ok: false, error: "Risk review is for wallet holders: link a wallet that holds at least one TEMP." };
 
     const since = new Date(Date.now() - 3_600_000).toISOString();
     const { count } = await supabase
