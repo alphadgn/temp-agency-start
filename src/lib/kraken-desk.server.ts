@@ -236,6 +236,8 @@ export async function runKrakenPass(input: KrakenPassInput): Promise<KrakenPassO
     const line = `${market.pairId} Kraken ${formatChecklist(index, evaluation.checks)}`;
     input.checklist.push(line);
     if (!evaluation.pass) {
+      // Below the floor is a stand-aside: the checklist on the run record says so.
+      if (evaluation.firstFail?.field === "spot_edge_floor_points") continue;
       capRefused += 1;
       record("cap_refused", `${evaluation.firstFail?.field} blocked: ${line}`, null, limitCents, sized.volume);
       continue;
