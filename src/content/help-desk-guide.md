@@ -30,3 +30,25 @@ Profile `/profile` manages holder settings, including notifications. Agency > Ag
 If a desk does not trade: check live trading is enabled if expecting live, the correct market/venue and key are connected, strategy is armed, assignment is on an eligible desk, state is Running, Automatic is enabled if no manual approval is expected, free quote-currency funds cover the order and venue minimum, pair is on the holder's allowlist, market clears the correct spot/prediction edge floor, and per-trade/daily/open-position caps and slippage checks pass. A stand-aside or refusal is an auditable decision, not an order. `pair not permitted` means allow it manually on the Kraken panel or choose already-allowed pairs; `edge_below_floor` means the current model edge does not clear that strategy's calibrated entry rule; `stale_price` means the market moved beyond slippage when checked again; `cap_refused` means a limit was reached; `Robinhood not connected` means set up its key; `Valuation incomplete` means a real mark is missing; `couldn't verify holdings` means ownership sources are unavailable now; `link could not be read` means an approval/rejection link was invalid, expired or used. Use the work log and proposal details for the exact refusal. Do not advise weakening limits or enabling live trading as a way to make money.
 
 Agency Settings `/agency`: solo or team, what a solo agent does when it needs information (Ask or Auto), roles per TEMP, and who signs orders and promotions. Every choice saves to the holder's account immediately and shows Saved or Couldn't save; it stays until changed. These settings are not employment events and are never written to the record. The schedule, Manual/Automatic, notice emails and the market selector are also saved to the account.
+
+## Agency Settings now steer real trading
+
+Every desk run, the schedule and every order decision read your saved Agency Settings fresh. Nothing is cached between runs.
+
+- Solo: every posted TEMP trades. Team: only Copilot and "auto" roles may propose or place orders. Research, Research Desk II, Training and The Floor roles log their work and never place an order. My Desk shows each TEMP's role, whether it may trade, and why it did not trade on its last run if the settings stopped it.
+- Info policy (solo). A TEMP that goes two runs without a trade it could propose needs information. Ask: it stays at the desk and you get a notice (on My Desk, and by email when notices are on). Auto: it leaves for research for one run, only when its book is flat, and comes back the next run. It never leaves with an open position or order.
+- Who signs orders. Automatic (top of every page) and "Autonomous" (Agency Settings) are one switch. Turning either on needs your agreement and caps on the armed strategy, and changes both. Off means countersign: every order waits for your Decide click or the emailed link. Live orders still need live trading switched on.
+- Who signs promotions. "Let earned ranks be taken" on: an earned promotion is applied at once. Off: it shows on My Desk with a Countersign button. The promotion rules themselves are unchanged and profit never counts toward rank.
+
+## Sign up and sign in
+
+- /signup: optional display name and notification email, then connect your wallet and sign one message. The account is created and the wallet linked in the same step, then you land on My Desk. If the wallet already has an account you are offered Sign in instead. The email is not a login and stays unconfirmed.
+- /signin: connect the linked wallet and sign a one-time message. The page shows connecting, waiting for signature, checking, signed in, wallet not linked (with a link to sign up), wrong network and cancelled. Your saved Agency Settings come back with you.
+
+## Proposals on My Desk
+
+Each waiting proposal shows what approving will do: the venue, pair or market, size, limit and an estimated fee. Decide runs the same checks as the emailed link (re-price, caps, live trading, venue check) and then places the order. Cancelling takes an optional reason that is kept on the record. Rows update live as they move from waiting to placed, filled or cancelled, with any refusal reason shown.
+
+## Help Desk
+
+The minimize button (–) tucks the Help Desk back into the portrait and keeps the conversation, even while an answer is still arriving; a dot shows when a new answer came in. The X closes it and clears the conversation.
