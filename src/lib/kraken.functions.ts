@@ -315,7 +315,10 @@ export const removeKrakenPair = createServerFn({ method: "POST" })
         return { ok: false, detail: "Your Kraken holdings could not be read, so nothing was removed." };
       }
       const strip = (a: string) => a.toUpperCase().replace(/\.(F|S|M|B|P)$/, "");
-      if (book.coins.some((c) => strip(c.asset) === canon.base && c.amount > 0)) {
+      const names = new Set([canon.base, `X${canon.base}`, `Z${canon.base}`]);
+      if (canon.base === "XBT") ["BTC", "XXBT"].forEach((n) => names.add(n));
+      if (canon.base === "XDG") ["DOGE", "XXDG"].forEach((n) => names.add(n));
+      if (book.coins.some((c) => names.has(strip(c.asset)) && c.amount > 0)) {
         return {
           ok: false,
           detail: `You hold ${canon.base}, an open position on ${canon.id}. Nothing was removed and nothing was sold.`,
