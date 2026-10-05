@@ -3,6 +3,7 @@ import { useServerFn } from "@tanstack/react-start";
 
 import { liveTradingStatus, setLiveTrading } from "@/lib/venues.functions";
 import { MoneyMode } from "@/components/MoneyMode";
+import { useConfirm } from "@/components/ConfirmDialog";
 
 /** PAPER by default. LIVE is opt-in and every other live gate still applies. */
 export function LiveOptIn() {
@@ -15,6 +16,7 @@ export function LiveOptIn() {
     onSuccess: () => qc.invalidateQueries({ queryKey: ["live-enabled"] }),
   });
   const live = q.data?.liveEnabled === true;
+  const [askConfirm, confirmNode] = useConfirm();
   return (
     <section className="panel mt-6 p-4">
       {confirmNode}
