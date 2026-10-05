@@ -229,27 +229,13 @@ export function buildProposalEmail(p: ProposalEmailInput): {
   return { subject, text: lines.join("\n"), html };
 }
 
-/**
- * Resend. The key is the holder's own secret. When it is missing the desk run
- * fails loudly rather than creating proposals nobody is told about.
- */
+/** A proposal email must fail loudly when the sender cannot accept it. */
 export async function sendProposalEmail(args: {
   to: string;
   subject: string;
   text: string;
   html: string;
 }): Promise<void> {
-  const key = process.env["RESEND_API_KEY"];
-  if (!key) throw new Error("Resend is not configured");
-  const from = process.env["RESEND_FROM"] ?? "TEMP Agency <onboarding@resend.dev>";
-
-  const res = await fetch("https://api.resend.com/emails", {
-    method: "POST",
-    headers: { authorization: `Bearer ${key}`, "content-type": "application/json" },
-    body: JSON.stringify({ from, to: [args.to], subject: args.subject, text: args.text, html: args.html }),
-  });
-  if (!res.ok) {
-    const detail = await res.text();
-    throw new Error(`Resend refused the send: ${res.status} ${detail.slice(0, 200)}`);
-  }
+  const { sendMail } = await import("@/lib/mail.server");
+  await sendMail({ ...args, kind: "proposal" });
 }
