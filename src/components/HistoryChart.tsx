@@ -61,7 +61,7 @@ export function HistoryChart({
           aria-label={`${spec.label} over the record, ${points.length} marks, from ${spec.format(
             values[0]!,
           )} to ${spec.format(values[values.length - 1]!)}`}
-          className="block h-[200px] w-full min-w-[20rem]"
+          className="block h-[200px] w-full"
           preserveAspectRatio="none"
         >
           <line

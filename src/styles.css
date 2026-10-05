@@ -312,3 +312,84 @@
     opacity: 1;
   }
 }
+
+/*
+ * Main data tables become stacked cards on phones. Each cell gets its column
+ * name from StackTableLabels (data-label), shown before the value.
+ */
+@media (max-width: 639px) {
+  table.stack-sm thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+  }
+  table.stack-sm,
+  table.stack-sm tbody,
+  table.stack-sm tr,
+  table.stack-sm td {
+    display: block;
+    width: 100%;
+  }
+  table.stack-sm tr {
+    border: 2px solid var(--line);
+    background-color: var(--bg-raised);
+    margin-bottom: 8px;
+  }
+  table.stack-sm td {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+    max-width: none;
+    padding: 6px 8px;
+    border-width: 0 0 1px 0;
+    border-color: var(--line-soft);
+    text-align: left;
+    overflow-wrap: anywhere;
+  }
+  table.stack-sm td:last-child {
+    border-bottom: 0;
+  }
+  table.stack-sm td[data-label]:not([data-label=""]) {
+    grid-template-columns: minmax(0, 7rem) minmax(0, 1fr);
+  }
+  table.stack-sm td[data-label]:not([data-label=""])::before {
+    content: attr(data-label);
+    font-family: var(--font-mono);
+    font-size: 0.6875rem;
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+    color: var(--fg-muted);
+  }
+}
+
+/* Pages leave room under their last item for the floating Help Desk button. */
+@utility pb-helpdesk {
+  padding-bottom: calc(96px + env(safe-area-inset-bottom));
+}
+
+/* On touch screens, text fields and pickers are at least 44px tall. */
+@media (pointer: coarse) {
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]):not([type="hidden"]),
+  select,
+  textarea {
+    min-height: 44px;
+  }
+}
+
+/* Tables that scroll sideways show a visible bar, so the rest is findable. */
+.overflow-x-auto {
+  scrollbar-width: thin;
+  scrollbar-color: var(--line) var(--bg-sunk);
+}
+.overflow-x-auto::-webkit-scrollbar {
+  height: 8px;
+}
+.overflow-x-auto::-webkit-scrollbar-track {
+  background: var(--bg-sunk);
+}
+.overflow-x-auto::-webkit-scrollbar-thumb {
+  background: var(--line);
+}

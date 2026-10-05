@@ -36,7 +36,7 @@ type Tab = "overview" | "users" | "health" | "controls" | "audit";
 function NotFoundLike() {
   return (
     <main className="mx-auto max-w-3xl px-4 py-16">
-      <h1 className="text-3xl">Not found</h1>
+      <h1 className="text-[clamp(1.5rem,7vw,1.875rem)]">Not found</h1>
       <p className="mt-2 text-sm text-ink-muted">There is nothing at this address.</p>
       <Link to="/" className="stencil mt-4 inline-block border-2 border-line bg-bg-raised px-3 py-2">Go home</Link>
     </main>
@@ -52,7 +52,7 @@ function AdminPage() {
   const tabs: Tab[] = ["overview", "users", "health", ...(staff.role === "super_admin" ? (["controls"] as Tab[]) : []), ...(staff.role !== "support" ? (["audit"] as Tab[]) : [])];
   return (
     <main className="mx-auto max-w-6xl px-4 py-6">
-      <h1 className="text-3xl">Admin</h1>
+      <h1 className="text-[clamp(1.5rem,7vw,1.875rem)]">Admin</h1>
       <p className="mt-1 font-mono text-xs text-ink-muted">
         Signed in as {staff.role}. Read-only for holders' accounts: staff cannot place, approve or cancel trades, change strategies or move funds.
       </p>
@@ -134,7 +134,7 @@ function Users() {
       />
       {error ? <Err e={error} /> : !data ? <Loading /> : (
         <div className="mt-3 overflow-x-auto border-2 border-line bg-bg-raised">
-          <table className="w-full min-w-[900px] font-mono text-xs">
+          <table className="stack-sm w-full sm:min-w-[900px] font-mono text-xs">
             <thead>
               <tr className="border-b-2 border-line text-left text-ink-muted">
                 {["Account", "Wallet", "Email", "TEMPs", "State", "Live", "Auto", "Market", "Venues", "Last activity"].map((h) => <th key={h} className="p-2 font-normal">{h}</th>)}

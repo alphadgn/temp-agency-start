@@ -191,7 +191,7 @@ function Dashboard() {
 
       <section className="-mx-4 bg-[#0b0f14] px-4 py-6 text-white sm:mx-0 sm:border-2 sm:border-line sm:px-6">
         <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
-          <h1 className="font-display text-3xl font-black uppercase leading-none tracking-tight text-white sm:text-4xl">
+          <h1 className="font-display text-[clamp(1.5rem,8vw,2.25rem)] font-black uppercase leading-none tracking-tight text-white">
             Your agents. <span className="text-lime">One home desk.</span>
           </h1>
           <dl className="grid grid-cols-3 border border-white/15 font-mono">

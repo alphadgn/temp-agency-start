@@ -26,7 +26,7 @@ export function SectionTabs({ section }: { section: SectionKey }) {
                 to={tab.to}
                 aria-current={active ? "page" : undefined}
                 className={cn(
-                  "stencil block whitespace-nowrap border-2 px-3 py-2 text-[11px] sm:-mb-[2px] sm:border-b-0 sm:text-xs",
+                  "stencil flex min-h-11 items-center whitespace-nowrap border-2 px-3 py-2 text-[11px] sm:min-h-0 sm:-mb-[2px] sm:border-b-0 sm:text-xs",
                   active
                     ? "border-line bg-lime text-ink"
                     : "border-line-soft text-ink-muted hover:text-ink sm:border-transparent",

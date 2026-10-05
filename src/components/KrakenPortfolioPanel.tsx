@@ -106,7 +106,7 @@ export function KrakenPortfolioPanel({
               No coin is held at Kraken right now, so the book is cash only.
             </p>
           ) : (
-            <table className="mt-4 w-full border-collapse font-mono text-sm">
+            <div className="mt-4 overflow-x-auto"><table className="w-full border-collapse font-mono text-sm">
               <thead>
                 <tr className="border-b-2 border-line text-left">
                   <th className="stencil py-2 text-ink-muted">Asset</th>
@@ -135,7 +135,7 @@ export function KrakenPortfolioPanel({
                   </tr>
                 ))}
               </tbody>
-            </table>
+            </table></div>
           )}
         </>
       )}

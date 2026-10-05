@@ -14,6 +14,7 @@ import appCss from "../styles.css?url";
 import { reportLovableError } from "../lib/lovable-error-reporting";
 import { TopNav } from "@/components/TopNav";
 import { HelpDesk } from "@/components/HelpDesk";
+import { StackTableLabels } from "@/components/StackTableLabels";
 import { KillSwitchBanner } from "@/components/KillSwitchBanner";
 import { BackBar } from "@/components/BackBar";
 import { AutomationStrip } from "@/components/AutomationStrip";
@@ -29,7 +30,7 @@ function NotFoundComponent() {
   return (
     <div className="flex min-h-screen items-center justify-center bg-background px-4">
       <div className="max-w-md text-center">
-        <h1 className="text-7xl font-bold text-foreground">404</h1>
+        <h1 className="text-5xl font-bold sm:text-7xl text-foreground">404</h1>
         <h2 className="mt-4 text-xl font-semibold text-foreground">Page not found</h2>
         <p className="mt-2 text-sm text-muted-foreground">
           The page you're looking for doesn't exist or has been moved.
@@ -154,7 +155,7 @@ function GlobalStrip() {
 
 function SiteFooter() {
   return (
-    <footer className="mt-12 border-t-2 border-line px-4 py-6 text-center font-mono text-xs text-ink-muted">
+    <footer className="pb-helpdesk mt-12 border-t-2 border-line px-4 pt-6 text-center font-mono text-xs text-ink-muted">
       © 2026 TEMP Agency. All rights reserved.
     </footer>
   );
@@ -176,6 +177,7 @@ function RootComponent() {
             <Outlet />
             <SiteFooter />
             <HelpDesk />
+            <StackTableLabels />
           </PlanProvider>
         </LedgerProvider>
         <WalletRuntime />

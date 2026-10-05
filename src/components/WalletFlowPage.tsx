@@ -44,7 +44,7 @@ export function WalletFlowPage(props: {
 
   return (
     <main className="mx-auto max-w-xl px-4 py-12">
-      <h1 className="text-3xl">{props.title}</h1>
+      <h1 className="text-[clamp(1.5rem,7vw,1.875rem)]">{props.title}</h1>
       <p className="mt-3 text-sm text-fg-muted">{props.lead}</p>
 
       {signedIn && !started ? (

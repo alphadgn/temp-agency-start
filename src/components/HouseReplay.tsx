@@ -68,7 +68,7 @@ export function HouseReplay() {
                   <dd className="tabular-nums">{run.edgeFloorPoints}% from fair value</dd>
                 </dl>
 
-                <table className="mt-3 w-full border-collapse text-left font-mono text-[11px]">
+                <div className="mt-3 overflow-x-auto"><table className="w-full border-collapse text-left font-mono text-[11px]">
                   <thead>
                     <tr className="border-b-2 border-line">
                       <th scope="col" className="stencil py-1 text-ink-muted">
@@ -97,7 +97,7 @@ export function HouseReplay() {
                       </tr>
                     ))}
                   </tbody>
-                </table>
+                </table></div>
               </section>
             ))}
           </div>

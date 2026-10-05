@@ -104,19 +104,19 @@ export function ApprovalModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-ink/40 p-4"
+      className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-ink/40 p-4 pt-[calc(1rem+env(safe-area-inset-top))] pb-[calc(1rem+env(safe-area-inset-bottom))]"
       onClick={onClose}
     >
       <div
         role="dialog"
         aria-modal="true"
         aria-label={heading}
-        className="mt-10 w-full max-w-2xl border-2 border-line bg-paper p-4 hard-sm"
+        className="mt-2 max-h-[calc(100dvh-2rem)] w-full max-w-2xl overflow-y-auto border-2 border-line bg-paper p-4 hard-sm sm:mt-10"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-baseline justify-between border-b-2 border-line pb-2">
           <h2 className="text-xl">{heading}</h2>
-          <button type="button" onClick={onClose} className="stencil underline">
+          <button type="button" onClick={onClose} className="stencil min-h-11 px-2 underline">
             Close
           </button>
         </div>
@@ -172,7 +172,7 @@ export function ApprovalModal({
                   type="button"
                   disabled={!checked.confirmable || busy}
                   onClick={() => void act("approve")}
-                  className="stencil border-2 border-line bg-lime px-4 py-2 hard-sm disabled:opacity-40"
+                  className="stencil min-h-11 border-2 border-line bg-lime px-4 py-2 hard-sm disabled:opacity-40"
                 >
                   {busy ? "Working" : "Trade: real money"}
                 </button>
@@ -180,7 +180,7 @@ export function ApprovalModal({
                   type="button"
                   disabled={busy}
                   onClick={() => void act("reject")}
-                  className="stencil border-2 border-line bg-paper px-4 py-2 hard-sm disabled:opacity-40"
+                  className="stencil min-h-11 border-2 border-line bg-paper px-4 py-2 hard-sm disabled:opacity-40"
                 >
                   Cancel this trade
                 </button>
@@ -191,7 +191,7 @@ export function ApprovalModal({
                   value={reason}
                   maxLength={200}
                   onChange={(e) => setReason(e.target.value)}
-                  className="mt-1 block w-full border-2 border-line bg-paper px-2 py-1 text-base"
+                  className="mt-1 block min-h-11 w-full border-2 border-line bg-paper px-2 py-1 text-base"
                 />
               </label>
               <p className="mt-2 font-mono text-xs text-ink-faint">

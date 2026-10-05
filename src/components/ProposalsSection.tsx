@@ -104,7 +104,7 @@ export function ProposalsSection() {
           </p>
         ) : (
           <div className="overflow-x-auto border-2 border-line bg-bg-raised">
-            <table className="w-full min-w-[820px] border-collapse font-mono text-xs">
+            <table className="stack-sm w-full sm:min-w-[820px] border-collapse font-mono text-xs">
               <thead>
                 <tr className="border-b-2 border-line text-left">
                   <th className="p-2 font-normal text-fg-muted">Venue</th>
