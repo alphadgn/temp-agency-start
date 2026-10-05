@@ -92,6 +92,20 @@ export function DeskStatusPanel({ className }: { className?: string }) {
                   Last run: {w.planBlock}
                 </p>
               )}
+              {w.checklist && (
+                <details className="mt-2 border-2 border-line-soft p-2">
+                  <summary className="stencil cursor-pointer text-[11px]">
+                    Rule checks, last run {clock(w.checklist.at)}
+                  </summary>
+                  <ul className="mt-1 space-y-1 font-mono text-[11px] break-words">
+                    {w.checklist.lines.map((l, i) => (
+                      <li key={i} className={l.includes("✗") ? "text-tie" : undefined}>
+                        {l}
+                      </li>
+                    ))}
+                  </ul>
+                </details>
+              )}
               {w.pendingPromotion && (
                 <PromotionSign tempId={w.tempId} from={w.pendingPromotion.from} to={w.pendingPromotion.to} />
               )}
