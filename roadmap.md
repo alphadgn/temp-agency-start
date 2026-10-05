@@ -20,7 +20,13 @@
 - [x] /signup and /signin wallet pages with clear states and next= redirect
 - [x] Proposals on My Desk: what approving does, decline reason, live row updates
 
+## Done 2026-10-05 (later)
+- [x] Perfect Pullback strategy kind, indicators, checklist on My Desk
+- [x] Exits engine: positions, native Kraken stop, trims, trail, topping tail, target, max hold; exits ignore the kill switch
+- [x] Robinhood exit skeleton refusing until configured
+
 ## Open
+- [ ] Live Pullback round trip on Kraken: waits on a connected key with create and cancel order permission
 - [ ] Signed-in checks of /signin, /signup and Decide: wallet-only login cannot be driven from this sandbox; verify after publishing
 - [ ] Live end-to-end Kraken order, auto placement and Stop cancel: waits on a real Kraken key being connected
 - [ ] Approval and notice emails: wait on a mail sender key
