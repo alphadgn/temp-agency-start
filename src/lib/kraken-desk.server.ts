@@ -1,7 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/integrations/supabase/types";
 import type { Desk, EmploymentEvent } from "@/domain/events";
-import { contextFor } from "@/domain/desk";
+import { contextFor, spotFloorFor } from "@/domain/desk";
 import { adjudicate, parseIntent } from "@/domain/supervisor";
 import { checkVenueFunds, readVenueFunds } from "@/lib/funds.server";
 import { assetOf, commitToBudget, evaluateSpotRule, formatChecklist, governingSpotRule, spreadBpsOf, type SpotBudget } from "@/domain/rule-check";
@@ -146,7 +146,7 @@ export async function runKrakenPass(input: KrakenPassInput): Promise<KrakenPassO
     if (!entry) continue;
     const { rule, index } = entry;
     // Spot is measured against a mean, not a share price: its own floor applies.
-    let floor = { points: evaluateSpotRule(rule, { asset: market.pairId, edgePoints: 0, calibratedPmPoints: input.calibratedPoints, costUsd: 0, volume: 0, spreadBps: null, volume24hUsd: null, depthUsd: null, openPositions: 0, spentTodayCents: 0, symbolExposureCents: 0, bucketExposureCents: 0 }).floorPoints, bound: "strategy" as "strategy" | "calibrated" };
+    const floor = spotFloorFor(rule, input.calibratedPoints);
 
     const record = (
       type: Parameters<typeof proposalEvent>[0]["type"],
@@ -233,7 +233,6 @@ export async function runKrakenPass(input: KrakenPassInput): Promise<KrakenPassO
       symbolExposureCents: budget.symbolExposure.get(assetOf(rule.asset)) ?? 0,
       bucketExposureCents: budget.bucketExposure.get(bucket) ?? 0,
     });
-    floor = { points: evaluation.floorPoints, bound: evaluation.floorPoints > (rule.spot_edge_floor_points ?? rule.edge_floor_points / 4) ? "calibrated" : "strategy" };
     const line = `${market.pairId} Kraken ${formatChecklist(index, evaluation.checks)}`;
     input.checklist.push(line);
     if (!evaluation.pass) {
