@@ -355,7 +355,8 @@ async function ensureSchedule(
     .select("interval_minutes,venue")
     .eq("user_id", userId)
     .maybeSingle();
-  const { error } = await supabase.from("automation_settings").upsert(
+  const db = (await import("@/integrations/supabase/client.server")).supabaseAdmin;
+  const { error } = await db.from("automation_settings").upsert(
     {
       user_id: userId,
       enabled: true,
@@ -395,7 +396,8 @@ export const setStrategyArmed = createServerFn({ method: "POST" })
     const { error } = await (await import("@/integrations/supabase/client.server")).supabaseAdmin
       .from("strategies")
       .update({ armed: data.armed, mode: data.mode })
-      .eq("id", data.id);
+      .eq("id", data.id)
+      .eq("user_id", context.userId);
     if (error) throw new Error(error.message);
     if (data.armed) await ensureSchedule(context.supabase, context.userId);
     return { armed: data.armed, mode: data.mode };
@@ -445,7 +447,10 @@ export async function armHousePreset(
     ? ` Limits set by the holder: $${limits.stakeUsd} a trade, $${limits.dailyCapUsd} a day.`
     : "";
 
-  const { data: row, error } = await supabase
+  // Strategy writes go through server code only; the caller's client is used for nothing here.
+  void supabase;
+  const db = (await import("@/integrations/supabase/client.server")).supabaseAdmin;
+  const { data: row, error } = await db
     .from("strategies")
     .insert({
       user_id: userId,
@@ -462,14 +467,14 @@ export async function armHousePreset(
   if (error) throw new Error(error.message);
 
   // One strategy is armed at a time: the others stand down.
-  const { error: clearError } = await supabase
+  const { error: clearError } = await db
     .from("strategies")
     .update({ armed: false })
     .eq("user_id", userId)
     .eq("armed", true)
     .neq("id", row.id);
   if (clearError) throw new Error(clearError.message);
-  await ensureSchedule(supabase, userId);
+  await ensureSchedule(db, userId);
 
   return { id: row.id, name: shape.name };
 }
