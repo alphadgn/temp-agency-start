@@ -369,3 +369,12 @@
 @utility pb-helpdesk {
   padding-bottom: calc(96px + env(safe-area-inset-bottom));
 }
+
+/* On touch screens, text fields and pickers are at least 44px tall. */
+@media (pointer: coarse) {
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]):not([type="hidden"]),
+  select,
+  textarea {
+    min-height: 44px;
+  }
+}
