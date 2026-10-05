@@ -353,6 +353,108 @@ export type Database = {
         }
         Relationships: []
       }
+      positions: {
+        Row: {
+          close_reason: string | null
+          closed_at: string | null
+          created_at: string
+          entry_price: number | null
+          exit_seq: number
+          id: string
+          initial_stop: number
+          last_breakout_high: number | null
+          last_evaluated_at: string | null
+          last_note: string | null
+          mode: string
+          opened_at: string | null
+          opened_qty: number
+          pair: string
+          params: Json
+          proposal_id: string | null
+          protective_order_id: string | null
+          protective_price: number | null
+          protective_qty: number | null
+          realised_usd: number
+          remaining_qty: number
+          status: string
+          stop_price: number
+          strategy_id: string | null
+          symbol: string
+          target_price: number | null
+          temp_id: number
+          trims_done: number
+          updated_at: string
+          user_id: string
+          venue: string
+        }
+        Insert: {
+          close_reason?: string | null
+          closed_at?: string | null
+          created_at?: string
+          entry_price?: number | null
+          exit_seq?: number
+          id?: string
+          initial_stop: number
+          last_breakout_high?: number | null
+          last_evaluated_at?: string | null
+          last_note?: string | null
+          mode: string
+          opened_at?: string | null
+          opened_qty?: number
+          pair: string
+          params?: Json
+          proposal_id?: string | null
+          protective_order_id?: string | null
+          protective_price?: number | null
+          protective_qty?: number | null
+          realised_usd?: number
+          remaining_qty?: number
+          status?: string
+          stop_price: number
+          strategy_id?: string | null
+          symbol: string
+          target_price?: number | null
+          temp_id: number
+          trims_done?: number
+          updated_at?: string
+          user_id: string
+          venue: string
+        }
+        Update: {
+          close_reason?: string | null
+          closed_at?: string | null
+          created_at?: string
+          entry_price?: number | null
+          exit_seq?: number
+          id?: string
+          initial_stop?: number
+          last_breakout_high?: number | null
+          last_evaluated_at?: string | null
+          last_note?: string | null
+          mode?: string
+          opened_at?: string | null
+          opened_qty?: number
+          pair?: string
+          params?: Json
+          proposal_id?: string | null
+          protective_order_id?: string | null
+          protective_price?: number | null
+          protective_qty?: number | null
+          realised_usd?: number
+          remaining_qty?: number
+          status?: string
+          stop_price?: number
+          strategy_id?: string | null
+          symbol?: string
+          target_price?: number | null
+          temp_id?: number
+          trims_done?: number
+          updated_at?: string
+          user_id?: string
+          venue?: string
+        }
+        Relationships: []
+      }
       profiles: {
         Row: {
           approval_email: string
@@ -649,8 +751,10 @@ export type Database = {
       strategies: {
         Row: {
           armed: boolean
+          auto_exit_agreed_at: string | null
           created_at: string
           id: string
+          kind: string
           mode: string
           name: string
           params: Json
@@ -661,8 +765,10 @@ export type Database = {
         }
         Insert: {
           armed?: boolean
+          auto_exit_agreed_at?: string | null
           created_at?: string
           id?: string
+          kind?: string
           mode?: string
           name: string
           params?: Json
@@ -673,8 +779,10 @@ export type Database = {
         }
         Update: {
           armed?: boolean
+          auto_exit_agreed_at?: string | null
           created_at?: string
           id?: string
+          kind?: string
           mode?: string
           name?: string
           params?: Json

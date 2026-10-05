@@ -16,3 +16,9 @@
 
 ## Client write lockdown
 - The browser may only read its own rows. Proposals, the employment record, assignments, schedules, strategies, profiles and snapshots are written only by server code with the service client after an explicit owner filter; the few holder-made record entries go through `appendHolderEvent`. Proposal token hashes are not column-readable by holders.
+
+## Strategies and exits
+- Strategies have a `kind` (`reentry` | `pullback`); the desk runs only the armed strategy's evaluator (`runKrakenPass`/`runRobinhoodPass` for reentry, `runPullbackPass` for pullback). Pullback indicators and the checklist are pure in `src/domain/indicators.ts` and `src/domain/pullback.ts`.
+- Sells exist only to close or trim positions the app opened: `src/lib/positions.server.ts` is the only sell path, it takes a position row, caps every sell at `remaining_qty` (`capSellQty`, plus a DB trigger), and exit decisions come only from the pure `decideExit` in `src/domain/exits.ts`. Never short, never sell holdings the app did not buy, never leverage.
+- Exits never read the trading state: Pause/Stop and the kill switch block entries only, never protective exits. Arming a pullback strategy requires `auto_exit_agreed_at`, checked server-side in `setStrategyArmed`.
+- Every venue implements `VenueExitAdapter` (`src/domain/venue.ts`); an unconfigured venue (Robinhood today, see `ROBINHOOD-CONFIG:` markers) returns `configured: false` and trades nothing.

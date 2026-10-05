@@ -20,6 +20,7 @@ import {
 } from "@/domain/desk-run";
 import type { Assessment } from "@/domain/pricing";
 import type { PriceableMarket } from "@/domain/board";
+import { readPullbackParams, strategyKindOf } from "@/domain/pullback";
 
 /**
  * The desk run. A holder presses a button; nothing here is on a schedule.
@@ -192,7 +193,7 @@ export async function runDeskFor(input: RunDeskInput): Promise<DeskRunOutcome> {
 
     const { data: strategyRows, error: strategyError } = await supabase
       .from("strategies")
-      .select("id,name,params")
+      .select("id,name,params,kind")
       .eq("user_id", userId)
       .eq("armed", true)
       .eq("mode", mode);
@@ -201,6 +202,8 @@ export async function runDeskFor(input: RunDeskInput): Promise<DeskRunOutcome> {
       id: r.id,
       name: r.name,
       rules: rulesOf(r.params),
+      kind: strategyKindOf(r.kind),
+      pullback: readPullbackParams((r.params as { pullback?: unknown } | null)?.pullback),
     }));
     if (strategies.length === 0) {
       // Logged on the record of every posted TEMP: no fallback, no house default.
@@ -435,7 +438,8 @@ export async function runDeskFor(input: RunDeskInput): Promise<DeskRunOutcome> {
     let concentrationSkipped = 0;
     let bookSizeSource = "the strategy's daily cap (no wallet is connected yet)";
 
-    {
+    // The armed strategy's kind decides which evaluator runs; nothing else does.
+    if (strategy.kind === "reentry") {
       for (const market of board.priceable) {
         const match = matchRule(strategy.rules, factsFor(market));
         if (!("rule" in match)) {
@@ -726,22 +730,25 @@ export async function runDeskFor(input: RunDeskInput): Promise<DeskRunOutcome> {
         calibratedPoints: calibrated.points, budget, checklist,
         approvalEmail, emailing, automatic, ledgerInserts,
       };
+      const passes: { proposed: number; refused: number; capRefused: number; tooSmall: number; suppressed: number; notes: readonly string[]; stoodAside?: number; priced: number }[] = [];
       let krakenAssets: ReadonlySet<string> | undefined;
       let robinhoodAssets: ReadonlySet<string> | undefined;
       let venueReason: ((a: string) => string | undefined) | undefined;
-      if (spotVenue === "both") {
+      if (strategy.kind === "pullback") {
+        const { runPullbackPass } = await import("@/lib/pullback-desk.server");
+        passes.push(await runPullbackPass({ ...shared, worker: { tempId: worker.tempId, venue: worker.venue }, strategy: { id: strategy.id, name: strategy.name, rules: strategy.rules, pullback: strategy.pullback } }));
+      } else if (spotVenue === "both") {
         const { planSpotVenues } = await import("@/lib/robinhood-desk.server");
         const plan = await planSpotVenues({ userId, execution, strategies: [strategy], now });
         krakenAssets = plan.kraken;
         robinhoodAssets = plan.robinhood;
         venueReason = (a) => plan.reasons.get(a);
       }
-      const passes: { proposed: number; refused: number; capRefused: number; tooSmall: number; suppressed: number; notes: readonly string[]; stoodAside?: number; priced: number }[] = [];
-      if (spotVenue !== "robinhood" && (!krakenAssets || krakenAssets.size > 0)) {
+      if (strategy.kind === "reentry" && spotVenue !== "robinhood" && (!krakenAssets || krakenAssets.size > 0)) {
         const { runKrakenPass } = await import("@/lib/kraken-desk.server");
         passes.push(await runKrakenPass({ ...shared, ...(krakenAssets ? { onlyAssets: krakenAssets } : {}), ...(venueReason ? { venueReason } : {}) }));
       }
-      if (spotVenue !== "kraken" && (!robinhoodAssets || robinhoodAssets.size > 0)) {
+      if (strategy.kind === "reentry" && spotVenue !== "kraken" && (!robinhoodAssets || robinhoodAssets.size > 0)) {
         const { runRobinhoodPass } = await import("@/lib/robinhood-desk.server");
         passes.push(await runRobinhoodPass({ ...shared, ...(robinhoodAssets ? { onlyAssets: robinhoodAssets } : {}), ...(venueReason ? { venueReason } : {}) }));
       }

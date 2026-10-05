@@ -1,0 +1,51 @@
+import { useQuery } from "@tanstack/react-query";
+import { useServerFn } from "@tanstack/react-start";
+
+import { listOpenPositions } from "@/lib/positions.functions";
+import { useAuth } from "@/lib/auth";
+
+const usd = (n: number | null) => (n === null ? "unknown" : `${n < 0 ? "-" : ""}$${Math.abs(n).toLocaleString("en-US", { maximumFractionDigits: 2 })}`);
+const px = (n: number | null) => (n === null ? "unknown" : n.toLocaleString("en-US", { maximumFractionDigits: n >= 100 ? 2 : 6 }));
+
+/** Open positions the app opened, with their exits. Shown on My Desk and the Employment Record. */
+export function OpenPositionsPanel({ id = "open-positions" }: { id?: string }) {
+  const { user, ready } = useAuth();
+  const fetchPositions = useServerFn(listOpenPositions);
+  const q = useQuery({ queryKey: ["open-positions"], queryFn: () => fetchPositions(), enabled: ready && !!user, refetchInterval: 60_000 });
+  return (
+    <section id={id} className="mt-8 scroll-mt-20" aria-labelledby={`${id}-h`}>
+      <h2 id={`${id}-h`} className="text-xl">Open positions</h2>
+      <p className="mt-1 max-w-2xl text-sm text-ink-muted">
+        Positions this app opened. Stops, trims and take-profits are sold automatically, checked every minute, and never blocked by Pause or Stop. A sell can never exceed what the app bought.
+      </p>
+      {q.isLoading && <p className="mt-2 font-mono text-xs text-ink-muted">Reading positions.</p>}
+      {q.error && <p className="mt-2 font-mono text-xs text-tie">{q.error instanceof Error ? q.error.message : "the read failed"}</p>}
+      {q.data && q.data.length === 0 && <p className="mt-2 font-mono text-xs text-ink-muted">No open position.</p>}
+      {q.data && q.data.length > 0 && (
+        <div className="mt-3 grid gap-3 md:grid-cols-2">
+          {q.data.map((p) => (
+            <article key={p.id} className="panel p-3 font-mono text-xs">
+              <div className="flex flex-wrap items-baseline justify-between gap-2">
+                <span className="stencil">{p.pair} · TEMP #{p.tempId}</span>
+                <span className={`stencil border-2 border-line px-2 py-0.5 ${p.mode === "paper" ? "bg-paper" : "bg-amber"}`}>
+                  {p.mode === "paper" ? "PAPER" : "LIVE · real funds"}
+                </span>
+              </div>
+              <dl className="mt-2 grid grid-cols-2 gap-x-3 gap-y-1">
+                <dt className="text-ink-muted">Status</dt><dd>{p.status === "pending_entry" ? "waiting for the buy to fill" : "open"}</dd>
+                <dt className="text-ink-muted">Entry</dt><dd>{px(p.entry)}</dd>
+                <dt className="text-ink-muted">Current stop</dt><dd>{px(p.stop)}{p.mode === "live" && p.status === "open" ? (p.protectiveOrder ? " (stop order at the venue)" : " (checked every minute)") : ""}</dd>
+                <dt className="text-ink-muted">Target</dt><dd>{px(p.target)}</dd>
+                <dt className="text-ink-muted">Held</dt><dd>{p.remainingQty} of {p.openedQty}</dd>
+                <dt className="text-ink-muted">Trims done</dt><dd>{p.trimsDone}</dd>
+                <dt className="text-ink-muted">Unrealised P&amp;L</dt><dd>{usd(p.unrealisedUsd)}</dd>
+                <dt className="text-ink-muted">Realised so far</dt><dd>{usd(p.realisedUsd)}</dd>
+              </dl>
+              {p.lastNote && <p className="mt-2 break-words text-ink-muted">{p.lastNote}</p>}
+            </article>
+          ))}
+        </div>
+      )}
+    </section>
+  );
+}

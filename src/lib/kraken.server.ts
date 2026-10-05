@@ -520,3 +520,61 @@ export async function orderTrades(txid: string, key: KrakenKey): Promise<KrakenT
   }
   return out;
 }
+
+/* ------------------------------------------------------- candles and exits */
+
+/** Full OHLC candles, oldest first. Public data only. */
+export async function ohlcCandles(spec: PairSpec, intervalMinutes: number): Promise<import("@/domain/indicators").Candle[]> {
+  const raw = await publicGet<Record<string, unknown>>("OHLC", { pair: spec.krakenName, interval: String(intervalMinutes) });
+  const series = Object.entries(raw).find(([k]) => k !== "last")?.[1];
+  if (!Array.isArray(series)) return [];
+  const out: import("@/domain/indicators").Candle[] = [];
+  for (const bar of series as unknown[]) {
+    if (!Array.isArray(bar)) continue;
+    const b = bar as unknown[];
+    const c = { t: Number(b[0]) * 1000, o: Number(b[1]), h: Number(b[2]), l: Number(b[3]), c: Number(b[4]), v: Number(b[6]) };
+    if ([c.t, c.o, c.h, c.l, c.c, c.v].every(Number.isFinite) && c.c > 0) out.push(c);
+  }
+  return out;
+}
+
+export interface ExitOrderRequest {
+  readonly spec: PairSpec;
+  /** Already capped by the caller at the position's remaining app-opened quantity. */
+  readonly volume: number;
+  readonly ordertype: "limit" | "market" | "stop-loss";
+  /** Limit price for "limit", trigger price for "stop-loss"; ignored for "market". */
+  readonly price: number | null;
+  readonly userref: number;
+}
+
+/**
+ * A SELL that closes or trims a position this app opened. Called only from
+ * `src/lib/positions.server.ts`, which passes a position id and caps the
+ * volume at the remaining quantity. Spot only: no leverage, no reduce_only
+ * margin flags, never a short.
+ */
+export async function placeExitOrder(req: ExitOrderRequest, key: KrakenKey): Promise<PlacedOrder> {
+  if (!(req.volume > 0)) throw new Error("exit volume must be positive");
+  const fields: Record<string, string> = {
+    pair: req.spec.krakenName,
+    type: "sell",
+    ordertype: req.ordertype,
+    volume: req.volume.toFixed(req.spec.lotDecimals),
+    userref: String(req.userref),
+  };
+  if (req.ordertype !== "market") {
+    if (req.price === null || !(req.price > 0)) throw new Error("exit price missing");
+    fields["price"] = req.price.toFixed(req.spec.pairDecimals);
+  }
+  if (req.ordertype === "limit") fields["timeinforce"] = "GTC";
+  const result = await privatePost<{ txid?: string[]; descr?: { order?: string } }>("AddOrder", fields, key);
+  const txid = result.txid?.[0];
+  if (!txid) throw new Error("Kraken accepted the sell but returned no transaction id");
+  return { txid, description: result.descr?.order ?? "" };
+}
+
+/** Cancel an order by txid regardless of side (used for protective stops this app placed). */
+export async function cancelOrderById(txid: string, key: KrakenKey): Promise<void> {
+  await privatePost("CancelOrder", { txid }, key);
+}

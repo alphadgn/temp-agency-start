@@ -129,3 +129,43 @@ export async function simulatePaperFill(input: PaperFillInput): Promise<PaperFil
 
   return { proposalId: data.id, priceCents, costCents, feeCents };
 }
+
+/**
+ * PAPER exit: sells part or all of a paper position at a price the caller
+ * read from public candles, slippage against the seller, modelled fee. The
+ * quantity is already capped at the position's remaining quantity by
+ * positions.server.ts. Idempotent on (position, step).
+ */
+export async function simulatePaperSell(input: {
+  readonly userId: string;
+  readonly tempId: number;
+  readonly positionId: string;
+  readonly step: number;
+  readonly venue: "kraken" | "robinhood";
+  readonly pair: string;
+  readonly price: number;
+  readonly volume: number;
+  readonly slippageBps: number;
+  readonly now: number;
+}): Promise<{ price: number; feeUsd: number; notionalUsd: number }> {
+  if (!(input.price > 0) || !(input.volume > 0)) throw new Error("PAPER sell refused: no usable price");
+  const filled = input.price * (1 - Math.max(0, input.slippageBps) / 10_000);
+  const notionalUsd = filled * input.volume;
+  const feeUsd = notionalUsd * DEFAULT_TAKER_RATE;
+  await recordFills(input.userId, input.tempId, [
+    {
+      mode: "paper",
+      venue: input.venue,
+      symbol: input.pair,
+      side: "sell",
+      size: input.volume,
+      price: filled,
+      notionalUsd,
+      feeUsd,
+      orderId: `paper-exit:${input.positionId}:${input.step}`,
+      tradeId: `paper-exit:${input.positionId}:${input.step}`,
+      filledAt: new Date(input.now).toISOString(),
+    },
+  ]);
+  return { price: filled, feeUsd, notionalUsd };
+}

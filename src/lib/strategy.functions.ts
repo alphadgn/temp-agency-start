@@ -10,6 +10,7 @@ import {
   type RawStrategyRow,
 } from "@/domain/strategy";
 import type { RejectedRow, StrategyMode, StrategyRule } from "@/domain/strategy";
+import { pullbackParamsSchema, readPullbackParams, strategyKindOf, PULLBACK_NAME, PULLBACK_THEME } from "@/domain/pullback";
 
 /**
  * The strategy read/write path. Three formats: a CSV, a spreadsheet, and
@@ -277,6 +278,9 @@ export interface StoredStrategy {
   readonly rawCsv: string | null;
   readonly rawText: string | null;
   readonly rules: readonly StrategyRule[];
+  readonly kind: import("@/domain/pullback").StrategyKind;
+  readonly pullback: import("@/domain/pullback").PullbackParams | null;
+  readonly autoExitAgreedAt: string | null;
 }
 
 function readRules(params: unknown): StrategyRule[] {
@@ -295,7 +299,7 @@ export const listStrategies = createServerFn({ method: "GET" })
   .handler(async ({ context }): Promise<StoredStrategy[]> => {
     const { data, error } = await context.supabase
       .from("strategies")
-      .select("id,name,source,armed,mode,created_at,raw_csv,raw_text,params")
+      .select("id,name,source,armed,mode,created_at,raw_csv,raw_text,params,kind,auto_exit_agreed_at")
       .order("created_at", { ascending: false });
     if (error) throw new Error(error.message);
     return (data ?? []).map((r) => ({
@@ -308,6 +312,9 @@ export const listStrategies = createServerFn({ method: "GET" })
       rawCsv: r.raw_csv,
       rawText: r.raw_text,
       rules: readRules(r.params),
+      kind: strategyKindOf(r.kind),
+      pullback: strategyKindOf(r.kind) === "pullback" ? readPullbackParams((r.params as { pullback?: unknown } | null)?.pullback) : null,
+      autoExitAgreedAt: r.auto_exit_agreed_at,
     }));
   });
 
@@ -380,12 +387,22 @@ export const setStrategyArmed = createServerFn({ method: "POST" })
         id: z.string().uuid(),
         armed: z.boolean(),
         mode: z.literal("live"),
+        autoExitAgreed: z.boolean().optional(),
       })
       .parse(data),
   )
   .handler(async ({ data, context }): Promise<{ armed: boolean; mode: StrategyMode }> => {
     const db = (await import("@/integrations/supabase/client.server")).supabaseAdmin;
     if (data.armed) {
+      // A Pullback strategy sells on its own: the holder must agree to that first.
+      const { data: target } = await db.from("strategies").select("kind,auto_exit_agreed_at").eq("id", data.id).eq("user_id", context.userId).maybeSingle();
+      if (!target) throw new Error("That strategy is not yours.");
+      if (target.kind === "pullback" && !target.auto_exit_agreed_at) {
+        if (data.autoExitAgreed !== true) {
+          throw new Error("Tick the agreement that stop-loss, trim and take-profit sells are placed automatically before arming this strategy.");
+        }
+        await db.from("strategies").update({ auto_exit_agreed_at: new Date().toISOString() }).eq("id", data.id).eq("user_id", context.userId);
+      }
       // One transaction: every other strategy stands down as this one arms.
       const { data: ok, error } = await db.rpc("arm_strategy", { _user_id: context.userId, _strategy_id: data.id });
       if (error) throw new Error(error.message);
@@ -472,3 +489,62 @@ export async function armHousePreset(
 
   return { id: row.id, name: shape.name };
 }
+
+/** Caps for a Pullback strategy, one rule per asset, checked by the shared rule checker. */
+const pullbackCaps = z.object({
+  max_stake_usd: z.number().finite().positive().max(10_000),
+  daily_cap_usd: z.number().finite().positive().max(100_000),
+  max_open_positions: z.number().int().positive().max(20),
+  slippage_bps: z.number().finite().min(0).max(500),
+  min_liquidity_usd: z.number().finite().min(0),
+  min_volume24h_usd: z.number().finite().min(0),
+});
+
+export function pullbackRules(params: import("@/domain/pullback").PullbackParams, caps: z.infer<typeof pullbackCaps>): StrategyRule[] {
+  return params.assets.map((asset) => ({
+    asset,
+    direction: "any" as const,
+    min_days: 0,
+    max_days: 0,
+    min_liquidity_usd: caps.min_liquidity_usd,
+    min_volume24h_usd: caps.min_volume24h_usd,
+    edge_floor_points: 0,
+    max_stake_usd: caps.max_stake_usd,
+    max_shares: 1_000_000,
+    outcome: "auto" as const,
+    max_open_positions: caps.max_open_positions,
+    daily_cap_usd: caps.daily_cap_usd,
+    slippage_points: 0,
+    slippage_bps: caps.slippage_bps,
+    notes: `${PULLBACK_NAME}: ${asset}`,
+    max_symbol_exposure_usd: null,
+    max_bucket_exposure_usd: null,
+    spot_edge_floor_points: 0,
+  }));
+}
+
+/** Save a Perfect Pullback strategy. It is not armed: arming needs the auto-exit agreement. */
+export const savePullbackStrategy = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((data: unknown) => z.object({ params: pullbackParamsSchema, caps: pullbackCaps }).parse(data))
+  .handler(async ({ data, context }): Promise<{ id: string }> => {
+    if (data.caps.daily_cap_usd < data.caps.max_stake_usd) throw new Error("The daily cap must be at least one trade's stake.");
+    const db = (await import("@/integrations/supabase/client.server")).supabaseAdmin;
+    const rules = pullbackRules(data.params, data.caps);
+    const { data: row, error } = await db
+      .from("strategies")
+      .insert({
+        user_id: context.userId,
+        name: PULLBACK_NAME,
+        source: "house",
+        kind: "pullback",
+        raw_text: PULLBACK_THEME,
+        params: { rules, pullback: data.params, caps: data.caps } as never,
+        armed: false,
+        mode: "live",
+      })
+      .select("id")
+      .single();
+    if (error) throw new Error(error.message);
+    return { id: row.id };
+  });

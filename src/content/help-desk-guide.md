@@ -57,3 +57,13 @@ The minimize button (–) tucks the Help Desk back into the portrait and keeps t
 
 ## Staff
 TEMP Agency staff have a separate admin console. It is for staff only, and there is nothing in it a holder needs to do.
+
+## Perfect Pullback strategy and automatic exits
+- The Strategy page has two groups: Re-entry strategy and Perfect Pullback strategy. The desk only uses the armed strategy and its own rules.
+- Perfect Pullback buys only when all three checks pass: Range (enough room to the next resistance for the minimum reward:risk, fees included), Uptrend (above the day's VWAP, 9 EMA above 20 EMA, higher highs and higher lows) and Confirmation (a candle dips under the 9 EMA and closes back above it, volume quiet on the pullback and back on that candle). My Desk shows each check with its numbers.
+- The stop sits just under the trigger candle's wick. On each breakout the stop moves up to that candle's low (it never moves down) and part of the position is sold (skipped if below Kraken's minimum). Everything is sold on a topping tail, at the target, at the stop, or after the maximum hold.
+- Values the video does not give (timeframe, reward:risk, buffer, trim size, tail size, target exit, maximum hold, markets) are labelled "our defaults, not from the video" and can be changed.
+- These sells happen automatically, even when trading is paused or stopped, and only ever sell what the app itself bought. Arming the strategy asks you to agree to that. Buys still follow your Manual/Automatic setting.
+- On Kraken a stop order is placed at the venue after each buy fills, so the stop holds even if this app is down. The key needs permission to create and cancel orders.
+- Open positions (entry, current stop, target, trims done, unrealised P&L) appear on My Desk and the Employment Record. Paper mode runs the same buys and sells on the same candles.
+- Robinhood is not configured yet for this strategy and does not trade it.

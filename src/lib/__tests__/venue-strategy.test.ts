@@ -8,6 +8,9 @@ const base = {
   name: "Re-entry strategy", source: "house", mode: "live" as const,
   createdAt: "2026-10-01T00:00:00Z", rawCsv: null, rawText: null,
   rules: presetRules("balanced"),
+  kind: "reentry" as const,
+  pullback: null,
+  autoExitAgreedAt: null,
 };
 
 describe("strategy picker and venue variants", () => {
