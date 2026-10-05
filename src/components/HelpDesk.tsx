@@ -94,9 +94,11 @@ function HelpDeskChat({ close }: { close: () => void }) {
 
 export function HelpDesk() {
   const [open, setOpen] = useState(false);
+  const [mounted, setMounted] = useState(false);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const panelRef = useRef<HTMLElement>(null);
   const close = useCallback(() => { setOpen(false); requestAnimationFrame(() => triggerRef.current?.focus()); }, []);
+  useEffect(() => { setMounted(true); }, []);
   useEffect(() => {
     if (!open) return;
     const onKey = (event: KeyboardEvent) => {
@@ -112,7 +114,7 @@ export function HelpDesk() {
   }, [open, close]);
   // Render the same tree on the server and on the first client pass.
   // Portaling only after mount avoids an SSR hydration mismatch.
-  return typeof document === "undefined" ? null : createPortal(<>
+  return !mounted ? null : createPortal(<>
     {!open && <div className="group fixed bottom-[calc(16px+env(safe-area-inset-bottom))] right-4 z-[60] flex items-center gap-2 sm:right-6">
       <span className="pointer-events-none border-2 border-line bg-paper px-2 py-1 font-mono text-xs opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100">Help Desk</span>
       <Button ref={triggerRef} aria-label="Open the Help Desk" title="Help Desk" className="hard size-[52px] overflow-hidden rounded-full border-2 border-line bg-paper p-0 sm:size-[60px]" onClick={() => setOpen(true)}><img src={helpDeskPortrait} alt="" className="size-full object-cover" /></Button>
