@@ -14,6 +14,33 @@ export type Database = {
   }
   public: {
     Tables: {
+      admin_audit: {
+        Row: {
+          action: string
+          actor: string
+          at: string
+          id: string
+          reason: string | null
+          target: string | null
+        }
+        Insert: {
+          action: string
+          actor: string
+          at?: string
+          id?: string
+          reason?: string | null
+          target?: string | null
+        }
+        Update: {
+          action?: string
+          actor?: string
+          at?: string
+          id?: string
+          reason?: string | null
+          target?: string | null
+        }
+        Relationships: []
+      }
       agency_plans: {
         Row: {
           created_at: string
@@ -32,6 +59,30 @@ export type Database = {
           plan?: Json
           updated_at?: string
           user_id?: string
+        }
+        Relationships: []
+      }
+      app_controls: {
+        Row: {
+          active: boolean
+          key: string
+          reason: string
+          set_by: string | null
+          updated_at: string
+        }
+        Insert: {
+          active?: boolean
+          key: string
+          reason?: string
+          set_by?: string | null
+          updated_at?: string
+        }
+        Update: {
+          active?: boolean
+          key?: string
+          reason?: string
+          set_by?: string | null
+          updated_at?: string
         }
         Relationships: []
       }
@@ -607,6 +658,30 @@ export type Database = {
         }
         Relationships: []
       }
+      system_events: {
+        Row: {
+          at: string
+          detail: string
+          id: string
+          ok: boolean
+          source: string
+        }
+        Insert: {
+          at?: string
+          detail?: string
+          id?: string
+          ok: boolean
+          source: string
+        }
+        Update: {
+          at?: string
+          detail?: string
+          id?: string
+          ok?: boolean
+          source?: string
+        }
+        Relationships: []
+      }
       trading_credentials: {
         Row: {
           clob_api_key: string | null
@@ -652,6 +727,8 @@ export type Database = {
       user_roles: {
         Row: {
           created_at: string
+          granted_at: string
+          granted_by: string | null
           id: string
           role: Database["public"]["Enums"]["app_role"]
           updated_at: string
@@ -659,6 +736,8 @@ export type Database = {
         }
         Insert: {
           created_at?: string
+          granted_at?: string
+          granted_by?: string | null
           id?: string
           role: Database["public"]["Enums"]["app_role"]
           updated_at?: string
@@ -666,6 +745,8 @@ export type Database = {
         }
         Update: {
           created_at?: string
+          granted_at?: string
+          granted_by?: string | null
           id?: string
           role?: Database["public"]["Enums"]["app_role"]
           updated_at?: string
@@ -729,13 +810,20 @@ export type Database = {
         Args: { _expires_at: string; _nonce: string }
         Returns: boolean
       }
+      has_role: {
+        Args: {
+          _role: Database["public"]["Enums"]["app_role"]
+          _user_id: string
+        }
+        Returns: boolean
+      }
       next_venue_nonce: {
         Args: { _floor: number; _scope: string }
         Returns: number
       }
     }
     Enums: {
-      app_role: "admin" | "moderator" | "user"
+      app_role: "admin" | "moderator" | "user" | "super_admin" | "support"
     }
     CompositeTypes: {
       [_ in never]: never
@@ -863,7 +951,7 @@ export type CompositeTypes<
 export const Constants = {
   public: {
     Enums: {
-      app_role: ["admin", "moderator", "user"],
+      app_role: ["admin", "moderator", "user", "super_admin", "support"],
     },
   },
 } as const

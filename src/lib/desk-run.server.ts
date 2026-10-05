@@ -158,6 +158,19 @@ export async function runDeskFor(input: RunDeskInput): Promise<DeskRunOutcome> {
         "PAPER: live trading is off and the prediction market has no paper path yet, so no Polymarket order was proposed.",
       );
     }
+    if (execution === "live") {
+      const { killSwitchActive } = await import("@/lib/admin.server");
+      const { killSwitchRefusal } = await import("@/domain/admin");
+      const refusal = killSwitchRefusal(await killSwitchActive(), execution);
+      if (refusal) {
+        return {
+          proposed: 0, refused: 0, stoodAside: 0, suppressed: 0, capRefused: 0, tooSmall: 0,
+          concentrationSkipped: 0,
+          bookSizeSource: "live placement paused app-wide",
+          notes: [`${refusal} The desk did not run on the live book.`],
+        };
+      }
+    }
     const { readTradingControl, isRunning } = await import("@/lib/trading-state.server");
     const control = await readTradingControl(userId);
     if (control.state !== "running") {

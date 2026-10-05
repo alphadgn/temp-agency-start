@@ -7,6 +7,9 @@ import { TradingControl } from "@/components/TradingControl";
 import { MENU } from "@/lib/sections";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { supabase } from "@/integrations/supabase/client";
+import { useQuery } from "@tanstack/react-query";
+import { useServerFn } from "@tanstack/react-start";
+import { getStaffStatus } from "@/lib/admin.functions";
 
 const DEFAULT_ARTWORK = { enabled: true, visibility: 10, size: 100 };
 
@@ -20,6 +23,14 @@ export function TopNav() {
   const artworkSaveRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const drawerRef = useRef<HTMLElement | null>(null);
   const menuButtonRef = useRef<HTMLButtonElement | null>(null);
+  // The server decides staff status; the browser only reads the boolean.
+  const staffFn = useServerFn(getStaffStatus);
+  const { data: staff } = useQuery({
+    queryKey: ["staff-status", user?.id ?? null],
+    queryFn: () => staffFn(),
+    enabled: !!user,
+    staleTime: 60_000,
+  });
 
   useEffect(() => {
     let active = true;
@@ -191,6 +202,13 @@ export function TopNav() {
                   </Link>
                 </li>
               ))}
+              {staff?.isStaff && (
+                <li className="border-b-2 border-line-soft">
+                  <Link to="/admin" onClick={() => setMenu(false)} className="block py-3 font-display text-base font-bold uppercase tracking-tight">
+                    Admin
+                  </Link>
+                </li>
+              )}
             </ul>
             {isArtworkAdmin && <section aria-label="Background artwork" className="mt-6 border-t-2 border-line pt-4">
               <h2 className="stencil text-ink-muted">Background artwork</h2>

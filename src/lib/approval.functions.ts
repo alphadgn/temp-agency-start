@@ -416,6 +416,22 @@ async function confirmCore(
       };
     }
 
+    // The operator's app-wide pause, read now. Live placement stops for everyone.
+    {
+      const { killSwitchActive } = await import("@/lib/admin.server");
+      const { killSwitchRefusal } = await import("@/domain/admin");
+      const refusal = killSwitchRefusal(await killSwitchActive(), "live");
+      if (refusal) {
+        return {
+          state: "already_decided",
+          headline: "Live trading is paused app-wide",
+          detail: `${refusal} Nothing was sent. The proposal stays waiting.`,
+          ...shape,
+          liveCents: null,
+        };
+      }
+    }
+
     // The kill switch, read now: a pause lands even between two orders.
     if (!(await isRunning(proposal.user_id))) {
       return {

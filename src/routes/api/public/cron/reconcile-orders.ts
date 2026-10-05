@@ -47,6 +47,10 @@ export const Route = createFileRoute("/api/public/cron/reconcile-orders")({
             failed += 1;
           }
         }
+        {
+          const { logSystemEvent } = await import("@/lib/admin.server");
+          await logSystemEvent("cron:reconcile-orders", failed === 0, `${users.length} holders, ${checked} checked, ${filled} filled, ${failed} failed`);
+        }
         return Response.json({ holders: users.length, checked, filled, failed });
       },
     },

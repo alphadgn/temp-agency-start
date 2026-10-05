@@ -121,9 +121,10 @@ export const runDesk = createServerFn({ method: "POST" })
   )
   .handler(async ({ data, context }): Promise<DeskRunOutcome> => {
     const { runDeskFor } = await import("@/lib/desk-run.server");
-    const settings = await settingsFor(context.supabase, context.userId);
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const settings = await settingsFor(supabaseAdmin, context.userId);
     return runDeskFor({
-      supabase: context.supabase,
+      supabase: supabaseAdmin,
       userId: context.userId,
       mode: data.mode,
       now: Date.now(),
@@ -147,7 +148,8 @@ export interface DueRunResult {
 export const runDeskIfDue = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }): Promise<DueRunResult> => {
-    const { supabase, userId } = context;
+    const { userId } = context;
+    const { supabaseAdmin: supabase } = await import("@/integrations/supabase/client.server");
     // Training never waits on the schedule: hired Interns keep training while
     // the app is open, whatever the desk is doing.
     try {
@@ -321,7 +323,8 @@ export const listSpotBoard = createServerFn({ method: "GET" })
 export const runDeskNow = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }): Promise<DueRunResult> => {
-    const { supabase, userId } = context;
+    const { userId } = context;
+    const { supabaseAdmin: supabase } = await import("@/integrations/supabase/client.server");
     // Training never waits on the schedule: hired Interns keep training while
     // the app is open, whatever the desk is doing.
     try {
@@ -516,7 +519,8 @@ export const countersignPromotion = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: unknown) => z.object({ tempId: z.number().int().min(1).max(2222) }).parse(d))
   .handler(async ({ data, context }): Promise<{ ok: boolean; detail: string }> => {
-    const { supabase, userId } = context;
+    const { userId } = context;
+    const { supabaseAdmin: supabase } = await import("@/integrations/supabase/client.server");
     const { data: rows, error } = await supabase
       .from("employment_events")
       .select("payload")

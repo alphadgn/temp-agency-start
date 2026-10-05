@@ -52,3 +52,6 @@ Each waiting proposal shows what approving will do: the venue, pair or market, s
 ## Help Desk
 
 The minimize button (–) tucks the Help Desk back into the portrait and keeps the conversation, even while an answer is still arriving; a dot shows when a new answer came in. The X closes it and clears the conversation.
+
+## Staff
+TEMP Agency staff have a separate admin console. It is for staff only, and there is nothing in it a holder needs to do.

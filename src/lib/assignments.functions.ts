@@ -89,6 +89,8 @@ export const hireTemps = createServerFn({ method: "POST" })
   )
   .handler(async ({ data, context }): Promise<{ hired: number; posted: number; skipped: string[] }> => {
     const { supabase, userId } = context;
+    // Reads run as the holder; writes go through server code only.
+    const { supabaseAdmin: db } = await import("@/integrations/supabase/client.server");
 
     const { data: wallets } = await supabase
       .from("wallet_links")
@@ -168,9 +170,9 @@ export const hireTemps = createServerFn({ method: "POST" })
       if (current && current.job === desk && current.mode === data.mode) continue;
 
       if (current) {
-        await supabase.from("assignments").update({ active: false }).eq("id", current.id);
+        await db.from("assignments").update({ active: false }).eq("id", current.id);
       }
-      const { data: row, error: insertError } = await supabase
+      const { data: row, error: insertError } = await db
         .from("assignments")
         .insert({
           user_id: userId,
@@ -215,14 +217,14 @@ export const hireTemps = createServerFn({ method: "POST" })
     }
 
     if (inserts.length > 0) {
-      const { error } = await supabase.from("employment_events").insert(inserts.map(asRow));
+      const { error } = await db.from("employment_events").insert(inserts.map(asRow));
       if (error) throw new Error(error.message);
     }
 
     // Posting a TEMP puts it to work. The holder presses nothing after this:
     // the schedule is on and it runs every 15 minutes.
     if (posted > 0) {
-      await supabase.from("automation_settings").upsert(
+      await db.from("automation_settings").upsert(
         {
           user_id: userId,
           enabled: true,
@@ -239,7 +241,7 @@ export const hireTemps = createServerFn({ method: "POST" })
     if (hired > 0) {
       try {
         const { trainHolder, liveBoard } = await import("@/lib/training.server");
-        await trainHolder({ supabase, userId, now: Date.now(), board: liveBoard(Date.now()) });
+        await trainHolder({ supabase: db, userId, now: Date.now(), board: liveBoard(Date.now()) });
       } catch (e) {
         skipped.push(
           `Training will start on the next tick: ${e instanceof Error ? e.message : "it could not start now"}.`,
@@ -264,7 +266,7 @@ export const standDown = createServerFn({ method: "POST" })
       .maybeSingle();
     if (!row) throw new Error("That posting is not on this account.");
 
-    await context.supabase.from("assignments").update({ active: false }).eq("id", row.id);
+    await (await import("@/integrations/supabase/client.server")).supabaseAdmin.from("assignments").update({ active: false }).eq("id", row.id);
     const now = Date.now();
     const event: AssignmentChangedEvent = {
       id: eventId(),
@@ -278,7 +280,7 @@ export const standDown = createServerFn({ method: "POST" })
       active: false,
       note: "stood down by the holder",
     };
-    const { error } = await context.supabase.from("employment_events").insert({
+    const { error } = await (await import("@/integrations/supabase/client.server")).supabaseAdmin.from("employment_events").insert({
       user_id: context.userId,
       temp_id: row.temp_id,
       at: new Date(now).toISOString(),

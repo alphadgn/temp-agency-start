@@ -11,11 +11,13 @@ import {
 import type { EmploymentEvent } from "@/domain/events";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/lib/auth";
+import { useServerFn } from "@tanstack/react-start";
+import { appendHolderEvent } from "@/lib/ledger.functions";
 
 /**
  * The employment record. Append-only: the only operation is insert. There is
- * no update path and no delete path: the database refuses both, because the
- * table grants SELECT and INSERT and nothing else.
+ * no update path and no delete path. The browser can only read it; the few
+ * entries a holder makes go through `appendHolderEvent` on the server.
  *
  * Nothing is seeded. A new account has an empty record, and that is the
  * correct state to render.
@@ -83,26 +85,29 @@ export function LedgerProvider({ children }: { children: ReactNode }) {
     return `ev-${Date.now().toString(36)}-${Math.floor(performance.now() * 1000).toString(36)}`;
   }, []);
 
+  const appendFn = useServerFn(appendHolderEvent);
   const append = useCallback(
     (event: EmploymentEvent) => {
-      setEvents((prev) => [...prev, event]);
-      if (user) {
-        void supabase
-          .from("employment_events")
-          .insert({
-            user_id: user.id,
-            temp_id: event.tempId,
-            at: new Date(event.at).toISOString(),
-            type: event.type,
-            payload: JSON.parse(JSON.stringify(event)),
-          })
-          .then(({ error: err }) => {
-            if (err) setError(err.message);
-          });
+      // Only punch in/out and catalogue jobs may come from the browser. The
+      // server checks the TEMP is on this record, stamps the event and writes
+      // it; everything else on the record is written by server code only.
+      if (!user) return event;
+      const body =
+        event.type === "clock_in" || event.type === "clock_out"
+          ? { type: event.type, tempId: event.tempId, desk: event.desk }
+          : event.type === "assignment_given"
+            ? { type: event.type, tempId: event.tempId, jobId: event.jobId }
+            : null;
+      if (!body) {
+        setError("That entry is written by the server, not from this page.");
+        return event;
       }
+      void appendFn({ data: body })
+        .then((saved) => setEvents((prev) => [...prev, saved]))
+        .catch((err: unknown) => setError(err instanceof Error ? err.message : "The record could not be written."));
       return event;
     },
-    [user],
+    [user, appendFn],
   );
 
   const value = useMemo<LedgerContextValue>(
