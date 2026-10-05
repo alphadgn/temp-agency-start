@@ -42,7 +42,7 @@ export interface ClosedTradeRow {
   readonly market: string;
   readonly shares: number;
   readonly costUsd: number;
-  readonly pnlUsd: number;
+  readonly pnlUsd: number | null;
 }
 
 /** The trade book: open positions, closed trades, proposals, mandate and activity. */
