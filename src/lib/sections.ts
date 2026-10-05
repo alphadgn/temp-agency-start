@@ -33,7 +33,6 @@ export const SECTIONS: Record<
     tabs: [
       { label: "Job board", to: "/jobs" },
       { label: "Training", to: "/training" },
-      { label: "Trades", to: "/trades" },
       { label: "Employment Record", to: "/performance" },
       { label: "Competition", to: "/competition" },
     ],
