@@ -272,7 +272,7 @@ async function rejectCore(
         liveCents: null,
       };
     }
-    await supabaseAdmin
+    const { data: rejected } = await supabaseAdmin
       .from("proposals")
       .update({
         state: "rejected",
@@ -281,7 +281,9 @@ async function rejectCore(
         ...(reason ? { error: `declined: ${reason}` } : {}),
       })
       .eq("id", proposal.id)
-      .eq("state", "pending");
+      .eq("state", "pending")
+      .select("id");
+    if (!rejected?.length) return { state: "already_decided", headline: "Already decided", detail: "Nothing was changed.", ...shapeOf(proposal), liveCents: null };
     await record(
       proposal,
       "rejected",
@@ -301,9 +303,10 @@ async function rejectCore(
 
 export const rejectProposal = createServerFn({ method: "POST" })
   .inputValidator(tokenInput)
-  .handler(async ({ data }): Promise<DecisionResult> =>
-    rejectCore(await loadByToken("reject_token_hash", data.token), Date.now(), "link"),
-  );
+  .handler(async ({ data }): Promise<DecisionResult> => {
+    const proposal = await loadByToken("reject_token_hash", data.token);
+    return decideAndNotify(proposal, () => rejectCore(proposal, Date.now(), "link"));
+  });
 
 /* ------------------------------------------------------------------ review */
 
@@ -784,9 +787,10 @@ async function confirmCore(
 
 export const confirmProposal = createServerFn({ method: "POST" })
   .inputValidator(tokenInput)
-  .handler(async ({ data }): Promise<DecisionResult> =>
-    confirmCore(await loadByToken("approve_token_hash", data.token), Date.now(), "link"),
-  );
+  .handler(async ({ data }): Promise<DecisionResult> => {
+    const proposal = await loadByToken("approve_token_hash", data.token);
+    return decideAndNotify(proposal, () => confirmCore(proposal, Date.now(), "link"));
+  });
 
 
 /* ------------------------------------------------------------------ in app */
@@ -820,18 +824,20 @@ export const reviewOwnProposal = createServerFn({ method: "POST" })
 export const confirmOwnProposal = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator(idInput)
-  .handler(async ({ data, context }): Promise<DecisionResult> =>
-    confirmCore(await loadOwn(data.id, context.userId), Date.now(), "app"),
-  );
+  .handler(async ({ data, context }): Promise<DecisionResult> => {
+    const proposal = await loadOwn(data.id, context.userId);
+    return decideAndNotify(proposal, () => confirmCore(proposal, Date.now(), "app"));
+  });
 
 export const rejectOwnProposal = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((data: unknown) =>
     z.object({ id: z.string().uuid(), reason: z.string().trim().max(200).optional() }).parse(data),
   )
-  .handler(async ({ data, context }): Promise<DecisionResult> =>
-    rejectCore(await loadOwn(data.id, context.userId), Date.now(), "app", data.reason || undefined),
-  );
+  .handler(async ({ data, context }): Promise<DecisionResult> => {
+    const proposal = await loadOwn(data.id, context.userId);
+    return decideAndNotify(proposal, () => rejectCore(proposal, Date.now(), "app", data.reason || undefined));
+  });
 
 
 /* ------------------------------------------------------------------ Kraken */
@@ -974,44 +980,35 @@ async function placeRobinhoodOrder(
  */
 export async function autoDecide(proposalId: string, userId: string): Promise<DecisionResult> {
   const proposal = await loadOwn(proposalId, userId);
-  const result = await confirmCore(proposal, Date.now(), "auto");
+  return decideAndNotify(proposal, () => confirmCore(proposal, Date.now(), "auto"));
+}
+
+/** Claims once across workers; a failed send is recorded, never retried or allowed to block an order. */
+async function decideAndNotify(proposal: ProposalRow | null, decide: () => Promise<DecisionResult>): Promise<DecisionResult> {
+  const result = await decide();
+  if (!proposal || !["rejected", "approved", "placed", "resting", "failed", "unknown", "stale_price", "cap_refused", "expired"].includes(result.state)) return result;
   try {
-    const { readTradingControl } = await import("@/lib/trading-state.server");
-    const control = await readTradingControl(userId);
-    if (control.automaticNotices && process.env["RESEND_API_KEY"] && proposal) {
-      const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-      const { data: profile } = await supabaseAdmin
-        .from("profiles")
-        .select("approval_email")
-        .eq("id", userId)
-        .maybeSingle();
-      if (profile?.approval_email) {
-        const { sendProposalEmail } = await import("@/lib/proposals.server");
-        const subject = `${result.headline}: ${proposal.question.slice(0, 80)}`;
-        const text = [
-          "TEMP Agency: placed automatically. This is a notice; there is nothing to approve.",
-          "",
-          proposal.question,
-          `BUY ${proposal.size} at a limit of ${proposal.limit_cents}c.`,
-          `Outcome: ${result.headline}.`,
-          result.detail,
-          "",
-          "Automatic can be switched off from the trading control at the top of every page.",
-        ].join("\n");
-        const esc = (v: string) => v.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
-        await sendProposalEmail({
-          to: profile.approval_email,
-          subject,
-          text,
-          html: `<div style="font-family:monospace;border:2px solid #222834;padding:20px;max-width:600px">${text
-            .split("\n")
-            .map((l) => esc(l))
-            .join("<br/>")}</div>`,
-        });
-      }
-    }
-  } catch (e) {
-    console.error("[auto-notice] the notice email was not sent:", e instanceof Error ? e.message : e);
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: profile } = await supabaseAdmin.from("profiles").select("approval_email,automatic_notices").eq("id", proposal.user_id).maybeSingle();
+    if (!profile?.automatic_notices || !profile.approval_email) return result;
+    const { data: claimed, error: claimError } = await supabaseAdmin.from("proposals")
+      .update({ decision_notice_claimed_at: new Date().toISOString() })
+      .eq("id", proposal.id).eq("user_id", proposal.user_id).is("decision_notice_claimed_at", null)
+      .neq("state", "pending").select("id");
+    if (claimError) throw new Error("notice claim failed");
+    if (!claimed?.length) return result;
+    const venue = venueOf(proposal);
+    const where = proposal.pair ?? proposal.question;
+    const limit = venue === "polymarket" ? `${proposal.limit_cents}c` : `$${(proposal.limit_cents / 100).toFixed(2)}`;
+    const outcome = result.state === "rejected" ? "Declined" : ["placed", "resting"].includes(result.state) ? "Approved and placed / resting" : result.state === "approved" ? "Approved, not placed" : "Refused";
+    const text = `${outcome}: ${result.headline}\n${result.detail}\n\nTEMP #${proposal.temp_id}\n${venue}: ${where}\nSize: ${proposal.size}\nLimit: ${limit}\n\nMy Desk → Proposals: https://tempagency.wtf/dashboard#proposals`;
+    const esc = (v: string) => v.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+    const { sendMail } = await import("@/lib/mail.server");
+    const id = await sendMail({ to: profile.approval_email, kind: "decision", subject: `TEMP Agency: ${outcome}`, text, html: `<p>${esc(text).replace(/\n/g, "<br/>")}</p>` });
+    await supabaseAdmin.from("proposals").update({ decision_notice_message_id: id }).eq("id", proposal.id).eq("user_id", proposal.user_id);
+  } catch {
+    const { logSystemEvent } = await import("@/lib/admin.server");
+    await logSystemEvent("mail:decision", false, "Decision notice could not be completed");
   }
   return result;
 }
