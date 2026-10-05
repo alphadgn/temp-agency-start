@@ -50,7 +50,10 @@ export async function holderTempCount(supabase: SupabaseClient<Database>, userId
   if (complete) return { held: total, source: "chain", readAt: new Date().toISOString(), unreadable: false };
 
   const map = cachedOwnerMap();
-  if (!map || Date.now() - map.readAtMs > OWNER_MAP_TTL_MS || map.reverted > 0) return unreadable;
+  if (!map || Date.now() - map.readAtMs > OWNER_MAP_TTL_MS || map.reverted > 0) {
+    void (await import("@/lib/admin.server")).logSystemEvent("holder_read", false, "Alchemy and chain reads failed");
+    return unreadable;
+  }
   const linked = new Set(addresses);
   const held = [...map.owners.values()].filter((owner) => linked.has(owner)).length;
   return { held, source: "cached chain", readAt: new Date(map.readAtMs).toISOString(), unreadable: false };
