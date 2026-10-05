@@ -26,6 +26,8 @@ import { getTradingControl, setAutomatic } from "@/lib/trading.functions";
 import {
   PRESETS,
   PRESET_IDS,
+  PRESET_FAMILY,
+  PRESET_THEME,
   defaultLimits,
   limitsProblem,
   type PresetId,
@@ -580,7 +582,11 @@ function HirePage() {
 
           <div className="mt-4">
             <div className="stencil text-ink-muted">Rules to work to</div>
-            <div className="mt-2 grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
+            <div className="mt-2 grid gap-3 lg:grid-cols-[3fr_1fr]">
+            <fieldset className="border-2 border-line p-3">
+              <legend className="stencil px-1">{PRESET_FAMILY}</legend>
+              <p className="font-mono text-[11px] text-ink-muted">{PRESET_THEME}</p>
+              <div className="mt-2 grid gap-2 sm:grid-cols-3">
               {PRESET_IDS.map((id) => (
                 <button
                   key={id}
@@ -602,6 +608,8 @@ function HirePage() {
                   )}
                 </button>
               ))}
+              </div>
+            </fieldset>
               <button
                 type="button"
                 onClick={() => setStrategyChoice("own")}
