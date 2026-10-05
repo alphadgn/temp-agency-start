@@ -35,6 +35,7 @@ import { DeskStatusPanel } from "@/components/DeskStatusPanel";
 import { KrakenPortfolioPanel } from "@/components/KrakenPortfolioPanel";
 import { useLedger } from "@/lib/ledger";
 import { cn } from "@/lib/utils";
+import { venueSelectedClass } from "@/lib/venue-style";
 import { SectionTabs } from "@/components/SectionTabs";
 
 export const Route = createFileRoute("/_authenticated/hire")({

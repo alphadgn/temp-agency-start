@@ -4,6 +4,7 @@ import { useServerFn } from "@tanstack/react-start";
 
 import { krakenPairList } from "@/lib/kraken.functions";
 import { cn } from "@/lib/utils";
+import { venueSelectedClass } from "@/lib/venue-style";
 
 /** Kraken spells Bitcoin XBT and Dogecoin XDG; people know them as BTC and DOGE. */
 export function pairLabel(id: string): string {
@@ -67,7 +68,7 @@ export function PairPicker({
               key={id}
               type="button"
               onClick={() => toggle(id)}
-              className="border-2 border-line bg-lime px-2 py-0.5 font-mono text-xs"
+              className={`border-2 border-line px-2 py-0.5 font-mono text-xs ${venueSelectedClass("kraken")}`}
               title="Remove"
             >
               {pairLabel(id)} ✕
@@ -109,7 +110,7 @@ export function PairPicker({
                   <label
                     className={cn(
                       "flex cursor-pointer items-center gap-2 px-3 py-1.5 font-mono text-sm",
-                      picked && "bg-lime/30",
+                      picked && venueSelectedClass("kraken"),
                     )}
                   >
                     <input type="checkbox" checked={picked} onChange={() => toggle(id)} />
