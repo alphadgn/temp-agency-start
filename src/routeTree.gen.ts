@@ -37,6 +37,7 @@ import { Route as AuthenticatedStrategyRouteImport } from './routes/_authenticat
 import { Route as AuthenticatedTradesRouteImport } from './routes/_authenticated/trades'
 import { Route as AuthenticatedTrainingRouteImport } from './routes/_authenticated/training'
 import { Route as AuthenticatedWalletRouteImport } from './routes/_authenticated/wallet'
+import { Route as ApiHelpDeskRouteImport } from './routes/api/help-desk'
 import { Route as ApproveTokenRouteImport } from './routes/approve/$token'
 import { Route as RejectTokenRouteImport } from './routes/reject/$token'
 import { Route as DotlovableOauthConsentRouteImport } from './routes/[.]lovable.oauth.consent'
@@ -190,6 +191,11 @@ const AuthenticatedWalletRoute = AuthenticatedWalletRouteImport.update({
   path: '/wallet',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const ApiHelpDeskRoute = ApiHelpDeskRouteImport.update({
+  id: '/api/help-desk',
+  path: '/api/help-desk',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApproveTokenRoute = ApproveTokenRouteImport.update({
   id: '/approve/$token',
   path: '/approve/$token',
@@ -260,6 +266,7 @@ export interface FileRoutesByFullPath {
   '/trades': typeof AuthenticatedTradesRoute
   '/training': typeof AuthenticatedTrainingRoute
   '/wallet': typeof AuthenticatedWalletRoute
+  '/api/help-desk': typeof ApiHelpDeskRoute
   '/approve/$token': typeof ApproveTokenRoute
   '/reject/$token': typeof RejectTokenRoute
   '/.lovable/oauth/consent': typeof DotlovableOauthConsentRoute
@@ -297,6 +304,7 @@ export interface FileRoutesByTo {
   '/trades': typeof AuthenticatedTradesRoute
   '/training': typeof AuthenticatedTrainingRoute
   '/wallet': typeof AuthenticatedWalletRoute
+  '/api/help-desk': typeof ApiHelpDeskRoute
   '/approve/$token': typeof ApproveTokenRoute
   '/reject/$token': typeof RejectTokenRoute
   '/.lovable/oauth/consent': typeof DotlovableOauthConsentRoute
@@ -336,6 +344,7 @@ export interface FileRoutesById {
   '/_authenticated/trades': typeof AuthenticatedTradesRoute
   '/_authenticated/training': typeof AuthenticatedTrainingRoute
   '/_authenticated/wallet': typeof AuthenticatedWalletRoute
+  '/api/help-desk': typeof ApiHelpDeskRoute
   '/approve/$token': typeof ApproveTokenRoute
   '/reject/$token': typeof RejectTokenRoute
   '/.lovable/oauth/consent': typeof DotlovableOauthConsentRoute
@@ -375,6 +384,7 @@ export interface FileRouteTypes {
     | '/trades'
     | '/training'
     | '/wallet'
+    | '/api/help-desk'
     | '/approve/$token'
     | '/reject/$token'
     | '/.lovable/oauth/consent'
@@ -412,6 +422,7 @@ export interface FileRouteTypes {
     | '/trades'
     | '/training'
     | '/wallet'
+    | '/api/help-desk'
     | '/approve/$token'
     | '/reject/$token'
     | '/.lovable/oauth/consent'
@@ -450,6 +461,7 @@ export interface FileRouteTypes {
     | '/_authenticated/trades'
     | '/_authenticated/training'
     | '/_authenticated/wallet'
+    | '/api/help-desk'
     | '/approve/$token'
     | '/reject/$token'
     | '/.lovable/oauth/consent'
@@ -468,6 +480,7 @@ export interface RootRouteChildren {
   McpRoute: typeof McpRoute
   TrackRecordRoute: typeof TrackRecordRoute
   Char91DotwellKnownChar93OauthProtectedResourceRoute: typeof Char91DotwellKnownChar93OauthProtectedResourceRoute
+  ApiHelpDeskRoute: typeof ApiHelpDeskRoute
   ApproveTokenRoute: typeof ApproveTokenRoute
   RejectTokenRoute: typeof RejectTokenRoute
   DotlovableOauthConsentRoute: typeof DotlovableOauthConsentRoute
@@ -675,6 +688,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedWalletRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/api/help-desk': {
+      id: '/api/help-desk'
+      path: '/api/help-desk'
+      fullPath: '/api/help-desk'
+      preLoaderRoute: typeof ApiHelpDeskRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/approve/$token': {
       id: '/approve/$token'
       path: '/approve/$token'
@@ -796,6 +816,7 @@ const rootRouteChildren: RootRouteChildren = {
   TrackRecordRoute: TrackRecordRoute,
   Char91DotwellKnownChar93OauthProtectedResourceRoute:
     Char91DotwellKnownChar93OauthProtectedResourceRoute,
+  ApiHelpDeskRoute: ApiHelpDeskRoute,
   ApproveTokenRoute: ApproveTokenRoute,
   RejectTokenRoute: RejectTokenRoute,
   DotlovableOauthConsentRoute: DotlovableOauthConsentRoute,
