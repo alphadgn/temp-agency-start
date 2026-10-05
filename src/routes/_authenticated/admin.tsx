@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
@@ -10,11 +10,14 @@ import {
   adminUsers,
   getStaffStatus,
   grantStaffRole,
+  listStaff,
   pauseUserDesk,
   revokeStaffRole,
   sendFounderTestEmail,
   setKillSwitch,
 } from "@/lib/admin.functions";
+import { useConfirm } from "@/components/ConfirmDialog";
+import { checkControl, shortWallet, type ControlField } from "@/domain/admin";
 
 export const Route = createFileRoute("/_authenticated/admin")({
   head: () => ({
@@ -216,69 +219,250 @@ function Health() {
   );
 }
 
+type Outcome = { tone: "busy" | "ok" | "err"; text: string } | null;
+
+function OutcomeLine({ o }: { o: Outcome }) {
+  if (!o) return null;
+  return (
+    <p role="status" className="mt-2 break-words font-mono text-xs" style={o.tone === "err" ? { color: "var(--color-tie)" } : undefined}>
+      {o.text}
+    </p>
+  );
+}
+
+function ReasonField({ value, onChange, error, inputRef, id }: { value: string; onChange: (v: string) => void; error: string | null; inputRef: React.RefObject<HTMLInputElement | null>; id: string }) {
+  return (
+    <label className="mt-2 block" htmlFor={id}>
+      <span className="stencil">Reason (required, 3 to 300 characters)</span>
+      <input
+        id={id}
+        ref={inputRef}
+        value={value}
+        maxLength={300}
+        aria-invalid={error ? true : undefined}
+        onChange={(e) => onChange(e.target.value)}
+        className="mt-1 w-full border-2 border-line bg-bg-raised px-2 py-2 font-mono text-base sm:text-xs"
+      />
+      {error && <span className="mt-1 block font-mono text-xs" style={{ color: "var(--color-tie)" }}>{error}</span>}
+    </label>
+  );
+}
+
+/** One control: its own reason, its own validation, its own result line. */
+function useControl() {
+  const [reason, setReason] = useState("");
+  const [errors, setErrors] = useState<Partial<Record<ControlField, string>>>({});
+  const [outcome, setOutcome] = useState<Outcome>(null);
+  const [pending, setPending] = useState(false);
+  const reasonRef = useRef<HTMLInputElement>(null);
+  const walletRef = useRef<HTMLInputElement>(null);
+  return { reason, setReason, errors, setErrors, outcome, setOutcome, pending, setPending, reasonRef, walletRef };
+}
+type Control = ReturnType<typeof useControl>;
+
 function Controls() {
   const qc = useQueryClient();
   const overviewFn = useServerFn(adminOverview);
   const { data: ov } = useQuery({ queryKey: ["admin-overview"], queryFn: () => overviewFn() });
+  const staffFn = useServerFn(listStaff);
+  const staff = useQuery({ queryKey: ["admin-staff"], queryFn: () => staffFn() });
   const killFn = useServerFn(setKillSwitch);
   const pauseFn = useServerFn(pauseUserDesk);
   const grantFn = useServerFn(grantStaffRole);
   const revokeFn = useServerFn(revokeStaffRole);
-  const [reason, setReason] = useState("");
+  const [askConfirm, confirmNode] = useConfirm();
+  const kill = useControl();
+  const pause = useControl();
+  const roles = useControl();
+  const revokeRow = useControl();
   const [userId, setUserId] = useState("");
   const [wallet, setWallet] = useState("");
   const [role, setRole] = useState<"admin" | "support">("support");
-  const [note, setNote] = useState("");
-
-  const run = useMutation({
-    mutationFn: async (action: () => Promise<{ detail?: string } | unknown>) => action(),
-    onSuccess: (r) => {
-      setNote((r as { detail?: string })?.detail ?? "Done.");
-      void qc.invalidateQueries();
-    },
-    onError: (e) => setNote(e instanceof Error ? e.message : "Failed."),
-  });
-  const confirmed = (what: string) => reason.trim().length >= 3 && window.confirm(`${what}\n\nReason: ${reason}`);
+  const [revoking, setRevoking] = useState<string | null>(null);
   const active = ov?.killSwitch.active === true;
+
+  /** Validate, confirm in-app, send once, show the result beside the button. */
+  async function act(
+    c: Control,
+    fields: { wallet?: string },
+    confirm: { title: string; lines: string[]; label: string },
+    busyText: string,
+    send: () => Promise<{ ok?: boolean; detail?: string } | unknown>,
+  ) {
+    if (c.pending) return;
+    const check = checkControl({ reason: c.reason, wallet: fields.wallet });
+    if (check) {
+      c.setErrors({ [check.field]: check.error });
+      c.setOutcome(null);
+      (check.field === "wallet" ? c.walletRef : c.reasonRef).current?.focus();
+      return;
+    }
+    c.setErrors({});
+    const yes = await askConfirm({ title: confirm.title, lines: [...confirm.lines, `Reason: ${c.reason.trim()}`], confirmLabel: confirm.label });
+    if (!yes) return;
+    c.setPending(true);
+    c.setOutcome({ tone: "busy", text: busyText });
+    try {
+      const r = (await send()) as { ok?: boolean; detail?: string } | undefined;
+      const ok = r?.ok !== false;
+      c.setOutcome({ tone: ok ? "ok" : "err", text: r?.detail ?? "Done." });
+      if (ok) {
+        c.setReason("");
+        void qc.invalidateQueries({ queryKey: ["admin-audit"] });
+        void qc.invalidateQueries({ queryKey: ["admin-staff"] });
+        void qc.invalidateQueries({ queryKey: ["admin-overview"] });
+      }
+    } catch (e) {
+      c.setOutcome({ tone: "err", text: e instanceof Error ? e.message : "Failed." });
+    } finally {
+      c.setPending(false);
+    }
+  }
+
+  const btn = "stencil min-h-11 border-2 border-line px-3 disabled:opacity-60";
 
   return (
     <div className="max-w-xl space-y-6">
-      <label className="block">
-        <span className="stencil">Reason (required for every control)</span>
-        <input value={reason} onChange={(e) => setReason(e.target.value)} className="mt-1 w-full border-2 border-line bg-bg-raised px-2 py-1 font-mono text-xs" />
-      </label>
+      {confirmNode}
       <section className="border-2 border-line bg-bg-raised p-3">
         <h2 className="text-xl">Global kill switch</h2>
         <p className="font-mono text-xs">Currently {active ? "ON: live placement paused for everyone" : "off"}.</p>
+        <ReasonField id="kill-reason" value={kill.reason} onChange={kill.setReason} error={kill.errors.reason ?? null} inputRef={kill.reasonRef} />
         <button
           type="button"
-          className="stencil mt-2 border-2 border-line bg-amber px-3 py-1"
-          onClick={() => confirmed(active ? "Resume live placement app-wide?" : "Pause ALL live order placement app-wide?") && run.mutate(() => killFn({ data: { active: !active, reason, confirmed: true } }))}
+          disabled={kill.pending}
+          className={`${btn} mt-2 bg-amber`}
+          onClick={() =>
+            act(kill, {}, { title: active ? "Resume live placement app-wide?" : "Pause ALL live order placement app-wide?", lines: ["Target: every account"], label: active ? "Turn off" : "Turn on" }, active ? "Turning off…" : "Turning on…", () =>
+              killFn({ data: { active: !active, reason: kill.reason.trim(), confirmed: true } }).then((r) => ({ ok: true, detail: r.active ? "Kill switch is ON." : "Kill switch is off." })),
+            )
+          }
         >
-          {active ? "Turn off" : "Turn on"}
+          {kill.pending ? (active ? "Turning off…" : "Turning on…") : active ? "Turn off" : "Turn on"}
         </button>
+        <OutcomeLine o={kill.outcome} />
       </section>
       <section className="border-2 border-line bg-bg-raised p-3">
         <h2 className="text-xl">Pause one holder's desk</h2>
-        <input value={userId} onChange={(e) => setUserId(e.target.value)} placeholder="Account id (full)" className="mt-1 w-full border-2 border-line px-2 py-1 font-mono text-xs" />
-        <button type="button" className="stencil mt-2 border-2 border-line bg-bg-sunk px-3 py-1" onClick={() => confirmed(`Pause the desk for ${userId}?`) && run.mutate(() => pauseFn({ data: { userId: userId.trim(), reason, confirmed: true } }))}>
-          Pause desk
+        <input value={userId} onChange={(e) => setUserId(e.target.value)} placeholder="Account id (full)" className="mt-1 w-full border-2 border-line px-2 py-2 font-mono text-base sm:text-xs" />
+        <ReasonField id="pause-reason" value={pause.reason} onChange={pause.setReason} error={pause.errors.reason ?? null} inputRef={pause.reasonRef} />
+        <button
+          type="button"
+          disabled={pause.pending}
+          className={`${btn} mt-2 bg-bg-sunk`}
+          onClick={() => {
+            if (!/^[0-9a-f-]{36}$/i.test(userId.trim())) {
+              pause.setOutcome({ tone: "err", text: "Enter the full account id." });
+              return;
+            }
+            void act(pause, {}, { title: "Pause this holder's desk?", lines: [`Account: ${userId.trim()}`], label: "Pause desk" }, "Pausing…", () =>
+              pauseFn({ data: { userId: userId.trim(), reason: pause.reason.trim(), confirmed: true } }),
+            );
+          }}
+        >
+          {pause.pending ? "Pausing…" : "Pause desk"}
         </button>
+        <OutcomeLine o={pause.outcome} />
       </section>
       <section className="border-2 border-line bg-bg-raised p-3">
         <h2 className="text-xl">Staff roles</h2>
         <p className="font-mono text-xs text-ink-muted">Admin or support only. Super admin cannot be granted or revoked here.</p>
-        <input value={wallet} onChange={(e) => setWallet(e.target.value)} placeholder="Wallet address 0x..." className="mt-1 w-full border-2 border-line px-2 py-1 font-mono text-xs" />
-        <select value={role} onChange={(e) => setRole(e.target.value as "admin" | "support")} className="mt-2 border-2 border-line px-2 py-1 font-mono text-xs">
+        <label className="mt-2 block" htmlFor="role-wallet">
+          <span className="stencil">Wallet address</span>
+          <input
+            id="role-wallet"
+            ref={roles.walletRef}
+            value={wallet}
+            onChange={(e) => setWallet(e.target.value)}
+            placeholder="0x..."
+            aria-invalid={roles.errors.wallet ? true : undefined}
+            className="mt-1 w-full border-2 border-line px-2 py-2 font-mono text-base sm:text-xs"
+          />
+          {roles.errors.wallet && <span className="mt-1 block font-mono text-xs" style={{ color: "var(--color-tie)" }}>{roles.errors.wallet}</span>}
+        </label>
+        <select value={role} onChange={(e) => setRole(e.target.value as "admin" | "support")} className="mt-2 min-h-11 border-2 border-line px-2 font-mono text-base sm:text-xs">
           <option value="support">support</option>
           <option value="admin">admin</option>
         </select>
-        <div className="mt-2 flex gap-2">
-          <button type="button" className="stencil border-2 border-line bg-lime px-3 py-1" onClick={() => confirmed(`Grant ${role} to ${wallet}?`) && run.mutate(() => grantFn({ data: { wallet, role, reason, confirmed: true } }))}>Grant</button>
-          <button type="button" className="stencil border-2 border-line bg-bg-sunk px-3 py-1" onClick={() => confirmed(`Revoke ${role} from ${wallet}?`) && run.mutate(() => revokeFn({ data: { wallet, role, reason, confirmed: true } }))}>Revoke</button>
+        <ReasonField id="role-reason" value={roles.reason} onChange={roles.setReason} error={roles.errors.reason ?? null} inputRef={roles.reasonRef} />
+        <div className="mt-2 flex flex-wrap gap-2">
+          <button
+            type="button"
+            disabled={roles.pending}
+            className={`${btn} bg-lime`}
+            onClick={() =>
+              act(roles, { wallet }, { title: `Grant ${role}?`, lines: [`Wallet: ${wallet.trim()}`], label: "Grant" }, "Granting…", () =>
+                grantFn({ data: { wallet: wallet.trim(), role, reason: roles.reason.trim(), confirmed: true } }),
+              )
+            }
+          >
+            {roles.pending ? "Working…" : "Grant"}
+          </button>
+          <button
+            type="button"
+            disabled={roles.pending}
+            className={`${btn} bg-bg-sunk`}
+            onClick={() =>
+              act(roles, { wallet }, { title: `Revoke ${role}?`, lines: [`Wallet: ${wallet.trim()}`], label: "Revoke" }, "Revoking…", () =>
+                revokeFn({ data: { wallet: wallet.trim(), role, reason: roles.reason.trim(), confirmed: true } }),
+              )
+            }
+          >
+            Revoke
+          </button>
         </div>
+        <OutcomeLine o={roles.outcome} />
+
+        <h3 className="stencil mt-5">Current staff</h3>
+        {staff.error ? <Err e={staff.error} /> : !staff.data ? <Loading /> : (
+          <ul className="mt-2 divide-y divide-line-soft border-2 border-line">
+            {staff.data.map((s) => {
+              const key = `${s.wallet ?? "none"}:${s.role}`;
+              return (
+                <li key={key} className="p-2 font-mono text-xs">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="break-all">{s.wallet ? shortWallet(s.wallet) : "no linked wallet"}</span>
+                    {s.wallet && (
+                      <button type="button" className="min-h-11 underline" onClick={() => void navigator.clipboard.writeText(s.wallet!)}>copy</button>
+                    )}
+                    <span className="stencil border border-line px-1">{s.role}</span>
+                  </div>
+                  <div className="mt-1 text-ink-muted">
+                    Granted by {s.grantedBy ? (s.grantedBy.startsWith("0x") ? shortWallet(s.grantedBy) : s.grantedBy) : "seed"} · {s.grantedAt ? s.grantedAt.slice(0, 16).replace("T", " ") : "at launch"}
+                  </div>
+                  {s.founder ? (
+                    <p className="mt-1">super admin (founder): cannot be changed</p>
+                  ) : s.wallet && (s.role === "admin" || s.role === "support") ? (
+                    revoking === key ? (
+                      <div>
+                        <ReasonField id={`revoke-${key}`} value={revokeRow.reason} onChange={revokeRow.setReason} error={revokeRow.errors.reason ?? null} inputRef={revokeRow.reasonRef} />
+                        <div className="mt-2 flex flex-wrap gap-2">
+                          <button
+                            type="button"
+                            disabled={revokeRow.pending}
+                            className={`${btn} bg-bg-sunk`}
+                            onClick={() =>
+                              act(revokeRow, {}, { title: `Revoke ${s.role}?`, lines: [`Wallet: ${s.wallet}`], label: "Revoke" }, "Revoking…", () =>
+                                revokeFn({ data: { wallet: s.wallet!, role: s.role, reason: revokeRow.reason.trim(), confirmed: true } }),
+                              )
+                            }
+                          >
+                            {revokeRow.pending ? "Revoking…" : "Confirm revoke"}
+                          </button>
+                          <button type="button" className={`${btn} bg-bg-raised`} onClick={() => { setRevoking(null); revokeRow.setErrors({}); }}>Cancel</button>
+                        </div>
+                        <OutcomeLine o={revokeRow.outcome} />
+                      </div>
+                    ) : (
+                      <button type="button" className={`${btn} mt-1 bg-bg-sunk`} onClick={() => { setRevoking(key); revokeRow.setOutcome(null); revokeRow.setReason(""); }}>Revoke</button>
+                    )
+                  ) : null}
+                </li>
+              );
+            })}
+          </ul>
+        )}
       </section>
-      {note && <p className="font-mono text-xs">{note}</p>}
     </div>
   );
 }
