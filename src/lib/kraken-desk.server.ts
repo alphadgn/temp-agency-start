@@ -1,10 +1,10 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/integrations/supabase/types";
 import type { Desk, EmploymentEvent } from "@/domain/events";
-import { contextFor, spotFloorFor } from "@/domain/desk";
+import { contextFor } from "@/domain/desk";
 import { adjudicate, parseIntent } from "@/domain/supervisor";
 import { checkVenueFunds, readVenueFunds } from "@/lib/funds.server";
-import { capBreach } from "@/domain/desk-run";
+import { assetOf, commitToBudget, evaluateSpotRule, formatChecklist, governingSpotRule, spreadBpsOf, type SpotBudget } from "@/domain/rule-check";
 import {
   type StrategyMode,
   type StrategyRule,
@@ -33,10 +33,13 @@ export interface KrakenPassInput {
   readonly desk: Desk;
   readonly worker: { readonly tempId: number };
   readonly events: readonly EmploymentEvent[];
-  readonly strategies: readonly { id: string; name: string; rules: StrategyRule[] }[];
+  /** The one armed strategy. There is no other and no fallback. */
+  readonly strategy: { id: string; name: string; rules: StrategyRule[] };
   readonly calibratedPoints: number;
-  readonly openPositions: number;
-  readonly spentTodayCents: number;
+  /** Shared with the other spot pass and the prediction loop: one set of caps per run. */
+  readonly budget: SpotBudget;
+  /** Every rule check is appended here for the run record. */
+  readonly checklist: string[];
   readonly approvalEmail: string | null;
   readonly emailing: boolean;
   readonly automatic: boolean;
@@ -53,6 +56,8 @@ export interface KrakenPassOutcome {
   readonly tooSmall: number;
   readonly suppressed: number;
   readonly notes: readonly string[];
+  /** Spot pairs the model priced this pass. */
+  readonly priced: number;
 }
 
 const NONE: KrakenPassOutcome = {
@@ -62,10 +67,12 @@ const NONE: KrakenPassOutcome = {
   tooSmall: 0,
   suppressed: 0,
   notes: [],
+  priced: 0,
 };
 
 export async function runKrakenPass(input: KrakenPassInput): Promise<KrakenPassOutcome> {
-  const { supabase, userId, mode, now, desk, worker, events, strategies } = input;
+  const { supabase, userId, mode, now, desk, worker, events, strategy } = input;
+  const budget = input.budget;
 
   const paper = input.execution === "paper";
   const { isRunning } = await import("@/lib/trading-state.server");
@@ -96,14 +103,16 @@ export async function runKrakenPass(input: KrakenPassInput): Promise<KrakenPassO
   const { mintTokens, buildProposalEmail, sendProposalEmail, proposalEvent, ledgerRow, TOKEN_TTL_MS } =
     await import("@/lib/proposals.server");
 
-  // Which pairs the armed rules actually ask for, in one canonical spelling.
-  const wanted = new Map<string, { strategy: (typeof strategies)[number]; rule: StrategyRule; index: number }>();
-  for (const strategy of strategies) {
-    strategy.rules.forEach((rule, index) => {
-      if (input.onlyAssets && !input.onlyAssets.has(rule.asset.trim().toUpperCase())) return;
-      const pairId = pairForAsset(rule.asset, quote.asset);
-      if (!wanted.has(pairId)) wanted.set(pairId, { strategy, rule, index });
-    });
+  // Which pairs the armed strategy asks for. Rule order: the first rule
+  // naming an asset governs it; later rules for the same asset never do.
+  const wanted = new Map<string, { rule: StrategyRule; index: number }>();
+  const assets = [...new Set(strategy.rules.map((r) => assetOf(r.asset)))];
+  for (const asset of assets) {
+    if (input.onlyAssets && !input.onlyAssets.has(asset)) continue;
+    const g = governingSpotRule(strategy.rules, asset);
+    if (!g) continue;
+    const pairId = pairForAsset(asset, quote.asset);
+    if (!wanted.has(pairId)) wanted.set(pairId, { rule: g.rule, index: g.index });
   }
   if (wanted.size === 0) return NONE;
 
@@ -128,7 +137,6 @@ export async function runKrakenPass(input: KrakenPassInput): Promise<KrakenPassO
   let capRefused = 0;
   let tooSmall = 0;
   let suppressed = 0;
-  let placedThisRun = 0;
   let committedThisRunCents = 0;
 
   const notes: string[] = [];
@@ -136,9 +144,9 @@ export async function runKrakenPass(input: KrakenPassInput): Promise<KrakenPassO
   for (const market of board.priceable) {
     const entry = wanted.get(market.pairId);
     if (!entry) continue;
-    const { strategy, rule, index } = entry;
+    const { rule, index } = entry;
     // Spot is measured against a mean, not a share price: its own floor applies.
-    const floor = spotFloorFor(rule, input.calibratedPoints);
+    let floor = { points: evaluateSpotRule(rule, { asset: market.pairId, edgePoints: 0, calibratedPmPoints: input.calibratedPoints, costUsd: 0, volume: 0, spreadBps: null, volume24hUsd: null, depthUsd: null, openPositions: 0, spentTodayCents: 0, symbolExposureCents: 0, bucketExposureCents: 0 }).floorPoints, bound: "strategy" as "strategy" | "calibrated" };
 
     const record = (
       type: Parameters<typeof proposalEvent>[0]["type"],
@@ -208,6 +216,31 @@ export async function runKrakenPass(input: KrakenPassInput): Promise<KrakenPassO
     const limitCents = sized.limitPrice * 100;
     // Caps and funds are counted in dollars whatever the quote currency.
     const costCents = sized.costUsd * 100 * quote.usdRate;
+    const bucket = `kraken:${market.pairId}`;
+
+    // Every field of the governing rule, checked and written to the record.
+    const evaluation = evaluateSpotRule(rule, {
+      asset: market.pairId,
+      edgePoints: market.assessment.edgePoints,
+      calibratedPmPoints: input.calibratedPoints,
+      costUsd: costCents / 100,
+      volume: sized.volume,
+      spreadBps: spreadBpsOf(market.liquidity.bid, market.liquidity.ask),
+      volume24hUsd: market.liquidity.volume24hQuote === null ? null : market.liquidity.volume24hQuote * quote.usdRate,
+      depthUsd: market.liquidity.depthQuote === null ? null : market.liquidity.depthQuote * quote.usdRate,
+      openPositions: budget.openPositions,
+      spentTodayCents: budget.spentTodayCents,
+      symbolExposureCents: budget.symbolExposure.get(assetOf(rule.asset)) ?? 0,
+      bucketExposureCents: budget.bucketExposure.get(bucket) ?? 0,
+    });
+    floor = { points: evaluation.floorPoints, bound: evaluation.floorPoints > (rule.spot_edge_floor_points ?? rule.edge_floor_points / 4) ? "calibrated" : "strategy" };
+    const line = `${market.pairId} Kraken ${formatChecklist(index, evaluation.checks)}`;
+    input.checklist.push(line);
+    if (!evaluation.pass) {
+      capRefused += 1;
+      record("cap_refused", `${evaluation.firstFail?.field} blocked: ${line}`, null, limitCents, sized.volume);
+      continue;
+    }
 
     const parsed = parseIntent({
       kind: "spot_buy",
@@ -265,17 +298,6 @@ export async function runKrakenPass(input: KrakenPassInput): Promise<KrakenPassO
     }
 
     if (paper) {
-      const breachPaper = capBreach({
-        rule,
-        costCents,
-        openPositions: input.openPositions + placedThisRun,
-        spentTodayCents: input.spentTodayCents + committedThisRunCents,
-      });
-      if (breachPaper) {
-        capRefused += 1;
-        record("cap_refused", `PAPER ${breachPaper.cap}: ${breachPaper.detail}`, null, limitCents, sized.volume);
-        continue;
-      }
       if (!(await isRunning(userId))) {
         notes.push("Trading was paused during this run; nothing further was filled on paper.");
         break;
@@ -299,7 +321,7 @@ export async function runKrakenPass(input: KrakenPassInput): Promise<KrakenPassO
         now,
         ledgerInserts: input.ledgerInserts,
       });
-      placedThisRun += 1;
+      commitToBudget(budget, rule.asset, bucket, fill.costCents + fill.feeCents);
       committedThisRunCents += Math.round(fill.costCents + fill.feeCents);
       pendingPairs.add(market.pairId);
       proposed += 1;
@@ -320,18 +342,6 @@ export async function runKrakenPass(input: KrakenPassInput): Promise<KrakenPassO
     if (shortfall) {
       capRefused += 1;
       record("cap_refused", shortfall.detail, null, limitCents, sized.volume);
-      continue;
-    }
-
-    const breach = capBreach({
-      rule,
-      costCents,
-      openPositions: input.openPositions + placedThisRun,
-      spentTodayCents: input.spentTodayCents + committedThisRunCents,
-    });
-    if (breach) {
-      capRefused += 1;
-      record("cap_refused", `${breach.cap}: ${breach.detail}`, null, limitCents, sized.volume);
       continue;
     }
 
@@ -399,7 +409,7 @@ export async function runKrakenPass(input: KrakenPassInput): Promise<KrakenPassO
         reject_token_hash: tokens.rejectHash,
         token_expires_at: expiresAt.toISOString(),
         symbol: market.spec.base,
-        bucket: `kraken:${market.pairId}`,
+        bucket,
         mode,
       })
       .select("id")
@@ -407,7 +417,7 @@ export async function runKrakenPass(input: KrakenPassInput): Promise<KrakenPassO
     if (insertError) throw new Error(insertError.message);
 
     // Counted against the caps for the rest of this run.
-    placedThisRun += 1;
+    commitToBudget(budget, rule.asset, bucket, costCents);
     committedThisRunCents += Math.round(costCents);
 
     if (input.emailing && input.approvalEmail) {
@@ -455,5 +465,5 @@ export async function runKrakenPass(input: KrakenPassInput): Promise<KrakenPassO
 
   for (const u of board.unpriceable) notes.push(`${u.pairId}: ${u.reason}`);
 
-  return { proposed, refused, capRefused, tooSmall, suppressed, notes };
+  return { proposed, refused, capRefused, tooSmall, suppressed, notes, priced: board.priceable.length };
 }
