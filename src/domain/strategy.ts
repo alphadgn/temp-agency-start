@@ -273,6 +273,8 @@ export interface RuleMatch {
 
 export interface RuleMiss {
   readonly reason: string;
+  /** Set when a rule did govern the market and one of its own limits refused it. */
+  readonly index?: number;
 }
 
 /** The first rule in file order that governs this market, or why none do. */
@@ -295,33 +297,29 @@ export function matchRule(
       lastReason = `${facts.daysToExpiry.toFixed(1)}d to expiry is outside the ${r.min_days}-${r.max_days}d window`;
       continue;
     }
+    // This rule governs the market (rule order). Its own limits now refuse
+    // or pass it; a later, looser rule never gets a second go.
     if (r.min_liquidity_usd > 0) {
       if (facts.liquidityUsd === null) {
-        lastReason = "the venue reported no liquidity figure, and the rule sets a liquidity floor";
-        continue;
+        return { index: i, reason: "the venue reported no liquidity figure, and the rule sets a liquidity floor" };
       }
       if (facts.liquidityUsd < r.min_liquidity_usd) {
-        lastReason = `liquidity $${Math.round(facts.liquidityUsd).toLocaleString("en-US")} is under the $${r.min_liquidity_usd.toLocaleString("en-US")} floor`;
-        continue;
+        return { index: i, reason: `liquidity $${Math.round(facts.liquidityUsd).toLocaleString("en-US")} is under the $${r.min_liquidity_usd.toLocaleString("en-US")} floor` };
       }
     }
     if (r.min_volume24h_usd > 0) {
       if (facts.volume24hUsd === null) {
-        lastReason = "the venue reported no 24h volume, and the rule sets a volume floor";
-        continue;
+        return { index: i, reason: "the venue reported no 24h volume, and the rule sets a volume floor" };
       }
       if (facts.volume24hUsd < r.min_volume24h_usd) {
-        lastReason = `24h volume $${Math.round(facts.volume24hUsd).toLocaleString("en-US")} is under the $${r.min_volume24h_usd.toLocaleString("en-US")} floor`;
-        continue;
+        return { index: i, reason: `24h volume $${Math.round(facts.volume24hUsd).toLocaleString("en-US")} is under the $${r.min_volume24h_usd.toLocaleString("en-US")} floor` };
       }
     }
     if (facts.spreadCents > r.slippage_points) {
-      lastReason = `the book is ${facts.spreadCents.toFixed(1)}c wide, past rule ${i + 1}'s ${r.slippage_points}pt slippage tolerance`;
-      continue;
+      return { index: i, reason: `the book is ${facts.spreadCents.toFixed(1)}c wide, past rule ${i + 1}'s ${r.slippage_points}pt slippage tolerance` };
     }
     if (r.min_liquidity_usd > 0 && facts.depthUsd < r.min_liquidity_usd) {
-      lastReason = `displayed depth $${Math.round(facts.depthUsd).toLocaleString("en-US")} is under the $${r.min_liquidity_usd.toLocaleString("en-US")} floor`;
-      continue;
+      return { index: i, reason: `displayed depth $${Math.round(facts.depthUsd).toLocaleString("en-US")} is under the $${r.min_liquidity_usd.toLocaleString("en-US")} floor` };
     }
     return { index: i, rule: r };
   }
