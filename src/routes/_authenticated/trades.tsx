@@ -137,6 +137,9 @@ function TradesPage() {
    */
   function takeProfit(row: OpenRow) {
     if (row.markCents === null) return;
+    // Results are written only by the server from what the venue reports.
+    setNotice("Closing happens at the venue. The result appears here once the venue reports the fill.");
+    if (row.markCents !== null) return;
     const at = Date.now();
     const floor = edgeFloorFor(row.tempId, events);
     const parsed = parseIntent({
