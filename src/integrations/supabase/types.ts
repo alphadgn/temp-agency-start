@@ -383,6 +383,8 @@ export type Database = {
           created_at: string
           decided_at: string | null
           decided_via: string | null
+          decision_notice_claimed_at: string | null
+          decision_notice_message_id: string | null
           edge_points: number | null
           error: string | null
           expiry_at: string | null
@@ -424,6 +426,8 @@ export type Database = {
           created_at?: string
           decided_at?: string | null
           decided_via?: string | null
+          decision_notice_claimed_at?: string | null
+          decision_notice_message_id?: string | null
           edge_points?: number | null
           error?: string | null
           expiry_at?: string | null
@@ -465,6 +469,8 @@ export type Database = {
           created_at?: string
           decided_at?: string | null
           decided_via?: string | null
+          decision_notice_claimed_at?: string | null
+          decision_notice_message_id?: string | null
           edge_points?: number | null
           error?: string | null
           expiry_at?: string | null

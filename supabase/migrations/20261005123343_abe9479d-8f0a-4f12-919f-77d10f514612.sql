@@ -1,0 +1,1 @@
+ALTER TABLE public.proposals ADD COLUMN IF NOT EXISTS decision_notice_claimed_at timestamptz, ADD COLUMN IF NOT EXISTS decision_notice_message_id text; REVOKE SELECT (decision_notice_claimed_at, decision_notice_message_id) ON public.proposals FROM authenticated, anon;
