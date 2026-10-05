@@ -348,30 +348,41 @@ const roleInput = z.object({
   confirmed: z.literal(true),
 });
 
-async function userForWallet(wallet: string): Promise<string> {
+async function userForWallet(wallet: string): Promise<string | null> {
   const d = await db();
   const { data } = await d.from("wallet_links").select("user_id").eq("address", wallet.toLowerCase()).maybeSingle();
-  if (!data) throw new Error("No account has verified that wallet.");
-  return data.user_id;
+  return data?.user_id ?? null;
 }
+
+const shortAddr = (w: string) => `${w.slice(0, 6)}…${w.slice(-4)}`;
 
 export const grantStaffRole = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: unknown) => roleInput.parse(d))
   .handler(async ({ data, context }): Promise<{ ok: boolean; detail: string }> => {
     await requireStaff(context, true);
-    const { grantProblem } = await import("@/domain/admin");
-    const problem = grantProblem(data.role);
-    if (problem) return { ok: false, detail: problem };
-    const target = await userForWallet(data.wallet);
+    const { grantOutcome, isFounderWallet, grantProblem } = await import("@/domain/admin");
+    const early = grantProblem(data.role) || isFounderWallet([data.wallet]);
+    const target = early ? null : await userForWallet(data.wallet);
     const d = await db();
+    let alreadyHas = false;
+    if (target) {
+      const { data: rows, error } = await d.from("user_roles").select("id").eq("user_id", target).eq("role", data.role).limit(1);
+      if (error) throw new Error("The current roles could not be read.");
+      alreadyHas = (rows ?? []).length > 0;
+    }
+    const refused = grantOutcome({ wallet: data.wallet, role: data.role, hasAccount: target !== null, alreadyHas });
+    if (refused) return refused;
     const { error } = await d
       .from("user_roles")
-      .upsert({ user_id: target, role: data.role, granted_by: context.userId, granted_at: new Date().toISOString() }, { onConflict: "user_id,role", ignoreDuplicates: true });
-    if (error) throw new Error("The role could not be granted.");
+      .insert({ user_id: target, role: data.role, granted_by: context.userId, granted_at: new Date().toISOString() });
+    if (error) {
+      if ((error as { code?: string }).code === "23505") return { ok: false, detail: `That wallet already has ${data.role}.` };
+      throw new Error("The role could not be granted.");
+    }
     const { audit } = await import("@/lib/admin.server");
     await audit(context.userId, `grant_${data.role}`, target, data.reason);
-    return { ok: true, detail: `Granted ${data.role}.` };
+    return { ok: true, detail: `Granted ${data.role} to ${shortAddr(data.wallet)}.` };
   });
 
 export const revokeStaffRole = createServerFn({ method: "POST" })
@@ -379,16 +390,54 @@ export const revokeStaffRole = createServerFn({ method: "POST" })
   .inputValidator((d: unknown) => roleInput.parse(d))
   .handler(async ({ data, context }): Promise<{ ok: boolean; detail: string }> => {
     await requireStaff(context, true);
-    const { revokeProblem } = await import("@/domain/admin");
+    const { revokeProblem, isFounderWallet } = await import("@/domain/admin");
+    if (isFounderWallet([data.wallet])) return { ok: false, detail: "That's the founder's wallet. Its roles cannot be changed here." };
     const problem = revokeProblem({ role: data.role, targetWallets: [data.wallet] });
     if (problem) return { ok: false, detail: problem };
     const target = await userForWallet(data.wallet);
+    if (!target) return { ok: false, detail: "No account has verified that wallet." };
     const d = await db();
-    const { error } = await d.from("user_roles").delete().eq("user_id", target).eq("role", data.role);
+    const { data: gone, error } = await d.from("user_roles").delete().eq("user_id", target).eq("role", data.role).select("id");
     if (error) throw new Error("The role could not be revoked.");
+    if ((gone ?? []).length === 0) return { ok: false, detail: `That wallet does not have ${data.role}.` };
     const { audit } = await import("@/lib/admin.server");
     await audit(context.userId, `revoke_${data.role}`, target, data.reason);
-    return { ok: true, detail: `Revoked ${data.role}.` };
+    return { ok: true, detail: `Revoked ${data.role} from ${shortAddr(data.wallet)}.` };
+  });
+
+export type StaffRow = {
+  wallet: string | null;
+  role: string;
+  founder: boolean;
+  grantedBy: string | null;
+  grantedAt: string | null;
+};
+
+/** Current staff for the Controls tab. super_admin only. Wallets only, never emails. */
+export const listStaff = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }): Promise<StaffRow[]> => {
+    await requireStaff(context, true);
+    const { FOUNDER_WALLET } = await import("@/domain/admin");
+    const d = await db();
+    const { data: roles, error } = await d
+      .from("user_roles")
+      .select("user_id, role, granted_by, granted_at")
+      .in("role", ["super_admin", "admin", "support"])
+      .order("granted_at", { ascending: true });
+    if (error) throw new Error("Staff could not be read.");
+    const ids = [...new Set((roles ?? []).flatMap((r: { user_id: string; granted_by: string | null }) => [r.user_id, r.granted_by].filter(Boolean)))];
+    const { data: links } = ids.length ? await d.from("wallet_links").select("user_id, address").in("user_id", ids) : { data: [] };
+    const walletOf = new Map<string, string>((links ?? []).map((l: { user_id: string; address: string }) => [l.user_id, l.address]));
+    const founderIds = new Set((links ?? []).filter((l: { address: string }) => l.address.toLowerCase() === FOUNDER_WALLET).map((l: { user_id: string }) => l.user_id));
+    const rows: StaffRow[] = (roles ?? []).map((r: { user_id: string; role: string; granted_by: string | null; granted_at: string | null }) => {
+      const by = r.granted_by ? walletOf.get(r.granted_by) ?? r.granted_by.slice(0, 8) : null;
+      return { wallet: walletOf.get(r.user_id) ?? null, role: r.role, founder: founderIds.has(r.user_id), grantedBy: by, grantedAt: r.granted_at };
+    });
+    if (!rows.some((r) => r.founder && r.role === "super_admin")) {
+      rows.unshift({ wallet: FOUNDER_WALLET, role: "super_admin", founder: true, grantedBy: null, grantedAt: null });
+    }
+    return rows;
   });
 
 export type { Ctx };
