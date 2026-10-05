@@ -18,6 +18,13 @@ export const siweSignIn = createServerFn({ method: "POST" })
       .object({
         message: z.string().min(1).max(4_000),
         signature: z.string().regex(/^0x[0-9a-fA-F]+$/),
+        intent: z.enum(["signin", "signup"]).optional(),
+        profile: z
+          .object({
+            displayName: z.string().trim().max(60).optional(),
+            email: z.union([z.literal(""), z.string().trim().email().max(254)]).optional(),
+          })
+          .optional(),
       })
       .parse(data),
   )
@@ -36,5 +43,8 @@ export const siweSignIn = createServerFn({ method: "POST" })
         if (v) domains.add(v.split(",")[0]!.trim());
       }
     }
-    return signInWithSiwe(data.message, data.signature as `0x${string}`, [...domains]);
+    return signInWithSiwe(data.message, data.signature as `0x${string}`, [...domains], {
+      intent: data.intent ?? null,
+      profile: data.profile ?? null,
+    });
   });

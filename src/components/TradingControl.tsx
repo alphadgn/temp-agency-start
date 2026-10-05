@@ -97,11 +97,11 @@ export function TradingControl() {
     }
   };
 
-  const toggleAuto = async (on: boolean, notices?: boolean) => {
+  const toggleAuto = async (on: boolean, notices?: boolean, agreed?: boolean) => {
     setBusy(true);
     setNotice(null);
     try {
-      const r = await writeAuto({ data: { automatic: on, notices } });
+      const r = await writeAuto({ data: { automatic: on, notices, agreed } });
       setNotice(r.detail);
       refreshAll();
     } catch (e) {
@@ -316,6 +316,11 @@ export function TradingControl() {
               for you.
             </p>
             <p className="mt-2 font-mono text-xs">
+              This is the same switch as "Autonomous" on Agency Settings. Pressing Automatic below is
+              your agreement: orders reach the venue with no person present. Live orders still need
+              live trading switched on.
+            </p>
+            <p className="mt-2 font-mono text-xs">
               Current mode:{" "}
               <strong>
                 {c.automatic ? "Autonomously (Automatic)" : "Request per trade (Manual)"}
@@ -326,7 +331,7 @@ export function TradingControl() {
                 type="button"
                 disabled={busy}
                 aria-pressed={c.automatic}
-                onClick={() => (c.automatic ? setConfirmAuto(false) : void toggleAuto(true))}
+                onClick={() => (c.automatic ? setConfirmAuto(false) : void toggleAuto(true, undefined, true))}
                 className={cn(
                   "stencil border-2 px-3 py-1",
                   c.automatic

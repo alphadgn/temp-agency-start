@@ -11,8 +11,13 @@ import { myTemps } from "@/lib/chain.functions";
 import { siweNonce, siweSignIn } from "@/lib/siwe.functions";
 import { SIGN_IN_STATEMENT, walletOfUser } from "@/domain/wallet-auth";
 import {
+  flowCodeOf,
+  flowText,
   markWalletLoaded,
+  setWalletFlow,
   setWalletIdentity,
+  type SignupProfile,
+  type WalletIntent,
   safeNext,
   useWalletDialogRequest,
   useWalletSlots,
@@ -313,6 +318,7 @@ export function Web3Root() {
   const [chooseAgain, setChooseAgain] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
   const next = useRef<string | null>(null);
+  const intent = useRef<{ intent: WalletIntent | null; profile: SignupProfile | null }>({ intent: null, profile: null });
 
   const [here, setHere] = useState("");
   const [handheld, setHandheld] = useState(false);
@@ -325,8 +331,10 @@ export function Web3Root() {
     );
   }, [open]);
 
-  const openDialog = useCallback((target: string | null) => {
+  const openDialog = useCallback((target: string | null, req?: { intent: WalletIntent | null; profile: SignupProfile | null }) => {
     next.current = target;
+    intent.current = req ?? { intent: null, profile: null };
+    setWalletFlow({ status: "idle", code: null, message: null });
     setError(null);
     setOpen(true);
   }, []);
@@ -336,7 +344,7 @@ export function Web3Root() {
   useEffect(() => {
     if (!request || request.seq === answered.current) return;
     answered.current = request.seq;
-    openDialog(request.next);
+    openDialog(request.next, { intent: request.intent, profile: request.profile });
   }, [request, openDialog]);
 
   /* Sent here by a page that needs a wallet: `/?connect=1&next=/hire`. */
@@ -425,12 +433,14 @@ export function Web3Root() {
   const report = useCallback(
     (thrown: unknown, label: string) => {
       const err = thrown as { code?: number; message?: string };
+      const raw = thrown instanceof WalletSilent ? `${label} never answered.` : err.message || "";
+      setWalletFlow({ status: "error", code: flowCodeOf(raw, err.code), message: flowText(raw) || `Could not complete sign-in with ${label}.` });
       setError(
         thrown instanceof WalletSilent
           ? `${label} never answered. Open it, check for a pending request, and try again.`
           : err.code === 4001
             ? "Cancelled. Nothing was signed and nothing changed."
-            : err.message || `Could not complete sign-in with ${label}.`,
+            : (err.message && flowText(err.message)) || `Could not complete sign-in with ${label}.`,
       );
       reset();
     },
@@ -443,17 +453,27 @@ export function Web3Root() {
       setError(null);
       setBusyWith(current.label);
       setPhase("signing");
+      setWalletFlow({ status: "signing", code: null, message: null });
       try {
         const signature = await ask<string>(current.provider, "personal_sign", [
           hexMessage(current.message),
           current.address,
         ]);
-        const { tokenHash } = await signInFn({ data: { message: current.message, signature } });
+        setWalletFlow({ status: "verifying", code: null, message: null });
+        const { tokenHash } = await signInFn({
+          data: {
+            message: current.message,
+            signature,
+            ...(intent.current.intent ? { intent: intent.current.intent } : {}),
+            ...(intent.current.profile ? { profile: intent.current.profile } : {}),
+          },
+        });
         const { error: otp } = await supabase.auth.verifyOtp({
           token_hash: tokenHash,
           type: "magiclink",
         });
         if (otp) throw new Error(otp.message);
+        setWalletFlow({ status: "signed_in", code: null, message: null });
 
         setJob(null);
         setOpen(false);
@@ -488,6 +508,7 @@ export function Web3Root() {
       setBusyWith(label);
       setBusyRdns(rdns ?? null);
       setPhase("connecting");
+      setWalletFlow({ status: "connecting", code: null, message: null });
       setActive(provider);
       try {
         const address = await chooseAccount(provider, chooseAgain);
@@ -908,6 +929,16 @@ function Dialog({
           <h2 id="wallet-title" className="mt-0.5 font-display text-xl font-extrabold uppercase">
             Connect a wallet
           </h2>
+          <p className="mt-1 font-mono text-[11px]">
+            New here?{" "}
+            <a href="/signup" onClick={onClose} className="underline decoration-2 underline-offset-2">
+              Create an account
+            </a>{" "}
+            ·{" "}
+            <a href="/signin" onClick={onClose} className="underline decoration-2 underline-offset-2">
+              Sign-in page
+            </a>
+          </p>
         </div>
         <button
           type="button"

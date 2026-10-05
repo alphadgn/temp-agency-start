@@ -251,6 +251,7 @@ async function rejectCore(
   proposal: ProposalRow | null,
   now: number,
   via: "link" | "app",
+  reason?: string,
 ): Promise<DecisionResult> {
   {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
@@ -273,14 +274,20 @@ async function rejectCore(
     }
     await supabaseAdmin
       .from("proposals")
-      .update({ state: "rejected", decided_at: new Date(now).toISOString(), decided_via: via })
+      .update({
+        state: "rejected",
+        decided_at: new Date(now).toISOString(),
+        decided_via: via,
+        ...(reason ? { error: `declined: ${reason}` } : {}),
+      })
       .eq("id", proposal.id)
       .eq("state", "pending");
     await record(
       proposal,
       "rejected",
       now,
-      via === "app" ? "rejected by the holder in the app" : "rejected by the holder from the emailed link",
+      (via === "app" ? "rejected by the holder in the app" : "rejected by the holder from the emailed link") +
+        (reason ? `: ${reason}` : ""),
     );
     return {
       state: "rejected",
@@ -418,6 +425,37 @@ async function confirmCore(
         ...shape,
         liveCents: null,
       };
+    }
+
+    // The saved Agency Settings, read now on every decision: a team role that
+    // does not trade never places, and the server only decides by itself while
+    // Automatic (autonomous authority) is on.
+    {
+      const { loadRosterPlan } = await import("@/lib/agency-plan.server");
+      const { effectiveRole } = await import("@/domain/plan");
+      const plan = await loadRosterPlan(proposal.user_id);
+      const role = effectiveRole(plan, proposal.temp_id);
+      if (!role.trades) {
+        return {
+          state: "already_decided",
+          headline: "This TEMP's role does not place orders",
+          detail: `Nothing was sent: ${role.reason}. Change its role on Agency Settings to let it trade.`,
+          ...shape,
+          liveCents: null,
+        };
+      }
+      if (via === "auto") {
+        const { readTradingControl } = await import("@/lib/trading-state.server");
+        if (!(await readTradingControl(proposal.user_id)).automatic) {
+          return {
+            state: "already_decided",
+            headline: "Waiting for your approval",
+            detail: "Automatic is off (countersign), so the server did not decide this. It waits for you.",
+            ...shape,
+            liveCents: null,
+          };
+        }
+      }
     }
 
     if (proposal.state !== "pending") {
@@ -772,9 +810,11 @@ export const confirmOwnProposal = createServerFn({ method: "POST" })
 
 export const rejectOwnProposal = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator(idInput)
+  .inputValidator((data: unknown) =>
+    z.object({ id: z.string().uuid(), reason: z.string().trim().max(200).optional() }).parse(data),
+  )
   .handler(async ({ data, context }): Promise<DecisionResult> =>
-    rejectCore(await loadOwn(data.id, context.userId), Date.now(), "app"),
+    rejectCore(await loadOwn(data.id, context.userId), Date.now(), "app", data.reason || undefined),
   );
 
 

@@ -15,6 +15,7 @@ const TYPE_LABEL: Record<EmploymentEvent["type"], string> = {
   assignment_given: "assignment given",
   assignment_sealed: "assignment sealed",
   promotion_granted: "promotion",
+  promotion_earned: "promotion earned",
   adjudication: "adjudication",
   signature: "signature",
   desk_run: "desk run",
@@ -46,6 +47,7 @@ const TYPE_ORDER: readonly EmploymentEvent["type"][] = [
   "decision",
   "assignment_sealed",
   "promotion_granted",
+  "promotion_earned",
   "adjudication",
   "signature",
   "intel_published",
@@ -114,6 +116,11 @@ function describe(event: EmploymentEvent): { what: string; reason: string | null
       return {
         what: `${event.title} sealed: ${event.decisionsRecorded} of ${event.decisionsRequired} decisions recorded, drawdown ${event.peakDrawdownBps}bp of ${event.mandateDrawdownBps}bp mandate, turnover ${event.turnoverTurns} of ${event.mandateTurnoverTurns} turns`,
         reason: `+${event.xp.amount} xp (${event.xp.skill}): ${event.xp.reason}`,
+      };
+    case "promotion_earned":
+      return {
+        what: `earned ${RANK_TITLE[event.from]} to ${RANK_TITLE[event.to]}, waiting for your countersign`,
+        reason: null,
       };
     case "promotion_granted":
       return {

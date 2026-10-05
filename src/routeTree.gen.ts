@@ -14,6 +14,8 @@ import { Route as AuthenticatedRouteRouteImport } from './routes/_authenticated/
 import { Route as AuthRouteImport } from './routes/auth'
 import { Route as HowItWorksRouteImport } from './routes/how-it-works'
 import { Route as McpRouteImport } from './routes/mcp'
+import { Route as SigninRouteImport } from './routes/signin'
+import { Route as SignupRouteImport } from './routes/signup'
 import { Route as TrackRecordRouteImport } from './routes/track-record'
 import { Route as Char91DotwellKnownChar93OauthProtectedResourceRouteImport } from './routes/[.well-known]/oauth-protected-resource'
 import { Route as AuthenticatedAgencyRouteImport } from './routes/_authenticated/agency'
@@ -69,6 +71,16 @@ const HowItWorksRoute = HowItWorksRouteImport.update({
 const McpRoute = McpRouteImport.update({
   id: '/mcp',
   path: '/mcp',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SigninRoute = SigninRouteImport.update({
+  id: '/signin',
+  path: '/signin',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SignupRoute = SignupRouteImport.update({
+  id: '/signup',
+  path: '/signup',
   getParentRoute: () => rootRouteImport,
 } as any)
 const TrackRecordRoute = TrackRecordRouteImport.update({
@@ -243,6 +255,8 @@ export interface FileRoutesByFullPath {
   '/auth': typeof AuthRoute
   '/how-it-works': typeof HowItWorksRoute
   '/mcp': typeof McpRoute
+  '/signin': typeof SigninRoute
+  '/signup': typeof SignupRoute
   '/track-record': typeof TrackRecordRoute
   '/.well-known/oauth-protected-resource': typeof Char91DotwellKnownChar93OauthProtectedResourceRoute
   '/agency': typeof AuthenticatedAgencyRoute
@@ -281,6 +295,8 @@ export interface FileRoutesByTo {
   '/auth': typeof AuthRoute
   '/how-it-works': typeof HowItWorksRoute
   '/mcp': typeof McpRoute
+  '/signin': typeof SigninRoute
+  '/signup': typeof SignupRoute
   '/track-record': typeof TrackRecordRoute
   '/.well-known/oauth-protected-resource': typeof Char91DotwellKnownChar93OauthProtectedResourceRoute
   '/agency': typeof AuthenticatedAgencyRoute
@@ -321,6 +337,8 @@ export interface FileRoutesById {
   '/auth': typeof AuthRoute
   '/how-it-works': typeof HowItWorksRoute
   '/mcp': typeof McpRoute
+  '/signin': typeof SigninRoute
+  '/signup': typeof SignupRoute
   '/track-record': typeof TrackRecordRoute
   '/.well-known/oauth-protected-resource': typeof Char91DotwellKnownChar93OauthProtectedResourceRoute
   '/_authenticated/agency': typeof AuthenticatedAgencyRoute
@@ -361,6 +379,8 @@ export interface FileRouteTypes {
     | '/auth'
     | '/how-it-works'
     | '/mcp'
+    | '/signin'
+    | '/signup'
     | '/track-record'
     | '/.well-known/oauth-protected-resource'
     | '/agency'
@@ -399,6 +419,8 @@ export interface FileRouteTypes {
     | '/auth'
     | '/how-it-works'
     | '/mcp'
+    | '/signin'
+    | '/signup'
     | '/track-record'
     | '/.well-known/oauth-protected-resource'
     | '/agency'
@@ -438,6 +460,8 @@ export interface FileRouteTypes {
     | '/auth'
     | '/how-it-works'
     | '/mcp'
+    | '/signin'
+    | '/signup'
     | '/track-record'
     | '/.well-known/oauth-protected-resource'
     | '/_authenticated/agency'
@@ -478,6 +502,8 @@ export interface RootRouteChildren {
   AuthRoute: typeof AuthRoute
   HowItWorksRoute: typeof HowItWorksRoute
   McpRoute: typeof McpRoute
+  SigninRoute: typeof SigninRoute
+  SignupRoute: typeof SignupRoute
   TrackRecordRoute: typeof TrackRecordRoute
   Char91DotwellKnownChar93OauthProtectedResourceRoute: typeof Char91DotwellKnownChar93OauthProtectedResourceRoute
   ApiHelpDeskRoute: typeof ApiHelpDeskRoute
@@ -525,6 +551,20 @@ declare module '@tanstack/react-router' {
       path: '/mcp'
       fullPath: '/mcp'
       preLoaderRoute: typeof McpRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/signin': {
+      id: '/signin'
+      path: '/signin'
+      fullPath: '/signin'
+      preLoaderRoute: typeof SigninRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/signup': {
+      id: '/signup'
+      path: '/signup'
+      fullPath: '/signup'
+      preLoaderRoute: typeof SignupRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/track-record': {
@@ -813,6 +853,8 @@ const rootRouteChildren: RootRouteChildren = {
   AuthRoute: AuthRoute,
   HowItWorksRoute: HowItWorksRoute,
   McpRoute: McpRoute,
+  SigninRoute: SigninRoute,
+  SignupRoute: SignupRoute,
   TrackRecordRoute: TrackRecordRoute,
   Char91DotwellKnownChar93OauthProtectedResourceRoute:
     Char91DotwellKnownChar93OauthProtectedResourceRoute,

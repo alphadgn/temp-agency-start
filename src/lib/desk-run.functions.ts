@@ -366,6 +366,14 @@ export interface WorkerStatus {
   readonly state: "working" | "waiting" | "idle";
   readonly detail: string;
   readonly lastRunIso: string | null;
+  /** The saved Agency Settings in effect for this TEMP right now. */
+  readonly role: string;
+  readonly trades: boolean;
+  readonly authority: "countersign" | "autonomous";
+  /** Why it did not trade on its last run, when the plan stopped it. */
+  readonly planBlock: string | null;
+  /** A promotion it earned that waits for the holder's countersign. */
+  readonly pendingPromotion: { readonly from: string; readonly to: string } | null;
 }
 
 export interface DeskStatus {
@@ -416,6 +424,27 @@ export const readDeskStatus = createServerFn({ method: "GET" })
     const armedName = armed?.[0]?.name ?? null;
     const waiting = new Set((pendingRows ?? []).map((p) => p.temp_id as number));
 
+    const { loadRosterPlan } = await import("@/lib/agency-plan.server");
+    const { effectiveRole, withAuthority, ROLE_TITLE } = await import("@/domain/plan");
+    const { pendingPromotion } = await import("@/domain/promotion-sign");
+    const { data: profile } = await supabase.from("profiles").select("automatic").eq("id", userId).maybeSingle();
+    const plan = withAuthority(await loadRosterPlan(userId), profile?.automatic === true);
+    const { data: careerRows } = await supabase
+      .from("employment_events")
+      .select("payload")
+      .eq("user_id", userId)
+      .in("type", ["promotion_earned", "promotion_granted"])
+      .order("at", { ascending: true });
+    const careerEvents = (careerRows ?? []).map((r) => r.payload as never);
+    const planBlockByTemp = new Map<number, string>();
+    for (const row of log ?? []) {
+      const tempId = row.temp_id as number;
+      if (row.type !== "desk_run" || planBlockByTemp.has(tempId)) continue;
+      const pl = (row.payload as { plan?: { action?: string }; note?: string } | null);
+      const action = pl?.plan?.action;
+      planBlockByTemp.set(tempId, action && action !== "trade" ? String(pl?.note ?? action) : "");
+    }
+
     const lastRunByTemp = new Map<number, string>();
     for (const row of log ?? []) {
       const tempId = row.temp_id as number;
@@ -445,6 +474,14 @@ export const readDeskStatus = createServerFn({ method: "GET" })
         state,
         detail,
         lastRunIso: lastRunByTemp.get(tempId) ?? null,
+        role: ROLE_TITLE[effectiveRole(plan, tempId).role],
+        trades: effectiveRole(plan, tempId).trades,
+        authority: plan.tradeAuthority,
+        planBlock: planBlockByTemp.get(tempId) || null,
+        pendingPromotion: (() => {
+          const p = pendingPromotion(tempId, careerEvents);
+          return p ? { from: p.from, to: p.to } : null;
+        })(),
       };
     });
 
@@ -472,4 +509,43 @@ export const readDeskStatus = createServerFn({ method: "GET" })
       workers,
       activity,
     };
+  });
+
+/** The holder countersigns an earned promotion. The unchanged promotion gate is re-checked first. */
+export const countersignPromotion = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) => z.object({ tempId: z.number().int().min(1).max(2222) }).parse(d))
+  .handler(async ({ data, context }): Promise<{ ok: boolean; detail: string }> => {
+    const { supabase, userId } = context;
+    const { data: rows, error } = await supabase
+      .from("employment_events")
+      .select("payload")
+      .eq("user_id", userId)
+      .eq("temp_id", data.tempId)
+      .order("at", { ascending: true });
+    if (error) throw new Error(error.message);
+    const events = (rows ?? []).map((r) => r.payload as unknown as EmploymentEvent);
+    const { pendingPromotion, grantFromEarned } = await import("@/domain/promotion-sign");
+    const { foldCareer, evaluatePromotion } = await import("@/domain/career");
+    const earned = pendingPromotion(data.tempId, events);
+    if (!earned) return { ok: false, detail: "No promotion is waiting for this TEMP." };
+    const verdict = evaluatePromotion(foldCareer(data.tempId, events));
+    if (!verdict.promotable || verdict.nextRank !== earned.to) {
+      return { ok: false, detail: "The record no longer meets the promotion gate, so nothing changed." };
+    }
+    const now = Date.now();
+    const grant = grantFromEarned(earned, now, `ev-${now.toString(36)}-${crypto.randomUUID().slice(0, 8)}`);
+    const { movePromoted } = await import("@/lib/training.server");
+    const moved = await movePromoted(supabase, userId, [data.tempId], now);
+    const { error: insErr } = await supabase.from("employment_events").insert(
+      [grant, ...moved].map((e) => ({
+        user_id: userId,
+        temp_id: e.tempId,
+        at: new Date(e.at).toISOString(),
+        type: e.type,
+        payload: e as unknown as never,
+      })),
+    );
+    if (insErr) throw new Error(insErr.message);
+    return { ok: true, detail: `Promotion countersigned: ${earned.from} to ${earned.to}.` };
   });

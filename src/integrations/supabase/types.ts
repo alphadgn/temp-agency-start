@@ -284,9 +284,11 @@ export type Database = {
       profiles: {
         Row: {
           approval_email: string
+          approval_email_verified: boolean
           automatic: boolean
           automatic_notices: boolean
           created_at: string
+          display_name: string
           email: string
           id: string
           live_enabled: boolean
@@ -295,9 +297,11 @@ export type Database = {
         }
         Insert: {
           approval_email: string
+          approval_email_verified?: boolean
           automatic?: boolean
           automatic_notices?: boolean
           created_at?: string
+          display_name?: string
           email: string
           id: string
           live_enabled?: boolean
@@ -306,9 +310,11 @@ export type Database = {
         }
         Update: {
           approval_email?: string
+          approval_email_verified?: boolean
           automatic?: boolean
           automatic_notices?: boolean
           created_at?: string
+          display_name?: string
           email?: string
           id?: string
           live_enabled?: boolean

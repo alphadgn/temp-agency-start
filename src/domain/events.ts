@@ -133,6 +133,18 @@ export interface PromotionGrantedEvent extends EventBase {
 }
 
 /**
+ * A promotion the TEMP earned through the unchanged promotion gate while the
+ * holder's "Let earned ranks be taken" setting is off. It does not change rank:
+ * rank changes only with a later promotion_granted, once the holder countersigns.
+ */
+export interface PromotionEarnedEvent extends EventBase {
+  readonly type: "promotion_earned";
+  readonly from: Rank;
+  readonly to: Rank;
+  readonly evidence: readonly string[];
+}
+
+/**
  * Money. Kept entirely separate from career. foldCareer must never match on
  * this variant.
  */
@@ -233,6 +245,12 @@ export interface DeskRunEvent extends EventBase {
   readonly mode: "live";
   readonly proposed: number;
   readonly note: string;
+  /** The saved Agency Settings in effect on this run, when they were read. */
+  readonly plan?: {
+    readonly role: string;
+    readonly authority: "countersign" | "autonomous";
+    readonly action: "trade" | "hold" | "needs_info" | "research" | "role_blocked";
+  };
 }
 
 export interface IntelPublishedEvent extends EventBase {
@@ -327,6 +345,7 @@ export type EmploymentEvent =
   | AssignmentGivenEvent
   | AssignmentSealedEvent
   | PromotionGrantedEvent
+  | PromotionEarnedEvent
   | AdjudicationEvent
   | SignatureEvent
   | DeskRunEvent

@@ -1,3 +1,4 @@
+import { useQueryClient } from "@tanstack/react-query";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import {
@@ -37,10 +38,30 @@ const PlanContext = createContext<PlanContextValue | null>(null);
 export function PlanProvider({ children }: { children: ReactNode }) {
   const [plan, setPlan] = useState<RosterPlan>(DEFAULT_PLAN);
   const [status, setStatus] = useState<SaveStatus>("idle");
+  // The header's Automatic switch is the same setting as trade authority:
+  // when it changes there, mirror it here without a reload.
+  const qcMirror = useQueryClient();
+  useEffect(
+    () =>
+      qcMirror.getQueryCache().subscribe((ev) => {
+        if (ev.query.queryKey[0] !== "trading-control" || ev.type !== "updated") return;
+        const auto = (ev.query.state.data as { automatic?: boolean } | undefined)?.automatic;
+        if (auto === undefined) return;
+        setPlan((p) =>
+          (p.tradeAuthority === "autonomous") === auto
+            ? p
+            : auto
+              ? { ...p, tradeAuthority: "autonomous", authorityAgreedAt: p.authorityAgreedAt ?? Date.now() }
+              : { ...p, tradeAuthority: "countersign", authorityAgreedAt: null },
+        );
+      }),
+    [qcMirror],
+  );
   const planRef = useRef(plan);
   planRef.current = plan;
   const load = useServerFn(getAgencyPlan);
   const save = useServerFn(saveAgencyPlan);
+  const qc = useQueryClient();
   const { user } = useAuth();
   const userId = user?.id ?? null;
 
@@ -77,13 +98,15 @@ export function PlanProvider({ children }: { children: ReactNode }) {
         .then((saved) => {
           setPlan(saved);
           setStatus("saved");
+          // Autonomous and Automatic are one switch: refresh the header's copy.
+          void qc.invalidateQueries({ queryKey: ["trading-control"] });
         })
         .catch(() => {
           setPlan(before);
           setStatus("error");
         });
     },
-    [save],
+    [save, qc],
   );
 
   const setMode = useCallback((mode: PlanMode) => update((p) => ({ ...p, mode })), [update]);
