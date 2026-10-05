@@ -14,6 +14,13 @@
 - [x] Robinhood chart legend uses the brand token; active live venue colour stays inside the time pill, including the combined venue and paper-only states
 - [x] Range pill focus indicator stays inside the border; hidden chart table cannot widen the page; global page cannot pan horizontally on phones
 
+## Done 2026-10-05
+- [x] Help Desk minimize keeps the thread and stream, unread dot, X clears after confirm
+- [x] Saved Agency Settings read on every run and decision: roles, Ask/Auto, one Automatic/autonomous switch, promotion countersign
+- [x] /signup and /signin wallet pages with clear states and next= redirect
+- [x] Proposals on My Desk: what approving does, decline reason, live row updates
+
 ## Open
+- [ ] Signed-in checks of /signin, /signup and Decide: wallet-only login cannot be driven from this sandbox; verify after publishing
 - [ ] Live end-to-end Kraken order, auto placement and Stop cancel: waits on a real Kraken key being connected
 - [ ] Approval and notice emails: wait on a mail sender key
