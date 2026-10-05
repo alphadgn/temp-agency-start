@@ -33,11 +33,14 @@ export const Route = createFileRoute("/api/public/cron/reconcile-orders")({
           .in("venue", ["kraken", "robinhood"])
           .in("state", ["placed", "resting"])
           .limit(5000);
-        const users = [...new Set((open ?? []).map((r) => r.user_id))];
+        const { holdersWithPositions, managePositionsFor } = await import("@/lib/positions.server");
+        const positionHolders = await holdersWithPositions();
+        const users = [...new Set([...(open ?? []).map((r) => r.user_id), ...positionHolders])];
         const { reconcileVenueOrdersFor } = await import("@/lib/reconcile-venues.server");
         let checked = 0;
         let filled = 0;
         let failed = 0;
+        let exits = 0;
         for (const u of users) {
           try {
             const r = await reconcileVenueOrdersFor(u);
@@ -46,12 +49,19 @@ export const Route = createFileRoute("/api/public/cron/reconcile-orders")({
           } catch {
             failed += 1;
           }
+          // Exits run whatever the trading state: the kill switch blocks entries only.
+          try {
+            const m = await managePositionsFor(u);
+            exits += m.exits;
+          } catch {
+            failed += 1;
+          }
         }
         {
           const { logSystemEvent } = await import("@/lib/admin.server");
-          await logSystemEvent("cron:reconcile-orders", failed === 0, `${users.length} holders, ${checked} checked, ${filled} filled, ${failed} failed`);
+          await logSystemEvent("cron:reconcile-orders", failed === 0, `${users.length} holders, ${checked} checked, ${filled} filled, ${exits} exits, ${failed} failed`);
         }
-        return Response.json({ holders: users.length, checked, filled, failed });
+        return Response.json({ holders: users.length, checked, filled, exits, failed });
       },
     },
   },
