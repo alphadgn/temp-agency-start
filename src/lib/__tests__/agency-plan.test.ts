@@ -23,3 +23,30 @@ describe("normalizePlan", () => {
     expect(mayLeaveDeskForResearch({ mode: p.mode, openPositions: 1 })).toBe(false);
   });
 });
+
+import { readAgencyPlanAs } from "@/lib/agency-plan.server";
+
+describe("sign-in restores the saved Agency Settings", () => {
+  const rows: Record<string, Record<string, unknown>> = {
+    "agency_plans:u1": { plan: { mode: "team", infoPolicy: "auto", roles: { "12": "research" }, autoCountersign: true } },
+    "profiles:u1": { automatic: false },
+  };
+  const fake = {
+    from: (table: string) => ({
+      select: () => ({
+        eq: (_c: string, id: string) => ({
+          maybeSingle: async () => ({ data: rows[`${table}:${id}`] ?? null, error: null }),
+        }),
+      }),
+    }),
+  };
+  it("returns the saved value for the signed-in holder", async () => {
+    const plan = await readAgencyPlanAs(fake, "u1");
+    expect(plan).toMatchObject({ mode: "team", infoPolicy: "auto", autoCountersign: true, tradeAuthority: "countersign" });
+    expect(plan.roles[12]).toBe("research");
+  });
+  it("another holder gets defaults, never u1's plan", async () => {
+    const plan = await readAgencyPlanAs(fake, "u2");
+    expect(plan.mode).not.toBe("team");
+  });
+});

@@ -56,6 +56,11 @@ function line(event: EmploymentEvent): {
         text: `assignment sealed: ${event.title}: ${event.decisionsRecorded}/${event.decisionsRequired} decisions, drawdown ${event.peakDrawdownBps}bp of ${event.mandateDrawdownBps}bp mandate`,
         tone: "seal",
       };
+    case "promotion_earned":
+      return {
+        text: `promotion earned: ${event.from} to ${event.to}, waiting for your countersign`,
+        tone: "seal",
+      };
     case "promotion_granted":
       return {
         text: `promotion: ${event.from} to ${event.to}, evidence ${event.evidence.join(", ")}`,

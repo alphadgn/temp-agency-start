@@ -3,7 +3,7 @@ import { createPortal } from "react-dom";
 import { useLocation, Link } from "@tanstack/react-router";
 import { useChat } from "@ai-sdk/react";
 import { DefaultChatTransport, type UIMessage } from "ai";
-import { X } from "lucide-react";
+import { Minus, X } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/lib/auth";
 import helpDeskPortrait from "@/assets/help-desk.webp";
@@ -22,7 +22,7 @@ const STARTERS = [
 const INTERNAL_PATHS = new Set(["/", "/how-it-works", "/risk", "/track-record", "/dashboard", "/live-trading", "/strategy", "/risk-review", "/floor", "/agency", "/hire", "/collection", "/jobs", "/training", "/employment-record", "/trades", "/performance", "/competition", "/profile"]);
 let tabMessages: UIMessage[] = [];
 
-function HelpDeskChat({ close }: { close: () => void }) {
+function HelpDeskChat({ close, visible, onUnread, onCount }: { close: () => void; visible: boolean; onUnread: () => void; onCount: (n: number) => void }) {
   const { user } = useAuth();
   const path = useLocation({ select: (location) => location.pathname });
   const [error, setError] = useState("");
@@ -43,10 +43,13 @@ function HelpDeskChat({ close }: { close: () => void }) {
   const { messages, sendMessage, status, stop, setMessages } = useChat({
     id: "temp-help-desk", messages: tabMessages, transport,
     onError: (err) => { setError(err.message || "The Help Desk could not answer right now."); inputRef.current?.focus(); },
-    onFinish: () => inputRef.current?.focus(),
+    onFinish: () => { if (visibleRef.current) inputRef.current?.focus(); else onUnread(); },
   });
-  useEffect(() => { tabMessages = messages; }, [messages]);
-  useEffect(() => { inputRef.current?.focus(); }, []);
+  const visibleRef = useRef(visible);
+  visibleRef.current = visible;
+  useEffect(() => { tabMessages = messages; onCount(messages.length); }, [messages, onCount]);
+  useEffect(() => { if (visible) inputRef.current?.focus(); }, [visible]);
+  void setMessages;
   const busy = status === "submitted" || status === "streaming";
   const send = useCallback((text: string) => {
     const question = text.trim();
@@ -92,12 +95,36 @@ function HelpDeskChat({ close }: { close: () => void }) {
   </>;
 }
 
+/**
+ * Mounted once in the root layout, above the page outlet, so the thread and
+ * any answer still streaming survive route changes and minimizing. A full
+ * reload clears it.
+ */
 export function HelpDesk() {
   const [open, setOpen] = useState(false);
+  /** The chat has been started this page load and stays mounted while minimized. */
+  const [started, setStarted] = useState(false);
+  const [unread, setUnread] = useState(false);
+  const [thread, setThread] = useState(0);
+  const countRef = useRef(0);
+  const onCount = useCallback((n: number) => { countRef.current = n; }, []);
   const [mounted, setMounted] = useState(false);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const panelRef = useRef<HTMLElement>(null);
-  const close = useCallback(() => { setOpen(false); requestAnimationFrame(() => triggerRef.current?.focus()); }, []);
+  /** Minimize: hide the panel, keep the conversation and the stream alive. */
+  const minimize = useCallback(() => { setOpen(false); requestAnimationFrame(() => triggerRef.current?.focus()); }, []);
+  /** Close: end the conversation, after a confirm when there is more than one message. */
+  const closeAndClear = useCallback(() => {
+    if (countRef.current > 1 && !window.confirm("Close the Help Desk and clear this conversation?")) return;
+    tabMessages = [];
+    countRef.current = 0;
+    setThread((t) => t + 1);
+    setStarted(false);
+    setUnread(false);
+    setOpen(false);
+    requestAnimationFrame(() => triggerRef.current?.focus());
+  }, []);
+  const close = minimize;
   useEffect(() => { setMounted(true); }, []);
   useEffect(() => {
     if (!open) return;
@@ -117,15 +144,19 @@ export function HelpDesk() {
   return !mounted ? null : createPortal(<>
     {!open && <div className="group fixed bottom-[calc(16px+env(safe-area-inset-bottom))] right-4 z-[60] flex items-center gap-2 sm:right-6">
       <span className="pointer-events-none border-2 border-line bg-paper px-2 py-1 font-mono text-xs opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100">Help Desk</span>
-      <Button ref={triggerRef} aria-label="Open the Help Desk" title="Help Desk" className="hard size-[52px] overflow-hidden rounded-full border-2 border-line bg-paper p-0 sm:size-[60px]" onClick={() => setOpen(true)}><img src={helpDeskPortrait} alt="" className="size-full object-cover" /></Button>
+      <span className="relative">
+        <Button ref={triggerRef} aria-label={unread ? "Open the Help Desk (new answer)" : "Open the Help Desk"} title="Help Desk" className="hard size-[52px] overflow-hidden rounded-full border-2 border-line bg-paper p-0 sm:size-[60px]" onClick={() => { setOpen(true); setStarted(true); setUnread(false); }}><img src={helpDeskPortrait} alt="" className="size-full object-cover" /></Button>
+        {unread && <span aria-hidden="true" className="absolute right-0 top-0 size-3.5 rounded-full border-2 border-line bg-tie" />}
+      </span>
     </div>}
-    {open && <section ref={panelRef} role="dialog" aria-label="Help Desk" aria-modal="false" className="panel fixed inset-x-0 bottom-0 z-[60] flex h-[min(90dvh,680px)] min-h-0 flex-col overflow-hidden sm:inset-x-auto sm:bottom-[calc(20px+env(safe-area-inset-bottom))] sm:right-6 sm:h-[min(560px,85dvh)] sm:w-[380px]">
+    {(open || started) && <section ref={panelRef} role="dialog" aria-label="Help Desk" aria-modal="false" aria-hidden={!open} inert={!open} className={`${open ? "" : "invisible pointer-events-none "}panel fixed inset-x-0 bottom-0 z-[60] flex h-[min(90dvh,680px)] min-h-0 flex-col overflow-hidden sm:inset-x-auto sm:bottom-[calc(20px+env(safe-area-inset-bottom))] sm:right-6 sm:h-[min(560px,85dvh)] sm:w-[380px]`}>
       <div className="flex shrink-0 items-center gap-3 border-b-2 border-line bg-sunk p-3">
         <img src={helpDeskPortrait} alt="" className="size-10 rounded-full border-2 border-line object-cover" />
         <div className="min-w-0 flex-1"><h2 className="text-base">Help Desk</h2><span className="stencil text-ink-muted">TEMP Agency</span></div>
-        <Button variant="ghost" size="icon" aria-label="Close Help Desk" title="Close" onClick={close} className="rounded-none"><X /></Button>
+        <Button variant="ghost" size="icon" aria-label="Minimize Help Desk" title="Minimize" onClick={minimize} className="rounded-none"><Minus /></Button>
+        <Button variant="ghost" size="icon" aria-label="Close Help Desk" title="Close" onClick={closeAndClear} className="rounded-none"><X /></Button>
       </div>
-      <HelpDeskChat close={close} />
+      <HelpDeskChat key={thread} close={close} visible={open} onUnread={() => setUnread(true)} onCount={onCount} />
     </section>}
   </>, document.body);
 }

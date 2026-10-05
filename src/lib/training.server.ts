@@ -59,6 +59,41 @@ function paperMarkets(
 
 const eventId = () => `ev-${Date.now().toString(36)}-${crypto.randomUUID().slice(0, 8)}`;
 
+/** Moves freshly promoted TEMPs off desks that place nothing. Shared with the countersign button. */
+export async function movePromoted(
+  supabase: SupabaseClient<Database>,
+  userId: string,
+  promoted: readonly number[],
+  now: number,
+): Promise<EmploymentEvent[]> {
+  const out: EmploymentEvent[] = [];
+  if (promoted.length === 0) return out;
+  const { data: postings } = await supabase
+    .from("assignments")
+    .select("id,temp_id,job,venue,mode")
+    .eq("user_id", userId)
+    .eq("active", true)
+    .in("temp_id", [...promoted]);
+  for (const p of postings ?? []) {
+    if (p.job !== "research" && p.job !== "training") continue;
+    const { error: moveError } = await supabase.from("assignments").update({ job: "research_ii" }).eq("id", p.id);
+    if (moveError) continue;
+    out.push({
+      id: eventId(),
+      at: now,
+      tempId: p.temp_id,
+      type: "assignment_changed",
+      assignmentId: p.id,
+      desk: "research_ii",
+      venue: p.venue,
+      mode: "live",
+      active: true,
+      note: `training complete: moved to ${DESK_TITLE.research_ii}, the first desk that may trade`,
+    } satisfies AssignmentChangedEvent);
+  }
+  return out;
+}
+
 export async function trainHolder(input: {
   readonly supabase: SupabaseClient<Database>;
   readonly userId: string;
@@ -77,50 +112,41 @@ export async function trainHolder(input: {
   const appended: EmploymentEvent[] = [];
   const promoted: number[] = [];
 
+  // Who signs promotions: read from the saved Agency Settings on every run.
+  const { loadRosterPlan } = await import("@/lib/agency-plan.server");
+  const { pendingPromotion, signPromotions, grantFromEarned } = await import("@/domain/promotion-sign");
+  const { foldCareer, evaluatePromotion } = await import("@/domain/career");
+  const plan = await loadRosterPlan(userId);
+
   for (const { tempId } of foldRoster(events)) {
     const record = [...events, ...appended];
+    // An earned promotion waits for the holder. If the holder has since let
+    // earned ranks be taken, apply it now, after re-checking the same gate.
+    const waiting = pendingPromotion(tempId, record);
+    if (waiting) {
+      if (plan.autoCountersign) {
+        const verdict = evaluatePromotion(foldCareer(tempId, record));
+        if (verdict.promotable && verdict.nextRank === waiting.to) {
+          appended.push(grantFromEarned(waiting, now, eventId()));
+          promoted.push(tempId);
+        }
+      }
+      continue;
+    }
     // A first pass without the board: most ticks only finish a module, or nothing.
     let step = trainingStep(tempId, record, now, null, eventId);
     if (step.wantsMarkets) {
       const board = await input.board();
       step = trainingStep(tempId, record, now, paperMarkets(board, tempId, record), eventId);
     }
-    appended.push(...step.events);
-    if (step.promotedTo) promoted.push(tempId);
+    const signed = signPromotions(step.events, plan.autoCountersign);
+    appended.push(...signed.events);
+    if (signed.granted) promoted.push(tempId);
   }
 
   // Promoted: move the posting from a desk that places nothing to Research
-  // Desk II, the first desk that may trade. A posting the holder put on a
-  // higher desk is left alone.
-  if (promoted.length > 0) {
-    const { data: postings } = await supabase
-      .from("assignments")
-      .select("id,temp_id,job,venue,mode")
-      .eq("user_id", userId)
-      .eq("active", true)
-      .in("temp_id", promoted);
-    for (const p of postings ?? []) {
-      if (p.job !== "research" && p.job !== "training") continue;
-      const { error: moveError } = await supabase
-        .from("assignments")
-        .update({ job: "research_ii" })
-        .eq("id", p.id);
-      if (moveError) continue;
-      const moved: AssignmentChangedEvent = {
-        id: eventId(),
-        at: now,
-        tempId: p.temp_id,
-        type: "assignment_changed",
-        assignmentId: p.id,
-        desk: "research_ii",
-        venue: p.venue,
-        mode: "live",
-        active: true,
-        note: `training complete: moved to ${DESK_TITLE.research_ii}, the first desk that may trade`,
-      };
-      appended.push(moved);
-    }
-  }
+  // Desk II, the first desk that may trade. A higher posting is left alone.
+  appended.push(...(await movePromoted(supabase, userId, promoted, now)));
 
   if (appended.length > 0) {
     const { error: insertError } = await supabase.from("employment_events").insert(

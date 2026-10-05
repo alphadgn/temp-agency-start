@@ -1,8 +1,9 @@
-import { useQuery } from "@tanstack/react-query";
+import { useState } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 
 import { padTokenId } from "@/domain/token";
-import { readDeskStatus } from "@/lib/desk-run.functions";
+import { countersignPromotion, readDeskStatus } from "@/lib/desk-run.functions";
 import { cn } from "@/lib/utils";
 
 /**
@@ -82,6 +83,18 @@ export function DeskStatusPanel({ className }: { className?: string }) {
               <p className="mt-1 font-mono text-[11px] text-ink-faint">
                 last worked {clock(w.lastRunIso)}
               </p>
+              <p className="mt-1 font-mono text-[11px]">
+                Plan: {w.role} · {w.trades ? "may trade" : "does not trade"} ·{" "}
+                {w.authority === "autonomous" ? "autonomous (Automatic)" : "countersign (you approve)"}
+              </p>
+              {w.planBlock && (
+                <p className="mt-1 font-mono text-[11px]" style={{ color: "var(--color-tie)" }}>
+                  Last run: {w.planBlock}
+                </p>
+              )}
+              {w.pendingPromotion && (
+                <PromotionSign tempId={w.tempId} from={w.pendingPromotion.from} to={w.pendingPromotion.to} />
+              )}
             </div>
           ))}
         </div>
@@ -97,5 +110,37 @@ export function DeskStatusPanel({ className }: { className?: string }) {
         </div>
       )}
     </section>
+  );
+}
+
+function PromotionSign({ tempId, from, to }: { tempId: number; from: string; to: string }) {
+  const sign = useServerFn(countersignPromotion);
+  const qc = useQueryClient();
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState<string | null>(null);
+  return (
+    <div className="mt-2 border-2 border-line bg-bg-raised p-2 font-mono text-[11px]">
+      Earned {from} to {to}. It waits for your countersign.
+      <button
+        type="button"
+        disabled={busy}
+        className="stencil ml-2 border-2 border-line bg-lime px-2 py-0.5 disabled:opacity-50"
+        onClick={async () => {
+          setBusy(true);
+          try {
+            const r = await sign({ data: { tempId } });
+            setMsg(r.detail);
+            void qc.invalidateQueries();
+          } catch (e) {
+            setMsg(e instanceof Error ? e.message : "That did not complete.");
+          } finally {
+            setBusy(false);
+          }
+        }}
+      >
+        Countersign
+      </button>
+      {msg && <div className="mt-1">{msg}</div>}
+    </div>
   );
 }

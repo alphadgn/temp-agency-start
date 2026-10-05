@@ -59,6 +59,10 @@ export async function signInWithSiwe(
   message: string,
   signature: Hex,
   allowedDomains: readonly string[],
+  options: {
+    readonly intent: "signin" | "signup" | null;
+    readonly profile: { readonly displayName?: string; readonly email?: string } | null;
+  } = { intent: null, profile: null },
 ): Promise<SignInResult> {
   const parsed = parseSiweMessage(message);
   if (!parsed.address || !parsed.domain || !parsed.nonce || !parsed.chainId) {
@@ -97,6 +101,22 @@ export async function signInWithSiwe(
   const address = parsed.address.toLowerCase();
   const email = walletEmail(address);
 
+  // /signin and /signup ask for one case each; refuse the other before any
+  // account is created. The plain dialog (no intent) still does either.
+  if (options.intent) {
+    const { data: linked } = await supabaseAdmin
+      .from("wallet_links")
+      .select("user_id")
+      .eq("address", address)
+      .maybeSingle();
+    if (options.intent === "signin" && !linked) {
+      throw new Error("WALLET_NOT_LINKED: This wallet has no account yet. Create one on the sign-up page.");
+    }
+    if (options.intent === "signup" && linked) {
+      throw new Error("WALLET_ALREADY_LINKED: This wallet already has an account. Sign in instead.");
+    }
+  }
+
   const created = await supabaseAdmin.auth.admin.createUser({
     email,
     email_confirm: true,
@@ -125,7 +145,18 @@ export async function signInWithSiwe(
   if (created.data.user) {
     // The address is not a mailbox: approval email stays off until the holder
     // gives a real address on their profile.
-    await supabaseAdmin.from("profiles").update({ email: "", approval_email: "" }).eq("id", userId);
+    // A sign-up may give a notification email; it stays unverified until confirmed.
+    const given = options.intent === "signup" ? options.profile : null;
+    const notify = given?.email?.trim().toLowerCase() ?? "";
+    await supabaseAdmin
+      .from("profiles")
+      .update({
+        email: "",
+        approval_email: notify,
+        approval_email_verified: false,
+        display_name: given?.displayName?.trim().slice(0, 60) ?? "",
+      })
+      .eq("id", userId);
   }
 
   const { error } = await supabaseAdmin.from("wallet_links").upsert(

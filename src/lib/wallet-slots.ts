@@ -77,10 +77,58 @@ export function useWalletLoaded(): boolean {
 
 /* ------------------------------------------------------- dialog requests */
 
+export type WalletIntent = "signin" | "signup";
+
+export interface SignupProfile {
+  readonly displayName?: string;
+  readonly email?: string;
+}
+
 export interface DialogRequest {
   readonly seq: number;
   /** Where to go once signed in. A same-site path, or null for the default. */
   readonly next: string | null;
+  /** From /signin or /signup: the server refuses the wrong case. Null = the old dialog (either). */
+  readonly intent: WalletIntent | null;
+  readonly profile: SignupProfile | null;
+}
+
+/* ------------------------------------------- what the sign-in flow is doing */
+
+export type WalletFlowStatus = "idle" | "connecting" | "signing" | "verifying" | "signed_in" | "error";
+export type WalletFlowCode = "not_linked" | "already_linked" | "rejected" | "wrong_network" | "other";
+
+export interface WalletFlow {
+  readonly status: WalletFlowStatus;
+  readonly code: WalletFlowCode | null;
+  readonly message: string | null;
+}
+
+let flow: WalletFlow = { status: "idle", code: null, message: null };
+
+export function setWalletFlow(next: WalletFlow) {
+  flow = next;
+  emit();
+}
+
+const IDLE_FLOW: WalletFlow = { status: "idle", code: null, message: null };
+
+export function useWalletFlow(): WalletFlow {
+  return useSyncExternalStore(subscribe, () => flow, () => IDLE_FLOW);
+}
+
+/** Server refusals carry a stable prefix, so the page can offer the right link. */
+export function flowCodeOf(message: string, code?: number): WalletFlowCode {
+  if (code === 4001 || /cancelled|rejected|denied/i.test(message)) return "rejected";
+  if (message.startsWith("WALLET_NOT_LINKED")) return "not_linked";
+  if (message.startsWith("WALLET_ALREADY_LINKED") || /already linked/i.test(message)) return "already_linked";
+  if (/chain|network/i.test(message)) return "wrong_network";
+  return "other";
+}
+
+/** Strip the machine prefix before showing a server refusal. */
+export function flowText(message: string): string {
+  return message.replace(/^WALLET_(NOT|ALREADY)_LINKED:\s*/, "");
 }
 
 let request: DialogRequest | null = null;
@@ -99,8 +147,16 @@ export function connectHref(next: string | null): string {
 }
 
 /** Open the connect dialog. `next` is where to land after signing in. */
-export function requestWalletDialog(next?: string | null) {
-  request = { seq: (request?.seq ?? 0) + 1, next: safeNext(next) };
+export function requestWalletDialog(
+  next?: string | null,
+  opts?: { intent?: WalletIntent; profile?: SignupProfile },
+) {
+  request = {
+    seq: (request?.seq ?? 0) + 1,
+    next: safeNext(next),
+    intent: opts?.intent ?? null,
+    profile: opts?.profile ?? null,
+  };
   emit();
 }
 

@@ -133,6 +133,11 @@ export function TopNav() {
         </Link>
 
         <div className="flex items-center gap-1.5 sm:gap-2">
+          {ready && !user && (
+            <Link to="/signup" className="stencil hidden border-2 border-line bg-paper px-2 py-1 sm:inline-block">
+              Sign up
+            </Link>
+          )}
           <WalletConnect />
 
           <ThemeToggle />

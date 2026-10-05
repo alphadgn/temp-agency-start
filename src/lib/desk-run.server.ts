@@ -1,7 +1,7 @@
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/integrations/supabase/types";
-import type { EmploymentEvent, Desk } from "@/domain/events";
+import type { EmploymentEvent, Desk, DeskRunEvent } from "@/domain/events";
 import { foldRoster } from "@/domain/roster";
 import { foldCareer } from "@/domain/career";
 import { foldFinancial } from "@/domain/financial";
@@ -85,6 +85,35 @@ function highestDesk(rank: Parameters<typeof rankReaches>[0]): Desk {
 
 function rosterHas(roster: readonly { tempId: number }[], tempId: number): boolean {
   return roster.some((r) => r.tempId === tempId);
+}
+
+/** The Ask policy's notice: in the app (the run record) and by email when notices are on. */
+async function sendNeedsInfoNotice(userId: string, tempId: number): Promise<void> {
+  try {
+    if (!process.env["RESEND_API_KEY"]) return;
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: profile } = await supabaseAdmin
+      .from("profiles")
+      .select("approval_email,automatic_notices")
+      .eq("id", userId)
+      .maybeSingle();
+    if (!profile?.approval_email || profile.automatic_notices === false) return;
+    const { sendProposalEmail } = await import("@/lib/proposals.server");
+    const text = [
+      `TEMP Agency: TEMP #${tempId} needs information.`,
+      "",
+      "It has gone two runs without a trade it could propose. Your info policy is Ask, so it stays at the desk and does not leave to research.",
+      "Change the policy on Agency Settings if you want it to research on its own once its book is flat.",
+    ].join("\n");
+    await sendProposalEmail({
+      to: profile.approval_email,
+      subject: `TEMP #${tempId} needs information`,
+      text,
+      html: `<div style="font-family:monospace;border:2px solid #222834;padding:20px;max-width:600px">${text.replace(/\n/g, "<br/>")}</div>`,
+    });
+  } catch (e) {
+    console.error("[needs-info] notice not sent:", e instanceof Error ? e.message : e);
+  }
 }
 
 export type VenueChoice = "polymarket" | "kraken" | "robinhood" | "both";
@@ -205,12 +234,60 @@ export async function runDeskFor(input: RunDeskInput): Promise<DeskRunOutcome> {
       };
     }
 
-    // The most senior posted TEMP works the run, at the desk it was posted to
+    // The holder's saved Agency Settings, read fresh on every run: never cached.
+    const { loadRosterPlan } = await import("@/lib/agency-plan.server");
+    const { effectiveRole, soloInfoStep, withAuthority, INFO_ACTION_TEXT } = await import("@/domain/plan");
+    const plan = withAuthority(await loadRosterPlan(userId), control.automatic);
+    const authority = plan.tradeAuthority;
+    const planInserts: ReturnType<typeof planRow>[] = [];
+    const planRow = (tempId: number, desk: Desk, note: string, action: NonNullable<DeskRunEvent["plan"]>["action"], role: string) => ({
+      user_id: userId,
+      temp_id: tempId,
+      at: new Date(now).toISOString(),
+      type: "desk_run",
+      payload: {
+        id: `desk-run-plan-${now}-${tempId}`,
+        at: now,
+        tempId,
+        type: "desk_run",
+        desk,
+        mode: "live",
+        proposed: 0,
+        note,
+        plan: { role, authority, action },
+      } satisfies DeskRunEvent as unknown as never,
+    });
+
+    // Only TEMPs whose effective role trades may propose or place.
+    const traders: typeof assigned = [];
+    for (const p of assigned) {
+      const r = effectiveRole(plan, p.temp_id);
+      if (r.trades) traders.push(p);
+      else {
+        const postedDesk = (["research", "research_ii", "copilot", "floor", "training"] as const).includes(p.job as Desk)
+          ? (p.job as Desk)
+          : "research";
+        planInserts.push(planRow(p.temp_id, postedDesk, `did not trade: ${r.reason}`, "role_blocked", r.role));
+        notes.push(`TEMP #${p.temp_id} did not trade: ${r.reason}.`);
+      }
+    }
+    if (traders.length === 0) {
+      if (planInserts.length > 0) await supabase.from("employment_events").insert(planInserts);
+      return {
+        proposed: 0, refused: 0, stoodAside: 0, suppressed: 0, capRefused: 0, tooSmall: 0,
+        concentrationSkipped: 0,
+        bookSizeSource: "no trading role",
+        notes: [...notes, "No posted TEMP holds a role that trades under your Agency Settings, so nothing was proposed."],
+      };
+    }
+
+    // The most senior trading TEMP works the run, at the desk it was posted to
     //: capped by the desk its rank actually reaches.
-    const ranked = assigned
+    const ranked = traders
       .map((p) => ({ tempId: p.temp_id, job: p.job, venue: p.venue, career: foldCareer(p.temp_id, events) }))
       .sort((a, b) => b.career.xp - a.career.xp);
     const worker = ranked[0]!;
+    const workerRole = effectiveRole(plan, worker.tempId).role;
     const wanted = (["research", "research_ii", "copilot", "floor", "training"] as const).includes(
       worker.job as Desk,
     )
@@ -275,6 +352,39 @@ export async function runDeskFor(input: RunDeskInput): Promise<DeskRunOutcome> {
     const bucketTakenThisRun = new Set<string>();
 
     const origin = input.origin;
+
+    // Ask / Auto: a solo agent that went its last two runs without a proposal
+    // needs information. It never leaves with an open position or order.
+    const workerRuns = events.filter(
+      (e): e is DeskRunEvent => e.type === "desk_run" && e.tempId === worker.tempId,
+    );
+    const lastTwo = workerRuns.slice(-2);
+    const lastProposalAt = Math.max(
+      0,
+      ...events.filter((e) => e.tempId === worker.tempId && e.type === "proposed").map((e) => e.at),
+    );
+    const needsInfo = lastTwo.length === 2 && lastTwo.every((e) => e.proposed === 0 && e.at > lastProposalAt);
+    const lastPlanAction = workerRuns.at(-1)?.plan?.action;
+    const infoAction = soloInfoStep({
+      plan,
+      needsInfo,
+      openPositions,
+      lastAction: lastPlanAction && lastPlanAction !== "role_blocked" ? lastPlanAction : null,
+    });
+    notes.push(`TEMP #${worker.tempId}: ${INFO_ACTION_TEXT[infoAction]} (role ${workerRole}, ${authority}).`);
+    if (infoAction === "needs_info" && lastPlanAction !== "needs_info") {
+      await sendNeedsInfoNotice(userId, worker.tempId);
+    }
+    if (infoAction === "research") {
+      planInserts.push(planRow(worker.tempId, desk, INFO_ACTION_TEXT.research, "research", workerRole));
+      await supabase.from("employment_events").insert(planInserts);
+      return {
+        proposed: 0, refused: 0, stoodAside: 0, suppressed: 0, capRefused: 0, tooSmall: 0,
+        concentrationSkipped: 0,
+        bookSizeSource: "left the desk for research",
+        notes,
+      };
+    }
 
     const calibrated = edgeFloorFor(worker.tempId, events);
     const ledgerInserts: ReturnType<typeof ledgerRow>[] = [];
@@ -583,26 +693,31 @@ export async function runDeskFor(input: RunDeskInput): Promise<DeskRunOutcome> {
     }
 
 
-    if (proposed === 0) {
-      ledgerInserts.push(
-        ledgerRow({
-          userId,
-          event: {
-            id: `desk-run-${now}-${worker.tempId}`,
-            at: now,
-            tempId: worker.tempId,
-            type: "desk_run",
-            desk,
-            mode,
-            proposed: 0,
-            note: `read ${board.priceable.length} priceable markets and proposed nothing`,
-          },
-        }),
-      );
-    }
+    // One run record per run, carrying the plan in effect.
+    ledgerInserts.push(
+      ledgerRow({
+        userId,
+        event: {
+          id: `desk-run-${now}-${worker.tempId}`,
+          at: now,
+          tempId: worker.tempId,
+          type: "desk_run",
+          desk,
+          mode,
+          proposed,
+          note:
+            proposed === 0
+              ? `read ${board.priceable.length} priceable markets and proposed nothing`
+              : `proposed ${proposed} as ${workerRole}, ${authority}`,
+          plan: { role: workerRole, authority, action: infoAction },
+        },
+      }),
+    );
 
-    if (ledgerInserts.length > 0) {
-      const { error: ledgerError } = await supabase.from("employment_events").insert(ledgerInserts);
+    if (ledgerInserts.length > 0 || planInserts.length > 0) {
+      const { error: ledgerError } = await supabase
+        .from("employment_events")
+        .insert([...ledgerInserts, ...planInserts] as never);
       if (ledgerError) throw new Error(ledgerError.message);
     }
 

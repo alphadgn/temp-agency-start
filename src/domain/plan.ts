@@ -156,7 +156,78 @@ export function setTradeAuthority(
 }
 
 export const AUTONOMOUS_CONFIRMATION =
-  "Autonomous authority is your signature given once, in advance, as a standing instruction. Orders will reach the venue with no person present. The app still holds no key: each order is signed by your own wallet under that standing instruction, and nothing here can withdraw, transfer, borrow or short.";
+  "Autonomous authority is your approval given once, in advance, as a standing instruction. It is the same switch as Automatic: orders reach the venue with no person present, placed by the server with the venue key you stored, inside your strategy caps and only with live trading on. Nothing here can withdraw, transfer, borrow or short.";
 
 export const AUTO_COUNTERSIGN_TEXT =
   "Your agents may take a rank the moment the evidence is on the record, without you signing it off. This is not a loosening of the gate: every promotion requirement is unchanged and still graded against a record that has no financial field. An agent that has not earned the rank does not get it, signature or no signature.";
+
+/* ------------------------------------------------- the plan at run time */
+
+/** The role a TEMP works under on a run, and whether that role may trade. */
+export interface EffectiveRole {
+  readonly role: AgentRole;
+  readonly trades: boolean;
+  /** Why it may not trade, when it may not. */
+  readonly reason: string | null;
+}
+
+/**
+ * Solo: every assigned TEMP is a solo trader. Team: only Copilot and "auto"
+ * (whatever its rank reaches) may propose or place; research, Research Desk
+ * II, training and The Floor log their work and never reach an order.
+ */
+export function effectiveRole(plan: RosterPlan, tempId: number): EffectiveRole {
+  if (plan.mode === "solo") return { role: "auto", trades: true, reason: null };
+  const role = plan.roles[tempId] ?? "auto";
+  if (role === "auto" || role === "copilot") return { role, trades: true, reason: null };
+  return {
+    role,
+    trades: false,
+    reason: `team role ${ROLE_TITLE[role]}: this role logs its work and never places orders`,
+  };
+}
+
+/** Automatic and autonomous are one switch: the stored Automatic flag wins. */
+export function withAuthority(plan: RosterPlan, automatic: boolean): RosterPlan {
+  return automatic
+    ? { ...plan, tradeAuthority: "autonomous" }
+    : { ...plan, tradeAuthority: "countersign", authorityAgreedAt: null };
+}
+
+export type InfoAction =
+  /** Trade as normal. */
+  | "trade"
+  /** Needs information but holds a position: it stays and watches the trade. */
+  | "hold"
+  /** Needs information, policy Ask: stays, raises a notice to the holder. */
+  | "needs_info"
+  /** Needs information, policy Auto, book flat: leaves for research this run. */
+  | "research";
+
+/**
+ * What a solo agent does when it needs information. It never leaves with an
+ * open position or a resting order; with Ask it never leaves at all.
+ */
+export function soloInfoStep(input: {
+  readonly plan: RosterPlan;
+  readonly needsInfo: boolean;
+  /** Open positions plus resting or placed orders. */
+  readonly openPositions: number;
+  /** The action recorded on this TEMP's previous run, if any. */
+  readonly lastAction: InfoAction | null;
+}): InfoAction {
+  if (input.plan.mode === "team" || !input.needsInfo) return "trade";
+  // Research lasts one run: it comes back to trading on the next.
+  if (input.lastAction === "research") return "trade";
+  if (!mayLeaveDeskForResearch({ mode: input.plan.mode, openPositions: input.openPositions })) {
+    return "hold";
+  }
+  return input.plan.infoPolicy === "ask" ? "needs_info" : "research";
+}
+
+export const INFO_ACTION_TEXT: Record<InfoAction, string> = {
+  trade: "trading",
+  hold: "needs information but holds a position, so it stays and watches the trade",
+  needs_info: "needs information: waiting on you (your info policy is Ask), still at the desk",
+  research: "book is flat: left the desk for research this run (your info policy is Auto), back next run",
+};
