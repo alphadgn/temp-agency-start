@@ -40,3 +40,18 @@ export function senderStatus() {
   const match = /@([a-z0-9.-]+)>?\s*$/i.exec(from);
   return { keyConfigured: Boolean(process.env["RESEND_API_KEY"]), fromDomain: match?.[1] ?? null };
 }
+/**
+ * Test emails have their own counter (3 per hour per account), separate from the
+ * Help Desk. The key is an HMAC of the account id, so no raw id is stored.
+ */
+export async function claimTestEmail(userId: string): Promise<void> {
+  const { createHmac } = await import("node:crypto");
+  const secret = process.env["TRADING_KEY_ENCRYPTION_KEY"];
+  if (!secret) throw new Error("The test email limit could not be checked.");
+  const keyHash = createHmac("sha256", secret).update(`mail-test:${userId}`).digest("hex");
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  const { data, error } = await (supabaseAdmin as unknown as { rpc: (f: string, a: object) => Promise<{ data: unknown; error: unknown }> })
+    .rpc("claim_mail_test", { p_key_hash: keyHash });
+  if (error) throw new Error("The test email limit could not be checked.");
+  if (data !== true) throw new Error("Three test emails per hour is the limit. Try again later.");
+}

@@ -272,10 +272,8 @@ export const sendFounderTestEmail = createServerFn({ method: "POST" })
     if (!founder) throw new Error("Founder account not found.");
     const { data: profile } = await d.from("profiles").select("approval_email").eq("id", founder.user_id).maybeSingle();
     if (!profile?.approval_email) throw new Error("Founder notification email is not set.");
-    const { data: allowed, error } = await d.rpc("claim_help_desk_message", { p_identity_hash: `mail-test:${founder.user_id}`, p_limit: 3 });
-    if (error) throw new Error("The test email limit could not be checked.");
-    if (!allowed) throw new Error("Three test emails per hour is the limit. Try again later.");
-    const { sendMail } = await import("@/lib/mail.server");
+    const { sendMail, claimTestEmail } = await import("@/lib/mail.server");
+    await claimTestEmail(founder.user_id);
     return { id: await sendMail({ to: profile.approval_email, kind: "test", subject: "TEMP Agency test email", text: "This is a test email from TEMP Agency.", html: "<p>This is a test email from TEMP Agency.</p>" }) };
   });
 

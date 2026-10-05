@@ -1007,8 +1007,11 @@ async function decideAndNotify(proposal: ProposalRow | null, decide: () => Promi
     const id = await sendMail({ to: profile.approval_email, kind: "decision", subject: `TEMP Agency: ${outcome}`, text, html: `<p>${esc(text).replace(/\n/g, "<br/>")}</p>` });
     await supabaseAdmin.from("proposals").update({ decision_notice_message_id: id }).eq("id", proposal.id).eq("user_id", proposal.user_id);
   } catch {
-    const { logSystemEvent } = await import("@/lib/admin.server");
-    await logSystemEvent("mail:decision", false, "Decision notice could not be completed");
+    // A notice failure is recorded, never thrown: the decision already stands.
+    try {
+      const { logSystemEvent } = await import("@/lib/admin.server");
+      await logSystemEvent("mail:decision", false, "Decision notice could not be completed");
+    } catch { /* recording failed too; the decision still stands */ }
   }
   return result;
 }
