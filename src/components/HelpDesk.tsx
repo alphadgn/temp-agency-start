@@ -19,7 +19,7 @@ const STARTERS = [
   "What does arming a strategy do?",
   "Why is my desk not trading?",
 ];
-const INTERNAL_PATHS = new Set(["/", "/how-it-works", "/risk", "/track-record", "/dashboard", "/live-trading", "/robinhood", "/strategy", "/proposals", "/risk-review", "/floor", "/agency", "/hire", "/collection", "/jobs", "/training", "/employment-record", "/trades", "/performance", "/competition", "/profile", "/start"]);
+const INTERNAL_PATHS = new Set(["/", "/how-it-works", "/risk", "/track-record", "/dashboard", "/live-trading", "/strategy", "/risk-review", "/floor", "/agency", "/hire", "/collection", "/jobs", "/training", "/employment-record", "/trades", "/performance", "/competition", "/profile"]);
 let tabMessages: UIMessage[] = [];
 
 function HelpDeskChat({ close }: { close: () => void }) {

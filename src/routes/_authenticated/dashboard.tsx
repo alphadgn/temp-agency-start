@@ -5,7 +5,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useMemo } from "react";
 import { foldRoster } from "@/domain/roster";
 import { deskSummary, toLedgers, type ExcludedPosition } from "@/domain/dashboard";
-import { ProposalsTable } from "@/components/ProposalsTable";
+import { ProposalsSection } from "@/components/ProposalsSection";
 import { FundsPanel } from "@/components/FundsPanel";
 import { KrakenPortfolioPanel } from "@/components/KrakenPortfolioPanel";
 import { DeskStatusPanel } from "@/components/DeskStatusPanel";
@@ -368,7 +368,7 @@ function Dashboard() {
         )}
       </section>
 
-      <ProposalsTable nowMs={nowMs} />
+      <ProposalsSection />
     </main>
   );
 }

@@ -43,13 +43,11 @@ export const SECTIONS: Record<
     title: "Agency",
     tabs: [
       { label: "My desk", to: "/dashboard" },
-      { label: "Live trading", to: "/live-trading" },
-      { label: "Robinhood", to: "/robinhood" },
+      { label: "Live Trading Settings", to: "/live-trading" },
       { label: "Strategy", to: "/strategy" },
-      { label: "Proposals", to: "/proposals" },
       { label: "Risk review", to: "/risk-review" },
       { label: "The Floor", to: "/floor" },
-      { label: "Settings", to: "/agency" },
+      { label: "Agency Settings", to: "/agency" },
     ],
   },
 };

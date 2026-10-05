@@ -63,7 +63,7 @@ export const INFO_POLICY_TEXT: Record<InfoPolicy, string> = {
 };
 
 export const PLAN_SESSION_NOTICE =
-  "This plan is holder configuration, not an employment event. It is never written to the record, and it is held for this session only.";
+  "These choices are saved to your account and stay until you change them. They are holder configuration, not employment events: nothing here is written to the record.";
 
 export const ROLE_NOTICE =
   "A role is a filter over the job board, never a promise. Every job still passes through its own rank floor, so a role an agent has not reached yet simply produces nothing and it goes back to working the ladder. Nothing is skipped and no clearance is granted by choosing from a dropdown.";
