@@ -19,8 +19,9 @@ import {
   saveStrategy,
   setStrategyArmed,
 } from "@/lib/strategy.functions";
-import { STRATEGIES_KEY, useStrategies } from "@/lib/strategies";
+import { STRATEGIES_KEY, distinctStrategies, useStrategies } from "@/lib/strategies";
 import { SectionTabs } from "@/components/SectionTabs";
+import { spotEdgeFloorPoints } from "@/domain/strategy";
 
 export const Route = createFileRoute("/_authenticated/strategy")({
   head: () => ({
@@ -437,7 +438,7 @@ function StrategyPage() {
           <p className="mt-2 font-mono text-xs text-ink-muted">No strategy saved yet.</p>
         )}
         <div className="mt-3 space-y-4">
-          {(strategies.data ?? []).map((s) => (
+          {distinctStrategies(strategies.data ?? []).map((s) => (
             <article key={s.id} className="panel p-4">
               <div className="flex flex-wrap items-baseline justify-between gap-2">
                 <h3 className="text-base">{s.name}</h3>
@@ -458,6 +459,24 @@ function StrategyPage() {
                 {s.rules.length} rule(s) · {s.source} · saved{" "}
                 {new Date(s.createdAt).toISOString().slice(0, 16).replace("T", " ")}
               </p>
+              {s.rules.length > 0 && (() => {
+                const r = s.rules[0];
+                if (!r) return null;
+                return <>
+                  <p className="mt-2 text-sm text-ink-muted">Buys only when the spot ask falls below the mean of recent hourly closes by the required edge. Prediction markets use their own separate edge floor. Same entry logic across house strategies; only limits and filters change.</p>
+                  <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 border-y-2 border-line-soft py-2 font-mono text-[11px]">
+                    <span>Entry: spot {spotEdgeFloorPoints(r)}% / prediction {r.edge_floor_points}pt</span>
+                    <span>Trade: ≤${r.max_stake_usd}</span>
+                    <span>Day: ≤${r.daily_cap_usd}</span>
+                    <span>Open: {r.max_open_positions}</span>
+                    <span>Slippage: {r.slippage_points}pt</span>
+                    <span>Horizon: {r.min_days}–{r.max_days} days (prediction)</span>
+                    <span>Liquidity: ≥${r.min_liquidity_usd.toLocaleString()} / volume ≥${r.min_volume24h_usd.toLocaleString()}</span>
+                    <span>Venue: Kraken / Robinhood spot or prediction market, set on My Desk</span>
+                    <span>Markets: {s.rules.map((rule) => rule.asset).join(", ")}</span>
+                  </div>
+                </>;
+              })()}
               <RuleTable rules={s.rules} />
               <p className="mt-3 text-sm">
                 {s.armed

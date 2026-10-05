@@ -617,7 +617,7 @@ export function RangePill({
         aria-label={`Time range, ${RANGE_WORDS[range]}${live}`}
         onClick={() => (open ? setOpen(false) : openMenu())}
         onKeyDown={onTriggerKeyDown}
-        className={`range-pill-control stencil h-[22px] rounded-full border-2 border-line py-0 pl-2.5 pr-5 text-[10px] leading-none transition-none ${look}`}
+        className={`range-pill-control stencil h-[22px] rounded-full border-2 border-line py-0 pl-2.5 pr-5 text-[10px] leading-none transition-none [background-clip:padding-box] ${look}`}
       >
         {range === "all" ? "All" : range.toUpperCase()}
       </button>
