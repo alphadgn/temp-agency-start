@@ -69,7 +69,7 @@ function HelpDeskChat({ close }: { close: () => void }) {
           <div className="flex flex-col items-start gap-2">{STARTERS.map((question) => <Button key={question} type="button" variant="outline" className="h-auto min-h-9 max-w-full whitespace-normal rounded-none border-2 text-left font-mono text-xs" onClick={() => send(question)}>{question}</Button>)}</div>
         </div>}
         {messages.map((message) => <Message from={message.role} key={message.id} className="max-w-full">
-          <MessageContent className={message.role === "user" ? "rounded-none border-2 border-line bg-ink px-3 py-2 text-background! [&_*]:text-background!" : "rounded-none bg-transparent px-0 py-0 text-ink"}>
+          <MessageContent className={message.role === "user" ? "rounded-none border-2 border-line bg-lime px-3 py-2 text-ink! [&_*]:text-ink!" : "rounded-none bg-transparent px-0 py-0 text-ink"}>
             {message.parts.map((part, index) => part.type === "text" ? <MessageResponse key={index} components={links} isAnimating={busy}>{part.text}</MessageResponse> : null)}
           </MessageContent>
         </Message>)}
