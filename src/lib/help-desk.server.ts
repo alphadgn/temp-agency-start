@@ -6,6 +6,7 @@ import { z } from "zod";
 import guide from "@/content/help-desk-guide.md?raw";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { createLovableAiGatewayRunIdFetch, getLovableAiGatewayRunId, withLovableAiGatewayRunIdHeader } from "./help-desk-run-id.server.ts";
+import { cleanMessages } from "./help-desk-scrub.server.ts";
 
 const MAX_BODY = 80_000;
 const inputSchema = z.object({
@@ -13,19 +14,6 @@ const inputSchema = z.object({
   path: z.string().max(180),
 });
 
-function scrub(text: string): { text: string; removed: boolean } {
-  let removed = false;
-  const replace = (pattern: RegExp) => {
-    text = text.replace(pattern, () => { removed = true; return "[sensitive information removed]"; });
-  };
-  replace(/\b(?:0x)?[a-fA-F0-9]{64}\b/g);
-  replace(/\b(?:sk|pk|api|secret|key)[-_][A-Za-z0-9_+/=-]{16,}\b/gi);
-  replace(/\b(?:api[_ -]?key|secret|private[_ -]?key|password|seed phrase|recovery phrase|mnemonic)\s*[:=]\s*[^\s,;]+(?:\s+[a-z]+){0,23}/gi);
-  replace(/\b(?:[a-z]{3,}\s+){11,23}[a-z]{3,}\b/gi);
-  replace(/\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b/g);
-  replace(/\b0x[a-fA-F0-9]{40}\b/g);
-  return { text, removed };
-}
 
 function errorResponse(message: string, status: number): Response {
   return new Response(message, { status, headers: { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store" } });
@@ -65,15 +53,10 @@ export async function handleHelpDesk(request: Request): Promise<Response> {
   catch { return errorResponse("That message could not be read.", 400); }
   const incoming = parsed.messages.slice(-12);
   if (incoming.at(-1)?.role !== "user") return errorResponse("Send a question to continue.", 400);
-  const cleaned: UIMessage[] = [];
-  let removed = false;
-  for (const m of incoming) {
-    const parts = m.parts.filter((p): p is { type: "text"; text: string } => typeof p === "object" && p !== null && "type" in p && p.type === "text" && "text" in p && typeof p.text === "string");
-    const value = parts.map((p) => p.text).join("\n");
-    if (!value || value.length > 2_000) return errorResponse("Each message must be 2,000 characters or less.", 400);
-    const safe = scrub(value); removed ||= safe.removed;
-    cleaned.push({ id: m.id, role: m.role, parts: [{ type: "text", text: safe.text }] });
-  }
+  const result = cleanMessages(incoming);
+  if (!result.ok) return errorResponse(result.error, 400);
+  const cleaned: UIMessage[] = result.messages;
+  const removed = result.removed;
   const ip = request.headers.get("cf-connecting-ip") ?? request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ?? "unknown";
   const fingerprint = createHmac("sha256", key).update(userId ? `user:${userId}` : `ip:${ip}`).digest("hex");
   const { data: accepted, error: limitError } = await supabaseAdmin.rpc("claim_help_desk_message", { p_identity_hash: fingerprint, p_limit: userId ? 40 : 15 });
@@ -85,7 +68,7 @@ export async function handleHelpDesk(request: Request): Promise<Response> {
   const system = `You are the TEMP Agency Help Desk. Answer only questions about how TEMP Agency works, where to find things, what settings mean and troubleshooting. Be brief and use numbered steps where helpful. Only use the guide below. If unsure, say so and point to the closest app page. Never give financial, investment, tax or legal advice, recommend buying, selling or holding an asset or NFT, suggest a strategy or settings to make money, or predict prices. Politely decline and explain what the setting does instead. Never claim you took any account action. Never ask for or accept private keys, seed phrases, API secrets or passwords; warn users who offer them. Redirect off-topic questions. Do not invent features. Use only internal app links in markdown. Current path: ${path}; signed in: ${Boolean(userId)}. ${removed ? "Sensitive information was removed from this conversation; warn the user not to share secrets." : ""}\n\n${guide}`;
   try {
     const result = streamText({ model: provider.responses("openai/gpt-6-astra"), system, messages: await convertToModelMessages(cleaned), abortSignal: request.signal, maxRetries: 0,
-      providerOptions: { openai: { forceReasoning: true, reasoningEffort: "medium", reasoningSummary: "auto", store: false, include: ["reasoning.encrypted_content"] } },
+      providerOptions: { openai: { forceReasoning: true, reasoningEffort: "low", reasoningSummary: "auto", store: false, include: ["reasoning.encrypted_content"] } },
     });
     const response = result.toUIMessageStreamResponse({ originalMessages: cleaned, sendReasoning: false, onError: (error) => {
       const status = (error as { statusCode?: number }).statusCode;
