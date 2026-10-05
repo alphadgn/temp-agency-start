@@ -5,6 +5,7 @@ import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 
 import { capBreach, concentrationBreach, slippageAgainst, startOfUtcDay } from "@/domain/desk-run";
 import { slippageBps, strategyRuleSchema, type StrategyRule } from "@/domain/strategy";
+import { assetOf } from "@/domain/rule-check";
 import { DEFAULT_TAKER_RATE, feeForFill } from "@/domain/fees";
 
 /**
@@ -176,6 +177,10 @@ async function ruleForProposal(p: ProposalRow): Promise<StrategyRule | null> {
     .from("strategies")
     .select("params")
     .eq("id", p.strategy_id)
+    .eq("user_id", p.user_id)
+    // Only the armed strategy governs. A proposal from a strategy that has
+    // since been disarmed has no rule left to be checked against.
+    .eq("armed", true)
     .maybeSingle();
   return strategy ? ruleFor(strategy.params, p.rule_index) : null;
 }
@@ -237,7 +242,7 @@ async function capsFor(p: ProposalRow, now: number) {
       .filter((o) => o.decided_at !== null && Date.parse(o.decided_at) >= dayStart)
       .reduce((s, o) => s + o.limit_cents * o.size, 0),
     symbolExposureCents: rows
-      .filter((o) => o.symbol !== null && o.symbol === p.symbol)
+      .filter((o) => o.symbol !== null && p.symbol !== null && assetOf(o.symbol) === assetOf(p.symbol))
       .reduce((s, o) => s + o.limit_cents * o.size, 0),
     bucketExposureCents: rows
       .filter((o) => o.bucket !== null && o.bucket === p.bucket)
@@ -389,6 +394,58 @@ export const reviewProposal = createServerFn({ method: "GET" })
   );
 
 /* ----------------------------------------------------------------- confirm */
+
+/**
+ * The decision-time rule check. Spot runs the same evaluator as the desk
+ * (rule-check.ts) on a fresh Kraken ticker and book; prediction markets
+ * re-check outcome, shares and the edge against the live price. Liquidity and
+ * volume on a prediction market were checked minutes earlier at proposal time
+ * from Gamma and are not re-read here.
+ */
+async function decisionTimeRuleFailure(
+  p: ProposalRow,
+  rule: StrategyRule,
+  liveCents: number,
+  caps: { openPositions: number; spentTodayCents: number; symbolExposureCents: number; bucketExposureCents: number },
+): Promise<string | null> {
+  const venue = venueOf(p);
+  if (venue === "kraken" || venue === "robinhood") {
+    const { evaluateSpotRule, formatChecklist, governingSpotRule, spreadBpsOf, assetOf: asset } = await import("@/domain/rule-check");
+    const sym = asset(p.symbol ?? p.pair ?? "");
+    const governing = governingSpotRule([rule], sym);
+    if (!governing) return `asset ${sym} is not the rule's ${rule.asset}`;
+    const { spotLiquidityFor, pairForAsset } = await import("@/lib/kraken-board.server");
+    const pairId = venue === "kraken" && p.pair ? p.pair : pairForAsset(sym, "USD");
+    const liq = await spotLiquidityFor(pairId);
+    const model = p.model_cents ?? null;
+    const edge = model !== null && liveCents > 0 ? ((model - liveCents) / liveCents) * 100 : -Infinity;
+    const ev = evaluateSpotRule(rule, {
+      asset: sym,
+      edgePoints: edge,
+      calibratedPmPoints: 6,
+      costUsd: (p.limit_cents * p.size) / 100,
+      volume: p.size,
+      spreadBps: liq ? spreadBpsOf(liq.bid, liq.ask) : null,
+      volume24hUsd: liq?.volume24hQuote ?? null,
+      depthUsd: liq?.depthQuote ?? null,
+      openPositions: caps.openPositions,
+      spentTodayCents: caps.spentTodayCents,
+      symbolExposureCents: caps.symbolExposureCents,
+      bucketExposureCents: caps.bucketExposureCents,
+    });
+    return ev.pass ? null : `${ev.firstFail?.field}: ${formatChecklist(p.rule_index ?? 0, ev.checks)}`;
+  }
+  if (rule.outcome !== "auto" && p.outcome !== rule.outcome) return `outcome ${p.outcome} is not the rule's ${rule.outcome}`;
+  if (p.size > rule.max_shares) return `max_shares: ${p.size} shares is over the rule's ${rule.max_shares}`;
+  if (p.model_cents !== null) {
+    const modelForOutcome = p.outcome === "no" ? 100 - p.model_cents : p.model_cents;
+    const edge = modelForOutcome - liveCents;
+    if (edge < rule.edge_floor_points) {
+      return `edge_floor_points: edge ${edge.toFixed(1)}pt at the live ${liveCents.toFixed(1)}c is under the ${rule.edge_floor_points}pt floor`;
+    }
+  }
+  return null;
+}
 
 async function confirmCore(
   proposal: ProposalRow | null,
@@ -555,6 +612,33 @@ async function confirmCore(
         ...shape,
         liveCents,
       };
+    }
+
+    /* Only the armed strategy may place: no rule, no order. */
+    if (!rule) {
+      const why = "the strategy that proposed this is no longer the armed one, so no rule governs it";
+      await supabaseAdmin
+        .from("proposals")
+        .update({ state: "cap_refused", decided_at: new Date(now).toISOString(), decided_via: via, error: why })
+        .eq("id", proposal.id)
+        .eq("state", "pending");
+      await record(proposal, "cap_refused", now, why);
+      return { state: "cap_refused", headline: "No armed strategy governs this", detail: `Nothing was bought: ${why}.`, ...shape, liveCents };
+    }
+
+    /* Every rule field, re-checked at decision time with fresh venue figures. */
+    {
+      const caps = await capsFor(proposal, now);
+      const failed = await decisionTimeRuleFailure(proposal, rule, liveCents, caps);
+      if (failed) {
+        await supabaseAdmin
+          .from("proposals")
+          .update({ state: "cap_refused", decided_at: new Date(now).toISOString(), decided_via: via, error: failed })
+          .eq("id", proposal.id)
+          .eq("state", "pending");
+        await record(proposal, "cap_refused", now, failed);
+        return { state: "cap_refused", headline: "A strategy rule refused this order", detail: `${failed}. Nothing was bought.`, ...shape, liveCents };
+      }
     }
 
     /* The caps, re-checked at decision time against everything already live. */

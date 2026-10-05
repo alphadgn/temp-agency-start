@@ -251,6 +251,8 @@ export interface DeskRunEvent extends EventBase {
     readonly authority: "countersign" | "autonomous";
     readonly action: "trade" | "hold" | "needs_info" | "research" | "role_blocked";
   };
+  /** Every rule check on this run, one line per market evaluated, pass/fail against its limit. */
+  readonly checklist?: readonly string[];
 }
 
 export interface IntelPublishedEvent extends EventBase {

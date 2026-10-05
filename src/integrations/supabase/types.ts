@@ -825,6 +825,10 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      arm_strategy: {
+        Args: { _strategy_id: string; _user_id: string }
+        Returns: boolean
+      }
       claim_help_desk_message: {
         Args: { p_identity_hash: string; p_limit: number }
         Returns: boolean

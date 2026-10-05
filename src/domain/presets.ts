@@ -8,7 +8,12 @@ import { CANONICAL_HEADERS, type StrategyRule } from "@/domain/strategy";
 
 export type PresetId = "cautious" | "balanced" | "aggressive";
 
-export const PRESET_IDS: readonly PresetId[] = ["cautious", "balanced", "aggressive"];
+export const PRESET_IDS: readonly PresetId[] = ["balanced", "cautious", "aggressive"];
+
+/** The family every house strategy belongs to. */
+export const PRESET_FAMILY = "Re-entry strategy";
+export const PRESET_THEME =
+  "Buys back in only after the price dips a set % below its recent hourly average. Buy-only spot; sizing, daily cap, open-position, slippage and liquidity limits all apply.";
 
 export interface PresetShape {
   readonly id: PresetId;
@@ -77,19 +82,19 @@ const KNOBS: Record<PresetId, Knobs> = {
 export const PRESETS: Record<PresetId, PresetShape> = {
   cautious: {
     id: "cautious",
-    name: "Value entry: high conviction",
+    name: "Re-entry strategy: deeper dip (2%)",
     summary: `Widest gap demanded, $${KNOBS.cautious.stake} a trade, at most two positions open.`,
     detail: `Acts on a gap of 8 points or more on a prediction market, or 2 percent from fair value on spot, stakes at most $${KNOBS.cautious.stake} a trade, holds two positions at once and spends at most $${KNOBS.cautious.dailyCap} a day. It will stand aside most runs, and that is the point of it.`,
   },
   balanced: {
     id: "balanced",
-    name: "Value entry: wider net",
+    name: "Re-entry strategy",
     summary: `A middling gap demanded, $${KNOBS.balanced.stake} a trade, three positions.`,
     detail: `Acts on a gap of 6 points or more on a prediction market, or 1.5 percent from fair value on spot, stakes at most $${KNOBS.balanced.stake} a trade, holds three positions at once and spends at most $${KNOBS.balanced.dailyCap} a day.`,
   },
   aggressive: {
     id: "aggressive",
-    name: "Value entry: frequent",
+    name: "Re-entry strategy: shallow dip (1%)",
     summary: `Smallest gap accepted, $${KNOBS.aggressive.stake} a trade, five positions.`,
     detail: `Acts on a gap of 4 points or more on a prediction market, or 1 percent from fair value on spot, stakes at most $${KNOBS.aggressive.stake} a trade, holds five positions at once and spends at most $${KNOBS.aggressive.dailyCap} a day. It trades more often and loses more often.`,
   },

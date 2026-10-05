@@ -30,3 +30,6 @@
 - Spot floors come only from `spotFloorFor` in `src/domain/desk.ts` (strategy spot floor, scaled by the TEMP's calibration ratio): the prediction-market floor is a different unit and must never gate spot.
 - Kraken allowlist additions require the holder's `addKrakenPairs` button; the desk uses the largest free cash quote and never widens the list. Venue selection uses `venueSelectedClass` and semantic tokens.
 
+
+- Spot rule checks run only through `evaluateSpotRule`/`governingSpotRule` in `src/domain/rule-check.ts`, shared by the Kraken and Robinhood desks and the decision-time re-check in confirmCore: one evaluator, so a field is enforced on every spot path or none.
+- Exactly one armed strategy per holder: a unique index plus the `arm_strategy` database function (service role only) arm one and disarm the rest atomically; no path falls back to a house default.

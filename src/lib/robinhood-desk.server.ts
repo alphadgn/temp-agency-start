@@ -3,7 +3,7 @@ import type { Database } from "@/integrations/supabase/types";
 import type { Desk, EmploymentEvent } from "@/domain/events";
 import { contextFor, spotFloorFor } from "@/domain/desk";
 import { adjudicate, parseIntent } from "@/domain/supervisor";
-import { capBreach } from "@/domain/desk-run";
+import { assetOf, commitToBudget, evaluateSpotRule, formatChecklist, governingSpotRule, spreadBpsOf, type SpotBudget } from "@/domain/rule-check";
 import { type StrategyMode, type StrategyRule } from "@/domain/strategy";
 import {
   ROBINHOOD_V1_FEE_RATE,
@@ -39,10 +39,12 @@ export interface RobinhoodPassInput {
   readonly desk: Desk;
   readonly worker: { readonly tempId: number };
   readonly events: readonly EmploymentEvent[];
-  readonly strategies: readonly { id: string; name: string; rules: StrategyRule[] }[];
+  /** The one armed strategy. There is no other and no fallback. */
+  readonly strategy: { id: string; name: string; rules: StrategyRule[] };
   readonly calibratedPoints: number;
-  readonly openPositions: number;
-  readonly spentTodayCents: number;
+  /** Shared with the Kraken pass and the prediction loop: one set of caps per run. */
+  readonly budget: SpotBudget;
+  readonly checklist: string[];
   readonly approvalEmail: string | null;
   readonly emailing: boolean;
   readonly automatic: boolean;
@@ -60,6 +62,7 @@ export interface RobinhoodPassOutcome {
   readonly suppressed: number;
   readonly stoodAside: number;
   readonly notes: readonly string[];
+  readonly priced: number;
 }
 
 const assetKey = (a: string) => a.trim().toUpperCase();
@@ -143,25 +146,26 @@ export async function planSpotVenues(args: {
 }
 
 export async function runRobinhoodPass(input: RobinhoodPassInput): Promise<RobinhoodPassOutcome> {
-  const { supabase, userId, mode, now, desk, worker, events, strategies } = input;
+  const { supabase, userId, mode, now, desk, worker, events, strategy } = input;
+  const budget = input.budget;
   const paper = input.execution === "paper";
   const { isRunning } = await import("@/lib/trading-state.server");
   const { autoDecide } = await import("@/lib/approval.functions");
   const { mintTokens, buildProposalEmail, sendProposalEmail, proposalEvent, ledgerRow, TOKEN_TTL_MS } =
     await import("@/lib/proposals.server");
 
+  let priced = 0;
   let proposed = 0, refused = 0, capRefused = 0, tooSmall = 0, suppressed = 0, stoodAside = 0;
   const notes: string[] = [];
 
-  const wanted = new Map<string, { strategy: (typeof strategies)[number]; rule: StrategyRule; index: number }>();
-  for (const strategy of strategies) {
-    strategy.rules.forEach((rule, index) => {
-      const a = assetKey(rule.asset);
-      if (input.onlyAssets && !input.onlyAssets.has(a)) return;
-      if (!wanted.has(a)) wanted.set(a, { strategy, rule, index });
-    });
+  // Rule order: the first rule naming an asset governs it.
+  const wanted = new Map<string, { rule: StrategyRule; index: number }>();
+  for (const a of [...new Set(strategy.rules.map((r) => assetOf(r.asset)))]) {
+    if (input.onlyAssets && !input.onlyAssets.has(a)) continue;
+    const g = governingSpotRule(strategy.rules, a);
+    if (g) wanted.set(a, { rule: g.rule, index: g.index });
   }
-  if (wanted.size === 0) return { proposed, refused, capRefused, tooSmall, suppressed, stoodAside, notes };
+  if (wanted.size === 0) return { proposed, refused, capRefused, tooSmall, suppressed, stoodAside, notes, priced };
 
   const stored = await connection(userId);
   const gate = robinhoodGate({ execution: input.execution, connected: Boolean(stored?.key) });
@@ -203,34 +207,37 @@ export async function runRobinhoodPass(input: RobinhoodPassInput): Promise<Robin
 
   if (!gate.ok) {
     // Never silently skipped: one logged stand-aside per asset asked for.
-    for (const [asset, { strategy, index }] of wanted) {
+    for (const [asset, { index }] of wanted) {
       stoodAside += 1;
       record(asset, "cap_refused", `stand aside: ${gate.standAside}; connect a Robinhood key to trade it live`, null, 0, 0, {
         modelCents: null, venueCents: null, edge: null, floor: null, strategyId: strategy.id, ruleIndex: index,
       });
     }
     notes.push("Robinhood not connected: every Robinhood decision this run was logged as a stand-aside.");
-    return { proposed, refused, capRefused, tooSmall, suppressed, stoodAside, notes };
+    return { proposed, refused, capRefused, tooSmall, suppressed, stoodAside, notes, priced };
   }
 
   // The model: fair value from public hourly closes, the same as Kraken.
   const board = await buildSpotBoard([...wanted.keys()].map((a) => pairForAsset(a, "USD")), now);
+  priced = board.priceable.length;
   const symbols = [...wanted.keys()].map(robinhoodSymbolForAsset);
 
   // Robinhood's own pair list and quotes, when a key is connected.
   let pairs = new Map<string, RhTradingPair>();
   let rhAsk = new Map<string, number>();
+  let rhBid = new Map<string, number>();
   if (gate.priceSource === "robinhood" && stored?.key) {
     try {
       const { getTradingPairs, bestBidAsk } = await import("@/lib/robinhood-api.server");
       const [list, tops] = await Promise.all([getTradingPairs(stored.key, symbols), bestBidAsk(stored.key, symbols)]);
       pairs = new Map(list.map((p) => [p.symbol, p]));
       rhAsk = new Map(tops.filter((t) => t.ask !== null).map((t) => [t.symbol, t.ask as number]));
+      rhBid = new Map(tops.filter((t) => t.bid !== null).map((t) => [t.symbol, t.bid as number]));
     } catch (e) {
       const msg = e instanceof Error ? e.message : "Robinhood could not be read";
       if (!paper) {
         notes.push(`Robinhood read failed, nothing proposed there: ${msg}`);
-        return { proposed, refused, capRefused, tooSmall, suppressed, stoodAside, notes };
+        return { proposed, refused, capRefused, tooSmall, suppressed, stoodAside, notes, priced };
       }
       notes.push(`Robinhood read failed (${msg}); PAPER priced at Kraken's public ask instead.`);
     }
@@ -247,10 +254,7 @@ export async function runRobinhoodPass(input: RobinhoodPassInput): Promise<Robin
     (openRows ?? []).filter((r) => ["pending", "approved", "placing", "placed", "resting"].includes(r.state)).map((r) => r.pair ?? ""),
   );
 
-  let placedThisRun = 0;
-  let committedThisRunCents = 0;
-
-  for (const [asset, { strategy, rule, index }] of wanted) {
+  for (const [asset, { rule, index }] of wanted) {
     const symbol = robinhoodSymbolForAsset(asset);
     const market = board.priceable.find((p) => p.pairId === pairForAsset(asset, "USD"));
     const floor = spotFloorFor(rule, input.calibratedPoints);
@@ -303,6 +307,37 @@ export async function runRobinhoodPass(input: RobinhoodPassInput): Promise<Robin
     }
     const limitCents = sized.limitPrice * 100;
     const costCents = sized.costUsd * 100;
+    const bucket = `robinhood:${symbol}`;
+
+    // The same evaluator as Kraken. Robinhood publishes no 24h volume or book
+    // depth, so those two come from Kraken's public book for the same asset
+    // (USD pair) and the record says so.
+    const top = rhAsk.get(symbol) !== undefined ? { bid: rhBid.get(symbol) ?? null, ask: rhAsk.get(symbol) ?? null } : { bid: market.liquidity.bid, ask: market.liquidity.ask };
+    const evaluation = evaluateSpotRule(rule, {
+      asset,
+      edgePoints: edge,
+      calibratedPmPoints: input.calibratedPoints,
+      costUsd: costCents / 100,
+      volume: sized.quantity,
+      spreadBps: spreadBpsOf(top.bid, top.ask),
+      volume24hUsd: market.liquidity.volume24hQuote,
+      depthUsd: market.liquidity.depthQuote,
+      openPositions: budget.openPositions,
+      spentTodayCents: budget.spentTodayCents,
+      symbolExposureCents: budget.symbolExposure.get(assetOf(asset)) ?? 0,
+      bucketExposureCents: budget.bucketExposure.get(bucket) ?? 0,
+    });
+    const line = `${symbol} Robinhood ${formatChecklist(index, evaluation.checks)} (volume and depth from Kraken's public ${asset}/USD book)`;
+    input.checklist.push(line);
+    if (!evaluation.pass) {
+      if (evaluation.firstFail?.field === "spot_edge_floor_points") {
+        stoodAside += 1;
+        continue;
+      }
+      capRefused += 1;
+      record(asset, "cap_refused", `${evaluation.firstFail?.field} blocked: ${line}`, null, limitCents, sized.quantity, facts);
+      continue;
+    }
 
     const parsed = parseIntent({
       kind: "spot_buy",
@@ -336,17 +371,6 @@ export async function runRobinhoodPass(input: RobinhoodPassInput): Promise<Robin
       record(asset, "suppressed_duplicate", `a ${symbol} order is already open or waiting for your decision`, null, limitCents, sized.quantity, facts);
       continue;
     }
-    const breach = capBreach({
-      rule,
-      costCents,
-      openPositions: input.openPositions + placedThisRun,
-      spentTodayCents: input.spentTodayCents + committedThisRunCents,
-    });
-    if (breach) {
-      capRefused += 1;
-      record(asset, "cap_refused", `${paper ? "PAPER " : ""}${breach.cap}: ${breach.detail}`, null, limitCents, sized.quantity, facts);
-      continue;
-    }
     if (!(await isRunning(userId))) {
       notes.push("Trading was paused during this run; nothing further was proposed on Robinhood.");
       break;
@@ -372,8 +396,7 @@ export async function runRobinhoodPass(input: RobinhoodPassInput): Promise<Robin
         now,
         ledgerInserts: input.ledgerInserts,
       });
-      placedThisRun += 1;
-      committedThisRunCents += Math.round(fill.costCents + fill.feeCents);
+      commitToBudget(budget, asset, bucket, fill.costCents + fill.feeCents);
       pending.add(symbol);
       proposed += 1;
       record(asset, "placed", `PAPER fill on Robinhood at ${priceLabel} plus ${rule.slippage_points ?? 0} points slippage; no real account was touched`, fill.proposalId, fill.priceCents, sized.quantity, facts);
@@ -413,14 +436,13 @@ export async function runRobinhoodPass(input: RobinhoodPassInput): Promise<Robin
         reject_token_hash: tokens.rejectHash,
         token_expires_at: expiresAt.toISOString(),
         symbol,
-        bucket: `robinhood:${symbol}`,
+        bucket,
         mode,
       })
       .select("id")
       .single();
     if (insertError) throw new Error(insertError.message);
-    placedThisRun += 1;
-    committedThisRunCents += Math.round(costCents);
+    commitToBudget(budget, asset, bucket, costCents);
 
     if (input.emailing && input.approvalEmail) {
       const mail = buildProposalEmail({
@@ -466,5 +488,5 @@ export async function runRobinhoodPass(input: RobinhoodPassInput): Promise<Robin
     );
   }
 
-  return { proposed, refused, capRefused, tooSmall, suppressed, stoodAside, notes };
+  return { proposed, refused, capRefused, tooSmall, suppressed, stoodAside, notes, priced };
 }

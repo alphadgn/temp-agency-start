@@ -9,6 +9,7 @@ import { checkVenueFunds, readVenueFunds } from "@/lib/funds.server";
 import { rankReaches } from "@/domain/desks";
 import { contextFor, edgeFloorFor, intentFrom, tradableAssessment } from "@/domain/desk";
 import { adjudicate, parseIntent } from "@/domain/supervisor";
+import { assetOf, type SpotBudget } from "@/domain/rule-check";
 import { effectiveEdgeFloor, matchRule, strategyRuleSchema, type MarketFacts, type StrategyMode, type StrategyRule } from "@/domain/strategy";
 import {
   bucketLabel,
@@ -202,11 +203,35 @@ export async function runDeskFor(input: RunDeskInput): Promise<DeskRunOutcome> {
       rules: rulesOf(r.params),
     }));
     if (strategies.length === 0) {
+      // Logged on the record of every posted TEMP: no fallback, no house default.
+      const { data: posted } = await supabase
+        .from("assignments")
+        .select("temp_id,job")
+        .eq("user_id", userId)
+        .eq("active", true);
+      const rows = (posted ?? []).map((p) => ({
+        user_id: userId,
+        temp_id: p.temp_id,
+        at: new Date(now).toISOString(),
+        type: "desk_run",
+        payload: {
+          id: `desk-run-nostrategy-${now}-${p.temp_id}`,
+          at: now,
+          tempId: p.temp_id,
+          type: "desk_run",
+          desk: ((["research", "research_ii", "copilot", "floor", "training"] as const).includes(p.job as Desk) ? p.job : "research") as Desk,
+          mode: "live",
+          proposed: 0,
+          note: "no strategy armed",
+          checklist: ["no strategy armed: nothing was evaluated and nothing was proposed"],
+        } satisfies DeskRunEvent as unknown as never,
+      }));
+      if (rows.length > 0) await supabase.from("employment_events").insert(rows);
       return {
         proposed: 0, refused: 0, stoodAside: 0, suppressed: 0, capRefused: 0, tooSmall: 0,
         concentrationSkipped: 0,
         bookSizeSource: "no strategy armed",
-        notes: [`No strategy is armed into ${mode}, so the desk run has no rules to work to.`],
+        notes: ["no strategy armed: the desk proposes nothing until you arm exactly one strategy."],
       };
     }
 
@@ -400,17 +425,31 @@ export async function runDeskFor(input: RunDeskInput): Promise<DeskRunOutcome> {
       };
     }
 
+    // Exactly one strategy is armed (a unique index guarantees it). It is the
+    // only rule set used anywhere on this run.
+    const strategy = strategies[0]!;
+    const checklist: string[] = [];
     const calibrated = edgeFloorFor(worker.tempId, events);
     const ledgerInserts: ReturnType<typeof ledgerRow>[] = [];
     let proposed = 0, refused = 0, stoodAside = 0, suppressed = 0, capRefused = 0, tooSmall = 0;
     let concentrationSkipped = 0;
     let bookSizeSource = "the strategy's daily cap (no wallet is connected yet)";
 
-    for (const strategy of strategies) {
+    {
       for (const market of board.priceable) {
         const match = matchRule(strategy.rules, factsFor(market));
-        if (!("rule" in match)) continue; // excluded by the strategy, not a decision
+        if (!("rule" in match)) {
+          // Governed by a rule whose own limit refused it: on the checklist.
+          if (match.index !== undefined) {
+            checklist.push(`${market.question.text}: rule ${match.index + 1}: ${match.reason} ✗`);
+          }
+          continue;
+        }
         const rule = match.rule;
+        if (rule.outcome !== "auto" && market.assessment.outcome !== rule.outcome) {
+          checklist.push(`${market.question.text}: rule ${match.index + 1}: outcome ${market.assessment.outcome} ≠ ${rule.outcome} ✗`);
+          continue;
+        }
 
         const floor = effectiveEdgeFloor(rule.edge_floor_points, calibrated.points);
         // Priced and sized off the ask, gated on the edge that survives it.
@@ -479,6 +518,7 @@ export async function runDeskFor(input: RunDeskInput): Promise<DeskRunOutcome> {
 
         const verdict = adjudicate(parsed.intent, ctx, now);
         if (verdict.kind === "stood_aside") {
+          checklist.push(`${market.question.text}: rule ${match.index + 1}: edge ${assessment.edgePoints}pt vs ${floor.points}pt floor ✗`);
           stoodAside++;
           continue; // the supervisor's stand-aside is already recorded by the decision below
         }
@@ -528,6 +568,7 @@ export async function runDeskFor(input: RunDeskInput): Promise<DeskRunOutcome> {
         if (breach) {
           capRefused++;
           record("cap_refused", `${breach.cap}: ${breach.detail}`, null);
+          checklist.push(`${market.question.text}: rule ${match.index + 1}: ${breach.cap} ${breach.detail} ✗`);
           continue;
         }
 
@@ -542,9 +583,16 @@ export async function runDeskFor(input: RunDeskInput): Promise<DeskRunOutcome> {
         if (concentration) {
           capRefused++;
           record("cap_refused", `${concentration.cap}: ${concentration.detail}`, null);
+          checklist.push(`${market.question.text}: rule ${match.index + 1}: ${concentration.cap} ${concentration.detail} ✗`);
           continue;
         }
 
+        checklist.push(
+          `${market.question.text}: rule ${match.index + 1}: asset ${rule.asset} ✓, direction ${rule.direction} ✓, days ${rule.min_days}-${rule.max_days} ✓, ` +
+            `liquidity/volume/spread ✓, outcome ${assessment.outcome} ✓, edge ${assessment.edgePoints}pt ≥ ${floor.points}pt ✓, ` +
+            `shares ${shares} ≤ ${rule.max_shares} ✓, stake $${(costCents / 100).toFixed(2)} ≤ $${rule.max_stake_usd} ✓, ` +
+            `daily $${(spentTodayCents / 100).toFixed(2)}/${rule.daily_cap_usd} ✓, open ${openPositions}/${rule.max_open_positions} ✓, exposure ✓`,
+        );
         const funds = await readVenueFunds(supabase, userId, "polymarket");
         const short = checkVenueFunds(funds, Math.round(costCents));
         if (short) {
@@ -665,10 +713,17 @@ export async function runDeskFor(input: RunDeskInput): Promise<DeskRunOutcome> {
     // "both" (each decision buys where it is cheapest after fees).
     const spotVenue: "kraken" | "robinhood" | "both" =
       worker.venue === "robinhood" ? "robinhood" : worker.venue === "both" ? "both" : "kraken";
+    let spotPriced = 0;
     if (workKraken) {
+      const budget: SpotBudget = {
+        openPositions,
+        spentTodayCents,
+        symbolExposure: new Map([...symbolExposure].map(([k, v]) => [assetOf(k), v] as const).reduce((m, [k, v]) => m.set(k, (m.get(k) ?? 0) + v), new Map<string, number>())),
+        bucketExposure: new Map(bucketExposure),
+      };
       const shared = {
-        supabase, userId, mode, execution, now, origin, desk, worker, events, strategies,
-        calibratedPoints: calibrated.points, openPositions, spentTodayCents,
+        supabase, userId, mode, execution, now, origin, desk, worker, events, strategy,
+        calibratedPoints: calibrated.points, budget, checklist,
         approvalEmail, emailing, automatic, ledgerInserts,
       };
       let krakenAssets: ReadonlySet<string> | undefined;
@@ -676,12 +731,12 @@ export async function runDeskFor(input: RunDeskInput): Promise<DeskRunOutcome> {
       let venueReason: ((a: string) => string | undefined) | undefined;
       if (spotVenue === "both") {
         const { planSpotVenues } = await import("@/lib/robinhood-desk.server");
-        const plan = await planSpotVenues({ userId, execution, strategies, now });
+        const plan = await planSpotVenues({ userId, execution, strategies: [strategy], now });
         krakenAssets = plan.kraken;
         robinhoodAssets = plan.robinhood;
         venueReason = (a) => plan.reasons.get(a);
       }
-      const passes: { proposed: number; refused: number; capRefused: number; tooSmall: number; suppressed: number; notes: readonly string[]; stoodAside?: number }[] = [];
+      const passes: { proposed: number; refused: number; capRefused: number; tooSmall: number; suppressed: number; notes: readonly string[]; stoodAside?: number; priced: number }[] = [];
       if (spotVenue !== "robinhood" && (!krakenAssets || krakenAssets.size > 0)) {
         const { runKrakenPass } = await import("@/lib/kraken-desk.server");
         passes.push(await runKrakenPass({ ...shared, ...(krakenAssets ? { onlyAssets: krakenAssets } : {}), ...(venueReason ? { venueReason } : {}) }));
@@ -697,6 +752,7 @@ export async function runDeskFor(input: RunDeskInput): Promise<DeskRunOutcome> {
         tooSmall += p.tooSmall;
         suppressed += p.suppressed;
         stoodAside += p.stoodAside ?? 0;
+        spotPriced += p.priced;
         for (const n of p.notes) notes.push(n);
       }
     } else {
@@ -721,9 +777,10 @@ export async function runDeskFor(input: RunDeskInput): Promise<DeskRunOutcome> {
           proposed,
           note:
             proposed === 0
-              ? `read ${board.priceable.length} priceable markets and proposed nothing`
+              ? `priced ${spotPriced} spot pair${spotPriced === 1 ? "" : "s"} and ${board.priceable.length} prediction market${board.priceable.length === 1 ? "" : "s"}; proposed nothing`
               : `proposed ${proposed} as ${workerRole}, ${authority}`,
           plan: { role: workerRole, authority, action: infoAction },
+          checklist: checklist.length > 0 ? checklist.slice(0, 40) : [`${strategy.name}: no market reached a rule check this run`],
         },
       }),
     );
@@ -739,7 +796,7 @@ export async function runDeskFor(input: RunDeskInput): Promise<DeskRunOutcome> {
       notes.push(
         `Nothing cleared the effective floor and the caps on this ${mode} run. That is a result, not a silence.`,
       );
-    notes.push(`${board.priceable.length} priceable markets were read; ${board.unpriceable.length} could not be priced.`);
+    notes.push(`Priced ${spotPriced} spot pairs and ${board.priceable.length} prediction markets; ${board.unpriceable.length} prediction markets could not be priced.`);
 
     return {
       proposed, refused, stoodAside, suppressed, capRefused, tooSmall,

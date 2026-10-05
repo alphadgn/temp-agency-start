@@ -6,7 +6,7 @@ import {
   type SpotAssessment,
   type SpotRefusal,
 } from "@/domain/kraken";
-import { assetPairs, ohlcCloses, realisedSigma, ticker } from "@/lib/kraken.server";
+import { assetPairs, bookDepthQuote, ohlcCloses, realisedSigma, ticker } from "@/lib/kraken.server";
 
 /**
  * The Kraken side of the board. Real prices only. Nothing here fabricates a
@@ -22,6 +22,17 @@ export interface SpotMarket {
   readonly pairId: string;
   readonly spec: PairSpec;
   readonly assessment: SpotAssessment;
+  /** Liquidity facts, quote currency, from Kraken's public ticker and book. */
+  readonly liquidity: SpotLiquidity;
+}
+
+export interface SpotLiquidity {
+  readonly bid: number | null;
+  readonly ask: number | null;
+  /** 24h base volume x 24h VWAP. null when Kraken did not report it. */
+  readonly volume24hQuote: number | null;
+  /** Top-25 levels both sides. null when the book read failed. */
+  readonly depthQuote: number | null;
 }
 
 export interface SpotUnpriceable {
@@ -82,7 +93,20 @@ export async function buildSpotBoard(pairIds: readonly string[], now: number): P
       unpriceable.push({ pairId, code: result.code, reason: result.reason });
       continue;
     }
-    priceable.push({ pairId, spec, assessment: result.assessment });
+    let depthQuote: number | null = null;
+    try {
+      depthQuote = await bookDepthQuote(spec);
+    } catch {
+      depthQuote = null;
+    }
+    const volume24hQuote =
+      top.volume24h !== null && top.vwap24h !== null ? top.volume24h * top.vwap24h : null;
+    priceable.push({
+      pairId,
+      spec,
+      assessment: result.assessment,
+      liquidity: { bid: top.bid, ask: top.ask, volume24hQuote, depthQuote },
+    });
   }
 
   priceable.sort((a, b) => b.assessment.edgePoints - a.assessment.edgePoints);
@@ -101,6 +125,24 @@ export async function spotMarkCents(pairId: string): Promise<number | null> {
   try {
     const top = await ticker(spec);
     return top.bid !== null && top.bid > 0 ? top.bid * 100 : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Fresh liquidity facts for one pair, for the decision-time re-check. */
+export async function spotLiquidityFor(pairId: string): Promise<SpotLiquidity | null> {
+  const specs = await assetPairs();
+  const spec = specs.get(pairId);
+  if (!spec) return null;
+  try {
+    const [top, depthQuote] = await Promise.all([ticker(spec), bookDepthQuote(spec).catch(() => null)]);
+    return {
+      bid: top.bid,
+      ask: top.ask,
+      volume24hQuote: top.volume24h !== null && top.vwap24h !== null ? top.volume24h * top.vwap24h : null,
+      depthQuote,
+    };
   } catch {
     return null;
   }

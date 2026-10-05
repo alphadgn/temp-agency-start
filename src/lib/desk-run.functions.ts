@@ -377,6 +377,8 @@ export interface WorkerStatus {
   readonly planBlock: string | null;
   /** A promotion it earned that waits for the holder's countersign. */
   readonly pendingPromotion: { readonly from: string; readonly to: string } | null;
+  /** The latest run's rule checks: which parameter passed or blocked, against its limit. */
+  readonly checklist: { readonly at: string; readonly lines: readonly string[] } | null;
 }
 
 export interface DeskStatus {
@@ -448,6 +450,21 @@ export const readDeskStatus = createServerFn({ method: "GET" })
       planBlockByTemp.set(tempId, action && action !== "trade" ? String(pl?.note ?? action) : "");
     }
 
+    const { data: runRows } = await supabase
+      .from("employment_events")
+      .select("at,temp_id,payload")
+      .eq("user_id", userId)
+      .eq("type", "desk_run")
+      .order("at", { ascending: false })
+      .limit(30);
+    const checklistByTemp = new Map<number, { at: string; lines: string[] }>();
+    for (const row of runRows ?? []) {
+      const tempId = row.temp_id as number;
+      const lines = (row.payload as { checklist?: unknown } | null)?.checklist;
+      if (checklistByTemp.has(tempId) || !Array.isArray(lines)) continue;
+      checklistByTemp.set(tempId, { at: row.at as string, lines: lines.map(String) });
+    }
+
     const lastRunByTemp = new Map<number, string>();
     for (const row of log ?? []) {
       const tempId = row.temp_id as number;
@@ -481,6 +498,7 @@ export const readDeskStatus = createServerFn({ method: "GET" })
         trades: effectiveRole(plan, tempId).trades,
         authority: plan.tradeAuthority,
         planBlock: planBlockByTemp.get(tempId) || null,
+        checklist: checklistByTemp.get(tempId) ?? null,
         pendingPromotion: (() => {
           const p = pendingPromotion(tempId, careerEvents);
           return p ? { from: p.from, to: p.to } : null;
