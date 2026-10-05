@@ -1,0 +1,155 @@
+import { spotFloorFor } from "./desk";
+import { bucketCapUsd, symbolCapUsd } from "./desk-run";
+import { slippageBps, type StrategyRule } from "./strategy";
+
+/**
+ * The one spot rule evaluator. Kraken and Robinhood both call it on every
+ * desk run, and confirmCore calls it again at decision time, so a field is
+ * either enforced on every spot path or on none. Pure: no I/O.
+ *
+ * Fields that do not apply to buy-only spot are reported as "n/a" with the
+ * reason, never silently skipped: direction, outcome and min/max days describe
+ * prediction-market questions, and spot has no question, no outcome leg and
+ * no expiry.
+ */
+
+export interface RuleCheck {
+  readonly field: string;
+  /** null = does not apply to this venue (the reason is in `text`). */
+  readonly pass: boolean | null;
+  readonly text: string;
+}
+
+export interface GoverningRule {
+  readonly index: number;
+  readonly rule: StrategyRule;
+}
+
+/** Strategy assets are BTC/ETH/SOL; Kraken spells bitcoin XBT. */
+export function assetOf(symbol: string): string {
+  const s = symbol.trim().toUpperCase().replace(/\/.*$/, "");
+  if (s === "XBT" || s === "XXBT") return "BTC";
+  if (s === "XETH") return "ETH";
+  return s;
+}
+
+/** Rule order: the first rule naming this asset governs it on spot. */
+export function governingSpotRule(rules: readonly StrategyRule[], asset: string): GoverningRule | null {
+  const a = assetOf(asset);
+  const index = rules.findIndex((r) => assetOf(r.asset) === a);
+  return index < 0 ? null : { index, rule: rules[index]! };
+}
+
+export interface SpotFacts {
+  readonly asset: string;
+  /** (fair - cost) / cost, in percent. */
+  readonly edgePoints: number;
+  /** TEMP calibration, prediction-market points; scales the spot floor upward only. */
+  readonly calibratedPmPoints: number;
+  readonly costUsd: number;
+  /** Base units the order buys. */
+  readonly volume: number;
+  /** (ask - bid) / mid in bp; null = no two-sided book. */
+  readonly spreadBps: number | null;
+  readonly volume24hUsd: number | null;
+  /** Displayed book depth, both sides, USD. */
+  readonly depthUsd: number | null;
+  readonly openPositions: number;
+  readonly spentTodayCents: number;
+  readonly symbolExposureCents: number;
+  readonly bucketExposureCents: number;
+}
+
+const usd = (n: number) => `$${n.toLocaleString("en-US", { maximumFractionDigits: 2 })}`;
+const mark = (ok: boolean) => (ok ? "✓" : "✗");
+
+export interface SpotEvaluation {
+  readonly checks: readonly RuleCheck[];
+  readonly pass: boolean;
+  readonly firstFail: RuleCheck | null;
+  readonly floorPoints: number;
+}
+
+export function evaluateSpotRule(rule: StrategyRule, f: SpotFacts): SpotEvaluation {
+  const checks: RuleCheck[] = [];
+  const add = (field: string, pass: boolean | null, text: string) => checks.push({ field, pass, text });
+
+  const assetOk = assetOf(rule.asset) === assetOf(f.asset);
+  add("asset", assetOk, `asset ${assetOf(f.asset)} ${assetOk ? "=" : "≠"} ${rule.asset} ${mark(assetOk)}`);
+  add("direction", null, `direction ${rule.direction} n/a (spot is buy-only, no above/below question)`);
+  add("outcome", null, `outcome ${rule.outcome} n/a (spot has no yes/no leg)`);
+  add("min_days/max_days", null, `days ${rule.min_days}-${rule.max_days} n/a (spot has no expiry)`);
+
+  const floor = spotFloorFor(rule, f.calibratedPmPoints);
+  const edgeOk = f.edgePoints >= floor.points;
+  add("spot_edge_floor_points", edgeOk, `edge ${f.edgePoints.toFixed(2)}% ${edgeOk ? "≥" : "<"} ${floor.points}% floor ${mark(edgeOk)}`);
+
+  const costCents = f.costUsd * 100;
+  const stakeOk = costCents <= Math.round(rule.max_stake_usd * 100);
+  add("max_stake_usd", stakeOk, `stake ${usd(f.costUsd)} ${stakeOk ? "≤" : ">"} ${usd(rule.max_stake_usd)} ${mark(stakeOk)}`);
+
+  const sharesOk = f.volume <= rule.max_shares;
+  add("max_shares", sharesOk, `size ${f.volume} ${sharesOk ? "≤" : ">"} ${rule.max_shares} units ${mark(sharesOk)}`);
+
+  const dayAfter = f.spentTodayCents + costCents;
+  const dayOk = dayAfter <= Math.round(rule.daily_cap_usd * 100);
+  add("daily_cap_usd", dayOk, `daily ${usd(f.spentTodayCents / 100)}+${usd(f.costUsd)}/${usd(rule.daily_cap_usd)} ${mark(dayOk)}`);
+
+  const openOk = f.openPositions < rule.max_open_positions;
+  add("max_open_positions", openOk, `open ${f.openPositions}/${rule.max_open_positions} ${mark(openOk)}`);
+
+  const tol = slippageBps(rule);
+  const spreadOk = f.spreadBps !== null && f.spreadBps <= tol;
+  add(
+    "slippage_bps",
+    spreadOk,
+    f.spreadBps === null ? `spread unknown vs ${tol}bp ✗` : `spread ${f.spreadBps.toFixed(1)}bp ${spreadOk ? "≤" : ">"} ${tol}bp ${mark(spreadOk)}`,
+  );
+
+  if (rule.min_volume24h_usd > 0) {
+    const ok = f.volume24hUsd !== null && f.volume24hUsd >= rule.min_volume24h_usd;
+    add("min_volume24h_usd", ok, f.volume24hUsd === null ? `24h volume unknown vs ${usd(rule.min_volume24h_usd)} ✗` : `24h volume ${usd(Math.round(f.volume24hUsd))} ${ok ? "≥" : "<"} ${usd(rule.min_volume24h_usd)} ${mark(ok)}`);
+  } else add("min_volume24h_usd", true, "24h volume: no floor set ✓");
+
+  if (rule.min_liquidity_usd > 0) {
+    const ok = f.depthUsd !== null && f.depthUsd >= rule.min_liquidity_usd;
+    add("min_liquidity_usd", ok, f.depthUsd === null ? `book depth unknown vs ${usd(rule.min_liquidity_usd)} ✗` : `book depth ${usd(Math.round(f.depthUsd))} ${ok ? "≥" : "<"} ${usd(rule.min_liquidity_usd)} ${mark(ok)}`);
+  } else add("min_liquidity_usd", true, "liquidity: no floor set ✓");
+
+  const symAfter = f.symbolExposureCents + costCents;
+  const symOk = symAfter <= Math.round(symbolCapUsd(rule) * 100);
+  add("max_symbol_exposure_usd", symOk, `${assetOf(f.asset)} exposure ${usd(symAfter / 100)}/${usd(symbolCapUsd(rule))} ${mark(symOk)}`);
+  const bucketAfter = f.bucketExposureCents + costCents;
+  const bucketOk = bucketAfter <= Math.round(bucketCapUsd(rule) * 100);
+  add("max_bucket_exposure_usd", bucketOk, `pair exposure ${usd(bucketAfter / 100)}/${usd(bucketCapUsd(rule))} ${mark(bucketOk)}`);
+
+  const firstFail = checks.find((c) => c.pass === false) ?? null;
+  return { checks, pass: firstFail === null, firstFail, floorPoints: floor.points };
+}
+
+/** One line for the record: "edge 0.80% < 1.5% floor ✗, stake $29 ≤ $50 ✓, …". */
+export function formatChecklist(ruleIndex: number, checks: readonly RuleCheck[]): string {
+  return `rule ${ruleIndex + 1}: ${checks.map((c) => c.text).join(", ")}`;
+}
+
+/** Shared, mutable run budget: Kraken and Robinhood draw on the same caps in one run. */
+export interface SpotBudget {
+  openPositions: number;
+  spentTodayCents: number;
+  readonly symbolExposure: Map<string, number>;
+  readonly bucketExposure: Map<string, number>;
+}
+
+export function commitToBudget(b: SpotBudget, asset: string, bucket: string, cents: number): void {
+  b.openPositions += 1;
+  b.spentTodayCents += Math.round(cents);
+  const a = assetOf(asset);
+  b.symbolExposure.set(a, (b.symbolExposure.get(a) ?? 0) + cents);
+  b.bucketExposure.set(bucket, (b.bucketExposure.get(bucket) ?? 0) + cents);
+}
+
+/** Spread in bp of mid; null when the book is not two-sided. */
+export function spreadBpsOf(bid: number | null, ask: number | null): number | null {
+  if (bid === null || ask === null || !(bid > 0) || !(ask > bid)) return null;
+  return ((ask - bid) / ((ask + bid) / 2)) * 10_000;
+}
