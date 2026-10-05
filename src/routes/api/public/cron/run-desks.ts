@@ -108,6 +108,11 @@ export const Route = createFileRoute("/api/public/cron/run-desks")({
           }
         }
 
+        {
+          const failedRuns = results.filter((r) => (r as { error?: unknown }).error).length;
+          const { logSystemEvent } = await import("@/lib/admin.server");
+          await logSystemEvent("cron:run-desks", failedRuns === 0, `${results.length} runs, ${failedRuns} failed`);
+        }
         return Response.json({ checked: rows?.length ?? 0, ran: results.length, promoted: trained, results });
       },
 

@@ -31,6 +31,7 @@ export async function holderTempCount(supabase: SupabaseClient<Database>, userId
       }
       return { held: ids.size, source: "Alchemy", readAt: new Date().toISOString(), unreadable: false };
     } catch {
+      void (await import("@/lib/admin.server")).logSystemEvent("holder_read", false, "Alchemy read failed; trying the chain");
       // Try the contract directly. Do not turn provider errors into zero holdings.
     }
   }
