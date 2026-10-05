@@ -463,13 +463,15 @@ function StrategyPage() {
                 const r = s.rules[0];
                 if (!r) return null;
                 return <>
-                  <p className="mt-2 text-sm text-ink-muted">Buys only when the spot ask falls below the mean of recent hourly closes by the required edge. Prediction markets use their own separate edge floor. Same entry logic across house strategies; only limits and filters change.</p>
+                  <p className="mt-2 text-sm text-ink-muted">{s.source === "house" ? PRESET_THEME : "Rules are checked in file order; the first rule that names a market governs it."} Every field below is checked on every run and again when an order is decided.</p>
+                  <p className="mt-1 font-mono text-[11px] text-ink-muted">Not applied on spot: direction, outcome and min/max days describe prediction-market questions; spot is buy-only with no question, no yes/no leg and no expiry. On spot, slippage is the bid-ask spread against the rule's bp tolerance, liquidity is the displayed depth of the top 25 book levels, and 24h volume is Kraken's reported figure. Robinhood publishes neither, so both are read from Kraken's public book for the same coin.</p>
                   <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 border-y-2 border-line-soft py-2 font-mono text-[11px]">
                     <span>Entry: spot {spotEdgeFloorPoints(r)}% / prediction {r.edge_floor_points}pt</span>
                     <span>Trade: ≤${r.max_stake_usd}</span>
                     <span>Day: ≤${r.daily_cap_usd}</span>
                     <span>Open: {r.max_open_positions}</span>
-                    <span>Slippage: {r.slippage_points}pt</span>
+                    <span>Size: ≤{r.max_shares} shares/units</span>
+                    <span>Slippage: {r.slippage_points}pt prediction / {slippageBps(r)}bp spot</span>
                     <span>Horizon: {r.min_days}–{r.max_days} days (prediction)</span>
                     <span>Liquidity: ≥${r.min_liquidity_usd.toLocaleString()} / volume ≥${r.min_volume24h_usd.toLocaleString()}</span>
                     <span>Venue: Kraken / Robinhood spot or prediction market, set on My Desk</span>
