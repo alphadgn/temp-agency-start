@@ -110,6 +110,8 @@ export function HelpDesk() {
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
   }, [open, close]);
+  // Render the same tree on the server and on the first client pass.
+  // Portaling only after mount avoids an SSR hydration mismatch.
   return typeof document === "undefined" ? null : createPortal(<>
     {!open && <div className="group fixed bottom-[calc(16px+env(safe-area-inset-bottom))] right-4 z-[60] flex items-center gap-2 sm:right-6">
       <span className="pointer-events-none border-2 border-line bg-paper px-2 py-1 font-mono text-xs opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100">Help Desk</span>
