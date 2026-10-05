@@ -219,19 +219,45 @@ export interface KrakenTop {
   readonly bid: number | null;
   readonly ask: number | null;
   readonly last: number | null;
+  /** Base units traded over the last 24 hours, as Kraken reports it. */
+  readonly volume24h: number | null;
+  /** 24h volume-weighted average price, quote currency. */
+  readonly vwap24h: number | null;
 }
 
 export async function ticker(spec: PairSpec): Promise<KrakenTop> {
-  const raw = await publicGet<Record<string, { a: string[]; b: string[]; c: string[] }>>("Ticker", {
+  const raw = await publicGet<Record<string, { a: string[]; b: string[]; c: string[]; v?: string[]; p?: string[] }>>("Ticker", {
     pair: spec.krakenName,
   });
   const entry = Object.values(raw)[0];
-  if (!entry) return { bid: null, ask: null, last: null };
+  if (!entry) return { bid: null, ask: null, last: null, volume24h: null, vwap24h: null };
   const num = (v: string | undefined): number | null => {
     const n = Number(v);
     return Number.isFinite(n) && n > 0 ? n : null;
   };
-  return { bid: num(entry.b?.[0]), ask: num(entry.a?.[0]), last: num(entry.c?.[0]) };
+  return {
+    bid: num(entry.b?.[0]),
+    ask: num(entry.a?.[0]),
+    last: num(entry.c?.[0]),
+    volume24h: num(entry.v?.[1]),
+    vwap24h: num(entry.p?.[1]),
+  };
+}
+
+/** Displayed depth, both sides of the top `count` levels, in quote currency. */
+export async function bookDepthQuote(spec: PairSpec, count = 25): Promise<number | null> {
+  const raw = await publicGet<Record<string, { asks: [string, string, number][]; bids: [string, string, number][] }>>("Depth", {
+    pair: spec.krakenName,
+    count: String(count),
+  });
+  const entry = Object.values(raw)[0];
+  if (!entry) return null;
+  let total = 0;
+  for (const [p, v] of [...(entry.asks ?? []), ...(entry.bids ?? [])]) {
+    const n = Number(p) * Number(v);
+    if (Number.isFinite(n)) total += n;
+  }
+  return total > 0 ? total : null;
 }
 
 /** Closes, oldest first, at the given granularity in minutes. */
