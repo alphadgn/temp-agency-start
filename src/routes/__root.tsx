@@ -14,6 +14,7 @@ import appCss from "../styles.css?url";
 import { reportLovableError } from "../lib/lovable-error-reporting";
 import { TopNav } from "@/components/TopNav";
 import { HelpDesk } from "@/components/HelpDesk";
+import { KillSwitchBanner } from "@/components/KillSwitchBanner";
 import { BackBar } from "@/components/BackBar";
 import { AutomationStrip } from "@/components/AutomationStrip";
 import { AuthProvider } from "@/lib/auth";
@@ -168,6 +169,7 @@ function RootComponent() {
         <LedgerProvider>
           <PlanProvider>
             <TopNav />
+            <KillSwitchBanner />
             <GlobalStrip />
             <BackBar />
             {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
