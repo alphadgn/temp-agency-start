@@ -701,7 +701,7 @@ function HirePage() {
                   aria-pressed={venue === key}
                   className={cn(
                     "stencil border-2 border-line px-3 py-2",
-                    venue === key ? "bg-lime" : "bg-paper",
+                    venue === key ? venueSelectedClass(key) : "bg-paper",
                   )}
                 >
                   {label}

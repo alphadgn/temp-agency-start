@@ -5,6 +5,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { getAutomation, setVenue, type VenueChoice } from "@/lib/automation.functions";
 import { robinhoodStatus } from "@/lib/venues.functions";
 import { cn } from "@/lib/utils";
+import { venueSelectedClass } from "@/lib/venue-style";
 
 /**
  * Which market the TEMPs work. The holder can change it at any time and the
@@ -72,7 +73,7 @@ export function VenueSwitch({ className }: { className?: string }) {
             onClick={() => void pick(c.key)}
             className={cn(
               "stencil min-h-8 border-2 border-line px-1 py-1 text-[9px] leading-tight tracking-normal hard-sm disabled:opacity-40 sm:text-xs",
-              choice === c.key ? "bg-lime" : "bg-paper",
+              choice === c.key ? venueSelectedClass(c.key) : "bg-paper",
             )}
           >
             {c.label}
