@@ -6,6 +6,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { addKrakenPairs, connectKrakenApiKey, disconnectKraken, krakenStatus } from "@/lib/kraken.functions";
 import { checkKrakenKeyPair, cleanKeyText, keyProblemText } from "@/domain/kraken-key";
 import { PairPicker, pairLabel } from "@/components/PairPicker";
+import { KrakenTradingPairs } from "@/components/KrakenTradingPairs";
 import { venueSelectedClass } from "@/lib/venue-style";
 
 /** The browser gives up waiting after this, and says so, rather than spinning forever. */
@@ -105,9 +106,10 @@ export function KrakenPanel() {
                 </button>
               </div>
             )}
+            <div className="mt-2 flex flex-wrap gap-2">
             <button
               type="button"
-              className="mt-2 border-2 border-line px-3 py-2 text-xs uppercase tracking-wide"
+              className="border-2 border-line px-3 py-2 text-xs uppercase tracking-wide"
               disabled={busy}
               onClick={async () => {
                 setBusy(true);
@@ -119,6 +121,18 @@ export function KrakenPanel() {
             >
               Disconnect Kraken
             </button>
+            <a
+              href="#kraken-pairs"
+              onClick={(e) => {
+                e.preventDefault();
+                document.getElementById("kraken-pairs")?.scrollIntoView({ behavior: "smooth", block: "start" });
+                history.replaceState(null, "", "#kraken-pairs");
+              }}
+              className={`border-2 border-line px-3 py-2 text-xs uppercase tracking-wide ${venueSelectedClass("kraken")}`}
+            >
+              Add pairs
+            </a>
+            </div>
           </div>
         ) : (
           <div className="mt-3 space-y-3">
@@ -208,6 +222,8 @@ export function KrakenPanel() {
         )}
         {notice && <p className="mt-3 font-mono text-sm">{notice}</p>}
       </section>
+
+      {data?.connected && <KrakenTradingPairs onChanged={refresh} />}
 
       <section className="mt-6 border-2 border-line bg-bg-raised p-5">
         <h2 className="stencil text-fg-muted">What this connection can do</h2>
