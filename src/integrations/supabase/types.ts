@@ -287,6 +287,27 @@ export type Database = {
         }
         Relationships: []
       }
+      mail_test_limits: {
+        Row: {
+          key_hash: string
+          sent_count: number
+          updated_at: string
+          window_start: string
+        }
+        Insert: {
+          key_hash: string
+          sent_count?: number
+          updated_at?: string
+          window_start?: string
+        }
+        Update: {
+          key_hash?: string
+          sent_count?: number
+          updated_at?: string
+          window_start?: string
+        }
+        Relationships: []
+      }
       market_snapshots: {
         Row: {
           at: string
@@ -812,6 +833,7 @@ export type Database = {
         Args: { _lease_seconds: number; _scope: string }
         Returns: boolean
       }
+      claim_mail_test: { Args: { p_key_hash: string }; Returns: boolean }
       consume_siwe_nonce: {
         Args: { _expires_at: string; _nonce: string }
         Returns: boolean
