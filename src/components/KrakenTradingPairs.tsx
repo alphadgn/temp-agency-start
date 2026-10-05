@@ -5,6 +5,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { addKrakenPairs, krakenAllowedPairs, removeKrakenPair } from "@/lib/kraken.functions";
 import { PairPicker, pairLabel } from "@/components/PairPicker";
 import { venueSelectedClass } from "@/lib/venue-style";
+import { useConfirm } from "@/components/ConfirmDialog";
 
 /** View and edit the holder's Kraken allowlist. Every change is a server call. */
 export function KrakenTradingPairs({ onChanged }: { onChanged: () => Promise<unknown> }) {
@@ -16,6 +17,7 @@ export function KrakenTradingPairs({ onChanged }: { onChanged: () => Promise<unk
   const [picked, setPicked] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
+  const [askConfirm, confirmNode] = useConfirm();
 
   const refresh = async () => {
     await queryClient.invalidateQueries({ queryKey: ["kraken-allowed-pairs"] });
@@ -27,6 +29,7 @@ export function KrakenTradingPairs({ onChanged }: { onChanged: () => Promise<unk
 
   return (
     <section id="kraken-pairs" className="mt-6 scroll-mt-24 border-2 border-line bg-bg-raised p-5">
+      {confirmNode}
       <h2 className="stencil text-fg-muted">Trading pairs</h2>
       {query.isLoading ? (
         <p className="mt-3 font-mono text-sm">Reading your pairs…</p>
@@ -72,7 +75,7 @@ export function KrakenTradingPairs({ onChanged }: { onChanged: () => Promise<unk
                             const warn = r.usedByArmedStrategy
                               ? " Your armed strategy uses it, so its trades on this pair will be refused."
                               : "";
-                            if (!window.confirm(`Remove ${pairLabel(r.id)} from your allowed pairs?${warn} Nothing is cancelled or sold.`)) return;
+                            if (!(await askConfirm({ title: `Remove ${pairLabel(r.id)}?`, lines: [`It leaves your allowed pairs.${warn}`, "Nothing is cancelled or sold."], confirmLabel: "Remove" }))) return;
                             setBusy(true);
                             try {
                               const res = await remove({ data: { pair: r.id } });

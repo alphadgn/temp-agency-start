@@ -80,3 +80,52 @@ describe("admin server functions", () => {
     expect(desk).toContain("killSwitchActive()");
   });
 });
+
+describe("admin controls", () => {
+  const W = "0x1234567890abcdef1234567890abcdef12345678";
+  it("a blank reason shows an error and sends no request", async () => {
+    const { submitControl } = await import("@/domain/admin");
+    const send = vi.fn(async () => ({ ok: true }));
+    const r = await submitControl({ reason: "  ", wallet: W }, send);
+    expect(r.sent).toBe(false);
+    if (!r.sent) expect(r.check.field).toBe("reason");
+    expect(send).not.toHaveBeenCalled();
+  });
+  it("an invalid wallet shows an error and sends no request", async () => {
+    const { submitControl } = await import("@/domain/admin");
+    const send = vi.fn(async () => ({ ok: true }));
+    const r = await submitControl({ reason: "new support hire", wallet: "0x12" }, send);
+    expect(r.sent).toBe(false);
+    expect(send).not.toHaveBeenCalled();
+  });
+  it("a valid grant calls grantStaffRole once", async () => {
+    const { submitControl } = await import("@/domain/admin");
+    const grantStaffRole = vi.fn(async () => ({ ok: true, detail: "Granted admin to 0x1234…5678." }));
+    const r = await submitControl({ reason: "new admin", wallet: W }, grantStaffRole);
+    expect(r.sent).toBe(true);
+    expect(grantStaffRole).toHaveBeenCalledTimes(1);
+  });
+  it("granting an existing role says it already has it", async () => {
+    const { grantOutcome } = await import("@/domain/admin");
+    expect(grantOutcome({ wallet: W, role: "admin", hasAccount: true, alreadyHas: true })?.detail).toBe("That wallet already has admin.");
+    expect(grantOutcome({ wallet: W, role: "admin", hasAccount: false, alreadyHas: false })?.detail).toContain("/signup");
+    expect(grantOutcome({ wallet: FOUNDER_WALLET, role: "admin", hasAccount: true, alreadyHas: false })?.detail).toContain("founder");
+    expect(grantOutcome({ wallet: W, role: "admin", hasAccount: true, alreadyHas: false })).toBeNull();
+  });
+  it("no window.confirm, alert or prompt remains in src", async () => {
+    const { readdirSync, readFileSync, statSync } = await import("node:fs");
+    const { join } = await import("node:path");
+    const root = new URL("../../", import.meta.url).pathname;
+    const hits: string[] = [];
+    const walk = (dir: string) => {
+      for (const f of readdirSync(dir)) {
+        const p = join(dir, f);
+        if (statSync(p).isDirectory()) { if (f !== "__tests__") walk(p); continue; }
+        if (!/\.(tsx?|jsx?)$/.test(f) || /\.test\./.test(f)) continue;
+        if (/\bwindow\.(confirm|alert|prompt)\s*\(|(^|[^.\w])(alert|prompt)\s*\(/m.test(readFileSync(p, "utf8"))) hits.push(p);
+      }
+    };
+    walk(root);
+    expect(hits).toEqual([]);
+  });
+});
