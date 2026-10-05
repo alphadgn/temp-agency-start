@@ -13,6 +13,7 @@ import { useEffect, type ReactNode } from "react";
 import appCss from "../styles.css?url";
 import { reportLovableError } from "../lib/lovable-error-reporting";
 import { TopNav } from "@/components/TopNav";
+import { HelpDesk } from "@/components/HelpDesk";
 import { BackBar } from "@/components/BackBar";
 import { AutomationStrip } from "@/components/AutomationStrip";
 import { AuthProvider } from "@/lib/auth";
@@ -172,6 +173,7 @@ function RootComponent() {
             {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
             <Outlet />
             <SiteFooter />
+            <HelpDesk />
           </PlanProvider>
         </LedgerProvider>
         <WalletRuntime />
