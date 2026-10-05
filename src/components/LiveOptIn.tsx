@@ -17,6 +17,7 @@ export function LiveOptIn() {
   const live = q.data?.liveEnabled === true;
   return (
     <section className="panel mt-6 p-4">
+      {confirmNode}
       <div className="flex flex-wrap items-center gap-2">
         <h2 className="text-base">Trading mode</h2>
         <MoneyMode mode={live ? "live" : "paper"} />
@@ -29,8 +30,8 @@ export function LiveOptIn() {
       <button
         type="button"
         disabled={q.isLoading || m.isPending}
-        onClick={() => {
-          if (!live && !window.confirm("Switch to LIVE? Your TEMPs will trade real funds.")) return;
+        onClick={async () => {
+          if (!live && !(await askConfirm({ title: "Switch to LIVE?", lines: ["Your TEMPs will trade real funds."], confirmLabel: "Switch to LIVE" }))) return;
           m.mutate(!live);
         }}
         className="mt-3 border-2 border-line bg-lime px-3 py-1 font-mono text-xs disabled:opacity-50"

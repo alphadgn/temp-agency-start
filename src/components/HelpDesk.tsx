@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useConfirm } from "@/components/ConfirmDialog";
 import { createPortal } from "react-dom";
 import { useLocation, Link } from "@tanstack/react-router";
 import { useChat } from "@ai-sdk/react";
@@ -114,8 +115,9 @@ export function HelpDesk() {
   /** Minimize: hide the panel, keep the conversation and the stream alive. */
   const minimize = useCallback(() => { setOpen(false); requestAnimationFrame(() => triggerRef.current?.focus()); }, []);
   /** Close: end the conversation, after a confirm when there is more than one message. */
-  const closeAndClear = useCallback(() => {
-    if (countRef.current > 1 && !window.confirm("Close the Help Desk and clear this conversation?")) return;
+  const [askConfirm, confirmNode] = useConfirm();
+  const closeAndClear = useCallback(async () => {
+    if (countRef.current > 1 && !(await askConfirm({ title: "Close the Help Desk?", lines: ["This clears the conversation."], confirmLabel: "Close and clear" }))) return;
     tabMessages = [];
     countRef.current = 0;
     setThread((t) => t + 1);
@@ -123,7 +125,7 @@ export function HelpDesk() {
     setUnread(false);
     setOpen(false);
     requestAnimationFrame(() => triggerRef.current?.focus());
-  }, []);
+  }, [askConfirm]);
   const close = minimize;
   useEffect(() => { setMounted(true); }, []);
   useEffect(() => {
@@ -142,6 +144,7 @@ export function HelpDesk() {
   // Render the same tree on the server and on the first client pass.
   // Portaling only after mount avoids an SSR hydration mismatch.
   return !mounted ? null : createPortal(<>
+    {confirmNode}
     {!open && <div className="group fixed bottom-[calc(16px+env(safe-area-inset-bottom))] right-4 z-[60] flex items-center gap-2 sm:right-6">
       <span className="pointer-events-none border-2 border-line bg-paper px-2 py-1 font-mono text-xs opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100">Help Desk</span>
       <span className="relative">

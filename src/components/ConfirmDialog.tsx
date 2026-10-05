@@ -40,7 +40,7 @@ export function useConfirm(): [(o: ConfirmOptions) => Promise<boolean>, ReactNod
   };
   const node = (
     <AlertDialog open={opts !== null} onOpenChange={(o) => { if (!o) settle(false); }}>
-      <AlertDialogContent className="max-h-[calc(100dvh-2rem-env(safe-area-inset-top)-env(safe-area-inset-bottom))] w-[calc(100%-2rem)] overflow-y-auto rounded-none border-2 border-line bg-bg-raised">
+      <AlertDialogContent className="z-[80] max-h-[calc(100dvh-2rem-env(safe-area-inset-top)-env(safe-area-inset-bottom))] w-[calc(100%-2rem)] overflow-y-auto rounded-none border-2 border-line bg-bg-raised">
         <AlertDialogHeader>
           <AlertDialogTitle className="text-left">{opts?.title}</AlertDialogTitle>
           <AlertDialogDescription asChild>
@@ -51,7 +51,7 @@ export function useConfirm(): [(o: ConfirmOptions) => Promise<boolean>, ReactNod
         </AlertDialogHeader>
         <AlertDialogFooter className="gap-2">
           <AlertDialogCancel className="stencil mt-0 min-h-11 rounded-none border-2 border-line" onClick={() => settle(false)}>Cancel</AlertDialogCancel>
-          <AlertDialogAction className="stencil min-h-11 rounded-none border-2 border-line bg-lime text-fg hover:bg-lime" onClick={() => settle(true)}>
+          <AlertDialogAction className="stencil min-h-11 rounded-none border-2 border-line bg-lime hover:bg-lime" style={{ color: "var(--fg)" }} onClick={() => settle(true)}>
             {opts?.confirmLabel ?? "Confirm"}
           </AlertDialogAction>
         </AlertDialogFooter>
