@@ -290,7 +290,7 @@ function Controls() {
     send: () => Promise<{ ok?: boolean; detail?: string } | unknown>,
   ) {
     if (c.pending) return;
-    const check = checkControl({ reason: c.reason, wallet: fields.wallet });
+    const check = checkControl(fields.wallet === undefined ? { reason: c.reason } : { reason: c.reason, wallet: fields.wallet });
     if (check) {
       c.setErrors({ [check.field]: check.error });
       c.setOutcome(null);
