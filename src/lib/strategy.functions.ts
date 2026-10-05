@@ -384,21 +384,20 @@ export const setStrategyArmed = createServerFn({ method: "POST" })
       .parse(data),
   )
   .handler(async ({ data, context }): Promise<{ armed: boolean; mode: StrategyMode }> => {
+    const db = (await import("@/integrations/supabase/client.server")).supabaseAdmin;
     if (data.armed) {
-      const { error: clearError } = await (await import("@/integrations/supabase/client.server")).supabaseAdmin
+      // One transaction: every other strategy stands down as this one arms.
+      const { data: ok, error } = await db.rpc("arm_strategy", { _user_id: context.userId, _strategy_id: data.id });
+      if (error) throw new Error(error.message);
+      if (!ok) throw new Error("That strategy is not yours.");
+    } else {
+      const { error } = await db
         .from("strategies")
         .update({ armed: false })
-        .eq("user_id", context.userId)
-        .eq("armed", true)
-        .eq("mode", data.mode);
-      if (clearError) throw new Error(clearError.message);
+        .eq("id", data.id)
+        .eq("user_id", context.userId);
+      if (error) throw new Error(error.message);
     }
-    const { error } = await (await import("@/integrations/supabase/client.server")).supabaseAdmin
-      .from("strategies")
-      .update({ armed: data.armed, mode: data.mode })
-      .eq("id", data.id)
-      .eq("user_id", context.userId);
-    if (error) throw new Error(error.message);
     if (data.armed) await ensureSchedule(context.supabase, context.userId);
     return { armed: data.armed, mode: data.mode };
   });
@@ -459,21 +458,16 @@ export async function armHousePreset(
       raw_csv: presetCsv(preset, limits),
       raw_text: shape.detail + own,
       params: { rules, preset, ...(limits ? { limits } : {}) } as never,
-      armed: true,
+      armed: false,
       mode: "live",
     })
     .select("id")
     .single();
   if (error) throw new Error(error.message);
 
-  // One strategy is armed at a time: the others stand down.
-  const { error: clearError } = await db
-    .from("strategies")
-    .update({ armed: false })
-    .eq("user_id", userId)
-    .eq("armed", true)
-    .neq("id", row.id);
-  if (clearError) throw new Error(clearError.message);
+  // One strategy is armed at a time: armed and the others stood down atomically.
+  const { error: armError } = await db.rpc("arm_strategy", { _user_id: userId, _strategy_id: row.id });
+  if (armError) throw new Error(armError.message);
   await ensureSchedule(db, userId);
 
   return { id: row.id, name: shape.name };
