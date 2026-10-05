@@ -14,6 +14,7 @@ import appCss from "../styles.css?url";
 import { reportLovableError } from "../lib/lovable-error-reporting";
 import { TopNav } from "@/components/TopNav";
 import { HelpDesk } from "@/components/HelpDesk";
+import { StackTableLabels } from "@/components/StackTableLabels";
 import { KillSwitchBanner } from "@/components/KillSwitchBanner";
 import { BackBar } from "@/components/BackBar";
 import { AutomationStrip } from "@/components/AutomationStrip";
@@ -176,6 +177,7 @@ function RootComponent() {
             <Outlet />
             <SiteFooter />
             <HelpDesk />
+            <StackTableLabels />
           </PlanProvider>
         </LedgerProvider>
         <WalletRuntime />

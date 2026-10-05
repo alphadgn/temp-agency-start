@@ -22,7 +22,7 @@ type State = "running" | "paused" | "stopped";
 
 /** Every control in the bar: one height, one size, one line. */
 const CHIP =
-  "stencil inline-flex h-7 items-center whitespace-nowrap border-2 border-line px-1.5 text-[10px] leading-none";
+  "stencil inline-flex min-h-11 items-center whitespace-nowrap border-2 border-line px-2.5 sm:min-h-7 sm:px-1.5 text-[10px] leading-none";
 
 const LABEL: Record<State, string> = { running: "Running", paused: "Paused", stopped: "Stopped" };
 
@@ -116,8 +116,8 @@ export function TradingControl() {
 
   return (
     <div className="border-b-2 border-line bg-sunk">
-      <div className="mx-auto max-w-6xl overflow-x-auto px-4 py-2">
-        <div className="flex min-w-max items-center gap-1.5">
+      <div className="mx-auto max-w-6xl px-4 py-2">
+        <div className="flex flex-wrap items-center gap-1.5">
           <span
             title={`${LABEL[c.state]} since ${when(c.changedAtIso)}`}
             className={cn(
@@ -153,7 +153,7 @@ export function TradingControl() {
               </button>
             ))}
 
-          <span className="mx-1 h-5 w-[2px] bg-line" aria-hidden />
+          <span className="mx-1 hidden h-5 w-[2px] bg-line sm:inline-block" aria-hidden />
 
           <div role="radiogroup" aria-label="Trade mode" className="flex">
             {(
@@ -190,7 +190,7 @@ export function TradingControl() {
           </div>
 
           {c.automatic && (
-            <label className="ml-1 flex h-7 items-center gap-1 font-mono text-[10px]">
+            <label className="ml-1 flex min-h-11 items-center gap-1.5 font-mono text-[10px] sm:min-h-7">
               <input
                 type="checkbox"
                 checked={c.automaticNotices}
