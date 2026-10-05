@@ -131,6 +131,27 @@ export type Database = {
         }
         Relationships: []
       }
+      help_desk_limits: {
+        Row: {
+          identity_hash: string
+          message_count: number
+          updated_at: string
+          window_start: string
+        }
+        Insert: {
+          identity_hash: string
+          message_count?: number
+          updated_at?: string
+          window_start?: string
+        }
+        Update: {
+          identity_hash?: string
+          message_count?: number
+          updated_at?: string
+          window_start?: string
+        }
+        Relationships: []
+      }
       kraken_book_cache: {
         Row: {
           book: Json | null
@@ -669,6 +690,10 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      claim_help_desk_message: {
+        Args: { p_identity_hash: string; p_limit: number }
+        Returns: boolean
+      }
       claim_kraken_read: {
         Args: { _lease_seconds: number; _scope: string }
         Returns: boolean
