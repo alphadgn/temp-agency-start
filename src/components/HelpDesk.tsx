@@ -149,7 +149,7 @@ export function HelpDesk() {
         {unread && <span aria-hidden="true" className="absolute right-0 top-0 size-3.5 rounded-full border-2 border-line bg-tie" />}
       </span>
     </div>}
-    {(open || started) && <section ref={panelRef} role="dialog" aria-label="Help Desk" aria-modal="false" aria-hidden={!open} inert={!open} className={`${open ? "" : "invisible pointer-events-none "}panel fixed inset-x-0 bottom-0 z-[60] flex h-[min(90dvh,680px)] min-h-0 flex-col overflow-hidden sm:inset-x-auto sm:bottom-[calc(20px+env(safe-area-inset-bottom))] sm:right-6 sm:h-[min(560px,85dvh)] sm:w-[380px]`}>
+    {(open || started) && <section ref={panelRef} role="dialog" aria-label="Help Desk" aria-modal="false" aria-hidden={!open} inert={!open} className={`${open ? "" : "invisible pointer-events-none "}panel fixed inset-x-0 bottom-0 z-[60] flex h-[min(90dvh,680px)] min-h-0 flex-col overflow-hidden pb-[env(safe-area-inset-bottom)] sm:pb-0 sm:inset-x-auto sm:bottom-[calc(20px+env(safe-area-inset-bottom))] sm:right-6 sm:h-[min(560px,85dvh)] sm:w-[380px]`}>
       <div className="flex shrink-0 items-center gap-3 border-b-2 border-line bg-sunk p-3">
         <img src={helpDeskPortrait} alt="" className="size-10 rounded-full border-2 border-line object-cover" />
         <div className="min-w-0 flex-1"><h2 className="text-base">Help Desk</h2><span className="stencil text-ink-muted">TEMP Agency</span></div>

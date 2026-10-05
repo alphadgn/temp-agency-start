@@ -178,7 +178,7 @@ export function TopNav() {
             role="dialog"
             aria-modal="true"
             aria-label="Site menu"
-            className="h-full w-72 max-w-[85vw] overflow-y-auto border-l-2 border-line bg-paper p-4"
+            className="h-dvh w-72 max-w-[85vw] overflow-y-auto border-l-2 border-line bg-paper p-4 pt-[calc(1rem+env(safe-area-inset-top))] pb-[calc(1rem+env(safe-area-inset-bottom))]"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-center justify-between border-b-2 border-line pb-3">
