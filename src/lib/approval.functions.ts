@@ -236,9 +236,10 @@ async function capsFor(p: ProposalRow, now: number) {
   const live = ["approved", "placing", "placed", "resting"];
   const dayStart = startOfUtcDay(now);
   const rows = (others ?? []).filter((o) => live.includes(o.state) && o.id !== p.id);
+  const spentRows = (others ?? []).filter((o) => [...live, "filled"].includes(o.state) && o.id !== p.id);
   return {
     openPositions: rows.length,
-    spentTodayCents: rows
+    spentTodayCents: spentRows
       .filter((o) => o.decided_at !== null && Date.parse(o.decided_at) >= dayStart)
       .reduce((s, o) => s + o.limit_cents * o.size, 0),
     symbolExposureCents: rows
@@ -686,7 +687,7 @@ async function confirmCore(
      * balance that cannot be read funds nothing.
      */
     const { readVenueFunds, checkVenueFunds } = await import("@/lib/funds.server");
-    const funds = await readVenueFunds(supabaseAdmin, proposal.user_id, venueOf(proposal));
+    const funds = await readVenueFunds(supabaseAdmin, proposal.user_id, venueOf(proposal), proposal.id);
     const costCents = proposal.limit_cents * proposal.size;
     const estimatedFeeCents = feeForFill({
       venue: venueOf(proposal),

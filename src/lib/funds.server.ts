@@ -32,17 +32,18 @@ export interface VenueFunds {
 /** States in which an order still has a claim on cash. */
 const OPEN_STATES = ["pending", "approved", "placing", "placed", "resting"];
 
-async function committedCents(supabase: DB, userId: string, venue: FundsVenue): Promise<number> {
+async function committedCents(supabase: DB, userId: string, venue: FundsVenue, excludeProposalId?: string): Promise<number> {
   // Kraken already subtracts resting orders from free cash (hold_trade), so
   // only orders not yet at the venue are counted there.
   const states = venue !== "polymarket" ? ["pending", "approved", "placing"] : OPEN_STATES;
   const { data } = await supabase
     .from("proposals")
-    .select("state,limit_cents,size,filled_size")
+    .select("id,state,limit_cents,size,filled_size")
     .eq("user_id", userId)
     .eq("venue", venue);
   let cents = 0;
   for (const p of data ?? []) {
+    if (excludeProposalId !== undefined && p.id === excludeProposalId) continue;
     if (!states.includes(p.state)) continue;
     const size = Number(p.size) - Number(p.filled_size ?? 0);
     if (!Number.isFinite(size) || size <= 0) continue;
@@ -138,10 +139,11 @@ export async function readVenueFunds(
   supabase: DB,
   userId: string,
   venue: FundsVenue,
+  excludeProposalId?: string,
 ): Promise<VenueFunds> {
   const [source, committed] = await Promise.all([
     venue === "kraken" ? krakenBalanceUsd(userId) : venue === "robinhood" ? robinhoodBalanceUsd(userId) : polymarketBalanceUsd(userId),
-    committedCents(supabase, userId, venue),
+    committedCents(supabase, userId, venue, excludeProposalId),
   ]);
   const committedUsd = committed / 100;
   return {

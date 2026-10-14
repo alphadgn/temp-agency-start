@@ -2,7 +2,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/integrations/supabase/types";
 import type { Desk, EmploymentEvent } from "@/domain/events";
 import type { StrategyRule } from "@/domain/strategy";
-import { contextFor } from "@/domain/desk";
+import { contextFor, ownerMandateContext } from "@/domain/desk";
 import { adjudicate, parseIntent } from "@/domain/supervisor";
 import { assetOf, commitToBudget, evaluateSpotRule, formatChecklist, governingSpotRule, spreadBpsOf, type SpotBudget } from "@/domain/rule-check";
 import { evaluatePullback, pullbackSize, type PullbackParams } from "@/domain/pullback";
@@ -32,6 +32,8 @@ export interface PullbackPassInput {
   readonly approvalEmail: string | null;
   readonly emailing: boolean;
   readonly automatic: boolean;
+  /** Automatic on: the owner authorised this TEMP to trade whatever its rank. */
+  readonly ownerCleared?: boolean;
   readonly ledgerInserts: unknown[];
 }
 
@@ -160,7 +162,7 @@ export async function runPullbackPass(input: PullbackPassInput): Promise<Pullbac
       continue;
     }
     const base = contextFor(worker.tempId, input.events, input.desk, now, now + 365 * 86_400_000);
-    const verdict = adjudicate(parsed.intent, { ...base, desk: input.desk, edgeFloorPoints: 0, bookSizeUsd: rule.daily_cap_usd }, now);
+    const verdict = adjudicate(parsed.intent, ownerMandateContext(base, { desk: input.desk, edgeFloorPoints: 0, dailyCapUsd: rule.daily_cap_usd, ownerCleared: input.ownerCleared === true }), now);
     if (verdict.kind === "stood_aside") { out.stoodAside += 1; continue; }
     if (verdict.kind === "refused") {
       out.refused += 1;

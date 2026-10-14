@@ -27,7 +27,7 @@ export interface GoverningRule {
 
 /** Strategy assets are BTC/ETH/SOL; Kraken spells bitcoin XBT. */
 export function assetOf(symbol: string): string {
-  const s = symbol.trim().toUpperCase().replace(/\/.*$/, "");
+  const s = symbol.trim().toUpperCase().replace(/[/-].*$/, "");
   if (s === "XBT" || s === "XXBT") return "BTC";
   if (s === "XETH") return "ETH";
   return s;

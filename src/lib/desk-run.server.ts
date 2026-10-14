@@ -7,7 +7,7 @@ import { foldCareer } from "@/domain/career";
 import { foldFinancial } from "@/domain/financial";
 import { checkVenueFunds, readVenueFunds } from "@/lib/funds.server";
 import { rankReaches } from "@/domain/desks";
-import { contextFor, edgeFloorFor, intentFrom, tradableAssessment } from "@/domain/desk";
+import { contextFor, edgeFloorFor, intentFrom, ownerMandateContext, tradableAssessment, workingDesk } from "@/domain/desk";
 import { adjudicate, parseIntent } from "@/domain/supervisor";
 import { assetOf, type SpotBudget } from "@/domain/rule-check";
 import { effectiveEdgeFloor, matchRule, strategyRuleSchema, type MarketFacts, type StrategyMode, type StrategyRule } from "@/domain/strategy";
@@ -23,9 +23,9 @@ import type { PriceableMarket } from "@/domain/board";
 import { readPullbackParams, strategyKindOf } from "@/domain/pullback";
 
 /**
- * The desk run. A holder presses a button; nothing here is on a schedule.
- * Automatic running against real money is a later decision and is not made
- * here.
+ * The desk run. The holder's button and the cron both call this. With
+ * Automatic on, every proposal is decided by the server via
+ * autoDecide/confirmCore; with it off, every proposal waits for the holder.
  *
  * Every market that clears the effective floor is turned into a typed intent
  * and passed through the same `parseIntent` and `adjudicate` the rest of the
@@ -76,13 +76,6 @@ function rulesOf(params: unknown): StrategyRule[] {
     if (parsed.success) out.push(parsed.data);
   }
   return out;
-}
-
-function highestDesk(rank: Parameters<typeof rankReaches>[0]): Desk {
-  if (rankReaches(rank, "floor")) return "floor";
-  if (rankReaches(rank, "copilot")) return "copilot";
-  if (rankReaches(rank, "research_ii")) return "research_ii";
-  return "research";
 }
 
 function rosterHas(roster: readonly { tempId: number }[], tempId: number): boolean {
@@ -335,8 +328,15 @@ export async function runDeskFor(input: RunDeskInput): Promise<DeskRunOutcome> {
     )
       ? (worker.job as Desk)
       : "research";
-    const ceiling = highestDesk(worker.career.rank);
-    const desk: Desk = rankReaches(worker.career.rank, wanted) ? wanted : ceiling;
+    const ownerCleared = automatic;
+    const desk: Desk = workingDesk(worker.career.rank, wanted, ownerCleared);
+    if (ownerCleared && desk !== wanted) {
+      notes.push(`TEMP #${worker.tempId} is posted to ${wanted}; Automatic is on, so it works ${desk} inside your strategy caps.`);
+    } else if (desk === "research" || desk === "training") {
+      notes.push(`TEMP #${worker.tempId} works ${desk}, which places nothing at rank ${worker.career.rank}. Turn on Automatic (autonomous authority) or finish training to let it trade.`);
+    } else if (!rankReaches(worker.career.rank, wanted)) {
+      notes.push(`TEMP #${worker.tempId} is posted to ${wanted}; its rank ${worker.career.rank} works ${desk} until promoted.`);
+    }
 
     const { buildBoard } = await import("@/lib/board.server");
     const { mintTokens, buildProposalEmail, sendProposalEmail, proposalEvent, ledgerRow, TOKEN_TTL_MS } =
@@ -374,7 +374,7 @@ export async function runDeskFor(input: RunDeskInput): Promise<DeskRunOutcome> {
     let spentTodayCents = (liveProposals ?? [])
       .filter(
         (p) =>
-          ["approved", "placing", "placed"].includes(p.state) &&
+          ["approved", "placing", "placed", "resting", "filled"].includes(p.state) &&
           p.decided_at !== null &&
           Date.parse(p.decided_at) >= dayStart,
       )
@@ -512,12 +512,7 @@ export async function runDeskFor(input: RunDeskInput): Promise<DeskRunOutcome> {
         }
 
         const base = contextFor(worker.tempId, events, desk, now, market.question.expiryMs);
-        const ctx = {
-          ...base,
-          desk,
-          edgeFloorPoints: floor.points,
-          bookSizeUsd: rule.daily_cap_usd,
-        };
+        const ctx = ownerMandateContext(base, { desk, edgeFloorPoints: floor.points, dailyCapUsd: rule.daily_cap_usd, ownerCleared });
         bookSizeSource = `the strategy's daily cap of $${rule.daily_cap_usd.toFixed(2)} (no wallet is connected yet)`;
 
         const verdict = adjudicate(parsed.intent, ctx, now);
@@ -687,11 +682,6 @@ export async function runDeskFor(input: RunDeskInput): Promise<DeskRunOutcome> {
 
         pendingByCondition.add(market.conditionId);
         bucketTakenThisRun.add(market.bucket);
-        symbolExposure.set(
-          market.question.symbol,
-          (symbolExposure.get(market.question.symbol) ?? 0) + costCents,
-        );
-        bucketExposure.set(market.bucket, (bucketExposure.get(market.bucket) ?? 0) + costCents);
         proposed++;
         if (automatic) {
           const decided = await autoDecide(row.id, userId);
@@ -716,7 +706,7 @@ export async function runDeskFor(input: RunDeskInput): Promise<DeskRunOutcome> {
     // The TEMP's own posting picks the spot venue: "kraken", "robinhood", or
     // "both" (each decision buys where it is cheapest after fees).
     const spotVenue: "kraken" | "robinhood" | "both" =
-      worker.venue === "robinhood" ? "robinhood" : worker.venue === "both" ? "both" : "kraken";
+      venueChoice === "kraken" || venueChoice === "robinhood" ? venueChoice : worker.venue === "robinhood" ? "robinhood" : worker.venue === "both" ? "both" : "kraken";
     let spotPriced = 0;
     if (workKraken) {
       const budget: SpotBudget = {
@@ -728,7 +718,7 @@ export async function runDeskFor(input: RunDeskInput): Promise<DeskRunOutcome> {
       const shared = {
         supabase, userId, mode, execution, now, origin, desk, worker, events, strategy,
         calibratedPoints: calibrated.points, budget, checklist,
-        approvalEmail, emailing, automatic, ledgerInserts,
+        approvalEmail, emailing, automatic, ownerCleared, ledgerInserts,
       };
       const passes: { proposed: number; refused: number; capRefused: number; tooSmall: number; suppressed: number; notes: readonly string[]; stoodAside?: number; priced: number }[] = [];
       let krakenAssets: ReadonlySet<string> | undefined;
@@ -736,7 +726,7 @@ export async function runDeskFor(input: RunDeskInput): Promise<DeskRunOutcome> {
       let venueReason: ((a: string) => string | undefined) | undefined;
       if (strategy.kind === "pullback") {
         const { runPullbackPass } = await import("@/lib/pullback-desk.server");
-        passes.push(await runPullbackPass({ ...shared, worker: { tempId: worker.tempId, venue: worker.venue }, strategy: { id: strategy.id, name: strategy.name, rules: strategy.rules, pullback: strategy.pullback } }));
+        passes.push(await runPullbackPass({ ...shared, worker: { tempId: worker.tempId, venue: spotVenue }, strategy: { id: strategy.id, name: strategy.name, rules: strategy.rules, pullback: strategy.pullback } }));
       } else if (spotVenue === "both") {
         const { planSpotVenues } = await import("@/lib/robinhood-desk.server");
         const plan = await planSpotVenues({ userId, execution, strategies: [strategy], now });
