@@ -9,15 +9,17 @@ describe("effectiveRole", () => {
   it("solo: every TEMP trades", () => {
     expect(effectiveRole({ ...DEFAULT_PLAN, mode: "solo", roles: { 5: "research" } }, 5).trades).toBe(true);
   });
-  it("team: research, research II, training and The Floor never trade", () => {
-    for (const r of ["research", "research_ii", "training", "floor"] as const) {
+  it("team: research and training never trade", () => {
+    for (const r of ["research", "training"] as const) {
       const e = effectiveRole(team({ 7: r }), 7);
       expect(e.trades).toBe(false);
       expect(e.reason).toMatch(/never places orders/);
     }
   });
-  it("team: copilot and auto trade", () => {
-    expect(effectiveRole(team({ 7: "copilot" }), 7).trades).toBe(true);
+  it("team: the trading desks (Research II, Copilot, The Floor) and auto trade", () => {
+    for (const r of ["research_ii", "copilot", "floor"] as const) {
+      expect(effectiveRole(team({ 7: r }), 7).trades).toBe(true);
+    }
     expect(effectiveRole(team({}), 7).trades).toBe(true);
   });
 });
