@@ -1,6 +1,7 @@
 import { foldCareer } from "./career";
 import { foldFinancial } from "./financial";
-import type { AdjudicationEvent, EmploymentEvent } from "./events";
+import type { AdjudicationEvent, Desk, EmploymentEvent, Rank } from "./events";
+import { DESK_RANK_FLOOR, rankReaches } from "./desks";
 import { BASE_EDGE_FLOOR_POINTS, calibrateEdgeFloor, type Assessment, type ClosedPosition, type EdgeFloor } from "./pricing";
 import { effectiveEdgeFloor, spotEdgeFloorPoints, type EffectiveFloor, type StrategyRule } from "./strategy";
 import { holdingKey, type Intent, type SupervisorContext, type Verdict } from "./supervisor";
@@ -133,6 +134,36 @@ export function contextFor(
     holdings,
     marketSettled: false,
     marketExpiryMs: marketExpiryMs ?? nowMs + DAY,
+  };
+}
+
+/**
+ * The desk a TEMP actually works. With Automatic on the owner has authorised
+ * trading, so Research/Training postings work Research Desk II; otherwise the
+ * rank ladder decides, as before.
+ */
+export function workingDesk(rank: Rank, posted: Desk, ownerCleared: boolean): Desk {
+  if (ownerCleared) return posted === "research" || posted === "training" ? "research_ii" : posted;
+  if (rankReaches(rank, posted)) return posted;
+  if (rankReaches(rank, "floor")) return "floor";
+  if (rankReaches(rank, "copilot")) return "copilot";
+  if (rankReaches(rank, "research_ii")) return "research_ii";
+  return "research";
+}
+
+/**
+ * The owner's rule is the mandate. One order may commit up to the daily cap;
+ * per-trade stake, running daily spend, open positions and exposure are still
+ * enforced by evaluateSpotRule / capBreach on the desk and again in confirmCore.
+ */
+export function ownerMandateContext(
+  base: SupervisorContext,
+  args: { readonly desk: SupervisorContext["desk"]; readonly edgeFloorPoints: number; readonly dailyCapUsd: number; readonly ownerCleared: boolean },
+): SupervisorContext {
+  const rank = args.ownerCleared && !rankReaches(base.rank, args.desk) ? DESK_RANK_FLOOR[args.desk] : base.rank;
+  return {
+    ...base, rank, desk: args.desk, edgeFloorPoints: args.edgeFloorPoints, bookSizeUsd: args.dailyCapUsd,
+    mandate: { drawdownBps: 10_000, turnoverTurns: 1 }, usedDrawdownBps: 0, usedTurnoverTurns: 0,
   };
 }
 

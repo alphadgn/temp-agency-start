@@ -172,14 +172,16 @@ export interface EffectiveRole {
 }
 
 /**
- * Solo: every assigned TEMP is a solo trader. Team: only Copilot and "auto"
- * (whatever its rank reaches) may propose or place; research, Research Desk
- * II, training and The Floor log their work and never reach an order.
+ * Solo: every assigned TEMP is a solo trader. Team: "auto", Research Desk II,
+ * Copilot and The Floor may propose or place; research and training log their
+ * work and never reach an order.
  */
+const TRADING_ROLES: readonly AgentRole[] = ["auto", "research_ii", "copilot", "floor"];
+
 export function effectiveRole(plan: RosterPlan, tempId: number): EffectiveRole {
   if (plan.mode === "solo") return { role: "auto", trades: true, reason: null };
   const role = plan.roles[tempId] ?? "auto";
-  if (role === "auto" || role === "copilot") return { role, trades: true, reason: null };
+  if (TRADING_ROLES.includes(role)) return { role, trades: true, reason: null };
   return {
     role,
     trades: false,

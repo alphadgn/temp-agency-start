@@ -1,7 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/integrations/supabase/types";
 import type { Desk, EmploymentEvent } from "@/domain/events";
-import { contextFor, spotFloorFor } from "@/domain/desk";
+import { contextFor, ownerMandateContext, spotFloorFor } from "@/domain/desk";
 import { adjudicate, parseIntent } from "@/domain/supervisor";
 import { assetOf, commitToBudget, evaluateSpotRule, formatChecklist, governingSpotRule, spreadBpsOf, type SpotBudget } from "@/domain/rule-check";
 import { type StrategyMode, type StrategyRule } from "@/domain/strategy";
@@ -48,6 +48,8 @@ export interface RobinhoodPassInput {
   readonly approvalEmail: string | null;
   readonly emailing: boolean;
   readonly automatic: boolean;
+  /** Automatic on: the owner authorised this TEMP to trade whatever its rank. */
+  readonly ownerCleared?: boolean;
   readonly ledgerInserts: unknown[];
   /** For a TEMP posted to both spot venues: only these assets, and why. */
   readonly onlyAssets?: ReadonlySet<string>;
@@ -356,7 +358,7 @@ export async function runRobinhoodPass(input: RobinhoodPassInput): Promise<Robin
       continue;
     }
     const ctx = contextFor(worker.tempId, events, desk, now, now + 365 * 24 * 60 * 60 * 1000);
-    const verdict = adjudicate(parsed.intent, { ...ctx, desk, edgeFloorPoints: floor.points, bookSizeUsd: rule.daily_cap_usd }, now);
+    const verdict = adjudicate(parsed.intent, ownerMandateContext(ctx, { desk, edgeFloorPoints: floor.points, dailyCapUsd: rule.daily_cap_usd, ownerCleared: input.ownerCleared === true }), now);
     if (verdict.kind === "stood_aside") {
       stoodAside += 1;
       continue;

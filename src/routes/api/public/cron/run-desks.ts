@@ -97,7 +97,7 @@ export const Route = createFileRoute("/api/public/cron/run-desks")({
               now: Date.now(),
               origin,
               venue:
-                row.venue === "polymarket" || row.venue === "kraken" ? row.venue : "both",
+                row.venue === "polymarket" || row.venue === "kraken" || row.venue === "robinhood" ? row.venue : "both",
             });
             results.push({ userId: row.user_id, proposed: outcome.proposed });
           } catch (e) {
