@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { VenueChip } from "@/components/VenueSurface";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { listProposals } from "@/lib/desk-run.functions";
@@ -89,8 +90,8 @@ export function ProposalsTable({ nowMs }: { nowMs: number }) {
                       : `BUY ${p.outcome.toUpperCase()} ${p.shares} @ ${p.limitCents}c`}
                   </td>
                   <td className="p-2">${(p.maxLossCents / 100).toFixed(2)}</td>
-                  <td className="p-2 uppercase">
-                    {p.venue}
+                  <td className="p-2">
+                    <VenueChip venue={p.venue} />
                   </td>
                   <td className="p-2">
                     {p.state === "pending"
