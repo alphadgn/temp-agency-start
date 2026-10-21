@@ -1,4 +1,5 @@
 import { Link } from "@tanstack/react-router";
+import { VenueSurface } from "@/components/VenueSurface";
 import { useServerFn } from "@tanstack/react-start";
 import { useQuery } from "@tanstack/react-query";
 
@@ -40,7 +41,7 @@ export function KrakenPortfolioPanel({
   const data = query.data ?? null;
 
   return (
-    <section className={`border-2 border-line bg-paper p-5 ${className}`}>
+    <VenueSurface venue="kraken" className={`border-2 border-line bg-paper p-5 ${className}`}>
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <h2 className="stencil text-ink-muted">Kraken book</h2>
         {data && (
@@ -144,6 +145,6 @@ export function KrakenPortfolioPanel({
         Every figure comes from Kraken at the moment shown. A holding with no bid is listed as
         unpriced and left out of the total rather than guessed at.
       </p>
-    </section>
+    </VenueSurface>
   );
 }
