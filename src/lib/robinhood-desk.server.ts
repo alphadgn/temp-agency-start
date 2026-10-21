@@ -1,8 +1,8 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/integrations/supabase/types";
 import type { Desk, EmploymentEvent } from "@/domain/events";
-import { contextFor, ownerMandateContext, spotFloorFor } from "@/domain/desk";
-import { adjudicate, parseIntent } from "@/domain/supervisor";
+import { ceilingFitLine, contextFor, ownerMandateContext, spotFloorFor } from "@/domain/desk";
+import { adjudicate, parseIntent, stakeThatFitsUsd, worstCaseCents } from "@/domain/supervisor";
 import { assetOf, commitToBudget, evaluateSpotRule, formatChecklist, governingSpotRule, spreadBpsOf, type SpotBudget } from "@/domain/rule-check";
 import { type StrategyMode, type StrategyRule } from "@/domain/strategy";
 import {
@@ -357,14 +357,27 @@ export async function runRobinhoodPass(input: RobinhoodPassInput): Promise<Robin
       record(asset, "cap_refused", parsed.reason, null, limitCents, sized.quantity, facts);
       continue;
     }
-    const ctx = contextFor(worker.tempId, events, desk, now, now + 365 * 24 * 60 * 60 * 1000);
-    const verdict = adjudicate(parsed.intent, ownerMandateContext(ctx, { desk, edgeFloorPoints: floor.points, dailyCapUsd: rule.daily_cap_usd, ownerCleared: input.ownerCleared === true }), now);
+    const baseCtx = contextFor(worker.tempId, events, desk, now, now + 365 * 24 * 60 * 60 * 1000);
+    const ctx = ownerMandateContext(baseCtx, { desk, edgeFloorPoints: floor.points, dailyCapUsd: rule.daily_cap_usd, ownerCleared: input.ownerCleared === true });
+    const verdict = adjudicate(parsed.intent, ctx, now);
     if (verdict.kind === "stood_aside") {
       stoodAside += 1;
       continue;
     }
     if (verdict.kind === "refused") {
       refused += 1;
+      if (verdict.reason === "drawdown_ceiling") {
+        input.checklist.push(
+          ceilingFitLine({
+            label: `${symbol} Robinhood`,
+            venueName: "Robinhood",
+            worstCaseUsd: worstCaseCents(parsed.intent) / 100,
+            fitStakeUsd: stakeThatFitsUsd(parsed.intent, ctx),
+            ctx,
+            minOrderUsd: null,
+          }),
+        );
+      }
       record(asset, "cap_refused", `supervisor refused: ${verdict.reason}: ${verdict.detail}`, null, limitCents, sized.quantity, facts);
       continue;
     }
