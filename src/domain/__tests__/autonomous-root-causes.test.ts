@@ -57,8 +57,8 @@ describe("drawdown worst case", () => {
   it("is (entry - stop) x qty plus fees on both sides when a stop is set", () => {
     // 5% stop: $60,000 -> $57,000; 0.4% fee per side.
     const w = worstCaseCents(spot({ stopCents: 5_700_000, feeRate: 0.004 }));
-    // (3,000,000c x 0.0005) = 1500 + 0.004 x 3000 = 12 + 0.004 x 2850 = 11.4
-    expect(w).toBeCloseTo(1523.4, 6);
+    // (300,000c x 0.0005) = 150 + 0.004 x 3000 = 12 + 0.004 x 2850 = 11.4
+    expect(w).toBeCloseTo(173.4, 6);
   });
 
   it("keeps the 4% ceiling and reports what stake would fit on a $29 book", () => {
