@@ -1,4 +1,5 @@
 import { useRef, useState } from "react";
+import { VenueChip } from "@/components/VenueSurface";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
@@ -159,7 +160,7 @@ function Users() {
                   <td className="p-2">{u.liveEnabled ? "yes" : "no"}</td>
                   <td className="p-2">{u.automatic ? "yes" : "no"}</td>
                   <td className="p-2">{u.market}</td>
-                  <td className="p-2">PM {u.venues.polymarket ? "yes" : "no"} · KR {u.venues.kraken ? "yes" : "no"} · RH {u.venues.robinhood ? "yes" : "no"}</td>
+                  <td className="p-2"><span className="flex flex-wrap gap-1">PM {u.venues.polymarket ? "yes" : "no"} · <VenueChip venue="kraken" /> {u.venues.kraken ? "yes" : "no"} · <VenueChip venue="robinhood" /> {u.venues.robinhood ? "yes" : "no"}</span></td>
                   <td className="p-2">{u.lastActivity ? new Date(u.lastActivity).toISOString().slice(0, 16).replace("T", " ") : "none"}</td>
                 </tr>
               ))}
@@ -481,7 +482,7 @@ function Table({ head, rows }: { head: string[]; rows: string[][] }) {
     <div className="mt-2 overflow-x-auto border-2 border-line bg-bg-raised">
       <table className="w-full font-mono text-xs">
         <thead><tr className="border-b-2 border-line text-left text-ink-muted">{head.map((h) => <th key={h} className="p-2 font-normal">{h}</th>)}</tr></thead>
-        <tbody>{rows.map((r, i) => <tr key={i} className="border-b border-line-soft">{r.map((c, j) => <td key={j} className="p-2 align-top">{c}</td>)}</tr>)}</tbody>
+        <tbody>{rows.map((r, i) => <tr key={i} className="border-b border-line-soft">{r.map((c, j) => <td key={j} className="p-2 align-top">{head[j] === "Venue" ? <VenueChip venue={c.replace(/ \(paper\)$/, "")} /> : c}{head[j] === "Venue" && / \(paper\)$/.test(c) ? " (paper)" : null}</td>)}</tr>)}</tbody>
       </table>
     </div>
   );
