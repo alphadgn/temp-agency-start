@@ -2,8 +2,8 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/integrations/supabase/types";
 import type { Desk, EmploymentEvent } from "@/domain/events";
 import type { StrategyRule } from "@/domain/strategy";
-import { contextFor, ownerMandateContext } from "@/domain/desk";
-import { adjudicate, parseIntent } from "@/domain/supervisor";
+import { ceilingFitLine, contextFor, ownerMandateContext } from "@/domain/desk";
+import { adjudicate, parseIntent, stakeThatFitsUsd, worstCaseCents } from "@/domain/supervisor";
 import { assetOf, commitToBudget, evaluateSpotRule, formatChecklist, governingSpotRule, spreadBpsOf, type SpotBudget } from "@/domain/rule-check";
 import { evaluatePullback, pullbackSize, type PullbackParams } from "@/domain/pullback";
 import { allowlistPermits, sizeSpotOrder } from "@/domain/kraken";
@@ -156,17 +156,32 @@ export async function runPullbackPass(input: PullbackPassInput): Promise<Pullbac
       volume: sized.volume,
       edgePoints: rewardPct,
       rationale: `Perfect Pullback: ${setup.line}. Stop ${setup.stop.toFixed(spec.pairDecimals)}, target ${setup.target ?? "none"}.`,
+      // The protective stop goes on at the venue after the fill: worst case = stop distance + fees.
+      stopCents: setup.stop * 100,
+      feeRate: DEFAULT_TAKER_RATE,
     });
     if (!parsed.ok) {
       out.refused += 1;
       continue;
     }
     const base = contextFor(worker.tempId, input.events, input.desk, now, now + 365 * 86_400_000);
-    const verdict = adjudicate(parsed.intent, ownerMandateContext(base, { desk: input.desk, edgeFloorPoints: 0, dailyCapUsd: rule.daily_cap_usd, ownerCleared: input.ownerCleared === true }), now);
+    const ctx = ownerMandateContext(base, { desk: input.desk, edgeFloorPoints: 0, dailyCapUsd: rule.daily_cap_usd, ownerCleared: input.ownerCleared === true });
+    const verdict = adjudicate(parsed.intent, ctx, now);
     if (verdict.kind === "stood_aside") { out.stoodAside += 1; continue; }
     if (verdict.kind === "refused") {
       out.refused += 1;
-      input.checklist.push(`${pairId}: supervisor refused: ${verdict.reason}: ${verdict.detail}`);
+      input.checklist.push(
+        verdict.reason === "drawdown_ceiling"
+          ? ceilingFitLine({
+              label: `${pairId} Kraken`,
+              venueName: "Kraken",
+              worstCaseUsd: worstCaseCents(parsed.intent) / 100,
+              fitStakeUsd: stakeThatFitsUsd(parsed.intent, ctx),
+              ctx,
+              minOrderUsd: spec.orderMin * entry,
+            })
+          : `${pairId}: supervisor refused: ${verdict.reason}: ${verdict.detail}`,
+      );
       continue;
     }
     if (!(await isRunning(userId))) {

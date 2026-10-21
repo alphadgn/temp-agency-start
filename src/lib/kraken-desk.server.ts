@@ -1,8 +1,8 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/integrations/supabase/types";
 import type { Desk, EmploymentEvent } from "@/domain/events";
-import { contextFor, ownerMandateContext, spotFloorFor } from "@/domain/desk";
-import { adjudicate, parseIntent } from "@/domain/supervisor";
+import { ceilingFitLine, contextFor, ownerMandateContext, spotFloorFor } from "@/domain/desk";
+import { adjudicate, parseIntent, stakeThatFitsUsd, worstCaseCents } from "@/domain/supervisor";
 import { checkVenueFunds, readVenueFunds } from "@/lib/funds.server";
 import { assetOf, commitToBudget, evaluateSpotRule, formatChecklist, governingSpotRule, spreadBpsOf, type SpotBudget } from "@/domain/rule-check";
 import {
@@ -274,6 +274,10 @@ export async function runKrakenPass(input: KrakenPassInput): Promise<KrakenPassO
       volume: sized.volume,
       edgePoints: market.assessment.edgePoints,
       rationale: market.assessment.rationale,
+      // A rule with a stop carries a protective stop: the worst case is the stop distance.
+      ...(rule.stop_loss_pct !== null
+        ? { stopCents: limitCents * (1 - rule.stop_loss_pct / 100), feeRate: DEFAULT_TAKER_RATE }
+        : {}),
     });
     if (!parsed.ok) {
       refused += 1;
@@ -283,14 +287,25 @@ export async function runKrakenPass(input: KrakenPassInput): Promise<KrakenPassO
 
     // Spot has no expiry, so nothing here can be "settled" or "expired".
     const base = contextFor(worker.tempId, events, desk, now, now + 365 * 24 * 60 * 60 * 1000);
-    const verdict = adjudicate(
-      parsed.intent,
-      ownerMandateContext(base, { desk, edgeFloorPoints: floor.points, dailyCapUsd: rule.daily_cap_usd, ownerCleared: input.ownerCleared === true }),
-      now,
-    );
+    const ctx = ownerMandateContext(base, { desk, edgeFloorPoints: floor.points, dailyCapUsd: rule.daily_cap_usd, ownerCleared: input.ownerCleared === true });
+    const verdict = adjudicate(parsed.intent, ctx, now);
     if (verdict.kind === "stood_aside") continue;
     if (verdict.kind === "refused") {
       refused += 1;
+      if (verdict.reason === "drawdown_ceiling") {
+        input.checklist.push(
+          ceilingFitLine({
+            label: `${market.pairId} Kraken`,
+            venueName: "Kraken",
+            worstCaseUsd: worstCaseCents(parsed.intent) / 100,
+            fitStakeUsd: stakeThatFitsUsd(parsed.intent, ctx),
+            ctx,
+            minOrderUsd: market.spec.orderMin * market.assessment.costPrice * quote.usdRate,
+          }),
+        );
+      } else {
+        input.checklist.push(`${market.pairId} Kraken: supervisor refused: ${verdict.reason}: ${verdict.detail}`);
+      }
       record(
         "cap_refused",
         `supervisor refused: ${verdict.reason}: ${verdict.detail}`,
