@@ -22,7 +22,7 @@ import { listWallets, myTemps } from "@/lib/chain.functions";
 import { hireTemps, listAssignments, standDown } from "@/lib/assignments.functions";
 import { listStrategies, useHouseStrategy } from "@/lib/strategy.functions";
 import { runDeskNow } from "@/lib/desk-run.functions";
-import { getTradingControl, setAutomatic } from "@/lib/trading.functions";
+import { getTradingControl } from "@/lib/trading.functions";
 import {
   PRESETS,
   PRESET_IDS,
@@ -163,19 +163,13 @@ function HirePage() {
 
   const chosenLimits = strategyChoice === "own" ? null : parseLimits(limitInputs[strategyChoice]);
   const limitsIssue = chosenLimits ? limitsProblem(chosenLimits) : null;
-  const [tradeMode, setTradeMode] = useState<"manual" | "automatic">("manual");
-  const [autoAgreed, setAutoAgreed] = useState(false);
   const readControl = useServerFn(getTradingControl);
-  const writeAutomatic = useServerFn(setAutomatic);
   const queryClient = useQueryClient();
   const controlQuery = useQuery({
     queryKey: ["trading-control"],
     queryFn: () => readControl({ data: undefined }),
   });
   const automaticNow = controlQuery.data?.automatic;
-  useEffect(() => {
-    if (automaticNow !== undefined) setTradeMode(automaticNow ? "automatic" : "manual");
-  }, [automaticNow]);
 
   const walletQuery = useQuery({ queryKey: ["wallets"], queryFn: () => wallets() });
   const heldQuery = useQuery({
@@ -262,9 +256,6 @@ function HirePage() {
           );
         }
       }
-      // The holder's choice of how trades are made, applied with the hire.
-      const auto = await writeAutomatic({ data: { automatic: tradeMode === "automatic", agreed: autoAgreed } });
-      messages.push(auto.ok ? auto.detail : `Trade mode not changed: ${auto.detail}`);
       void queryClient.invalidateQueries({ queryKey: ["trading-control"] });
 
       // Work starts now, not at the end of the next interval.
@@ -723,61 +714,20 @@ function HirePage() {
             </p>
           </div>
 
-          <div className="mt-4">
-            <div className="stencil text-ink-muted">How should they trade?</div>
-            <div className="mt-2 grid gap-2 sm:grid-cols-2">
-              {(
-                [
-                  [
-                    "manual",
-                    "Manual",
-                    "When a TEMP finds a trade, a window pops up and you accept or cancel it. Nothing is placed without you.",
-                  ],
-                  [
-                    "automatic",
-                    "Automatic",
-                    "Your TEMPs keep trading on their own, inside your strategy's per-trade and daily caps. You can switch back or pause at any time.",
-                  ],
-                ] as const
-              ).map(([key, label, body]) => (
-                <button
-                  key={key}
-                  type="button"
-                  onClick={() => setTradeMode(key)}
-                  aria-pressed={tradeMode === key}
-                  className={cn(
-                    "border-2 border-line p-3 text-left hard-sm",
-                    tradeMode === key ? "bg-lime" : "bg-paper",
-                  )}
-                >
-                  <div className="stencil">{label}</div>
-                  <p className="mt-1 font-mono text-[11px]">{body}</p>
-                </button>
-              ))}
-            </div>
-            {tradeMode === "automatic" && (
-              <label className="mt-2 flex items-start gap-2 font-mono text-xs">
-                <input
-                  type="checkbox"
-                  checked={autoAgreed}
-                  onChange={(e) => setAutoAgreed(e.target.checked)}
-                />
-                <span>
-                  I agree: orders reach the venue with no person present, inside my caps. This is the
-                  same as "Autonomous" on Agency Settings.
-                </span>
-              </label>
-            )}
-            <p className="mt-1 font-mono text-xs text-ink-muted">
-              New TEMPs train first and only trade once promoted. You can change this later from the
-              trade mode switch at the top of every page.
+          <div className="mt-4 border-2 border-line-soft p-3">
+            <div className="stencil text-ink-muted">How they trade</div>
+            <p className="mt-1 font-mono text-xs">
+              Hiring never switches on live money or Automatic. Trade mode now:{" "}
+              <strong>{automaticNow ? "Automatic" : "Manual (you accept each trade)"}</strong>. To let them trade
+              real money on their own, press Go live on a strategy on the <Link to="/strategy">Strategy</Link> page:
+              one dialog lists every agreement and cap and switches it all together.
             </p>
           </div>
 
           <button
             type="button"
             onClick={() => void submit()}
-            disabled={busy || selected.size === 0 || !!limitsIssue || (tradeMode === "automatic" && !autoAgreed)}
+            disabled={busy || selected.size === 0 || !!limitsIssue}
             className="stencil mt-4 border-2 border-line bg-lime px-4 py-2 hard-sm disabled:opacity-40"
           >
             Hire {selected.size} and post {selected.size === 1 ? "it" : "them"}
@@ -785,9 +735,9 @@ function HirePage() {
           <p className="mt-2 font-mono text-xs text-ink-faint">
             After this they work on their own. Each new TEMP trains itself first (about two and a
             half hours), then starts trading:{" "}
-            {tradeMode === "manual"
-              ? "every trade it finds pops up for you to accept or cancel."
-              : "it places trades by itself, inside your caps."}
+            {automaticNow
+              ? "it places trades by itself, inside your caps."
+              : "every trade it finds pops up for you to accept or cancel."}
           </p>
         </section>
       )}
