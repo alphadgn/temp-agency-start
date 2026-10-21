@@ -794,7 +794,7 @@ export async function runDeskFor(input: RunDeskInput): Promise<DeskRunOutcome> {
 
     if (proposed === 0)
       notes.push(
-        `Nothing cleared the effective floor and the caps on this ${mode} run. That is a result, not a silence.`,
+        `Nothing cleared the effective floor and the caps on this ${execution === "paper" ? "PAPER" : "live"} run. That is a result, not a silence.`,
       );
     notes.push(`Priced ${spotPriced} spot pairs and ${board.priceable.length} prediction markets; ${board.unpriceable.length} prediction markets could not be priced.`);
 
