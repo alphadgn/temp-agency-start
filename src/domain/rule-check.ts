@@ -68,7 +68,7 @@ export interface SpotEvaluation {
   readonly pass: boolean;
   readonly firstFail: RuleCheck | null;
   readonly floorPoints: number;
-  /** Which side the entry was taken on and how far from the mean, in percent (never negative). */
+  /** Which side the entry was taken on and how far from the mean, in percent (negative = on the wrong side). */
   readonly entry: SpotEntrySignal;
 }
 
