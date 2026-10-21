@@ -19,6 +19,7 @@ export type ConfirmOptions = {
   /** What will happen, the target, the reason: one line each. */
   lines?: readonly string[];
   confirmLabel?: string;
+  cancelLabel?: string;
 };
 
 export function useConfirm(): [(o: ConfirmOptions) => Promise<boolean>, ReactNode] {
@@ -50,7 +51,7 @@ export function useConfirm(): [(o: ConfirmOptions) => Promise<boolean>, ReactNod
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter className="gap-2">
-          <AlertDialogCancel className="stencil mt-0 min-h-11 rounded-none border-2 border-line" onClick={() => settle(false)}>Cancel</AlertDialogCancel>
+          <AlertDialogCancel className="stencil mt-0 min-h-11 rounded-none border-2 border-line" onClick={() => settle(false)}>{opts?.cancelLabel ?? "Cancel"}</AlertDialogCancel>
           <AlertDialogAction className="stencil min-h-11 rounded-none border-2 border-line bg-lime hover:bg-lime" style={{ color: "var(--fg)" }} onClick={() => settle(true)}>
             {opts?.confirmLabel ?? "Confirm"}
           </AlertDialogAction>
