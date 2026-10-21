@@ -10,7 +10,6 @@ import { IntelBoardPanel } from "@/components/IntelBoard";
 import { AutomationPanel } from "@/components/AutomationPanel";
 
 import {
-  AUTONOMOUS_CONFIRMATION,
   AUTO_COUNTERSIGN_TEXT,
   IDLE_TEXT,
   INFO_POLICY_TEXT,
@@ -59,7 +58,6 @@ function AgencyPage() {
   const { plan, status, setMode, setInfoPolicy, setRole, setAutoCountersign, changeAuthority } =
     useRosterPlan();
   const { now } = useReferenceNow();
-  const [confirming, setConfirming] = useState(false);
 
   const agents = useMemo(
     () =>
