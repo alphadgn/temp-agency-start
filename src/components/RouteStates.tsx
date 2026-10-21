@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { useRouter, useRouterState, type ErrorComponentProps } from "@tanstack/react-router";
 import { reportLovableError } from "@/lib/lovable-error-reporting";
 
@@ -11,7 +11,10 @@ import { reportLovableError } from "@/lib/lovable-error-reporting";
 /** Thin bar under the nav while the router is moving to the next page. */
 export function RouteProgress() {
   const busy = useRouterState({ select: (s) => s.status === "pending" || s.isLoading });
-  if (!busy) return null;
+  // Only after hydration: the server never has a navigation in flight.
+  const [mounted, setMounted] = useState(false);
+  useEffect(() => setMounted(true), []);
+  if (!busy || !mounted) return null;
   return (
     <div
       role="progressbar"
