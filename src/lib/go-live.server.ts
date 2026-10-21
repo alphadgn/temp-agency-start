@@ -5,6 +5,7 @@ import {
   goLiveBlockers,
   type GoLiveCaps,
   type GoLiveFacts,
+  type GoLiveReadiness,
   type GoLiveVenue,
   type SizeFact,
 } from "@/domain/go-live";
@@ -16,16 +17,7 @@ import {
  * from the browser: readiness is re-read on every accept.
  */
 
-export interface GoLiveReadiness {
-  readonly strategyId: string;
-  readonly strategyName: string;
-  readonly venue: GoLiveVenue;
-  readonly hasExits: boolean;
-  readonly caps: GoLiveCaps | null;
-  readonly acknowledgments: readonly string[];
-  readonly blockers: readonly string[];
-  readonly sizes: readonly SizeFact[];
-}
+export type { GoLiveReadiness } from "@/domain/go-live";
 
 export async function readGoLive(userId: string, strategyId: string, venue: GoLiveVenue): Promise<GoLiveReadiness> {
   const { supabaseAdmin: db } = await import("@/integrations/supabase/client.server");

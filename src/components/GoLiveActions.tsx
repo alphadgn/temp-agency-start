@@ -12,7 +12,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import { goLive, goLiveReadiness, goPaper, stopLive } from "@/lib/go-live.functions";
 import { liveTradingStatus } from "@/lib/venues.functions";
-import type { GoLiveReadiness } from "@/lib/go-live.server";
+import type { GoLiveReadiness } from "@/domain/go-live";
 import { useConfirm } from "@/components/ConfirmDialog";
 import { venueSelectedClass } from "@/lib/venue-style";
 import { cn } from "@/lib/utils";
