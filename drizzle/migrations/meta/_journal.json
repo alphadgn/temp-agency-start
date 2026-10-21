@@ -1,0 +1,13 @@
+{
+  "version": "7",
+  "dialect": "postgresql",
+  "entries": [
+    {
+      "idx": 0,
+      "version": "7",
+      "when": 1792566074387,
+      "tag": "0000_go_live_single_transaction",
+      "breakpoints": true
+    }
+  ]
+}
