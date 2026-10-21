@@ -44,7 +44,7 @@
 - [ ] Help Desk answers: venue chips inside chat replies not done (answers are free text)
 
 ## 2026-10-21 (late): broken links + strategy menu
-- [ ] Diagnose and fix Employment Record, "Full track record" and Strategy loading on mobile; loading state, error boundary with Retry, bounded reads
-- [ ] Test: those routes render their heading with a 2,000-event history
-- [ ] Strategy tab opens a menu from a strategy-source registry; /strategy/$source pages; /strategy redirects; links updated
+- [x] Diagnose and fix Employment Record, "Full track record" and Strategy loading on mobile; loading state, error boundary with Retry, bounded reads
+- [x] Test: those routes render their heading with a 2,000-event history
+- [x] Strategy tab opens a menu from a strategy-source registry; /strategy/$source pages; /strategy redirects; links updated
 - [ ] Help Desk guide, build, tests, security scan

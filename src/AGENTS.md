@@ -26,3 +26,8 @@
 - Sells exist only to close or trim positions the app opened: `src/lib/positions.server.ts` is the only sell path, it takes a position row, caps every sell at `remaining_qty` (`capSellQty`, plus a DB trigger), and exit decisions come only from the pure `decideExit` in `src/domain/exits.ts`. Never short, never sell holdings the app did not buy, never leverage.
 - Exits never read the trading state: Pause/Stop and the kill switch block entries only, never protective exits. Arming a pullback strategy requires `auto_exit_agreed_at`, checked server-side in `setStrategyArmed`.
 - Every venue implements `VenueExitAdapter` (`src/domain/venue.ts`); an unconfigured venue (Robinhood today, see `ROBINHOOD-CONFIG:` markers) returns `configured: false` and trades nothing.
+
+## Pages and routing
+- The browser reads the employment record only through `LedgerProvider` (paged, then incremental by `at`), and every row passes `toLedgerEvents` in `src/domain/ledger-rows.ts`: rows that are not payload-shaped events (venue fills) never reach a page.
+- Strategy pages come from `STRATEGY_SOURCES` in `src/domain/strategy-sources.ts`: the Strategy tab menu, `/strategy/$source` and the `/strategy` redirect all read it. Add a source there, never a new route or tab; link with `StrategyLink`.
+- Every route uses the router's default pending and error components (`src/components/RouteStates.tsx`): a broken page shows its error and Retry inside the shell, never a blank app.
