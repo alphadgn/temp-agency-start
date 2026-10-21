@@ -277,7 +277,7 @@ export async function runDeskFor(input: RunDeskInput): Promise<DeskRunOutcome> {
 
     // The holder's saved Agency Settings, read fresh on every run: never cached.
     const { loadRosterPlan } = await import("@/lib/agency-plan.server");
-    const { effectiveRole, soloInfoStep, withAuthority, INFO_ACTION_TEXT } = await import("@/domain/plan");
+    const { effectiveRole, withAuthority, INFO_ACTION_TEXT } = await import("@/domain/plan");
     const plan = withAuthority(await loadRosterPlan(userId), control.automatic);
     const authority = plan.tradeAuthority;
     const planInserts: ReturnType<typeof planRow>[] = [];
@@ -428,7 +428,6 @@ export async function runDeskFor(input: RunDeskInput): Promise<DeskRunOutcome> {
     if (infoAction === "needs_info" && lastPlanAction !== "needs_info") {
       await sendNeedsInfoNotice(userId, worker.tempId);
     }
-    void soloInfoStep;
 
     // Exactly one strategy is armed (a unique index guarantees it). It is the
     // only rule set used anywhere on this run.
