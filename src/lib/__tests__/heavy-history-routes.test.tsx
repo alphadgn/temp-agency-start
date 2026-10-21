@@ -118,7 +118,7 @@ describe("pages linked from the tabs render with a 2,000-row history", () => {
     const Page = Route.options.component as (() => React.ReactNode) & { preload?: () => Promise<void> };
     // The route's page is split into its own file; load it as navigation would.
     await Page.preload?.();
-    const html = await renderAt("/performance", () => <Page />, "/performance");
+    const html = (await renderAt("/performance", () => <Page />, "/performance")).replaceAll("<!-- -->", "");
     expect(html).toContain("Employment Record");
     expect(html).toContain("1801 of 1801 events on the record");
     expect(html).toContain("showing the newest 200");
