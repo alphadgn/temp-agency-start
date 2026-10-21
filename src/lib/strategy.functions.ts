@@ -595,8 +595,9 @@ export function pullbackRules(params: import("@/domain/pullback").PullbackParams
     max_hold_hours: null,
     venue: null,
     spot_entry: "dip",
-    rsi_buy_below: null,
-    rsi_sell_above: null,
+    // Perfect Pullback has its own entry checklist and exits: RSI is off.
+    rsi_buy_below: 0,
+    rsi_sell_above: 100,
     max_bucket_exposure_usd: null,
     spot_edge_floor_points: 0,
   }));
