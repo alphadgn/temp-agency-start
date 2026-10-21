@@ -33,6 +33,8 @@ const SCHEMA_BRIEF = [
   `Columns: ${CANONICAL_HEADERS.join(", ")}.`,
   `Optional columns: ${OPTIONAL_HEADERS.join(", ")}.`,
   "asset is BTC|ETH|SOL, direction is above|below|any, outcome is yes|no|auto.",
+  "Exit columns (percent numbers, leave out when not stated): take_profit_pct, stop_loss_pct, trailing_stop_pct; max_hold_hours in hours.",
+  "venue is kraken|robinhood|paper; leave it out when not stated.",
   'Numbers are plain numbers with no currency symbols. notes is a string, use "" when absent.',
   'Return strict JSON only: {"rows":[{...}]}. One object per rule.',
   "Do not invent rules. If something cannot be mapped, omit it.",
