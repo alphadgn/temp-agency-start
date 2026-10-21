@@ -12,17 +12,19 @@ export function StrategyLink({
   children,
   className,
   source,
+  onClick,
 }: {
   children: ReactNode;
   className?: string;
   /** Force a source page (e.g. the builder) instead of the armed strategy's. */
   source?: string;
+  onClick?: () => void;
 }) {
   const strategies = useStrategies();
   const armed = armedStrategy(strategies.data);
   const id = source ?? (armed ? sourceIdForStrategy(armed) : DEFAULT_STRATEGY_SOURCE);
   return (
-    <Link to="/strategy/$source" params={{ source: id }} className={className}>
+    <Link to="/strategy/$source" params={{ source: id }} className={className} onClick={onClick}>
       {children}
     </Link>
   );

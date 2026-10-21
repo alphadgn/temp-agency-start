@@ -1,4 +1,5 @@
 import { Link } from "@tanstack/react-router";
+import { StrategyLink } from "@/components/StrategyLink";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 
@@ -39,7 +40,7 @@ export function LiveOptIn() {
       </p>
       <p className="mt-2 font-mono text-xs">
         Live is switched on in one place: press Go live on a strategy on the{" "}
-        <Link to="/strategy" className="underline">Strategy</Link> page. One dialog lists every agreement and cap and
+        <StrategyLink className="underline">Strategy</StrategyLink> page. One dialog lists every agreement and cap and
         switches everything together, or lists exactly what is blocking and changes nothing.
       </p>
       {live && (

@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { StrategyLink } from "@/components/StrategyLink";
 import { Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -314,13 +315,12 @@ export function TradingControl() {
               as numbers, then switches everything together. Nothing is switched on from here.
             </p>
             <div className="mt-2 flex flex-wrap gap-2">
-              <Link
-                to="/strategy"
+              <StrategyLink
                 onClick={() => setConfirmAuto(false)}
                 className="stencil flex min-h-11 items-center border-2 border-line bg-amber px-3 py-1"
               >
                 Open Strategy: Go live
-              </Link>
+              </StrategyLink>
               <button
                 type="button"
                 onClick={() => setConfirmAuto(false)}
@@ -339,9 +339,9 @@ export function TradingControl() {
           {/strateg/i.test(notice) && !c.automatic && (
             <>
               {" "}
-              <Link to="/strategy" className="underline">
+              <StrategyLink className="underline">
                 Arm a strategy
-              </Link>
+              </StrategyLink>
             </>
           )}
         </p>
