@@ -126,7 +126,7 @@ export async function runPullbackPass(input: PullbackPassInput): Promise<Pullbac
     const bucket = `kraken:${pairId}`;
     const rewardPct = setup.target === null ? 0 : ((setup.target - entry) / entry) * 100;
     // The reward-to-target is passed as the edge, so it is only ever read one way.
-    const ev = evaluateSpotRule({ ...rule, spot_entry: "dip" }, {
+    const ev = evaluateSpotRule({ ...rule, spot_entry: "dip", rsi_buy_below: 0 }, {
       asset: pairId,
       edgePoints: rewardPct,
       calibratedPmPoints: 0,

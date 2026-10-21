@@ -7,6 +7,8 @@ import {
   type SpotRefusal,
 } from "@/domain/kraken";
 import { assetPairs, bookDepthQuote, ohlcCloses, realisedSigma, ticker } from "@/lib/kraken.server";
+import { rsi } from "@/domain/indicators";
+import { RSI_PERIOD } from "@/domain/strategy";
 
 /**
  * The Kraken side of the board. Real prices only. Nothing here fabricates a
@@ -24,6 +26,8 @@ export interface SpotMarket {
   readonly assessment: SpotAssessment;
   /** Liquidity facts, quote currency, from Kraken's public ticker and book. */
   readonly liquidity: SpotLiquidity;
+  /** RSI(14) of the same hourly closes the mean came from; null when too few closes. */
+  readonly rsi: number | null;
 }
 
 export interface SpotLiquidity {
@@ -118,6 +122,7 @@ export async function buildSpotBoard(pairIds: readonly string[], now: number): P
       spec,
       assessment: result.assessment,
       liquidity: { bid: top.bid, ask: top.ask, volume24hQuote, depthQuote },
+      rsi: rsi(closes, RSI_PERIOD),
     });
   }
 
@@ -154,6 +159,18 @@ export async function spotMarkCents(pairId: string): Promise<number | null> {
   try {
     const top = await ticker(spec);
     return top.bid !== null && top.bid > 0 ? top.bid * 100 : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Fresh RSI(14) of the hourly closes for one pair, for the decision-time re-check. null = not read. */
+export async function spotRsiFor(pairId: string): Promise<number | null> {
+  try {
+    const specs = await assetPairs();
+    const spec = specs.get(pairId);
+    if (!spec) return null;
+    return rsi(await ohlcCloses(spec, SPOT_INTERVAL_MINUTES), RSI_PERIOD);
   } catch {
     return null;
   }

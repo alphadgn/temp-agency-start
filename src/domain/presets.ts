@@ -162,6 +162,8 @@ export function presetRules(id: PresetId, limits?: PresetLimits): StrategyRule[]
     max_hold_hours: null,
     venue: null,
     spot_entry: "both",
+    rsi_buy_below: null,
+    rsi_sell_above: null,
     max_bucket_exposure_usd: null,
     spot_edge_floor_points: k.spotFloor,
   }));

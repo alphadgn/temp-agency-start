@@ -3,7 +3,7 @@ import type { Database } from "@/integrations/supabase/types";
 import type { Desk, EmploymentEvent } from "@/domain/events";
 import { ceilingFitLine, contextFor, ownerMandateContext, spotFloorFor } from "@/domain/desk";
 import { adjudicate, parseIntent, stakeThatFitsUsd, worstCaseCents } from "@/domain/supervisor";
-import { assetOf, commitToBudget, evaluateSpotRule, formatChecklist, governingSpotRule, spreadBpsOf, type SpotBudget } from "@/domain/rule-check";
+import { assetOf, commitToBudget, entryRationaleOf, evaluateSpotRule, formatChecklist, governingSpotRule, spreadBpsOf, type SpotBudget } from "@/domain/rule-check";
 import { type StrategyMode, type StrategyRule } from "@/domain/strategy";
 import {
   ROBINHOOD_V1_FEE_RATE,
@@ -329,10 +329,11 @@ export async function runRobinhoodPass(input: RobinhoodPassInput): Promise<Robin
       spentTodayCents: budget.spentTodayCents,
       symbolExposureCents: budget.symbolExposure.get(assetOf(asset)) ?? 0,
       bucketExposureCents: budget.bucketExposure.get(bucket) ?? 0,
+      rsi: market.rsi,
     });
     const line = `${symbol} Robinhood ${formatChecklist(index, evaluation.checks)} (volume and depth from Kraken's public ${asset}/USD book)`;
     const entryPoints = evaluation.entry.points;
-    const entryNote = ` Entered on a ${evaluation.entry.kind} of ${entryPoints.toFixed(2)}% ${evaluation.entry.kind === "dip" ? "below" : "above"} the mean.`;
+    const entryNote = ` ${entryRationaleOf(evaluation).replace(/^e/, "E")} (RSI from Kraken's public hourly candles).`;
     input.checklist.push(line);
     if (!evaluation.pass) {
       if (evaluation.firstFail?.field === "spot_edge_floor_points") {
@@ -354,6 +355,9 @@ export async function runRobinhoodPass(input: RobinhoodPassInput): Promise<Robin
       volume: sized.quantity,
       edgePoints: entryPoints,
       rationale: `${market.assessment.rationale} Priced at ${priceLabel}.${entryNote}`,
+      ...(evaluation.trigger === "rsi" && evaluation.rsi !== null && evaluation.rsiBuyBelow !== null
+        ? { rsiSignal: { rsi: evaluation.rsi, buyBelow: evaluation.rsiBuyBelow } }
+        : {}),
     });
     if (!parsed.ok) {
       refused += 1;
