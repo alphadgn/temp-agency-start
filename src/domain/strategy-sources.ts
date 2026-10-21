@@ -1,0 +1,92 @@
+import type { StrategyKind } from "@/domain/pullback";
+
+/**
+ * The strategy sources, one entry per page. The Strategy tab's menu, the
+ * /strategy/$source pages, the /strategy redirect and the Help Desk links are
+ * all generated from this list: a new entry gets a menu item and a page with
+ * no other change. Pure, no imports beyond types.
+ *
+ * - template "venue": the house strategies of `kinds`, coloured and wired to `venue`.
+ * - template "builder": the upload / spreadsheet / plain-English builder and
+ *   the holder's own strategies (neutral ink; each card shows its own venue).
+ */
+export interface StrategySource {
+  readonly id: string;
+  readonly label: string;
+  /** Colours the menu item and the page; null = neutral ink. */
+  readonly venue: "kraken" | "robinhood" | null;
+  readonly template: "venue" | "builder";
+  /** House strategy kinds offered on a venue page. */
+  readonly kinds: readonly StrategyKind[];
+  readonly intro: string;
+}
+
+export const STRATEGY_SOURCES: readonly StrategySource[] = [
+  {
+    id: "kraken",
+    label: "Kraken CLI",
+    venue: "kraken",
+    template: "venue",
+    kinds: ["reentry", "pullback"],
+    intro:
+      "Re-entry strategy and its variants, and Perfect Pullback. They trade Kraken spot through your stored Kraken API key: buy-only, no leverage, every cap checked on every run and again when an order is decided.",
+  },
+  {
+    id: "robinhood",
+    label: "Robinhood CLI",
+    venue: "robinhood",
+    template: "venue",
+    kinds: ["reentry"],
+    intro:
+      "The same Re-entry strategies, wired to Robinhood Crypto through your stored Robinhood API key. Perfect Pullback is not offered here yet: Robinhood publishes no candles and no stop order type for the exits.",
+  },
+  {
+    id: "user-data",
+    label: "User data",
+    venue: null,
+    template: "builder",
+    kinds: [],
+    intro:
+      "Write your own strategy by upload, spreadsheet or plain English. Every row is shown back to you before it is saved, and each strategy shows the venue it will trade on.",
+  },
+];
+
+export const DEFAULT_STRATEGY_SOURCE = "kraken";
+
+export function strategySourceById(id: string | undefined | null): StrategySource | null {
+  return STRATEGY_SOURCES.find((s) => s.id === id) ?? null;
+}
+
+/** The page a saved strategy lives on: house strategies on the first venue page offering their kind. */
+export function sourceIdForStrategy(s: { readonly source: string; readonly kind: StrategyKind }): string {
+  if (s.source !== "house") {
+    return STRATEGY_SOURCES.find((x) => x.template === "builder")?.id ?? DEFAULT_STRATEGY_SOURCE;
+  }
+  return STRATEGY_SOURCES.find((x) => x.template === "venue" && x.kinds.includes(s.kind))?.id ?? DEFAULT_STRATEGY_SOURCE;
+}
+
+/** Old /strategy?tab= links. */
+const LEGACY_TABS: Record<string, string> = { kraken: "kraken", robinhood: "robinhood", user: "user-data" };
+
+/** Where /strategy goes: an old ?tab= link, else the armed strategy's page, else the first source. */
+export function strategyRedirectTarget(
+  tab: unknown,
+  armed: { readonly source: string; readonly kind: StrategyKind } | null,
+): string {
+  if (typeof tab === "string") {
+    const id = LEGACY_TABS[tab] ?? tab;
+    if (strategySourceById(id)) return id;
+  }
+  return armed ? sourceIdForStrategy(armed) : DEFAULT_STRATEGY_SOURCE;
+}
+
+/** "Strategy: Kraken CLI" on a source page, "Strategy" elsewhere. */
+export function strategyTabLabel(pathname: string): string {
+  const m = /^\/strategy\/([^/]+)\/?$/.exec(pathname);
+  const src = m?.[1] ? strategySourceById(decodeURIComponent(m[1])) : null;
+  return src ? `Strategy: ${src.label}` : "Strategy";
+}
+
+export function strategySourcePath(id: string): string {
+  return `/strategy/${id}`;
+}

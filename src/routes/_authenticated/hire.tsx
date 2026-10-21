@@ -1,4 +1,5 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute } from "@tanstack/react-router";
+import { StrategyLink } from "@/components/StrategyLink";
 import { useEffect, useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
@@ -677,9 +678,9 @@ function HirePage() {
             )}
             <p className="mt-1 font-mono text-xs text-ink-muted">
               A house strategy is armed for you when you hire. To write your own, upload it on the{" "}
-              <Link to="/strategy" className="underline">
-                Strategy page
-              </Link>{" "}
+              <StrategyLink source="user-data" className="underline">
+                Strategy: User data page
+              </StrategyLink>{" "}
               and arm it there.
             </p>
           </div>
@@ -719,7 +720,7 @@ function HirePage() {
             <p className="mt-1 font-mono text-xs">
               Hiring never switches on live money or Automatic. Trade mode now:{" "}
               <strong>{automaticNow ? "Automatic" : "Manual (you accept each trade)"}</strong>. To let them trade
-              real money on their own, press Go live on a strategy on the <Link to="/strategy">Strategy</Link> page:
+              real money on their own, press Go live on a strategy on the <StrategyLink>Strategy</StrategyLink> page:
               one dialog lists every agreement and cap and switches it all together.
             </p>
           </div>

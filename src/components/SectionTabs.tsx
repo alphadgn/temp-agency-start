@@ -1,6 +1,7 @@
 import { Link, useRouterState } from "@tanstack/react-router";
 
 import { SECTIONS, type SectionKey } from "@/lib/sections";
+import { StrategyMenuTab } from "@/components/StrategyMenuTab";
 import { cn } from "@/lib/utils";
 
 /**
@@ -19,21 +20,22 @@ export function SectionTabs({ section }: { section: SectionKey }) {
     >
       <ul className="flex flex-wrap gap-1.5 sm:min-w-max sm:flex-nowrap sm:gap-1">
         {tabs.map((tab) => {
-          const active = path === tab.to;
+          const active = tab.menu ? path === tab.to || path.startsWith(`${tab.to}/`) : path === tab.to;
+          const className = cn(
+            "stencil flex min-h-11 items-center whitespace-nowrap border-2 px-3 py-2 text-[11px] sm:min-h-0 sm:-mb-[2px] sm:border-b-0 sm:text-xs",
+            active
+              ? "border-line bg-lime text-ink"
+              : "border-line-soft text-ink-muted hover:text-ink sm:border-transparent",
+          );
           return (
             <li key={tab.to}>
-              <Link
-                to={tab.to}
-                aria-current={active ? "page" : undefined}
-                className={cn(
-                  "stencil flex min-h-11 items-center whitespace-nowrap border-2 px-3 py-2 text-[11px] sm:min-h-0 sm:-mb-[2px] sm:border-b-0 sm:text-xs",
-                  active
-                    ? "border-line bg-lime text-ink"
-                    : "border-line-soft text-ink-muted hover:text-ink sm:border-transparent",
-                )}
-              >
-                {tab.label}
-              </Link>
+              {tab.menu === "strategy-sources" ? (
+                <StrategyMenuTab className={className} />
+              ) : (
+                <Link to={tab.to} aria-current={active ? "page" : undefined} className={className}>
+                  {tab.label}
+                </Link>
+              )}
             </li>
           );
         })}

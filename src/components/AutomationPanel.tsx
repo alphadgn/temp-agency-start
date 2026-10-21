@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { StrategyLink } from "@/components/StrategyLink";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 
@@ -7,7 +8,6 @@ import { listAssignments } from "@/lib/assignments.functions";
 import { listProposals } from "@/lib/desk-run.functions";
 import { DESK_TITLE } from "@/domain/events";
 import { padTokenId } from "@/domain/token";
-import { Link } from "@tanstack/react-router";
 import { VenueChip } from "@/components/VenueSurface";
 
 /**
@@ -112,7 +112,7 @@ export function AutomationPanel() {
         {!enabled && (
           <p className="mt-2 font-mono text-xs">
             The schedule is switched on by Go live or Go paper on a strategy, on the{" "}
-            <Link to="/strategy">Strategy</Link> page: one step that also arms the strategy and sets the venue.
+            <StrategyLink>Strategy</StrategyLink> page: one step that also arms the strategy and sets the venue.
           </p>
         )}
         <p className="mt-2 font-mono text-xs text-ink-muted">

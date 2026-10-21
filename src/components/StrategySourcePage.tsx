@@ -1,4 +1,4 @@
-import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { Link } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { useEffect, useState } from "react";
@@ -34,46 +34,8 @@ import { EntrySide } from "@/components/EntrySide";
 import { RsiSettings } from "@/components/RsiSettings";
 import { RobinhoodNotConnected } from "@/components/RobinhoodNotConnected";
 import { VenueChip, VenueSurface } from "@/components/VenueSurface";
-import { venueSelectedClass } from "@/lib/venue-style";
 import type { StoredStrategy } from "@/lib/strategy.functions";
-import { cn } from "@/lib/utils";
-
-type StrategyTab = "kraken" | "robinhood" | "user";
-const TABS: readonly { key: StrategyTab; label: string }[] = [
-  { key: "kraken", label: "Kraken CLI" },
-  { key: "robinhood", label: "Robinhood CLI" },
-  { key: "user", label: "User data" },
-];
-/** Kraken purple / Robinhood yellow when selected; User data stays neutral ink. */
-function tabSelectedClass(tab: StrategyTab): string {
-  return tab === "user" ? "bg-paper text-ink" : venueSelectedClass(tab);
-}
-
-export const Route = createFileRoute("/_authenticated/strategy")({
-  head: () => ({
-    meta: [
-      { title: "Strategy: write the rules your TEMPs work to" },
-      {
-        name: "description",
-        content:
-          "Type the rules in plain English, or upload a spreadsheet or CSV. Confirm every row that parsed and every row that was refused, save it, then arm it.",
-      },
-      { property: "og:title", content: "Strategy: TEMP Agency" },
-      {
-        property: "og:description",
-        content:
-          "One row is one rule. Rules are read in file order and the first matching rule governs a market. A saved strategy is inert until it is armed.",
-      },
-      { property: "og:type", content: "website" },
-      { name: "twitter:card", content: "summary_large_image" },
-    ],
-  }),
-  validateSearch: (search: Record<string, unknown>): { tab?: StrategyTab } => {
-    const t = search["tab"];
-    return t === "kraken" || t === "robinhood" || t === "user" ? { tab: t } : {};
-  },
-  component: StrategyPage,
-});
+import type { StrategySource } from "@/domain/strategy-sources";
 
 type DraftSource = "csv" | "csv+ai" | "xlsx" | "xlsx+ai" | "text+ai";
 
@@ -122,7 +84,12 @@ function RuleTable({ rules, columns = CANONICAL_HEADERS }: { rules: readonly Str
   );
 }
 
-function StrategyPage() {
+/**
+ * One strategy source page (/strategy/$source). The source decides the
+ * content: a venue page shows that venue's house strategies, the builder page
+ * shows the upload and the holder's own strategies.
+ */
+export function StrategySourcePage({ source }: { source: StrategySource }) {
   const strategies = useStrategies();
   const queryClient = useQueryClient();
   const mapAi = useServerFn(mapCsvWithAi);
@@ -287,10 +254,7 @@ function StrategyPage() {
     }
   }
 
-  const search = Route.useSearch();
-  const navigate = useNavigate({ from: "/strategy" });
-  const tab: StrategyTab = search.tab ?? "kraken";
-  const setTab = (t: StrategyTab) => void navigate({ search: { tab: t }, replace: true });
+  const builder = source.template === "builder";
 
   async function onDisarm(id: string, mode: StrategyMode) {
     setBusy("Disarming.");
@@ -323,102 +287,47 @@ function StrategyPage() {
   return (
     <main className="mx-auto max-w-6xl px-4 py-6">
       <SectionTabs section="agency" />
-      <h1 className="text-2xl">Strategy</h1>
+      <h1 className="text-2xl">Strategy: {source.label}</h1>
       <p className="mt-2 max-w-2xl text-sm text-ink-muted">
-        Kraken CLI and Robinhood CLI hold the house strategies, wired to each venue through your stored API key.
-        User data is where you write your own, by upload, spreadsheet or plain English. A strategy places nothing
-        until you press Go live or Go paper on it.
+        A strategy places nothing until you press Go live or Go paper on it. Other strategy sources are in the
+        Strategy menu above.
       </p>
 
-      <div className="mt-4 sm:hidden">
-        <label className="block">
-          <span className="stencil text-ink-muted">Strategy source</span>
-          <select
-            value={tab}
-            onChange={(e) => setTab(e.target.value as StrategyTab)}
-            className={cn("mt-1 block min-h-11 w-full border-2 border-line px-2 text-base", tabSelectedClass(tab))}
-          >
-            {TABS.map((t) => (
-              <option key={t.key} value={t.key} className={tabSelectedClass(t.key)}>
-                {t.label}
-              </option>
-            ))}
-          </select>
-        </label>
-      </div>
-      <div role="tablist" aria-label="Strategy source" className="mt-4 hidden gap-1 border-b-2 border-line sm:flex">
-        {TABS.map((t) => (
-          <button
-            key={t.key}
-            type="button"
-            role="tab"
-            aria-selected={tab === t.key}
-            onClick={() => setTab(t.key)}
-            className={cn(
-              "stencil -mb-[2px] min-h-11 border-2 border-b-0 px-4 py-2 text-xs",
-              tab === t.key ? cn("border-line", tabSelectedClass(t.key)) : "border-transparent text-ink-muted hover:text-ink",
-            )}
-          >
-            {t.label}
-          </button>
-        ))}
-      </div>
+      {error && !builder && <p className="mt-3 font-mono text-xs text-tie">{error}</p>}
 
-      {error && tab !== "user" && <p className="mt-3 font-mono text-xs text-tie">{error}</p>}
-
-      {tab === "kraken" && (
-        <div role="tabpanel">
-          <VenueSurface venue="kraken" className="panel mt-6 p-4">
-            <h2 className="text-xl">Kraken CLI</h2>
-            <p className="mt-1 text-sm">
-              Re-entry strategy and its variants, and Perfect Pullback. They trade Kraken spot through your stored Kraken
-              API key: buy-only, no leverage, every cap checked on every run and again when an order is decided.
-            </p>
+      {!builder && source.venue && (
+        <div>
+          <VenueSurface venue={source.venue} className="panel mt-6 p-4">
+            <h2 className="text-xl">{source.label}</h2>
+            <p className="mt-1 text-sm">{source.intro}</p>
+            {source.venue === "robinhood" && <RobinhoodNotConnected className="mt-3" />}
           </VenueSurface>
-          <PullbackStrategyCard />
+          {source.kinds.includes("pullback") && <PullbackStrategyCard />}
           <section className="mt-8">
-            <h2 className="text-xl">Saved Kraken strategies</h2>
+            <h2 className="text-xl">Saved {source.label} strategies</h2>
             {listState}
-            {strategies.data && house.length === 0 && (
+            {strategies.data && house.filter((s) => source.kinds.includes(s.kind)).length === 0 && (
               <p className="mt-2 font-mono text-xs text-ink-muted">
-                No house strategy saved yet. Pick a Re-entry strategy on <Link to="/hire">Hire</Link>, or save Perfect Pullback above.
+                No house strategy saved yet. Pick a Re-entry strategy on <Link to="/hire">Hire</Link>
+                {source.kinds.includes("pullback") ? ", or save Perfect Pullback above" : ""}.
               </p>
             )}
             <div className="mt-3 space-y-4">
-              {house.map((s) => (
-                <StrategyCard key={s.id} s={s} venue="kraken" busy={busy !== null} onDisarm={onDisarm} />
-              ))}
+              {house
+                .filter((s) => source.kinds.includes(s.kind))
+                .map((s) => (
+                  <StrategyCard key={s.id} s={s} venue={source.venue} busy={busy !== null} onDisarm={onDisarm} />
+                ))}
             </div>
           </section>
         </div>
       )}
 
-      {tab === "robinhood" && (
-        <div role="tabpanel">
-          <VenueSurface venue="robinhood" className="panel mt-6 p-4">
-            <h2 className="text-xl">Robinhood CLI</h2>
-            <p className="mt-1 text-sm">
-              The same Re-entry strategies, wired to Robinhood Crypto through your stored Robinhood API key. Perfect
-              Pullback is not offered here yet: Robinhood publishes no candles and no stop order type for the exits.
-            </p>
-            <RobinhoodNotConnected className="mt-3" />
-          </VenueSurface>
-          <section className="mt-8">
-            <h2 className="text-xl">Saved Robinhood strategies</h2>
-            {listState}
-            <div className="mt-3 space-y-4">
-              {house.filter((s) => s.kind === "reentry").map((s) => (
-                <StrategyCard key={s.id} s={s} venue="robinhood" busy={busy !== null} onDisarm={onDisarm} />
-              ))}
-            </div>
-          </section>
-        </div>
-      )}
-
-      {tab === "user" && (
-        <div role="tabpanel">
+      {builder && (
+        <div>
       <section className="panel mt-6 p-4">
-        <h2 className="text-xl">Upload</h2>
+        <p className="text-sm text-ink-muted">{source.intro}</p>
+        <h2 className="mt-4 text-xl">Upload</h2>
         <p className="mt-1 font-mono text-xs text-ink-muted">
           Canonical headers: {CANONICAL_HEADERS.join(", ")}
         </p>
@@ -592,7 +501,7 @@ function StrategyCard({
   onDisarm,
 }: {
   s: StoredStrategy;
-  /** Fixed by the tab for house strategies; null = read from the strategy's own venue column. */
+  /** Fixed by the source page for house strategies; null = read from the strategy's own venue column. */
   venue: "kraken" | "robinhood" | null;
   busy: boolean;
   onDisarm: (id: string, mode: StrategyMode) => void;

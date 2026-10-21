@@ -1,4 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
+import { StrategyLink } from "@/components/StrategyLink";
 import { useMemo, useState } from "react";
 import { DESK_TITLE, RANK_TITLE } from "@/domain/events";
 import { foldCareer } from "@/domain/career";
@@ -262,7 +263,7 @@ function AgencyPage() {
             ) : (
               <p className="mt-3 font-mono text-xs">
                 Autonomous is switched on in one place: Go live on a strategy, on the{" "}
-                <Link to="/strategy" className="underline">Strategy</Link> page. That dialog lists every agreement
+                <StrategyLink className="underline">Strategy</StrategyLink> page. That dialog lists every agreement
                 and the caps, then switches everything together.
               </p>
             )}

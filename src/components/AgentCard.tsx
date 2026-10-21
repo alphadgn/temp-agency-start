@@ -1,4 +1,5 @@
 import { Link } from "@tanstack/react-router";
+import { StrategyLink } from "@/components/StrategyLink";
 
 import { TempPortrait } from "@/components/TempPortrait";
 import { DESK_TITLE, RANK_TITLE } from "@/domain/events";
@@ -172,9 +173,9 @@ export function AgentCard({
         {!card.limits && (
           <p className="mt-1 text-[10px] text-white/45">
             No strategy armed:{" "}
-            <Link to="/strategy" className="underline">
+            <StrategyLink className="underline">
               arm one
-            </Link>{" "}
+            </StrategyLink>{" "}
             to set the limits.
           </p>
         )}

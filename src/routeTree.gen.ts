@@ -36,7 +36,6 @@ import { Route as AuthenticatedRiskRouteImport } from './routes/_authenticated/r
 import { Route as AuthenticatedRiskReviewRouteImport } from './routes/_authenticated/risk-review'
 import { Route as AuthenticatedRobinhoodRouteImport } from './routes/_authenticated/robinhood'
 import { Route as AuthenticatedStartRouteImport } from './routes/_authenticated/start'
-import { Route as AuthenticatedStrategyRouteImport } from './routes/_authenticated/strategy'
 import { Route as AuthenticatedTradesRouteImport } from './routes/_authenticated/trades'
 import { Route as AuthenticatedTrainingRouteImport } from './routes/_authenticated/training'
 import { Route as AuthenticatedWalletRouteImport } from './routes/_authenticated/wallet'
@@ -44,6 +43,8 @@ import { Route as ApiHelpDeskRouteImport } from './routes/api/help-desk'
 import { Route as ApproveTokenRouteImport } from './routes/approve/$token'
 import { Route as RejectTokenRouteImport } from './routes/reject/$token'
 import { Route as DotlovableOauthConsentRouteImport } from './routes/[.]lovable.oauth.consent'
+import { Route as AuthenticatedStrategyIndexRouteImport } from './routes/_authenticated/strategy.index'
+import { Route as AuthenticatedStrategySourceRouteImport } from './routes/_authenticated/strategy.$source'
 import { Route as AuthenticatedTempsIdRouteImport } from './routes/_authenticated/temps.$id'
 import { Route as ApiPublicCronReconcileOrdersRouteImport } from './routes/api/public/cron/reconcile-orders'
 import { Route as ApiPublicCronRunDesksRouteImport } from './routes/api/public/cron/run-desks'
@@ -189,11 +190,6 @@ const AuthenticatedStartRoute = AuthenticatedStartRouteImport.update({
   path: '/start',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
-const AuthenticatedStrategyRoute = AuthenticatedStrategyRouteImport.update({
-  id: '/strategy',
-  path: '/strategy',
-  getParentRoute: () => AuthenticatedRouteRoute,
-} as any)
 const AuthenticatedTradesRoute = AuthenticatedTradesRouteImport.update({
   id: '/trades',
   path: '/trades',
@@ -229,6 +225,18 @@ const DotlovableOauthConsentRoute = DotlovableOauthConsentRouteImport.update({
   path: '/.lovable/oauth/consent',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AuthenticatedStrategyIndexRoute =
+  AuthenticatedStrategyIndexRouteImport.update({
+    id: '/strategy/',
+    path: '/strategy/',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
+const AuthenticatedStrategySourceRoute =
+  AuthenticatedStrategySourceRouteImport.update({
+    id: '/strategy/$source',
+    path: '/strategy/$source',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
 const AuthenticatedTempsIdRoute = AuthenticatedTempsIdRouteImport.update({
   id: '/temps/$id',
   path: '/temps/$id',
@@ -283,7 +291,6 @@ export interface FileRoutesByFullPath {
   '/risk-review': typeof AuthenticatedRiskReviewRoute
   '/robinhood': typeof AuthenticatedRobinhoodRoute
   '/start': typeof AuthenticatedStartRoute
-  '/strategy': typeof AuthenticatedStrategyRoute
   '/trades': typeof AuthenticatedTradesRoute
   '/training': typeof AuthenticatedTrainingRoute
   '/wallet': typeof AuthenticatedWalletRoute
@@ -291,7 +298,9 @@ export interface FileRoutesByFullPath {
   '/approve/$token': typeof ApproveTokenRoute
   '/reject/$token': typeof RejectTokenRoute
   '/.lovable/oauth/consent': typeof DotlovableOauthConsentRoute
+  '/strategy/$source': typeof AuthenticatedStrategySourceRoute
   '/temps/$id': typeof AuthenticatedTempsIdRoute
+  '/strategy/': typeof AuthenticatedStrategyIndexRoute
   '/api/public/cron/reconcile-orders': typeof ApiPublicCronReconcileOrdersRoute
   '/api/public/cron/run-desks': typeof ApiPublicCronRunDesksRoute
   '/api/public/temp-image/$id': typeof ApiPublicTempImageIdRoute
@@ -324,7 +333,6 @@ export interface FileRoutesByTo {
   '/risk-review': typeof AuthenticatedRiskReviewRoute
   '/robinhood': typeof AuthenticatedRobinhoodRoute
   '/start': typeof AuthenticatedStartRoute
-  '/strategy': typeof AuthenticatedStrategyRoute
   '/trades': typeof AuthenticatedTradesRoute
   '/training': typeof AuthenticatedTrainingRoute
   '/wallet': typeof AuthenticatedWalletRoute
@@ -332,7 +340,9 @@ export interface FileRoutesByTo {
   '/approve/$token': typeof ApproveTokenRoute
   '/reject/$token': typeof RejectTokenRoute
   '/.lovable/oauth/consent': typeof DotlovableOauthConsentRoute
+  '/strategy/$source': typeof AuthenticatedStrategySourceRoute
   '/temps/$id': typeof AuthenticatedTempsIdRoute
+  '/strategy': typeof AuthenticatedStrategyIndexRoute
   '/api/public/cron/reconcile-orders': typeof ApiPublicCronReconcileOrdersRoute
   '/api/public/cron/run-desks': typeof ApiPublicCronRunDesksRoute
   '/api/public/temp-image/$id': typeof ApiPublicTempImageIdRoute
@@ -367,7 +377,6 @@ export interface FileRoutesById {
   '/_authenticated/risk-review': typeof AuthenticatedRiskReviewRoute
   '/_authenticated/robinhood': typeof AuthenticatedRobinhoodRoute
   '/_authenticated/start': typeof AuthenticatedStartRoute
-  '/_authenticated/strategy': typeof AuthenticatedStrategyRoute
   '/_authenticated/trades': typeof AuthenticatedTradesRoute
   '/_authenticated/training': typeof AuthenticatedTrainingRoute
   '/_authenticated/wallet': typeof AuthenticatedWalletRoute
@@ -375,7 +384,9 @@ export interface FileRoutesById {
   '/approve/$token': typeof ApproveTokenRoute
   '/reject/$token': typeof RejectTokenRoute
   '/.lovable/oauth/consent': typeof DotlovableOauthConsentRoute
+  '/_authenticated/strategy/$source': typeof AuthenticatedStrategySourceRoute
   '/_authenticated/temps/$id': typeof AuthenticatedTempsIdRoute
+  '/_authenticated/strategy/': typeof AuthenticatedStrategyIndexRoute
   '/api/public/cron/reconcile-orders': typeof ApiPublicCronReconcileOrdersRoute
   '/api/public/cron/run-desks': typeof ApiPublicCronRunDesksRoute
   '/api/public/temp-image/$id': typeof ApiPublicTempImageIdRoute
@@ -410,7 +421,6 @@ export interface FileRouteTypes {
     | '/risk-review'
     | '/robinhood'
     | '/start'
-    | '/strategy'
     | '/trades'
     | '/training'
     | '/wallet'
@@ -418,7 +428,9 @@ export interface FileRouteTypes {
     | '/approve/$token'
     | '/reject/$token'
     | '/.lovable/oauth/consent'
+    | '/strategy/$source'
     | '/temps/$id'
+    | '/strategy/'
     | '/api/public/cron/reconcile-orders'
     | '/api/public/cron/run-desks'
     | '/api/public/temp-image/$id'
@@ -451,7 +463,6 @@ export interface FileRouteTypes {
     | '/risk-review'
     | '/robinhood'
     | '/start'
-    | '/strategy'
     | '/trades'
     | '/training'
     | '/wallet'
@@ -459,7 +470,9 @@ export interface FileRouteTypes {
     | '/approve/$token'
     | '/reject/$token'
     | '/.lovable/oauth/consent'
+    | '/strategy/$source'
     | '/temps/$id'
+    | '/strategy'
     | '/api/public/cron/reconcile-orders'
     | '/api/public/cron/run-desks'
     | '/api/public/temp-image/$id'
@@ -493,7 +506,6 @@ export interface FileRouteTypes {
     | '/_authenticated/risk-review'
     | '/_authenticated/robinhood'
     | '/_authenticated/start'
-    | '/_authenticated/strategy'
     | '/_authenticated/trades'
     | '/_authenticated/training'
     | '/_authenticated/wallet'
@@ -501,7 +513,9 @@ export interface FileRouteTypes {
     | '/approve/$token'
     | '/reject/$token'
     | '/.lovable/oauth/consent'
+    | '/_authenticated/strategy/$source'
     | '/_authenticated/temps/$id'
+    | '/_authenticated/strategy/'
     | '/api/public/cron/reconcile-orders'
     | '/api/public/cron/run-desks'
     | '/api/public/temp-image/$id'
@@ -719,13 +733,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedStartRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
-    '/_authenticated/strategy': {
-      id: '/_authenticated/strategy'
-      path: '/strategy'
-      fullPath: '/strategy'
-      preLoaderRoute: typeof AuthenticatedStrategyRouteImport
-      parentRoute: typeof AuthenticatedRouteRoute
-    }
     '/_authenticated/trades': {
       id: '/_authenticated/trades'
       path: '/trades'
@@ -774,6 +781,20 @@ declare module '@tanstack/react-router' {
       fullPath: '/.lovable/oauth/consent'
       preLoaderRoute: typeof DotlovableOauthConsentRouteImport
       parentRoute: typeof rootRouteImport
+    }
+    '/_authenticated/strategy/': {
+      id: '/_authenticated/strategy/'
+      path: '/strategy'
+      fullPath: '/strategy/'
+      preLoaderRoute: typeof AuthenticatedStrategyIndexRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/strategy/$source': {
+      id: '/_authenticated/strategy/$source'
+      path: '/strategy/$source'
+      fullPath: '/strategy/$source'
+      preLoaderRoute: typeof AuthenticatedStrategySourceRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/temps/$id': {
       id: '/_authenticated/temps/$id'
@@ -832,11 +853,12 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedRiskReviewRoute: typeof AuthenticatedRiskReviewRoute
   AuthenticatedRobinhoodRoute: typeof AuthenticatedRobinhoodRoute
   AuthenticatedStartRoute: typeof AuthenticatedStartRoute
-  AuthenticatedStrategyRoute: typeof AuthenticatedStrategyRoute
   AuthenticatedTradesRoute: typeof AuthenticatedTradesRoute
   AuthenticatedTrainingRoute: typeof AuthenticatedTrainingRoute
   AuthenticatedWalletRoute: typeof AuthenticatedWalletRoute
+  AuthenticatedStrategySourceRoute: typeof AuthenticatedStrategySourceRoute
   AuthenticatedTempsIdRoute: typeof AuthenticatedTempsIdRoute
+  AuthenticatedStrategyIndexRoute: typeof AuthenticatedStrategyIndexRoute
 }
 
 const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
@@ -858,11 +880,12 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedRiskReviewRoute: AuthenticatedRiskReviewRoute,
   AuthenticatedRobinhoodRoute: AuthenticatedRobinhoodRoute,
   AuthenticatedStartRoute: AuthenticatedStartRoute,
-  AuthenticatedStrategyRoute: AuthenticatedStrategyRoute,
   AuthenticatedTradesRoute: AuthenticatedTradesRoute,
   AuthenticatedTrainingRoute: AuthenticatedTrainingRoute,
   AuthenticatedWalletRoute: AuthenticatedWalletRoute,
+  AuthenticatedStrategySourceRoute: AuthenticatedStrategySourceRoute,
   AuthenticatedTempsIdRoute: AuthenticatedTempsIdRoute,
+  AuthenticatedStrategyIndexRoute: AuthenticatedStrategyIndexRoute,
 }
 
 const AuthenticatedRouteRouteWithChildren =
