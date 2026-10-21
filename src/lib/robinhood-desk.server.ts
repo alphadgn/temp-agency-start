@@ -331,6 +331,8 @@ export async function runRobinhoodPass(input: RobinhoodPassInput): Promise<Robin
       bucketExposureCents: budget.bucketExposure.get(bucket) ?? 0,
     });
     const line = `${symbol} Robinhood ${formatChecklist(index, evaluation.checks)} (volume and depth from Kraken's public ${asset}/USD book)`;
+    const entryPoints = evaluation.entry.points;
+    const entryNote = ` Entered on a ${evaluation.entry.kind} of ${entryPoints.toFixed(2)}% ${evaluation.entry.kind === "dip" ? "below" : "above"} the mean.`;
     input.checklist.push(line);
     if (!evaluation.pass) {
       if (evaluation.firstFail?.field === "spot_edge_floor_points") {
@@ -350,8 +352,8 @@ export async function runRobinhoodPass(input: RobinhoodPassInput): Promise<Robin
       pair: symbol,
       limitCents,
       volume: sized.quantity,
-      edgePoints: edge,
-      rationale: `${market.assessment.rationale} Priced at ${priceLabel}.`,
+      edgePoints: entryPoints,
+      rationale: `${market.assessment.rationale} Priced at ${priceLabel}.${entryNote}`,
     });
     if (!parsed.ok) {
       refused += 1;
@@ -407,8 +409,8 @@ export async function runRobinhoodPass(input: RobinhoodPassInput): Promise<Robin
         volume: sized.quantity,
         slippagePoints: rule.slippage_points ?? 0,
         modelCents: fair * 100,
-        edgePoints: edge,
-        rationale: `${market.assessment.rationale} Priced at ${priceLabel}.`,
+        edgePoints: entryPoints,
+        rationale: `${market.assessment.rationale} Priced at ${priceLabel}.${entryNote}`,
         now,
         ledgerInserts: input.ledgerInserts,
       });
@@ -445,8 +447,8 @@ export async function runRobinhoodPass(input: RobinhoodPassInput): Promise<Robin
         max_loss_cents: Math.round(costCents),
         model_cents: fair * 100,
         venue_cents: ask * 100,
-        edge_points: edge,
-        rationale: `${market.assessment.rationale} Priced at ${priceLabel}.`,
+        edge_points: entryPoints,
+        rationale: `${market.assessment.rationale} Priced at ${priceLabel}.${entryNote}`,
         state: "pending",
         approve_token_hash: tokens.approveHash,
         reject_token_hash: tokens.rejectHash,
@@ -470,7 +472,7 @@ export async function runRobinhoodPass(input: RobinhoodPassInput): Promise<Robin
         shares: sized.quantity,
         modelCents: fair * 100,
         venueCents: ask * 100,
-        edgePoints: edge,
+        edgePoints: entryPoints,
         floorPoints: floor.points,
         floorBound: floor.bound,
         strategyName: strategy.name,

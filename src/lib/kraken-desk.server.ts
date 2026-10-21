@@ -270,6 +270,9 @@ export async function runKrakenPass(input: KrakenPassInput): Promise<KrakenPassO
       bucketExposureCents: budget.bucketExposure.get(bucket) ?? 0,
     });
     const line = `${market.pairId} Kraken ${formatChecklist(index, evaluation.checks)}`;
+    // Dip or breakout: the strength of the entry, in the entry's own direction.
+    const entryPoints = evaluation.entry.points;
+    const entryRationale = `${market.assessment.rationale}; entered on a ${evaluation.entry.kind} of ${entryPoints.toFixed(2)}% ${evaluation.entry.kind === "dip" ? "below" : "above"} the mean`;
     input.checklist.push(line);
     if (!evaluation.pass) {
       // Below the floor is a stand-aside: the checklist on the run record says so.
@@ -287,8 +290,8 @@ export async function runKrakenPass(input: KrakenPassInput): Promise<KrakenPassO
       pair: market.pairId,
       limitCents,
       volume: sized.volume,
-      edgePoints: market.assessment.edgePoints,
-      rationale: market.assessment.rationale,
+      edgePoints: entryPoints,
+      rationale: entryRationale,
       // A rule with a stop carries a protective stop: the worst case is the stop distance.
       ...(rule.stop_loss_pct !== null
         ? { stopCents: limitCents * (1 - rule.stop_loss_pct / 100), feeRate: DEFAULT_TAKER_RATE }
@@ -368,8 +371,8 @@ export async function runKrakenPass(input: KrakenPassInput): Promise<KrakenPassO
         volume: sized.volume,
         slippagePoints: rule.slippage_points ?? 0,
         modelCents: market.assessment.fairValue * 100,
-        edgePoints: market.assessment.edgePoints,
-        rationale: market.assessment.rationale,
+        edgePoints: entryPoints,
+        rationale: entryRationale,
         now,
         ledgerInserts: input.ledgerInserts,
       });
@@ -463,8 +466,8 @@ export async function runKrakenPass(input: KrakenPassInput): Promise<KrakenPassO
         max_loss_cents: Math.round(costCents),
         model_cents: market.assessment.fairValue * 100,
         venue_cents: market.assessment.costPrice * 100,
-        edge_points: market.assessment.edgePoints,
-        rationale: market.assessment.rationale,
+        edge_points: entryPoints,
+        rationale: entryRationale,
         state: "pending",
         approve_token_hash: tokens.approveHash,
         reject_token_hash: tokens.rejectHash,
@@ -500,13 +503,13 @@ export async function runKrakenPass(input: KrakenPassInput): Promise<KrakenPassO
         shares: sized.volume,
         modelCents: market.assessment.fairValue * 100,
         venueCents: market.assessment.costPrice * 100,
-        edgePoints: market.assessment.edgePoints,
+        edgePoints: entryPoints,
         floorPoints: floor.points,
         floorBound: floor.bound,
         strategyName: strategy.name,
         ruleNumber: index + 1,
         tempId: worker.tempId,
-        rationale: market.assessment.rationale,
+        rationale: entryRationale,
         approveUrl: `${input.origin}/approve/${tokens.approveToken}`,
         rejectUrl: `${input.origin}/reject/${tokens.rejectToken}`,
         deadlineUtc: expiresAt.toISOString(),

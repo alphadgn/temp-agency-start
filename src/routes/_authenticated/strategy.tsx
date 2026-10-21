@@ -26,10 +26,11 @@ import { STRATEGIES_KEY, distinctStrategies, useStrategies } from "@/lib/strateg
 import { PullbackStrategyCard } from "@/components/PullbackStrategyCard";
 import { PULLBACK_THEME } from "@/domain/pullback";
 import { SectionTabs } from "@/components/SectionTabs";
-import { slippageBps, spotEdgeFloorPoints } from "@/domain/strategy";
+import { slippageBps, spotEdgeFloorPoints, spotEntryOf } from "@/domain/strategy";
 import { PRESET_THEME } from "@/domain/presets";
 import { GoLiveActions } from "@/components/GoLiveActions";
 import { PerTradeAmount } from "@/components/PerTradeAmount";
+import { EntrySide } from "@/components/EntrySide";
 import { RobinhoodNotConnected } from "@/components/RobinhoodNotConnected";
 import { VenueChip, VenueSurface } from "@/components/VenueSurface";
 import { venueSelectedClass } from "@/lib/venue-style";
@@ -630,7 +631,7 @@ function StrategyCard({
           <p className="mt-2 text-sm text-ink-muted">{s.kind === "pullback" ? PULLBACK_THEME : s.source === "house" ? PRESET_THEME : "Rules are checked in file order; the first rule that names a market governs it."} Every field below is checked on every run and again when an order is decided.</p>
           <p className="mt-1 font-mono text-[11px] text-ink-muted">Not applied on spot: direction, outcome and min/max days describe prediction-market questions; spot is buy-only with no question, no yes/no leg and no expiry. On spot, slippage is the bid-ask spread against the rule's bp tolerance, liquidity is the displayed depth of the top 25 book levels, and 24h volume is Kraken's reported figure. Robinhood publishes neither, so both are read from Kraken's public book for the same coin.</p>
           <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 border-y-2 border-line-soft py-2 font-mono text-[11px]">
-            <span>Entry: spot {spotEdgeFloorPoints(r)}% / prediction {r.edge_floor_points}pt</span>
+            <span>Entry: spot {spotEdgeFloorPoints(r)}% {s.kind === "pullback" ? "" : spotEntryOf(r) === "both" ? "below or above the average" : spotEntryOf(r) === "dip" ? "below the average" : "above the average"} / prediction {r.edge_floor_points}pt</span>
             <span>Trade: ≤${r.max_stake_usd}</span>
             <span>Day: ≤${r.daily_cap_usd}</span>
             <span>Open: {r.max_open_positions}</span>
@@ -648,6 +649,7 @@ function StrategyCard({
         </>
       )}
       {r && <PerTradeAmount strategyId={s.id} current={r.max_stake_usd} />}
+      {r && s.kind !== "pullback" && <EntrySide strategyId={s.id} current={spotEntryOf(r)} />}
       <RuleTable rules={s.rules} columns={s.source === "house" ? CANONICAL_HEADERS : USER_COLUMNS} />
       <p className="mt-3 text-sm">
         {s.armed

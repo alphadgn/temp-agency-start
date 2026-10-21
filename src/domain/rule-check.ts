@@ -1,6 +1,6 @@
 import { spotFloorFor } from "./desk";
 import { bucketCapUsd, symbolCapUsd } from "./desk-run";
-import { slippageBps, type StrategyRule } from "./strategy";
+import { slippageBps, spotEntryOf, type SpotEntry, type StrategyRule } from "./strategy";
 
 /**
  * The one spot rule evaluator. Kraken and Robinhood both call it on every
@@ -68,6 +68,28 @@ export interface SpotEvaluation {
   readonly pass: boolean;
   readonly firstFail: RuleCheck | null;
   readonly floorPoints: number;
+  /** Which side the entry was taken on and how far from the mean, in percent (negative = on the wrong side). */
+  readonly entry: SpotEntrySignal;
+}
+
+export interface SpotEntrySignal {
+  readonly kind: "dip" | "breakout";
+  /** Distance from the mean in percent, in the entry's own direction. */
+  readonly points: number;
+}
+
+/**
+ * The entry signal for a spot buy. `edgePoints` is (mean - cost) / cost:
+ * positive below the mean (a dip), negative above it (a breakout). "both"
+ * takes whichever side the price is on, so a rising market offers entries as
+ * well as a falling one. Every entry is still a buy.
+ */
+export function spotEntrySignal(mode: SpotEntry, edgePoints: number): SpotEntrySignal {
+  const dip = Number.isFinite(edgePoints) ? edgePoints : -Infinity;
+  const breakout = Number.isFinite(edgePoints) ? -edgePoints : -Infinity;
+  if (mode === "dip") return { kind: "dip", points: dip };
+  if (mode === "breakout") return { kind: "breakout", points: breakout };
+  return dip >= breakout ? { kind: "dip", points: dip } : { kind: "breakout", points: breakout };
 }
 
 export function evaluateSpotRule(rule: StrategyRule, f: SpotFacts): SpotEvaluation {
@@ -81,8 +103,13 @@ export function evaluateSpotRule(rule: StrategyRule, f: SpotFacts): SpotEvaluati
   add("min_days/max_days", null, `days ${rule.min_days}-${rule.max_days} n/a (spot has no expiry)`);
 
   const floor = spotFloorFor(rule, f.calibratedPmPoints);
-  const edgeOk = f.edgePoints >= floor.points;
-  add("spot_edge_floor_points", edgeOk, `edge ${f.edgePoints.toFixed(2)}% ${edgeOk ? "≥" : "<"} ${floor.points}% floor ${mark(edgeOk)}`);
+  const entry = spotEntrySignal(spotEntryOf(rule), f.edgePoints);
+  const edgeOk = entry.points >= floor.points;
+  add(
+    "spot_edge_floor_points",
+    edgeOk,
+    `${entry.kind === "dip" ? "dip" : "breakout"} ${entry.points.toFixed(2)}% ${entry.kind === "dip" ? "below" : "above"} the mean (entry ${spotEntryOf(rule)}) ${edgeOk ? "≥" : "<"} ${floor.points}% floor ${mark(edgeOk)}`,
+  );
 
   const costCents = f.costUsd * 100;
   const stakeOk = costCents <= Math.round(rule.max_stake_usd * 100);
@@ -124,7 +151,7 @@ export function evaluateSpotRule(rule: StrategyRule, f: SpotFacts): SpotEvaluati
   add("max_bucket_exposure_usd", bucketOk, `pair exposure ${usd(bucketAfter / 100)}/${usd(bucketCapUsd(rule))} ${mark(bucketOk)}`);
 
   const firstFail = checks.find((c) => c.pass === false) ?? null;
-  return { checks, pass: firstFail === null, firstFail, floorPoints: floor.points };
+  return { checks, pass: firstFail === null, firstFail, floorPoints: floor.points, entry };
 }
 
 /** One line for the record: "edge 0.80% < 1.5% floor ✗, stake $29 ≤ $50 ✓, …". */
