@@ -36,7 +36,6 @@ import { Route as AuthenticatedRiskRouteImport } from './routes/_authenticated/r
 import { Route as AuthenticatedRiskReviewRouteImport } from './routes/_authenticated/risk-review'
 import { Route as AuthenticatedRobinhoodRouteImport } from './routes/_authenticated/robinhood'
 import { Route as AuthenticatedStartRouteImport } from './routes/_authenticated/start'
-import { Route as AuthenticatedStrategyRouteImport } from './routes/_authenticated/strategy'
 import { Route as AuthenticatedTradesRouteImport } from './routes/_authenticated/trades'
 import { Route as AuthenticatedTrainingRouteImport } from './routes/_authenticated/training'
 import { Route as AuthenticatedWalletRouteImport } from './routes/_authenticated/wallet'
@@ -189,11 +188,6 @@ const AuthenticatedStartRoute = AuthenticatedStartRouteImport.update({
   path: '/start',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
-const AuthenticatedStrategyRoute = AuthenticatedStrategyRouteImport.update({
-  id: '/strategy',
-  path: '/strategy',
-  getParentRoute: () => AuthenticatedRouteRoute,
-} as any)
 const AuthenticatedTradesRoute = AuthenticatedTradesRouteImport.update({
   id: '/trades',
   path: '/trades',
@@ -283,7 +277,6 @@ export interface FileRoutesByFullPath {
   '/risk-review': typeof AuthenticatedRiskReviewRoute
   '/robinhood': typeof AuthenticatedRobinhoodRoute
   '/start': typeof AuthenticatedStartRoute
-  '/strategy': typeof AuthenticatedStrategyRoute
   '/trades': typeof AuthenticatedTradesRoute
   '/training': typeof AuthenticatedTrainingRoute
   '/wallet': typeof AuthenticatedWalletRoute
@@ -324,7 +317,6 @@ export interface FileRoutesByTo {
   '/risk-review': typeof AuthenticatedRiskReviewRoute
   '/robinhood': typeof AuthenticatedRobinhoodRoute
   '/start': typeof AuthenticatedStartRoute
-  '/strategy': typeof AuthenticatedStrategyRoute
   '/trades': typeof AuthenticatedTradesRoute
   '/training': typeof AuthenticatedTrainingRoute
   '/wallet': typeof AuthenticatedWalletRoute
@@ -367,7 +359,6 @@ export interface FileRoutesById {
   '/_authenticated/risk-review': typeof AuthenticatedRiskReviewRoute
   '/_authenticated/robinhood': typeof AuthenticatedRobinhoodRoute
   '/_authenticated/start': typeof AuthenticatedStartRoute
-  '/_authenticated/strategy': typeof AuthenticatedStrategyRoute
   '/_authenticated/trades': typeof AuthenticatedTradesRoute
   '/_authenticated/training': typeof AuthenticatedTrainingRoute
   '/_authenticated/wallet': typeof AuthenticatedWalletRoute
@@ -410,7 +401,6 @@ export interface FileRouteTypes {
     | '/risk-review'
     | '/robinhood'
     | '/start'
-    | '/strategy'
     | '/trades'
     | '/training'
     | '/wallet'
@@ -451,7 +441,6 @@ export interface FileRouteTypes {
     | '/risk-review'
     | '/robinhood'
     | '/start'
-    | '/strategy'
     | '/trades'
     | '/training'
     | '/wallet'
@@ -493,7 +482,6 @@ export interface FileRouteTypes {
     | '/_authenticated/risk-review'
     | '/_authenticated/robinhood'
     | '/_authenticated/start'
-    | '/_authenticated/strategy'
     | '/_authenticated/trades'
     | '/_authenticated/training'
     | '/_authenticated/wallet'
@@ -719,13 +707,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedStartRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
-    '/_authenticated/strategy': {
-      id: '/_authenticated/strategy'
-      path: '/strategy'
-      fullPath: '/strategy'
-      preLoaderRoute: typeof AuthenticatedStrategyRouteImport
-      parentRoute: typeof AuthenticatedRouteRoute
-    }
     '/_authenticated/trades': {
       id: '/_authenticated/trades'
       path: '/trades'
@@ -832,7 +813,6 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedRiskReviewRoute: typeof AuthenticatedRiskReviewRoute
   AuthenticatedRobinhoodRoute: typeof AuthenticatedRobinhoodRoute
   AuthenticatedStartRoute: typeof AuthenticatedStartRoute
-  AuthenticatedStrategyRoute: typeof AuthenticatedStrategyRoute
   AuthenticatedTradesRoute: typeof AuthenticatedTradesRoute
   AuthenticatedTrainingRoute: typeof AuthenticatedTrainingRoute
   AuthenticatedWalletRoute: typeof AuthenticatedWalletRoute
@@ -858,7 +838,6 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedRiskReviewRoute: AuthenticatedRiskReviewRoute,
   AuthenticatedRobinhoodRoute: AuthenticatedRobinhoodRoute,
   AuthenticatedStartRoute: AuthenticatedStartRoute,
-  AuthenticatedStrategyRoute: AuthenticatedStrategyRoute,
   AuthenticatedTradesRoute: AuthenticatedTradesRoute,
   AuthenticatedTrainingRoute: AuthenticatedTrainingRoute,
   AuthenticatedWalletRoute: AuthenticatedWalletRoute,

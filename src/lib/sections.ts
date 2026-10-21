@@ -8,6 +8,8 @@ export type SectionKey = "how" | "temps" | "jobs" | "agency";
 export interface Tab {
   readonly label: string;
   readonly to: string;
+  /** Opens a menu instead of navigating; its items come from a registry. */
+  readonly menu?: "strategy-sources";
 }
 
 export const SECTIONS: Record<
@@ -42,7 +44,7 @@ export const SECTIONS: Record<
     tabs: [
       { label: "My desk", to: "/dashboard" },
       { label: "Live Trading Settings", to: "/live-trading" },
-      { label: "Strategy", to: "/strategy" },
+      { label: "Strategy", to: "/strategy", menu: "strategy-sources" },
       { label: "Risk review", to: "/risk-review" },
       { label: "The Floor", to: "/floor" },
       { label: "Agency Settings", to: "/agency" },
