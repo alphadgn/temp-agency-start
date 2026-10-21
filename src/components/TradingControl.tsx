@@ -309,49 +309,24 @@ export function TradingControl() {
             aria-label="Switch Automatic on"
           >
             <p className="text-sm">
-              With Automatic on, your TEMPs trade real money without asking you. Every order still
-              passes the live re-price, your strategy's per-trade and daily caps, the funds check
-              and the venue's own check. Those caps are the only brake. You can switch it off or
-              pause at any time. With no strategy armed yet, the Cautious house strategy is armed
-              for you.
-            </p>
-            <p className="mt-2 font-mono text-xs">
-              This is the same switch as "Autonomous" on Agency Settings. Pressing Automatic below is
-              your agreement: orders reach the venue with no person present. Live orders still need
-              live trading switched on.
-            </p>
-            <p className="mt-2 font-mono text-xs">
-              Current mode:{" "}
-              <strong>
-                {c.automatic ? "Autonomously (Automatic)" : "Request per trade (Manual)"}
-              </strong>
+              Automatic is switched on in one place: Go live on a strategy. That one dialog lists every
+              agreement (live funds, autonomous placement, automatic exits, venue terms) and the caps
+              as numbers, then switches everything together. Nothing is switched on from here.
             </p>
             <div className="mt-2 flex flex-wrap gap-2">
+              <Link
+                to="/strategy"
+                onClick={() => setConfirmAuto(false)}
+                className="stencil flex min-h-11 items-center border-2 border-line bg-amber px-3 py-1"
+              >
+                Open Strategy: Go live
+              </Link>
               <button
                 type="button"
-                disabled={busy}
-                aria-pressed={c.automatic}
-                onClick={() => (c.automatic ? setConfirmAuto(false) : void toggleAuto(true, undefined, true))}
-                className={cn(
-                  "stencil border-2 px-3 py-1",
-                  c.automatic
-                    ? "auto-glow border-[#1f8f4e] bg-[#3ddc84] text-[#0b2a17]"
-                    : "border-line bg-paper",
-                )}
+                onClick={() => setConfirmAuto(false)}
+                className="stencil min-h-11 border-2 border-line bg-paper px-3 py-1"
               >
-                Autonomously
-              </button>
-              <button
-                type="button"
-                disabled={busy}
-                aria-pressed={!c.automatic}
-                onClick={() => (c.automatic ? void toggleAuto(false) : setConfirmAuto(false))}
-                className={cn(
-                  "stencil border-2 border-line px-3 py-1",
-                  c.automatic ? "bg-paper" : "bg-lime",
-                )}
-              >
-                Request per trade
+                Cancel
               </button>
             </div>
           </div>
