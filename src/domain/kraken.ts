@@ -296,11 +296,10 @@ export function assessSpot(args: {
   const perBar = sigma !== null && barsPerYear > 0 ? sigma / Math.sqrt(barsPerYear) : null;
   const zScore = perBar !== null && perBar > 0 ? edgePoints / 100 / perBar : null;
 
-  // A gap smaller than one bar's own movement is noise, and standing aside is
-  // the decision.
-  if (zScore !== null && Math.abs(zScore) < 1) {
-    return { ok: false, code: "noise", reason: SPOT_REFUSAL_LABEL.noise };
-  }
+  // A gap smaller than one bar's own movement is noise. It is recorded on the
+  // assessment, never used to drop the pair before pricing: the armed
+  // strategy's own spot edge floor decides whether the gap is a trade.
+  const insideNoise = zScore !== null && Math.abs(zScore) < 1;
 
   return {
     ok: true,
@@ -313,10 +312,11 @@ export function assessSpot(args: {
       sigma,
       edgePoints,
       zScore,
+      insideNoise,
       rationale:
         `the last ${MEAN_BARS} closes average ${fairValue.toFixed(2)}; it costs ${costPrice.toFixed(2)} to buy now, ` +
         `a gap of ${edgePoints.toFixed(2)} points` +
-        (zScore !== null ? ` and ${zScore.toFixed(2)} standard deviations of one bar` : " (no volatility estimate)"),
+        (zScore !== null ? ` and ${zScore.toFixed(2)} standard deviations of one bar${insideNoise ? " (inside one bar's noise)" : ""}` : " (no volatility estimate)"),
     },
   };
 }
