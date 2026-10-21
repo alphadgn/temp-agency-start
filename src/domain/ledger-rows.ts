@@ -51,10 +51,10 @@ export const NON_LEDGER_ROW_TYPES = ["fill"] as const;
 export function toLedgerEvent(payload: unknown): EmploymentEvent | null {
   if (!payload || typeof payload !== "object" || Array.isArray(payload)) return null;
   const p = payload as Record<string, unknown>;
-  if (typeof p.type !== "string" || !KNOWN.has(p.type)) return null;
-  if (typeof p.tempId !== "number" || !Number.isFinite(p.tempId)) return null;
-  if (typeof p.at !== "number" || !Number.isFinite(p.at)) return null;
-  if (typeof p.id !== "string" || p.id.length === 0) return null;
+  if (typeof p["type"] !== "string" || !KNOWN.has(p["type"])) return null;
+  if (typeof p["tempId"] !== "number" || !Number.isFinite(p["tempId"])) return null;
+  if (typeof p["at"] !== "number" || !Number.isFinite(p["at"])) return null;
+  if (typeof p["id"] !== "string" || p["id"].length === 0) return null;
   return p as unknown as EmploymentEvent;
 }
 

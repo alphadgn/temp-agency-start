@@ -96,7 +96,8 @@ export function LedgerProvider({ children }: { children: ReactNode }) {
           if (cancelled || cursor.current !== cur) return;
           const fresh = rows.filter((r) => !cur.seen.has(r.id));
           for (const r of fresh) cur.seen.add(r.id);
-          if (rows.length > 0) cur.lastAt = rows[rows.length - 1].at;
+          const last = rows[rows.length - 1];
+          if (last) cur.lastAt = last.at;
           setError(null);
           const add = toLedgerEvents(fresh);
           if (add.length > 0)

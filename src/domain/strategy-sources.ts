@@ -51,7 +51,7 @@ export const STRATEGY_SOURCES: readonly StrategySource[] = [
   },
 ];
 
-export const DEFAULT_STRATEGY_SOURCE = STRATEGY_SOURCES[0].id;
+export const DEFAULT_STRATEGY_SOURCE = "kraken";
 
 export function strategySourceById(id: string | undefined | null): StrategySource | null {
   return STRATEGY_SOURCES.find((s) => s.id === id) ?? null;
@@ -83,7 +83,7 @@ export function strategyRedirectTarget(
 /** "Strategy: Kraken CLI" on a source page, "Strategy" elsewhere. */
 export function strategyTabLabel(pathname: string): string {
   const m = /^\/strategy\/([^/]+)\/?$/.exec(pathname);
-  const src = m ? strategySourceById(decodeURIComponent(m[1])) : null;
+  const src = m?.[1] ? strategySourceById(decodeURIComponent(m[1])) : null;
   return src ? `Strategy: ${src.label}` : "Strategy";
 }
 

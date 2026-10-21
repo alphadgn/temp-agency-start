@@ -31,7 +31,7 @@ export const Route = createFileRoute("/_authenticated/strategy/")({
     throw redirect({
       to: "/strategy/$source",
       params: { source: strategyRedirectTarget(tab, armed) },
-      hash: location.hash || undefined,
+      ...(location.hash ? { hash: location.hash } : {}),
       replace: true,
     });
   },
