@@ -1,4 +1,4 @@
-import type { StrategyRule } from "@/domain/strategy";
+import type { SpotEntry, StrategyRule } from "@/domain/strategy";
 
 /** The most a holder may set as the amount for one trade, in USD. */
 export const MAX_PER_TRADE_USD = 10_000;
@@ -23,4 +23,13 @@ export function setPerTradeStake(rules: readonly StrategyRule[], usd: number): S
     return { ok: false, reason: `$${amount.toFixed(2)} is more than the daily cap of $${cap.toFixed(2)}. Lower the amount, or change the daily cap in the strategy file.` };
   }
   return { ok: true, rules: rules.map((r) => ({ ...r, max_stake_usd: amount })) };
+}
+
+/**
+ * Sets which side of the recent average a spot buy may enter on, on every
+ * rule of a strategy. Pure. Every other field is kept; every entry is a buy.
+ */
+export function setSpotEntry(rules: readonly StrategyRule[], entry: SpotEntry): StakeChange {
+  if (rules.length === 0) return { ok: false, reason: "This strategy has no rules to change." };
+  return { ok: true, rules: rules.map((r) => ({ ...r, spot_entry: entry })) };
 }

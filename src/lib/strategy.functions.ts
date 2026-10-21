@@ -412,6 +412,40 @@ export const setStrategyStake = createServerFn({ method: "POST" })
     return { ok: true, usd: change.rules[0]!.max_stake_usd };
   });
 
+/**
+ * Which side of the recent average a spot buy may enter on: dip, breakout or
+ * both. Applied to every rule of the holder's own strategy; nothing else
+ * changes. Perfect Pullback has its own entry checks and is refused here.
+ */
+export const setStrategyEntry = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((data: unknown) =>
+    z.object({ id: z.string().uuid(), entry: z.enum(["dip", "breakout", "both"]) }).parse(data),
+  )
+  .handler(async ({ data, context }): Promise<{ ok: true; entry: "dip" | "breakout" | "both" } | { ok: false; reason: string }> => {
+    const { setSpotEntry } = await import("@/domain/stake");
+    const db = (await import("@/integrations/supabase/client.server")).supabaseAdmin;
+    const { data: row, error } = await db
+      .from("strategies")
+      .select("params,kind")
+      .eq("id", data.id)
+      .eq("user_id", context.userId)
+      .maybeSingle();
+    if (error) throw new Error(error.message);
+    if (!row) return { ok: false, reason: "That strategy is not yours or no longer exists." };
+    if (row.kind === "pullback") return { ok: false, reason: "Perfect Pullback uses its own entry checks." };
+    const params = (row.params ?? {}) as Record<string, unknown>;
+    const change = setSpotEntry(readRules(row.params), data.entry);
+    if (!change.ok) return change;
+    const { error: upd } = await db
+      .from("strategies")
+      .update({ params: { ...params, rules: change.rules } as never })
+      .eq("id", data.id)
+      .eq("user_id", context.userId);
+    if (upd) throw new Error(upd.message);
+    return { ok: true, entry: data.entry };
+  });
+
 
 /**
  * Arming names the book. One strategy is armed at a time.
