@@ -35,6 +35,7 @@ const SCHEMA_BRIEF = [
   "asset is BTC|ETH|SOL, direction is above|below|any, outcome is yes|no|auto.",
   "Exit columns (percent numbers, leave out when not stated): take_profit_pct, stop_loss_pct, trailing_stop_pct; max_hold_hours in hours.",
   "venue is kraken|robinhood|paper; leave it out when not stated.",
+  "spot_entry is dip|breakout|both (buy on a drop below the recent average, a rise above it, or either); leave it out when not stated.",
   'Numbers are plain numbers with no currency symbols. notes is a string, use "" when absent.',
   'Return strict JSON only: {"rows":[{...}]}. One object per rule.',
   "Do not invent rules. If something cannot be mapped, omit it.",
@@ -559,6 +560,7 @@ export function pullbackRules(params: import("@/domain/pullback").PullbackParams
     trailing_stop_pct: null,
     max_hold_hours: null,
     venue: null,
+    spot_entry: "dip",
     max_bucket_exposure_usd: null,
     spot_edge_floor_points: 0,
   }));

@@ -161,6 +161,7 @@ export function presetRules(id: PresetId, limits?: PresetLimits): StrategyRule[]
     trailing_stop_pct: null,
     max_hold_hours: null,
     venue: null,
+    spot_entry: "both",
     max_bucket_exposure_usd: null,
     spot_edge_floor_points: k.spotFloor,
   }));
