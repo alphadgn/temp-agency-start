@@ -1,6 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import type { VenueLiveBook } from "@/domain/open-trades";
 
 /**
  * The Kraken book as Kraken itself reports it: cash, every coin held, and what
@@ -27,7 +28,23 @@ export interface KrakenPortfolio {
   readonly totalUsd: number | null;
   readonly pricedComplete: boolean;
   readonly openOrders: number | null;
+  /** Open live positions the app holds on Kraken, from its own records. Null when unread. */
+  readonly live: VenueLiveBook | null;
   readonly reason: string;
+}
+
+async function readLive(
+  supabase: Parameters<typeof import("@/lib/open-trades.server").readOpenTradeRows>[0],
+  userId: string,
+): Promise<VenueLiveBook | null> {
+  try {
+    const { readOpenTradeRows } = await import("@/lib/open-trades.server");
+    const { venueLiveBook } = await import("@/domain/open-trades");
+    const { positions, orders } = await readOpenTradeRows(supabase, userId);
+    return venueLiveBook(positions, orders, "kraken");
+  } catch {
+    return null;
+  }
 }
 
 export const readKrakenPortfolio = createServerFn({ method: "GET" })
@@ -45,11 +62,15 @@ export const readKrakenPortfolio = createServerFn({ method: "GET" })
         totalUsd: null,
         pricedComplete: false,
         openOrders: null,
+        live: null,
         reason: "No Kraken account is connected, so there is nothing to show here yet.",
       };
     }
     const { readKrakenBook } = await import("@/lib/kraken-book.server");
-    const book = await readKrakenBook(stored.key);
+    const [book, live] = await Promise.all([
+      readKrakenBook(stored.key),
+      readLive(context.supabase, context.userId),
+    ]);
     if (!book.ok) {
       return {
         connected: true,
@@ -59,6 +80,7 @@ export const readKrakenPortfolio = createServerFn({ method: "GET" })
         totalUsd: null,
         pricedComplete: false,
         openOrders: null,
+        live,
         reason: book.error,
       };
     }
@@ -84,6 +106,7 @@ export const readKrakenPortfolio = createServerFn({ method: "GET" })
       totalUsd: book.totalUsd,
       pricedComplete: book.complete,
       openOrders,
+      live,
       reason: book.staleNote
         ? book.staleNote
         : cashNote

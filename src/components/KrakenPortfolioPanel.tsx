@@ -4,6 +4,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { useQuery } from "@tanstack/react-query";
 
 import { readKrakenPortfolio } from "@/lib/portfolio.functions";
+import { liveTradesSubline } from "@/domain/open-trades";
 
 /**
  * The Kraken book, live. Cash, every coin held and what it would fetch at the
@@ -83,21 +84,23 @@ export function KrakenPortfolioPanel({
               </p>
             </div>
             <div className="bg-paper p-4">
-              <p className="stencil text-ink-muted">Cash</p>
+              <p className="stencil text-ink-muted">Available balance</p>
               <p className="mt-1 font-mono text-2xl font-bold tabular-nums">
                 {data.cashUsd === null ? "unknown" : usd(data.cashUsd)}
               </p>
               <p className="mt-1 font-mono text-[11px] text-ink-faint">
-                {data.cashUsd === null ? data.reason : "US dollars at the venue"}
+                {data.cashUsd === null ? data.reason : "free to spend at the venue"}
               </p>
             </div>
             <div className="bg-paper p-4">
-              <p className="stencil text-ink-muted">Orders waiting</p>
+              <p className="stencil text-ink-muted">Live trades</p>
               <p className="mt-1 font-mono text-2xl font-bold tabular-nums">
-                {data.openOrders === null ? "unknown" : data.openOrders}
+                {data.live === null ? "unknown" : data.live.liveTrades}
               </p>
               <p className="mt-1 font-mono text-[11px] text-ink-faint">
-                resting on the Kraken book
+                {data.live === null
+                  ? "open positions could not be read just now"
+                  : liveTradesSubline(data.live, "Kraken")}
               </p>
             </div>
           </div>
