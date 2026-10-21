@@ -16,7 +16,7 @@ export function RouteProgress() {
     <div
       role="progressbar"
       aria-label="Loading page"
-      className="route-progress fixed inset-x-0 top-0 z-[60] h-1 bg-lime"
+      className="fixed inset-x-0 top-0 z-[60] h-1 bg-lime"
     />
   );
 }

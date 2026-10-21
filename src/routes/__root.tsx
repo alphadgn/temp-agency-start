@@ -17,6 +17,7 @@ import { HelpDesk } from "@/components/HelpDesk";
 import { StackTableLabels } from "@/components/StackTableLabels";
 import { KillSwitchBanner } from "@/components/KillSwitchBanner";
 import { BackBar } from "@/components/BackBar";
+import { RouteProgress, reloadOnceForNewVersion } from "@/components/RouteStates";
 import { AutomationStrip } from "@/components/AutomationStrip";
 import { AuthProvider } from "@/lib/auth";
 import { WalletRuntime } from "@/components/WalletRuntime";
@@ -163,12 +164,21 @@ function SiteFooter() {
 
 function RootComponent() {
   const { queryClient } = Route.useRouteContext();
+  // A page's code file from an older version is gone after an update: load the current one.
+  useEffect(() => {
+    const onStale = (e: Event) => {
+      if (reloadOnceForNewVersion()) e.preventDefault();
+    };
+    window.addEventListener("vite:preloadError", onStale);
+    return () => window.removeEventListener("vite:preloadError", onStale);
+  }, []);
 
   return (
     <QueryClientProvider client={queryClient}>
       <AuthProvider>
         <LedgerProvider>
           <PlanProvider>
+            <RouteProgress />
             <TopNav />
             <KillSwitchBanner />
             <GlobalStrip />
