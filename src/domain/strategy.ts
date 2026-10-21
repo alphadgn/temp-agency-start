@@ -217,6 +217,7 @@ function coerceRow(record: Record<string, unknown>): Record<string, unknown> {
     trailing_stop_pct: num(t("trailing_stop_pct")),
     max_hold_hours: num(t("max_hold_hours")),
     venue: t("venue") === "" ? null : t("venue").toLowerCase(),
+    spot_entry: t("spot_entry") === "" ? null : t("spot_entry").toLowerCase(),
   };
 }
 

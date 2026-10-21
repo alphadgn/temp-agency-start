@@ -81,8 +81,13 @@ export function evaluateSpotRule(rule: StrategyRule, f: SpotFacts): SpotEvaluati
   add("min_days/max_days", null, `days ${rule.min_days}-${rule.max_days} n/a (spot has no expiry)`);
 
   const floor = spotFloorFor(rule, f.calibratedPmPoints);
-  const edgeOk = f.edgePoints >= floor.points;
-  add("spot_edge_floor_points", edgeOk, `edge ${f.edgePoints.toFixed(2)}% ${edgeOk ? "≥" : "<"} ${floor.points}% floor ${mark(edgeOk)}`);
+  const entry = spotEntrySignal(spotEntryOf(rule), f.edgePoints);
+  const edgeOk = entry.points >= floor.points;
+  add(
+    "spot_edge_floor_points",
+    edgeOk,
+    `${entry.kind === "dip" ? "dip" : "breakout"} ${entry.points.toFixed(2)}% ${entry.kind === "dip" ? "below" : "above"} the mean (entry ${spotEntryOf(rule)}) ${edgeOk ? "≥" : "<"} ${floor.points}% floor ${mark(edgeOk)}`,
+  );
 
   const costCents = f.costUsd * 100;
   const stakeOk = costCents <= Math.round(rule.max_stake_usd * 100);
