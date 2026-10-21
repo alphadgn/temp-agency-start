@@ -23,6 +23,9 @@ import {
   useWalletSlots,
 } from "@/lib/wallet-slots";
 import { cn } from "@/lib/utils";
+import { useConfirm } from "@/components/ConfirmDialog";
+import { readOpenTradeCounts } from "@/lib/open-trades.functions";
+import { signOutLines, type OpenTradeCounts } from "@/domain/open-trades";
 
 /**
  * The staff entrance: wallet connect and sign-in, ported from the original
@@ -592,6 +595,32 @@ export function Web3Root() {
     openDialog(null);
   }, [signOut, queryClient, reset, openDialog]);
 
+  const [ask, confirmNode] = useConfirm();
+  const countsFn = useServerFn(readOpenTradeCounts);
+  /** Every sign-out the holder starts asks first, with their open trades read server-side. */
+  const confirmSignOut = useCallback(async (): Promise<boolean> => {
+    let counts: OpenTradeCounts | null = null;
+    try {
+      counts = await countsFn({ data: undefined });
+    } catch {
+      counts = null;
+    }
+    return ask({
+      title: "Sign out",
+      lines: signOutLines(signedInAs, counts),
+      confirmLabel: "Sign out",
+      cancelLabel: "Go back",
+    });
+  }, [countsFn, ask, signedInAs]);
+  const afterConfirm = useCallback(
+    (action: () => Promise<unknown>) => {
+      void (async () => {
+        if (await confirmSignOut()) await action();
+      })();
+    },
+    [confirmSignOut],
+  );
+
   const mismatch = signedInAs !== null && connected !== null && connected !== signedInAs;
 
   const button = (
@@ -601,15 +630,16 @@ export function Web3Root() {
       connected={connected}
       signingOut={signingOut}
       onConnect={() => openDialog(null)}
-      onSignOut={() => void disconnect()}
-      onSwitch={() => void switchWallet()}
-      onSignInAgain={() => void signInAgain()}
+      onSignOut={() => afterConfirm(disconnect)}
+      onSwitch={() => afterConfirm(switchWallet)}
+      onSignInAgain={() => afterConfirm(signInAgain)}
     />
   );
 
   return (
     <>
       {slots.map((slot) => createPortal(button, slot.el, String(slot.id)))}
+      {confirmNode}
       {open && !signedInAs && (
         <Overlay onClose={() => setOpen(false)}>
           <Dialog
