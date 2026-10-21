@@ -518,6 +518,11 @@ export function pullbackRules(params: import("@/domain/pullback").PullbackParams
     slippage_bps: caps.slippage_bps,
     notes: `${PULLBACK_NAME}: ${asset}`,
     max_symbol_exposure_usd: null,
+    take_profit_pct: null,
+    stop_loss_pct: null,
+    trailing_stop_pct: null,
+    max_hold_hours: null,
+    venue: null,
     max_bucket_exposure_usd: null,
     spot_edge_floor_points: 0,
   }));

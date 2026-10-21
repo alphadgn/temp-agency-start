@@ -156,6 +156,11 @@ export function presetRules(id: PresetId, limits?: PresetLimits): StrategyRule[]
     slippage_bps: 50,
     notes: `${PRESETS[id].name}: ${asset}`,
     max_symbol_exposure_usd: null,
+    take_profit_pct: null,
+    stop_loss_pct: null,
+    trailing_stop_pct: null,
+    max_hold_hours: null,
+    venue: null,
     max_bucket_exposure_usd: null,
     spot_edge_floor_points: k.spotFloor,
   }));
