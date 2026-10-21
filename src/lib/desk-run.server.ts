@@ -232,13 +232,19 @@ export async function runDeskFor(input: RunDeskInput): Promise<DeskRunOutcome> {
     }
 
 
-    const { data: eventRows, error: eventError } = await supabase
-      .from("employment_events")
-      .select("payload")
-      .eq("user_id", userId)
-      .order("at", { ascending: true });
-    if (eventError) throw new Error(eventError.message);
-    const events = (eventRows ?? []).map((r) => r.payload as unknown as EmploymentEvent);
+    // The whole record, paged: an unpaged read stops at the oldest 1,000 rows
+    // and every fold below (last run, career, open book) would go stale.
+    const { fetchAllPages } = await import("@/lib/paged");
+    const eventRows = await fetchAllPages((from, to) =>
+      supabase
+        .from("employment_events")
+        .select("payload")
+        .eq("user_id", userId)
+        .order("at", { ascending: true })
+        .order("id", { ascending: true })
+        .range(from, to),
+    );
+    const events = eventRows.map((r) => r.payload as unknown as EmploymentEvent);
 
     const roster = foldRoster(events);
     if (roster.length === 0) {
