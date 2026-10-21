@@ -29,7 +29,7 @@ export interface ExitParams {
 }
 
 export type ExitAction =
-  | { readonly kind: "sell_all"; readonly reason: "stop" | "topping_tail" | "target" | "max_hold"; readonly qty: number; readonly detail: string }
+  | { readonly kind: "sell_all"; readonly reason: "stop" | "topping_tail" | "target" | "max_hold" | "rsi_overbought"; readonly qty: number; readonly detail: string }
   | { readonly kind: "trim"; readonly qty: number; readonly newStop: number; readonly newBreakoutHigh: number; readonly detail: string }
   | { readonly kind: "raise_stop"; readonly newStop: number; readonly newBreakoutHigh: number; readonly detail: string }
   | { readonly kind: "hold"; readonly detail: string };
@@ -124,6 +124,8 @@ export interface RuleExitParams {
   readonly take_profit_pct: number | null;
   readonly trailing_stop_pct: number | null;
   readonly max_hold_hours: number | null;
+  /** RSI sell level; absent or null = no RSI sell (rows saved before RSI). */
+  readonly rsi_sell_above?: number | null;
   readonly timeframe_minutes: number;
 }
 
@@ -143,10 +145,14 @@ export function decideRuleExit(args: {
   readonly candles: readonly Candle[];
   readonly params: RuleExitParams;
   readonly now: number;
+  /** RSI(14) of the hourly closes; null or absent = not read, so it never sells. */
+  readonly rsi?: number | null;
+  /** Fee per side; the RSI sell needs the close above the entry plus both fees. */
+  readonly feeRate?: number;
 }): ExitAction {
   const { position: p, candles, params, now } = args;
   if (!(p.remainingQty > 0)) return { kind: "hold", detail: "nothing left to sell" };
-  const all = (reason: "stop" | "target" | "max_hold", detail: string): ExitAction => ({
+  const all = (reason: "stop" | "target" | "max_hold" | "rsi_overbought", detail: string): ExitAction => ({
     kind: "sell_all",
     reason,
     qty: capSellQty(p.remainingQty, p.remainingQty),
@@ -159,11 +165,24 @@ export function decideRuleExit(args: {
   if (!last) return { kind: "hold", detail: "no candle to read" };
   if (p.stop > 0 && last.l <= p.stop) return all("stop", `low ${last.l} touched the stop ${p.stop}`);
   if (p.target !== null && last.h >= p.target) return all("target", `high ${last.h} reached the take-profit ${p.target}`);
+  const rsiLevel = params.rsi_sell_above ?? null;
+  const rsiNow = args.rsi ?? null;
+  let rsiNote = "";
+  if (rsiLevel !== null && rsiNow !== null && rsiNow >= rsiLevel) {
+    // Overbought only takes a profit: a breakout buy can open with RSI already
+    // high, and selling it at a loss on the next minute would be churn.
+    const fee = args.feeRate ?? 0;
+    const breakeven = p.entry * (1 + fee) / (1 - fee);
+    if (p.entry > 0 && last.c > breakeven) {
+      return all("rsi_overbought", `RSI ${rsiNow.toFixed(1)} ≥ ${rsiLevel} (overbought) and the close ${last.c} is above the entry ${p.entry} after fees: sell`);
+    }
+    rsiNote = `; RSI ${rsiNow.toFixed(1)} is overbought but the close ${last.c} is not above the entry after fees, so it holds`;
+  }
   if (params.trailing_stop_pct !== null) {
     const trail = ratchetStop(p.stop, last.h * (1 - params.trailing_stop_pct / 100));
     if (trail > p.stop) {
       return { kind: "raise_stop", newStop: trail, newBreakoutHigh: last.h, detail: `trailing stop raised to ${trail} (${params.trailing_stop_pct}% under the high ${last.h})` };
     }
   }
-  return { kind: "hold", detail: `holding; ${p.stop > 0 ? `stop ${p.stop}` : "no stop"}${p.target === null ? "" : `, take-profit ${p.target}`}` };
+  return { kind: "hold", detail: `holding; ${p.stop > 0 ? `stop ${p.stop}` : "no stop"}${p.target === null ? "" : `, take-profit ${p.target}`}${rsiLevel === null ? "" : rsiNow === null ? `, RSI sell at ${rsiLevel} (RSI not read)` : rsiNote || `, RSI ${rsiNow.toFixed(1)} vs sell at ${rsiLevel}`}` };
 }

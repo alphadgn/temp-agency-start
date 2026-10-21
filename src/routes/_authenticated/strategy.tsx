@@ -26,11 +26,12 @@ import { STRATEGIES_KEY, distinctStrategies, useStrategies } from "@/lib/strateg
 import { PullbackStrategyCard } from "@/components/PullbackStrategyCard";
 import { PULLBACK_THEME } from "@/domain/pullback";
 import { SectionTabs } from "@/components/SectionTabs";
-import { slippageBps, spotEdgeFloorPoints, spotEntryOf } from "@/domain/strategy";
+import { rsiBuyBelowOf, rsiSellAboveOf, slippageBps, spotEdgeFloorPoints, spotEntryOf } from "@/domain/strategy";
 import { PRESET_THEME } from "@/domain/presets";
 import { GoLiveActions } from "@/components/GoLiveActions";
 import { PerTradeAmount } from "@/components/PerTradeAmount";
 import { EntrySide } from "@/components/EntrySide";
+import { RsiSettings } from "@/components/RsiSettings";
 import { RobinhoodNotConnected } from "@/components/RobinhoodNotConnected";
 import { VenueChip, VenueSurface } from "@/components/VenueSurface";
 import { venueSelectedClass } from "@/lib/venue-style";
@@ -617,7 +618,7 @@ function StrategyCard({
       {venue === null && (
         <p className="mt-1 font-mono text-xs">
           Trades on: {own === null ? "the market picked on My Desk (no venue column)" : own === "paper" ? "paper only (venue column)" : own === "kraken" ? "Kraken (venue column)" : "Robinhood (venue column)"}
-          {exits ? " · exits are automatic (stop, take-profit, trailing or max hold)" : " · buy and hold, no exit columns"}
+          {exits ? " · exits are automatic (stop, take-profit, trailing, max hold or RSI)" : " · buy and hold, no exit columns"}
         </p>
       )}
       {r && (
@@ -644,12 +645,20 @@ function StrategyCard({
                 Exits: stop {r.stop_loss_pct ?? "none"}% · take-profit {r.take_profit_pct ?? "none"}% · trailing {r.trailing_stop_pct ?? "none"}% · max hold {r.max_hold_hours ?? "none"}h
               </span>
             )}
+            {s.kind !== "pullback" && (
+              <span>
+                RSI: buy ≤{rsiBuyBelowOf(r) ?? "off"} · sell in profit ≥{rsiSellAboveOf(r) ?? "off"}
+              </span>
+            )}
             <span>Markets: {s.rules.map((rule) => rule.asset).join(", ")}</span>
           </div>
         </>
       )}
       {r && <PerTradeAmount strategyId={s.id} current={r.max_stake_usd} />}
       {r && s.kind !== "pullback" && <EntrySide strategyId={s.id} current={spotEntryOf(r)} />}
+      {r && s.kind !== "pullback" && (
+        <RsiSettings strategyId={s.id} buyBelow={rsiBuyBelowOf(r) ?? 0} sellAbove={rsiSellAboveOf(r) ?? 100} />
+      )}
       <RuleTable rules={s.rules} columns={s.source === "house" ? CANONICAL_HEADERS : USER_COLUMNS} />
       <p className="mt-3 text-sm">
         {s.armed

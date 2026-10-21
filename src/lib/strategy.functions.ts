@@ -36,6 +36,7 @@ const SCHEMA_BRIEF = [
   "Exit columns (percent numbers, leave out when not stated): take_profit_pct, stop_loss_pct, trailing_stop_pct; max_hold_hours in hours.",
   "venue is kraken|robinhood|paper; leave it out when not stated.",
   "spot_entry is dip|breakout|both (buy on a drop below the recent average, a rise above it, or either); leave it out when not stated.",
+  "rsi_buy_below (RSI level that opens a buy when oversold, 0 = off) and rsi_sell_above (RSI level that sells a position in profit, 100 = off); leave them out when not stated.",
   'Numbers are plain numbers with no currency symbols. notes is a string, use "" when absent.',
   'Return strict JSON only: {"rows":[{...}]}. One object per rule.',
   "Do not invent rules. If something cannot be mapped, omit it.",
@@ -448,6 +449,40 @@ export const setStrategyEntry = createServerFn({ method: "POST" })
 
 
 /**
+ * The RSI levels on every rule of one of the caller's strategies. Applies
+ * from the next run; nothing else changes. Perfect Pullback is refused: it
+ * has its own entry checklist and exits.
+ */
+export const setStrategyRsi = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((data: unknown) =>
+    z.object({ id: z.string().uuid(), buyBelow: z.number().finite(), sellAbove: z.number().finite() }).parse(data),
+  )
+  .handler(async ({ data, context }): Promise<{ ok: true } | { ok: false; reason: string }> => {
+    const { setRsiLevels } = await import("@/domain/stake");
+    const db = (await import("@/integrations/supabase/client.server")).supabaseAdmin;
+    const { data: row, error } = await db
+      .from("strategies")
+      .select("params,kind")
+      .eq("id", data.id)
+      .eq("user_id", context.userId)
+      .maybeSingle();
+    if (error) throw new Error(error.message);
+    if (!row) return { ok: false, reason: "That strategy is not yours or no longer exists." };
+    if (row.kind === "pullback") return { ok: false, reason: "Perfect Pullback uses its own entry checks and exits." };
+    const params = (row.params ?? {}) as Record<string, unknown>;
+    const change = setRsiLevels(readRules(row.params), data.buyBelow, data.sellAbove);
+    if (!change.ok) return change;
+    const { error: upd } = await db
+      .from("strategies")
+      .update({ params: { ...params, rules: change.rules } as never })
+      .eq("id", data.id)
+      .eq("user_id", context.userId);
+    if (upd) throw new Error(upd.message);
+    return { ok: true };
+  });
+
+/**
  * Arming names the book. One strategy is armed at a time.
  */
 export const setStrategyArmed = createServerFn({ method: "POST" })
@@ -595,6 +630,9 @@ export function pullbackRules(params: import("@/domain/pullback").PullbackParams
     max_hold_hours: null,
     venue: null,
     spot_entry: "dip",
+    // Perfect Pullback has its own entry checklist and exits: RSI is off.
+    rsi_buy_below: 0,
+    rsi_sell_above: 100,
     max_bucket_exposure_usd: null,
     spot_edge_floor_points: 0,
   }));

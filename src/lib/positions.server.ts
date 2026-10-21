@@ -124,6 +124,19 @@ async function replaceProtectiveStop(p: Row, stop: number, qty: number): Promise
   }
 }
 
+/** RSI(14) of closed hourly candles, only when the rule sells on RSI. null = not read: it never sells. */
+async function hourlyRsi(pair: string, params: { rsi_sell_above?: number | null }, now: number): Promise<number | null> {
+  if (params.rsi_sell_above === null || params.rsi_sell_above === undefined) return null;
+  try {
+    const hourly = (await candlesFor(pair, 60)).filter((c) => c.t + 60 * 60_000 <= now);
+    const { rsi } = await import("@/domain/indicators");
+    const { RSI_PERIOD } = await import("@/domain/strategy");
+    return rsi(hourly.map((c) => c.c), RSI_PERIOD);
+  } catch {
+    return null;
+  }
+}
+
 export interface ManageResult {
   readonly evaluated: number;
   readonly exits: number;
@@ -159,7 +172,7 @@ export async function managePositionsFor(userId: string, now = Date.now()): Prom
       const orderMin = p.venue === "kraken" ? await (await import("@/lib/kraken-exits.server")).krakenOrderMin(p.pair) : 0;
       // A user strategy's own exit columns, or the Pullback exits: one engine either way.
       const action = ruleExits
-        ? decideRuleExit({ position: state, candles: closed, params: ruleExits, now })
+        ? decideRuleExit({ position: state, candles: closed, params: ruleExits, now, rsi: await hourlyRsi(p.pair, ruleExits, now), feeRate: DEFAULT_TAKER_RATE })
         : decideExit({ position: state, candles: closed, params, orderMin, now });
       if (action.kind === "hold") {
         await note(p.id, action.detail);

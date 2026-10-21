@@ -1,6 +1,6 @@
 import { spotFloorFor } from "./desk";
 import { bucketCapUsd, symbolCapUsd } from "./desk-run";
-import { slippageBps, spotEntryOf, type SpotEntry, type StrategyRule } from "./strategy";
+import { rsiBuyBelowOf, slippageBps, spotEntryOf, type SpotEntry, type StrategyRule } from "./strategy";
 
 /**
  * The one spot rule evaluator. Kraken and Robinhood both call it on every
@@ -58,6 +58,8 @@ export interface SpotFacts {
   readonly spentTodayCents: number;
   readonly symbolExposureCents: number;
   readonly bucketExposureCents: number;
+  /** RSI(14) of the hourly closes; null or absent = not read, so it cannot open a buy. */
+  readonly rsi?: number | null;
 }
 
 const usd = (n: number) => `$${n.toLocaleString("en-US", { maximumFractionDigits: 2 })}`;
@@ -70,6 +72,11 @@ export interface SpotEvaluation {
   readonly floorPoints: number;
   /** Which side the entry was taken on and how far from the mean, in percent (negative = on the wrong side). */
   readonly entry: SpotEntrySignal;
+  /** What opened the entry: the mean gap at the floor, or RSI oversold when the gap was short of it. */
+  readonly trigger: "mean" | "rsi";
+  readonly rsi: number | null;
+  /** The RSI buy level that applied; null = RSI buys off for this rule. */
+  readonly rsiBuyBelow: number | null;
 }
 
 export interface SpotEntrySignal {
@@ -92,6 +99,16 @@ export function spotEntrySignal(mode: SpotEntry, edgePoints: number): SpotEntryS
   return dip >= breakout ? { kind: "dip", points: dip } : { kind: "breakout", points: breakout };
 }
 
+/**
+ * RSI oversold is an extra way in, not a filter: the entry passes when the
+ * mean gap reaches the floor OR RSI is at or below the rule's buy level.
+ * Oversold is a dip signal, so a breakouts-only rule never takes it.
+ */
+export function rsiEntryOk(rule: StrategyRule, rsi: number | null | undefined): { level: number | null; ok: boolean } {
+  const level = spotEntryOf(rule) === "breakout" ? null : rsiBuyBelowOf(rule);
+  return { level, ok: level !== null && rsi !== null && rsi !== undefined && Number.isFinite(rsi) && rsi <= level };
+}
+
 export function evaluateSpotRule(rule: StrategyRule, f: SpotFacts): SpotEvaluation {
   const checks: RuleCheck[] = [];
   const add = (field: string, pass: boolean | null, text: string) => checks.push({ field, pass, text });
@@ -104,11 +121,22 @@ export function evaluateSpotRule(rule: StrategyRule, f: SpotFacts): SpotEvaluati
 
   const floor = spotFloorFor(rule, f.calibratedPmPoints);
   const entry = spotEntrySignal(spotEntryOf(rule), f.edgePoints);
-  const edgeOk = entry.points >= floor.points;
+  const meanOk = entry.points >= floor.points;
+  const rsiNow = f.rsi ?? null;
+  const rsiCheck = rsiEntryOk(rule, rsiNow);
+  const edgeOk = meanOk || rsiCheck.ok;
+  const rsiText =
+    rsiCheck.level === null
+      ? spotEntryOf(rule) === "breakout"
+        ? "RSI buy n/a (breakouts only)"
+        : "RSI buy off"
+      : rsiNow === null
+        ? `RSI unknown vs ${rsiCheck.level} oversold ✗`
+        : `RSI ${rsiNow.toFixed(1)} ${rsiCheck.ok ? "≤" : ">"} ${rsiCheck.level} oversold ${mark(rsiCheck.ok)}`;
   add(
     "spot_edge_floor_points",
     edgeOk,
-    `${entry.kind === "dip" ? "dip" : "breakout"} ${entry.points.toFixed(2)}% ${entry.kind === "dip" ? "below" : "above"} the mean (entry ${spotEntryOf(rule)}) ${edgeOk ? "≥" : "<"} ${floor.points}% floor ${mark(edgeOk)}`,
+    `${entry.kind === "dip" ? "dip" : "breakout"} ${entry.points.toFixed(2)}% ${entry.kind === "dip" ? "below" : "above"} the mean (entry ${spotEntryOf(rule)}) ${meanOk ? "≥" : "<"} ${floor.points}% floor ${mark(meanOk)} or ${rsiText}`,
   );
 
   const costCents = f.costUsd * 100;
@@ -151,7 +179,24 @@ export function evaluateSpotRule(rule: StrategyRule, f: SpotFacts): SpotEvaluati
   add("max_bucket_exposure_usd", bucketOk, `pair exposure ${usd(bucketAfter / 100)}/${usd(bucketCapUsd(rule))} ${mark(bucketOk)}`);
 
   const firstFail = checks.find((c) => c.pass === false) ?? null;
-  return { checks, pass: firstFail === null, firstFail, floorPoints: floor.points, entry };
+  return {
+    checks,
+    pass: firstFail === null,
+    firstFail,
+    floorPoints: floor.points,
+    entry,
+    trigger: meanOk || !rsiCheck.ok ? "mean" : "rsi",
+    rsi: rsiNow,
+    rsiBuyBelow: rsiCheck.level,
+  };
+}
+
+/** One sentence for the record and the approval email: why this buy was taken. */
+export function entryRationaleOf(ev: SpotEvaluation): string {
+  if (ev.trigger === "rsi" && ev.rsi !== null && ev.rsiBuyBelow !== null) {
+    return `entered on RSI ${ev.rsi.toFixed(1)}, at or below ${ev.rsiBuyBelow} (oversold); the mean gap was ${ev.entry.points.toFixed(2)}%, short of the ${ev.floorPoints}% floor`;
+  }
+  return `entered on a ${ev.entry.kind} of ${ev.entry.points.toFixed(2)}% ${ev.entry.kind === "dip" ? "below" : "above"} the mean`;
 }
 
 /** One line for the record: "edge 0.80% < 1.5% floor ✗, stake $29 ≤ $50 ✓, …". */

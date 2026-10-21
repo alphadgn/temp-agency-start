@@ -415,9 +415,9 @@ async function decisionTimeRuleFailure(
     const sym = asset(p.symbol ?? p.pair ?? "");
     const governing = governingSpotRule([rule], sym);
     if (!governing) return `asset ${sym} is not the rule's ${rule.asset}`;
-    const { spotLiquidityFor, pairForAsset } = await import("@/lib/kraken-board.server");
+    const { spotLiquidityFor, spotRsiFor, pairForAsset } = await import("@/lib/kraken-board.server");
     const pairId = venue === "kraken" && p.pair ? p.pair : pairForAsset(sym, "USD");
-    const liq = await spotLiquidityFor(pairId);
+    const [liq, rsiNow] = await Promise.all([spotLiquidityFor(pairId), spotRsiFor(pairId)]);
     const model = p.model_cents ?? null;
     const edge = model !== null && liveCents > 0 ? ((model - liveCents) / liveCents) * 100 : -Infinity;
     const ev = evaluateSpotRule(rule, {
@@ -433,6 +433,7 @@ async function decisionTimeRuleFailure(
       spentTodayCents: caps.spentTodayCents,
       symbolExposureCents: caps.symbolExposureCents,
       bucketExposureCents: caps.bucketExposureCents,
+      rsi: rsiNow,
     });
     return ev.pass ? null : `${ev.firstFail?.field}: ${formatChecklist(p.rule_index ?? 0, ev.checks)}`;
   }

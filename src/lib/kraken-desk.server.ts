@@ -4,7 +4,7 @@ import type { Desk, EmploymentEvent } from "@/domain/events";
 import { ceilingFitLine, contextFor, ownerMandateContext, spotFloorFor } from "@/domain/desk";
 import { adjudicate, parseIntent, stakeThatFitsUsd, worstCaseCents } from "@/domain/supervisor";
 import { checkVenueFunds, readVenueFunds } from "@/lib/funds.server";
-import { assetOf, commitToBudget, evaluateSpotRule, formatChecklist, governingSpotRule, spreadBpsOf, type SpotBudget } from "@/domain/rule-check";
+import { assetOf, commitToBudget, entryRationaleOf, evaluateSpotRule, formatChecklist, governingSpotRule, spreadBpsOf, type SpotBudget } from "@/domain/rule-check";
 import {
   type StrategyMode,
   type StrategyRule,
@@ -15,7 +15,7 @@ import { buildSpotBoard, pairForAsset } from "@/lib/kraken-board.server";
 import { preflightOrder, type KrakenKey } from "@/lib/kraken.server";
 import type { PairAllowlist } from "@/domain/kraken";
 import { loadKraken } from "@/lib/kraken-credentials.server";
-import { ruleHasExits } from "@/domain/strategy";
+import { ruleHasExits, rsiSellAboveOf } from "@/domain/strategy";
 import { ruleExitLevels, type RuleExitParams } from "@/domain/exits";
 import { createPendingPosition } from "@/lib/positions.server";
 
@@ -27,6 +27,7 @@ function ruleExitParams(rule: StrategyRule): RuleExitParams {
     take_profit_pct: rule.take_profit_pct,
     trailing_stop_pct: rule.trailing_stop_pct,
     max_hold_hours: rule.max_hold_hours,
+    rsi_sell_above: rsiSellAboveOf(rule),
     timeframe_minutes: 5,
   };
 }
@@ -268,11 +269,12 @@ export async function runKrakenPass(input: KrakenPassInput): Promise<KrakenPassO
       spentTodayCents: budget.spentTodayCents,
       symbolExposureCents: budget.symbolExposure.get(assetOf(rule.asset)) ?? 0,
       bucketExposureCents: budget.bucketExposure.get(bucket) ?? 0,
+      rsi: market.rsi,
     });
     const line = `${market.pairId} Kraken ${formatChecklist(index, evaluation.checks)}`;
     // Dip or breakout: the strength of the entry, in the entry's own direction.
     const entryPoints = evaluation.entry.points;
-    const entryRationale = `${market.assessment.rationale}; entered on a ${evaluation.entry.kind} of ${entryPoints.toFixed(2)}% ${evaluation.entry.kind === "dip" ? "below" : "above"} the mean`;
+    const entryRationale = `${market.assessment.rationale}; ${entryRationaleOf(evaluation)}`;
     input.checklist.push(line);
     if (!evaluation.pass) {
       // Below the floor is a stand-aside: the checklist on the run record says so.
@@ -292,6 +294,9 @@ export async function runKrakenPass(input: KrakenPassInput): Promise<KrakenPassO
       volume: sized.volume,
       edgePoints: entryPoints,
       rationale: entryRationale,
+      ...(evaluation.trigger === "rsi" && evaluation.rsi !== null && evaluation.rsiBuyBelow !== null
+        ? { rsiSignal: { rsi: evaluation.rsi, buyBelow: evaluation.rsiBuyBelow } }
+        : {}),
       // A rule with a stop carries a protective stop: the worst case is the stop distance.
       ...(rule.stop_loss_pct !== null
         ? { stopCents: limitCents * (1 - rule.stop_loss_pct / 100), feeRate: DEFAULT_TAKER_RATE }

@@ -77,6 +77,14 @@ export const intentSchema = z.discriminatedUnion("kind", [
     stopCents: z.number().finite().positive().optional(),
     /** Venue fee rate per side (taker), used in the stopped worst case. */
     feeRate: z.number().finite().min(0).max(0.05).optional(),
+    /**
+     * Present only when the entry was opened by RSI oversold rather than the
+     * mean gap. The supervisor re-checks it: rsi must be at or below buyBelow,
+     * or the ordinary edge floor applies. Every other check is unchanged.
+     */
+    rsiSignal: z
+      .object({ rsi: z.number().finite().min(0).max(100), buyBelow: z.number().finite().gt(0).max(100) })
+      .optional(),
   }),
   z.object({
     kind: z.literal("stand_aside"),
@@ -293,8 +301,10 @@ export function adjudicate(intent: Intent, ctx: SupervisorContext, nowMs: number
     }
   }
 
-  // Edge at or above the agent's calibrated floor.
-  if (intent.edgePoints < ctx.edgeFloorPoints) {
+  // Edge at or above the agent's calibrated floor, or a spot buy opened by
+  // RSI oversold (re-checked here, never taken on trust).
+  const rsiEntry = intent.kind === "spot_buy" && intent.rsiSignal !== undefined && intent.rsiSignal.rsi <= intent.rsiSignal.buyBelow;
+  if (!rsiEntry && intent.edgePoints < ctx.edgeFloorPoints) {
     return refuse(
       intent,
       "edge_below_floor",
