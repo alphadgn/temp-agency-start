@@ -71,14 +71,22 @@ export const myPerformance = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .inputValidator(rangeInput)
   .handler(async ({ context, data: input }): Promise<{ lines: readonly TotalLine[]; startMs: number }> => {
-    const { data, error } = await context.supabase
-      .from("employment_events")
-      .select("payload")
-      .eq("user_id", context.userId)
-      .eq("type", "fill")
-      .order("at", { ascending: true })
-      .limit(10_000);
-    if (error) throw new Error("Your performance data is unavailable right now");
+    const { fetchAllPages } = await import("@/lib/paged");
+    let data: { payload: unknown }[];
+    try {
+      data = await fetchAllPages((from, to) =>
+        context.supabase
+          .from("employment_events")
+          .select("payload")
+          .eq("user_id", context.userId)
+          .eq("type", "fill")
+          .order("at", { ascending: true })
+          .order("id", { ascending: true })
+          .range(from, to),
+      );
+    } catch {
+      throw new Error("Your performance data is unavailable right now");
+    }
     const fills = (data ?? [])
       .map((r) => parseFillPayload((r.payload ?? {}) as Record<string, unknown>))
       .filter((f): f is FillPayload => f !== null);

@@ -59,7 +59,15 @@ export async function buildSpotBoard(pairIds: readonly string[], now: number): P
   const unpriceable: SpotUnpriceable[] = [];
   if (wanted.length === 0) return { readAt: now, priceable, unpriceable };
 
-  const specs = await assetPairs();
+  let specs: Awaited<ReturnType<typeof assetPairs>>;
+  try {
+    specs = await assetPairs();
+  } catch (e) {
+    const reason = `Kraken's public pair list could not be read: ${e instanceof Error ? e.message : "no answer"}`;
+    for (const pairId of wanted) unpriceable.push({ pairId, code: "no_feed", reason });
+    await recordKrakenPublicHealth(false, reason);
+    return { readAt: now, priceable, unpriceable };
+  }
 
   for (const pairId of wanted) {
     const spec = specs.get(pairId);
@@ -76,8 +84,12 @@ export async function buildSpotBoard(pairIds: readonly string[], now: number): P
     let closes: number[];
     try {
       [top, closes] = await Promise.all([ticker(spec), ohlcCloses(spec, SPOT_INTERVAL_MINUTES)]);
-    } catch {
-      unpriceable.push({ pairId, code: "no_feed", reason: SPOT_REFUSAL_LABEL.no_feed });
+    } catch (e) {
+      unpriceable.push({
+        pairId,
+        code: "no_feed",
+        reason: `${SPOT_REFUSAL_LABEL.no_feed}: Kraken's public ticker or candles did not answer (${e instanceof Error ? e.message.slice(0, 120) : "no answer"})`,
+      });
       continue;
     }
 
@@ -110,7 +122,24 @@ export async function buildSpotBoard(pairIds: readonly string[], now: number): P
   }
 
   priceable.sort((a, b) => b.assessment.edgePoints - a.assessment.edgePoints);
+  const feedFailures = unpriceable.filter((u) => u.code === "no_feed");
+  await recordKrakenPublicHealth(
+    feedFailures.length === 0,
+    feedFailures.length === 0
+      ? `priced ${priceable.length} of ${wanted.length} pairs; ${unpriceable.length} skipped for market reasons`
+      : feedFailures.map((u) => `${u.pairId}: ${u.reason}`).join("; ").slice(0, 500),
+  );
   return { readAt: now, priceable, unpriceable };
+}
+
+/** One row per board read under the "kraken_public" health source for the admin page. */
+async function recordKrakenPublicHealth(ok: boolean, detail: string): Promise<void> {
+  try {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    await supabaseAdmin.from("system_events").insert({ source: "kraken_public", ok, detail: detail.slice(0, 500) });
+  } catch {
+    // Health is a record, never a gate: a failed write must not stop pricing.
+  }
 }
 
 /**

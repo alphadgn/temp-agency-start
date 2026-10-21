@@ -30,3 +30,14 @@
 - [ ] Signed-in checks of /signin, /signup and Decide: wallet-only login cannot be driven from this sandbox; verify after publishing
 - [ ] Live end-to-end Kraken order, auto placement and Stop cancel: waits on a real Kraken key being connected
 - [ ] Approval and notice emails: wait on a mail sender key
+
+## 2026-10-21: autonomous trading fixes + venue UI
+- [ ] A1 Research never replaces trading (and full work-record reads, no 1000-row cut)
+- [ ] A2 Kraken pricing: noise no longer drops pairs; per-pair skip reasons on the run record; kraken_public health
+- [ ] A3 Drawdown ceiling: worst case uses stop when a stop exists; ceiling restored, not raised; My Desk shows the stake that fits vs Kraken minimum
+- [ ] A4 Robinhood "not connected" wherever selected
+- [ ] A5 Paper desk run for the founder, report notes and rule checks
+- [ ] B Strategy page sub-tabs (Kraken CLI / Robinhood CLI / User data), exit + venue columns, exits engine for user strategies
+- [ ] C VenueSurface + venueSurfaceClass, colour-code Kraken/Robinhood containers
+- [ ] D One Go live dialog + single transaction; Go paper; Stop live
+- [ ] Help Desk guide, AGENTS.md, tests, scan

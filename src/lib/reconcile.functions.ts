@@ -216,11 +216,17 @@ export const reconcilePositions = createServerFn({ method: "POST" })
     }
 
     // Already-settled positions are not touched again.
-    const { data: events } = await supabaseAdmin
-      .from("employment_events")
-      .select("payload")
-      .eq("user_id", context.userId)
-      .eq("type", "financial_result");
+    const { fetchAllPages } = await import("@/lib/paged");
+    const events = await fetchAllPages((from, to) =>
+      supabaseAdmin
+        .from("employment_events")
+        .select("payload")
+        .eq("user_id", context.userId)
+        .eq("type", "financial_result")
+        .order("at", { ascending: true })
+        .order("id", { ascending: true })
+        .range(from, to),
+    );
     const settledIds = new Set<string>();
     for (const e of events ?? []) {
       const payload = e.payload as { positionId?: string; settled?: boolean };

@@ -63,12 +63,16 @@ const eventId = () => `ev_${crypto.randomUUID()}`;
 async function loadEvents(
   supabase: { from: (t: string) => any },
 ): Promise<EmploymentEvent[]> {
-  const { data, error } = await supabase
-    .from("employment_events")
-    .select("payload")
-    .order("at", { ascending: true });
-  if (error) throw new Error(error.message);
-  return ((data ?? []) as { payload: unknown }[]).map((r) => r.payload as EmploymentEvent);
+  const { fetchAllPages } = await import("@/lib/paged");
+  const data = await fetchAllPages<{ payload: unknown }>((from, to) =>
+    supabase
+      .from("employment_events")
+      .select("payload")
+      .order("at", { ascending: true })
+      .order("id", { ascending: true })
+      .range(from, to),
+  );
+  return data.map((r) => r.payload as EmploymentEvent);
 }
 
 /**

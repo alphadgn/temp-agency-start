@@ -434,13 +434,18 @@ export const readDeskStatus = createServerFn({ method: "GET" })
     const { pendingPromotion } = await import("@/domain/promotion-sign");
     const { data: profile } = await supabase.from("profiles").select("automatic").eq("id", userId).maybeSingle();
     const plan = withAuthority(await loadRosterPlan(userId), profile?.automatic === true);
-    const { data: careerRows } = await supabase
-      .from("employment_events")
-      .select("payload")
-      .eq("user_id", userId)
-      .in("type", ["promotion_earned", "promotion_granted"])
-      .order("at", { ascending: true });
-    const careerEvents = (careerRows ?? []).map((r) => r.payload as never);
+    const { fetchAllPages } = await import("@/lib/paged");
+    const careerRows = await fetchAllPages((from, to) =>
+      supabase
+        .from("employment_events")
+        .select("payload")
+        .eq("user_id", userId)
+        .in("type", ["promotion_earned", "promotion_granted"])
+        .order("at", { ascending: true })
+        .order("id", { ascending: true })
+        .range(from, to),
+    );
+    const careerEvents = careerRows.map((r) => r.payload as never);
     const planBlockByTemp = new Map<number, string>();
     for (const row of log ?? []) {
       const tempId = row.temp_id as number;
@@ -539,14 +544,18 @@ export const countersignPromotion = createServerFn({ method: "POST" })
   .handler(async ({ data, context }): Promise<{ ok: boolean; detail: string }> => {
     const { userId } = context;
     const { supabaseAdmin: supabase } = await import("@/integrations/supabase/client.server");
-    const { data: rows, error } = await supabase
-      .from("employment_events")
-      .select("payload")
-      .eq("user_id", userId)
-      .eq("temp_id", data.tempId)
-      .order("at", { ascending: true });
-    if (error) throw new Error(error.message);
-    const events = (rows ?? []).map((r) => r.payload as unknown as EmploymentEvent);
+    const { fetchAllPages } = await import("@/lib/paged");
+    const rows = await fetchAllPages((from, to) =>
+      supabase
+        .from("employment_events")
+        .select("payload")
+        .eq("user_id", userId)
+        .eq("temp_id", data.tempId)
+        .order("at", { ascending: true })
+        .order("id", { ascending: true })
+        .range(from, to),
+    );
+    const events = rows.map((r) => r.payload as unknown as EmploymentEvent);
     const { pendingPromotion, grantFromEarned } = await import("@/domain/promotion-sign");
     const { foldCareer, evaluatePromotion } = await import("@/domain/career");
     const earned = pendingPromotion(data.tempId, events);

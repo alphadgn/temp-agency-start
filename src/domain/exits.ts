@@ -110,3 +110,60 @@ export function unrealisedUsd(p: { remainingQty: number; entry: number }, mark: 
   if (mark === null || !(mark > 0)) return null;
   return p.remainingQty * (mark - p.entry) - p.remainingQty * mark * feeRate;
 }
+
+
+/**
+ * Exits for a user strategy's rule (stop_loss_pct, take_profit_pct,
+ * trailing_stop_pct, max_hold_hours). Same guarantees as decideExit: it only
+ * sells what the app opened, never more, and never reads the trading state.
+ * A stop of 0 means the rule has no stop.
+ */
+export interface RuleExitParams {
+  readonly kind: "rule_exits";
+  readonly stop_loss_pct: number | null;
+  readonly take_profit_pct: number | null;
+  readonly trailing_stop_pct: number | null;
+  readonly max_hold_hours: number | null;
+  readonly timeframe_minutes: number;
+}
+
+export function isRuleExitParams(v: unknown): v is RuleExitParams {
+  return typeof v === "object" && v !== null && (v as { kind?: unknown }).kind === "rule_exits";
+}
+
+/** Stop and target from the entry price. */
+export function ruleExitLevels(entry: number, p: Pick<RuleExitParams, "stop_loss_pct" | "take_profit_pct" | "trailing_stop_pct">): { stop: number; target: number | null } {
+  const stops = [p.stop_loss_pct, p.trailing_stop_pct].filter((x): x is number => x !== null && x > 0);
+  const stop = stops.length > 0 ? entry * (1 - Math.min(...stops) / 100) : 0;
+  return { stop, target: p.take_profit_pct !== null ? entry * (1 + p.take_profit_pct / 100) : null };
+}
+
+export function decideRuleExit(args: {
+  readonly position: PositionState;
+  readonly candles: readonly Candle[];
+  readonly params: RuleExitParams;
+  readonly now: number;
+}): ExitAction {
+  const { position: p, candles, params, now } = args;
+  if (!(p.remainingQty > 0)) return { kind: "hold", detail: "nothing left to sell" };
+  const all = (reason: "stop" | "target" | "max_hold", detail: string): ExitAction => ({
+    kind: "sell_all",
+    reason,
+    qty: capSellQty(p.remainingQty, p.remainingQty),
+    detail,
+  });
+  if (params.max_hold_hours !== null && now - p.openedAt >= params.max_hold_hours * 3_600_000) {
+    return all("max_hold", `held ${params.max_hold_hours}h, the maximum: exit at market`);
+  }
+  const last = candles.at(-1);
+  if (!last) return { kind: "hold", detail: "no candle to read" };
+  if (p.stop > 0 && last.l <= p.stop) return all("stop", `low ${last.l} touched the stop ${p.stop}`);
+  if (p.target !== null && last.h >= p.target) return all("target", `high ${last.h} reached the take-profit ${p.target}`);
+  if (params.trailing_stop_pct !== null) {
+    const trail = ratchetStop(p.stop, last.h * (1 - params.trailing_stop_pct / 100));
+    if (trail > p.stop) {
+      return { kind: "raise_stop", newStop: trail, newBreakoutHigh: last.h, detail: `trailing stop raised to ${trail} (${params.trailing_stop_pct}% under the high ${last.h})` };
+    }
+  }
+  return { kind: "hold", detail: `holding; ${p.stop > 0 ? `stop ${p.stop}` : "no stop"}${p.target === null ? "" : `, take-profit ${p.target}`}` };
+}

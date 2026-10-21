@@ -950,6 +950,25 @@ export type Database = {
         Args: { _expires_at: string; _nonce: string }
         Returns: boolean
       }
+      go_live: {
+        Args: {
+          _audit: Json
+          _auto_exit: boolean
+          _strategy_id: string
+          _user_id: string
+          _venue: string
+        }
+        Returns: boolean
+      }
+      go_paper: {
+        Args: {
+          _audit: Json
+          _strategy_id: string
+          _user_id: string
+          _venue: string
+        }
+        Returns: boolean
+      }
       has_role: {
         Args: {
           _role: Database["public"]["Enums"]["app_role"]
@@ -961,6 +980,7 @@ export type Database = {
         Args: { _floor: number; _scope: string }
         Returns: number
       }
+      stop_live: { Args: { _audit: Json; _user_id: string }; Returns: boolean }
     }
     Enums: {
       app_role: "admin" | "moderator" | "user" | "super_admin" | "support"

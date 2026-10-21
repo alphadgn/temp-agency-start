@@ -36,7 +36,16 @@ export const OPTIONAL_HEADERS = [
   "max_bucket_exposure_usd",
   "slippage_bps",
   "spot_edge_floor_points",
+  "take_profit_pct",
+  "stop_loss_pct",
+  "trailing_stop_pct",
+  "max_hold_hours",
+  "venue",
 ] as const;
+
+/** Exit columns. Any of them set puts the rule's buys on the positions/exits engine. */
+export const EXIT_HEADERS = ["take_profit_pct", "stop_loss_pct", "trailing_stop_pct", "max_hold_hours"] as const;
+export type RuleVenue = "kraken" | "robinhood" | "paper";
 
 
 export const strategyRuleSchema = z
@@ -74,6 +83,16 @@ export const strategyRuleSchema = z
      * the spot desk falls back to a quarter of edge_floor_points.
      */
     spot_edge_floor_points: z.number().finite().min(0).max(25).nullable().default(null),
+    /** Sell everything this % above the entry. Optional; spot only. */
+    take_profit_pct: z.number().finite().positive().max(500).nullable().default(null),
+    /** Protective stop this % below the entry, placed at the venue after the buy fills. */
+    stop_loss_pct: z.number().finite().positive().max(50).nullable().default(null),
+    /** Trailing stop distance in %: the stop follows the high and never moves down. */
+    trailing_stop_pct: z.number().finite().positive().max(50).nullable().default(null),
+    /** Sell at market after this many hours. */
+    max_hold_hours: z.number().finite().positive().max(24 * 365).nullable().default(null),
+    /** Where this rule trades. Absent = the venue picked on My Desk. */
+    venue: z.enum(["kraken", "robinhood", "paper"]).nullable().default(null),
   })
   .refine((r) => r.min_days <= r.max_days, {
     message: "min_days is greater than max_days",
@@ -179,7 +198,22 @@ function coerceRow(record: Record<string, unknown>): Record<string, unknown> {
     max_symbol_exposure_usd: num(t("max_symbol_exposure_usd")),
     max_bucket_exposure_usd: num(t("max_bucket_exposure_usd")),
     spot_edge_floor_points: num(t("spot_edge_floor_points")),
+    take_profit_pct: num(t("take_profit_pct")),
+    stop_loss_pct: num(t("stop_loss_pct")),
+    trailing_stop_pct: num(t("trailing_stop_pct")),
+    max_hold_hours: num(t("max_hold_hours")),
+    venue: t("venue") === "" ? null : t("venue").toLowerCase(),
   };
+}
+
+/** True when the rule carries any exit: its buys go on the positions/exits engine. */
+export function ruleHasExits(rule: Pick<StrategyRule, "take_profit_pct" | "stop_loss_pct" | "trailing_stop_pct" | "max_hold_hours">): boolean {
+  return rule.take_profit_pct !== null || rule.stop_loss_pct !== null || rule.trailing_stop_pct !== null || rule.max_hold_hours !== null;
+}
+
+/** The venue a user strategy trades on: the first rule's venue column, or the one set on My Desk. */
+export function strategyVenueOf(rules: readonly Pick<StrategyRule, "venue">[]): RuleVenue | null {
+  return rules.find((r) => r.venue !== null)?.venue ?? null;
 }
 
 /** The floor the spot desk works to. See spot_edge_floor_points. */

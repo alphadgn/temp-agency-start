@@ -13,6 +13,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/lib/auth";
 import { useServerFn } from "@tanstack/react-start";
 import { appendHolderEvent } from "@/lib/ledger.functions";
+import { fetchAllPages } from "@/lib/paged";
 
 /**
  * The employment record. Append-only: the only operation is insert. There is
@@ -57,21 +58,28 @@ export function LedgerProvider({ children }: { children: ReactNode }) {
     }
     let cancelled = false;
     setLoading(true);
+    // Paged: a single read stops at 1,000 rows and the newest work would vanish.
     const load = () =>
-      void supabase
-        .from("employment_events")
-        .select("payload")
-        .order("at", { ascending: true })
-        .then(({ data, error: err }) => {
+      void fetchAllPages((from, to) =>
+        supabase
+          .from("employment_events")
+          .select("payload")
+          .order("at", { ascending: true })
+          .order("id", { ascending: true })
+          .range(from, to),
+      ).then(
+        (data) => {
           if (cancelled) return;
-          if (err) {
-            setError(err.message);
-          } else {
-            setError(null);
-            setEvents((data ?? []).map((row) => row.payload as unknown as EmploymentEvent));
-          }
+          setError(null);
+          setEvents(data.map((row) => row.payload as unknown as EmploymentEvent));
           setLoading(false);
-        });
+        },
+        (err: unknown) => {
+          if (cancelled) return;
+          setError(err instanceof Error ? err.message : "the record could not be read");
+          setLoading(false);
+        },
+      );
     load();
     // The server writes to the record too (training, desk runs): read it again.
     const timer = setInterval(load, RELOAD_MS);

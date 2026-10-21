@@ -1,8 +1,8 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/integrations/supabase/types";
 import type { Desk, EmploymentEvent } from "@/domain/events";
-import { contextFor, ownerMandateContext, spotFloorFor } from "@/domain/desk";
-import { adjudicate, parseIntent } from "@/domain/supervisor";
+import { ceilingFitLine, contextFor, ownerMandateContext, spotFloorFor } from "@/domain/desk";
+import { adjudicate, parseIntent, stakeThatFitsUsd, worstCaseCents } from "@/domain/supervisor";
 import { checkVenueFunds, readVenueFunds } from "@/lib/funds.server";
 import { assetOf, commitToBudget, evaluateSpotRule, formatChecklist, governingSpotRule, spreadBpsOf, type SpotBudget } from "@/domain/rule-check";
 import {
@@ -15,6 +15,21 @@ import { buildSpotBoard, pairForAsset } from "@/lib/kraken-board.server";
 import { preflightOrder, type KrakenKey } from "@/lib/kraken.server";
 import type { PairAllowlist } from "@/domain/kraken";
 import { loadKraken } from "@/lib/kraken-credentials.server";
+import { ruleHasExits } from "@/domain/strategy";
+import { ruleExitLevels, type RuleExitParams } from "@/domain/exits";
+import { createPendingPosition } from "@/lib/positions.server";
+
+/** The exit columns of a rule, as the positions engine stores them. */
+function ruleExitParams(rule: StrategyRule): RuleExitParams {
+  return {
+    kind: "rule_exits",
+    stop_loss_pct: rule.stop_loss_pct,
+    take_profit_pct: rule.take_profit_pct,
+    trailing_stop_pct: rule.trailing_stop_pct,
+    max_hold_hours: rule.max_hold_hours,
+    timeframe_minutes: 5,
+  };
+}
 
 /**
  * Kraken spot on the desk run. This is not a second order flow: it builds the
@@ -90,13 +105,18 @@ export async function runKrakenPass(input: KrakenPassInput): Promise<KrakenPassO
   } else {
     const stored = await loadKraken(userId);
     if (stored === null || stored.key === null) {
+      input.checklist.push("Kraken: not connected, so no pair was priced");
       return { ...NONE, notes: ["Kraken is not connected, so no spot order could be proposed this run."] };
     }
     account = stored;
     const { readKrakenBook } = await import("@/lib/kraken-book.server");
     const book = await readKrakenBook(stored.key);
-    if (!book.ok) return { ...NONE, notes: [`Kraken balance read failed: ${book.error}`] };
+    if (!book.ok) {
+      input.checklist.push(`Kraken: balance read failed, so no pair was priced (${book.error})`);
+      return { ...NONE, notes: [`Kraken balance read failed: ${book.error}`] };
+    }
     if (book.quote === null) {
+      input.checklist.push("Kraken: no free cash in USD, USDC, USDT, EUR, GBP or CAD, so no pair was priced");
       return { ...NONE, notes: ["Kraken reports no free cash in USD, USDC, USDT, EUR, GBP or CAD, so nothing can be bought."] };
     }
     quote = book.quote;
@@ -116,9 +136,21 @@ export async function runKrakenPass(input: KrakenPassInput): Promise<KrakenPassO
     const pairId = pairForAsset(asset, quote.asset);
     if (!wanted.has(pairId)) wanted.set(pairId, { rule: g.rule, index: g.index });
   }
-  if (wanted.size === 0) return NONE;
+  if (wanted.size === 0) {
+    input.checklist.push("Kraken: the armed strategy names no asset this venue was asked to trade");
+    return NONE;
+  }
 
   const board = await buildSpotBoard([...wanted.keys()], now);
+  // Every pair skipped before pricing is on the run record with its reason.
+  for (const u of board.unpriceable) {
+    input.checklist.push(`${u.pairId} Kraken skipped before pricing: ${u.reason}`);
+  }
+  for (const pairId of wanted.keys()) {
+    if (!board.priceable.some((m) => m.pairId === pairId) && !board.unpriceable.some((u) => u.pairId === pairId)) {
+      input.checklist.push(`${pairId} Kraken skipped before pricing: the pair name did not map to a Kraken spot pair`);
+    }
+  }
 
   // What is already committed at this venue in this book.
   const { data: openRows, error: openError } = await supabase
@@ -187,6 +219,7 @@ export async function runKrakenPass(input: KrakenPassInput): Promise<KrakenPassO
     const permitted = allowlistPermits(account.allowlist, market.pairId);
     if (!permitted.allowed) {
       refused += 1;
+      input.checklist.push(`${market.pairId} Kraken skipped: pair not on your allowed list (${permitted.detail})`);
       record(
         "cap_refused",
         `pair not permitted: ${permitted.detail}. Your free cash is ${quote.asset}, so this desk buys ${quote.asset}-quoted pairs; add ${market.pairId} to your allowed pairs on the Live Trading Settings page to let it trade`,
@@ -211,6 +244,7 @@ export async function runKrakenPass(input: KrakenPassInput): Promise<KrakenPassO
     });
     if (!sized.ok) {
       tooSmall += 1;
+      input.checklist.push(`${market.pairId} Kraken skipped: ${sized.reason}`);
       record("cap_refused", sized.reason, null, 0, 0);
       continue;
     }
@@ -255,6 +289,10 @@ export async function runKrakenPass(input: KrakenPassInput): Promise<KrakenPassO
       volume: sized.volume,
       edgePoints: market.assessment.edgePoints,
       rationale: market.assessment.rationale,
+      // A rule with a stop carries a protective stop: the worst case is the stop distance.
+      ...(rule.stop_loss_pct !== null
+        ? { stopCents: limitCents * (1 - rule.stop_loss_pct / 100), feeRate: DEFAULT_TAKER_RATE }
+        : {}),
     });
     if (!parsed.ok) {
       refused += 1;
@@ -264,14 +302,25 @@ export async function runKrakenPass(input: KrakenPassInput): Promise<KrakenPassO
 
     // Spot has no expiry, so nothing here can be "settled" or "expired".
     const base = contextFor(worker.tempId, events, desk, now, now + 365 * 24 * 60 * 60 * 1000);
-    const verdict = adjudicate(
-      parsed.intent,
-      ownerMandateContext(base, { desk, edgeFloorPoints: floor.points, dailyCapUsd: rule.daily_cap_usd, ownerCleared: input.ownerCleared === true }),
-      now,
-    );
+    const ctx = ownerMandateContext(base, { desk, edgeFloorPoints: floor.points, dailyCapUsd: rule.daily_cap_usd, ownerCleared: input.ownerCleared === true });
+    const verdict = adjudicate(parsed.intent, ctx, now);
     if (verdict.kind === "stood_aside") continue;
     if (verdict.kind === "refused") {
       refused += 1;
+      if (verdict.reason === "drawdown_ceiling") {
+        input.checklist.push(
+          ceilingFitLine({
+            label: `${market.pairId} Kraken`,
+            venueName: "Kraken",
+            worstCaseUsd: worstCaseCents(parsed.intent) / 100,
+            fitStakeUsd: stakeThatFitsUsd(parsed.intent, ctx),
+            ctx,
+            minOrderUsd: market.spec.orderMin * market.assessment.costPrice * quote.usdRate,
+          }),
+        );
+      } else {
+        input.checklist.push(`${market.pairId} Kraken: supervisor refused: ${verdict.reason}: ${verdict.detail}`);
+      }
       record(
         "cap_refused",
         `supervisor refused: ${verdict.reason}: ${verdict.detail}`,
@@ -324,6 +373,15 @@ export async function runKrakenPass(input: KrakenPassInput): Promise<KrakenPassO
         now,
         ledgerInserts: input.ledgerInserts,
       });
+      if (ruleHasExits(rule)) {
+        const entryPx = fill.priceCents / 100;
+        const levels = ruleExitLevels(entryPx, rule);
+        await createPendingPosition({
+          userId, tempId: worker.tempId, proposalId: fill.proposalId, strategyId: strategy.id, venue: "kraken", mode: "paper",
+          pair: market.pairId, symbol: market.spec.base, stop: levels.stop, target: levels.target, breakoutHigh: null,
+          params: ruleExitParams(rule), openNow: { qty: sized.volume, entry: entryPx },
+        });
+      }
       commitToBudget(budget, rule.asset, bucket, fill.costCents + fill.feeCents);
       committedThisRunCents += Math.round(fill.costCents + fill.feeCents);
       pendingPairs.add(market.pairId);
@@ -418,6 +476,15 @@ export async function runKrakenPass(input: KrakenPassInput): Promise<KrakenPassO
       .select("id")
       .single();
     if (insertError) throw new Error(insertError.message);
+    // A rule with exit columns: the fill opens a position on the exits engine.
+    if (ruleHasExits(rule)) {
+      const levels = ruleExitLevels(sized.limitPrice, rule);
+      await createPendingPosition({
+        userId, tempId: worker.tempId, proposalId: row.id, strategyId: strategy.id, venue: "kraken", mode: "live",
+        pair: market.pairId, symbol: market.spec.base, stop: levels.stop, target: levels.target, breakoutHigh: null,
+        params: ruleExitParams(rule),
+      });
+    }
 
     // Counted against the caps for the rest of this run.
     commitToBudget(budget, rule.asset, bucket, costCents);

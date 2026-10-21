@@ -152,9 +152,11 @@ export function workingDesk(rank: Rank, posted: Desk, ownerCleared: boolean): De
 }
 
 /**
- * The owner's rule is the mandate. One order may commit up to the daily cap;
- * per-trade stake, running daily spend, open positions and exposure are still
- * enforced by evaluateSpotRule / capBreach on the desk and again in confirmCore.
+ * The owner's rule sizes the book: it is the daily cap, and one order may
+ * commit up to it (turnover). The TEMP's drawdown ceiling and what it has
+ * already used are kept exactly as the record says: never raised, never
+ * removed. Per-trade stake, running daily spend, open positions and exposure
+ * are still enforced by evaluateSpotRule / capBreach and again in confirmCore.
  */
 export function ownerMandateContext(
   base: SupervisorContext,
@@ -163,7 +165,7 @@ export function ownerMandateContext(
   const rank = args.ownerCleared && !rankReaches(base.rank, args.desk) ? DESK_RANK_FLOOR[args.desk] : base.rank;
   return {
     ...base, rank, desk: args.desk, edgeFloorPoints: args.edgeFloorPoints, bookSizeUsd: args.dailyCapUsd,
-    mandate: { drawdownBps: 10_000, turnoverTurns: 1 }, usedDrawdownBps: 0, usedTurnoverTurns: 0,
+    mandate: { drawdownBps: base.mandate.drawdownBps, turnoverTurns: 1 }, usedDrawdownBps: base.usedDrawdownBps, usedTurnoverTurns: 0,
   };
 }
 
@@ -213,3 +215,28 @@ export function adjudicationEvent(
 }
 
 export type { Assessment };
+
+
+/**
+ * The line My Desk shows when the drawdown ceiling refuses an order: the
+ * stake that would fit and how it compares with the venue's minimum order.
+ * It never changes the ceiling; it tells the holder whether the account is
+ * too small for the strategy's settings.
+ */
+export function ceilingFitLine(args: {
+  readonly label: string;
+  readonly venueName: string;
+  readonly worstCaseUsd: number;
+  readonly fitStakeUsd: number;
+  readonly ctx: Pick<SupervisorContext, "mandate" | "usedDrawdownBps" | "bookSizeUsd">;
+  /** The venue's minimum order in USD; null when unknown. */
+  readonly minOrderUsd: number | null;
+}): string {
+  const { ctx } = args;
+  const leftUsd = (Math.max(0, ctx.mandate.drawdownBps - ctx.usedDrawdownBps) / 10_000) * ctx.bookSizeUsd;
+  const head = `${args.label}: drawdown ceiling: worst case $${args.worstCaseUsd.toFixed(2)} is over the $${leftUsd.toFixed(2)} left of the ${ctx.mandate.drawdownBps}bp ceiling on a $${ctx.bookSizeUsd.toFixed(2)} book; a stake of $${args.fitStakeUsd.toFixed(2)} would fit`;
+  if (args.minOrderUsd === null) return `${head}; ${args.venueName} minimum order unknown`;
+  return args.fitStakeUsd < args.minOrderUsd
+    ? `${head}, below ${args.venueName}'s $${args.minOrderUsd.toFixed(2)} minimum order: the account is too small for this strategy's settings`
+    : `${head}, above ${args.venueName}'s $${args.minOrderUsd.toFixed(2)} minimum order: lower max_stake_usd to $${args.fitStakeUsd.toFixed(2)} or add a stop to trade`;
+}

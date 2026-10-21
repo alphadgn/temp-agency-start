@@ -101,13 +101,17 @@ export async function trainHolder(input: {
   readonly board: BoardSource;
 }): Promise<TrainingRun> {
   const { supabase, userId, now } = input;
-  const { data: rows, error } = await supabase
-    .from("employment_events")
-    .select("payload")
-    .eq("user_id", userId)
-    .order("at", { ascending: true });
-  if (error) throw new Error(error.message);
-  const events = (rows ?? []).map((r) => r.payload as unknown as EmploymentEvent);
+  const { fetchAllPages } = await import("@/lib/paged");
+  const rows = await fetchAllPages((from, to) =>
+    supabase
+      .from("employment_events")
+      .select("payload")
+      .eq("user_id", userId)
+      .order("at", { ascending: true })
+      .order("id", { ascending: true })
+      .range(from, to),
+  );
+  const events = rows.map((r) => r.payload as unknown as EmploymentEvent);
 
   const appended: EmploymentEvent[] = [];
   const promoted: number[] = [];
