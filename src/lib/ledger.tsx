@@ -99,7 +99,14 @@ export function LedgerProvider({ children }: { children: ReactNode }) {
           if (rows.length > 0) cur.lastAt = rows[rows.length - 1].at;
           setError(null);
           const add = toLedgerEvents(fresh);
-          if (add.length > 0) setEvents((prev) => (since ? [...prev, ...add] : add));
+          if (add.length > 0)
+            setEvents((prev) => {
+              if (!since) return add;
+              // An entry this page appended itself is already on screen.
+              const have = new Set(prev.map((e) => e.id));
+              const more = add.filter((e) => !have.has(e.id));
+              return more.length > 0 ? [...prev, ...more] : prev;
+            });
           setLoading(false);
         },
         (err: unknown) => {
