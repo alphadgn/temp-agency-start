@@ -50,7 +50,7 @@ describe("spot: every field gates the trade", () => {
   });
   it("writes value against limit for every check", () => {
     const text = evaluateSpotRule(rule(), spot({ edgePoints: 0.8 })).checks.map((c) => c.text).join(", ");
-    expect(text).toContain("edge 0.80% < 1.5% floor ✗");
+    expect(text).toContain("dip 0.80% below the mean (entry both) < 1.5% floor ✗");
     expect(text).toContain("open 0/3 ✓");
   });
   it("rule order: the first rule naming an asset governs it", () => {
