@@ -215,3 +215,28 @@ export function adjudicationEvent(
 }
 
 export type { Assessment };
+
+
+/**
+ * The line My Desk shows when the drawdown ceiling refuses an order: the
+ * stake that would fit and how it compares with the venue's minimum order.
+ * It never changes the ceiling; it tells the holder whether the account is
+ * too small for the strategy's settings.
+ */
+export function ceilingFitLine(args: {
+  readonly label: string;
+  readonly venueName: string;
+  readonly worstCaseUsd: number;
+  readonly fitStakeUsd: number;
+  readonly ctx: Pick<SupervisorContext, "mandate" | "usedDrawdownBps" | "bookSizeUsd">;
+  /** The venue's minimum order in USD; null when unknown. */
+  readonly minOrderUsd: number | null;
+}): string {
+  const { ctx } = args;
+  const leftUsd = (Math.max(0, ctx.mandate.drawdownBps - ctx.usedDrawdownBps) / 10_000) * ctx.bookSizeUsd;
+  const head = `${args.label}: drawdown ceiling: worst case $${args.worstCaseUsd.toFixed(2)} is over the $${leftUsd.toFixed(2)} left of the ${ctx.mandate.drawdownBps}bp ceiling on a $${ctx.bookSizeUsd.toFixed(2)} book; a stake of $${args.fitStakeUsd.toFixed(2)} would fit`;
+  if (args.minOrderUsd === null) return `${head}; ${args.venueName} minimum order unknown`;
+  return args.fitStakeUsd < args.minOrderUsd
+    ? `${head}, below ${args.venueName}'s $${args.minOrderUsd.toFixed(2)} minimum order: the account is too small for this strategy's settings`
+    : `${head}, above ${args.venueName}'s $${args.minOrderUsd.toFixed(2)} minimum order: lower max_stake_usd to $${args.fitStakeUsd.toFixed(2)} or add a stop to trade`;
+}
