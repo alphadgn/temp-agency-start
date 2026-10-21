@@ -65,6 +65,8 @@ export const setLiveTrading = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d) => z.object({ enabled: z.boolean() }).parse(d))
   .handler(async ({ data, context }): Promise<{ liveEnabled: boolean }> => {
+    // Going live happens only through Go live (one transaction with every agreement).
+    if (data.enabled) throw new Error("Live is switched on by Go live on a strategy, on the Strategy page.");
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { error } = await supabaseAdmin
       .from("profiles")

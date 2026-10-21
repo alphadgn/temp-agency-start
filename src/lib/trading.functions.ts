@@ -30,6 +30,14 @@ export const setAutomatic = createServerFn({ method: "POST" })
   )
   .handler(async ({ data, context }): Promise<{ ok: boolean; detail: string; control: TradingControl }> => {
     const { applyAuthority } = await import("@/lib/authority.server");
+    if (data.automatic) {
+      // Switching Automatic ON happens only through Go live; here it can only stay on (notices) or go off.
+      const { readTradingControl } = await import("@/lib/trading-state.server");
+      const current = await readTradingControl(context.userId);
+      if (!current.automatic) {
+        return { ok: false, detail: "Automatic is switched on by Go live on a strategy, on the Strategy page.", control: current };
+      }
+    }
     return applyAuthority({
       supabase: context.supabase,
       userId: context.userId,
