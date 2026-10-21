@@ -90,13 +90,18 @@ export async function runKrakenPass(input: KrakenPassInput): Promise<KrakenPassO
   } else {
     const stored = await loadKraken(userId);
     if (stored === null || stored.key === null) {
+      input.checklist.push("Kraken: not connected, so no pair was priced");
       return { ...NONE, notes: ["Kraken is not connected, so no spot order could be proposed this run."] };
     }
     account = stored;
     const { readKrakenBook } = await import("@/lib/kraken-book.server");
     const book = await readKrakenBook(stored.key);
-    if (!book.ok) return { ...NONE, notes: [`Kraken balance read failed: ${book.error}`] };
+    if (!book.ok) {
+      input.checklist.push(`Kraken: balance read failed, so no pair was priced (${book.error})`);
+      return { ...NONE, notes: [`Kraken balance read failed: ${book.error}`] };
+    }
     if (book.quote === null) {
+      input.checklist.push("Kraken: no free cash in USD, USDC, USDT, EUR, GBP or CAD, so no pair was priced");
       return { ...NONE, notes: ["Kraken reports no free cash in USD, USDC, USDT, EUR, GBP or CAD, so nothing can be bought."] };
     }
     quote = book.quote;
@@ -116,7 +121,10 @@ export async function runKrakenPass(input: KrakenPassInput): Promise<KrakenPassO
     const pairId = pairForAsset(asset, quote.asset);
     if (!wanted.has(pairId)) wanted.set(pairId, { rule: g.rule, index: g.index });
   }
-  if (wanted.size === 0) return NONE;
+  if (wanted.size === 0) {
+    input.checklist.push("Kraken: the armed strategy names no asset this venue was asked to trade");
+    return NONE;
+  }
 
   const board = await buildSpotBoard([...wanted.keys()], now);
   // Every pair skipped before pricing is on the run record with its reason.
