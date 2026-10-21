@@ -15,6 +15,21 @@ import { buildSpotBoard, pairForAsset } from "@/lib/kraken-board.server";
 import { preflightOrder, type KrakenKey } from "@/lib/kraken.server";
 import type { PairAllowlist } from "@/domain/kraken";
 import { loadKraken } from "@/lib/kraken-credentials.server";
+import { ruleHasExits } from "@/domain/strategy";
+import { ruleExitLevels, type RuleExitParams } from "@/domain/exits";
+import { createPendingPosition } from "@/lib/positions.server";
+
+/** The exit columns of a rule, as the positions engine stores them. */
+function ruleExitParams(rule: StrategyRule): RuleExitParams {
+  return {
+    kind: "rule_exits",
+    stop_loss_pct: rule.stop_loss_pct,
+    take_profit_pct: rule.take_profit_pct,
+    trailing_stop_pct: rule.trailing_stop_pct,
+    max_hold_hours: rule.max_hold_hours,
+    timeframe_minutes: 5,
+  };
+}
 
 /**
  * Kraken spot on the desk run. This is not a second order flow: it builds the
@@ -358,6 +373,15 @@ export async function runKrakenPass(input: KrakenPassInput): Promise<KrakenPassO
         now,
         ledgerInserts: input.ledgerInserts,
       });
+      if (ruleHasExits(rule)) {
+        const entryPx = fill.priceCents / 100;
+        const levels = ruleExitLevels(entryPx, rule);
+        await createPendingPosition({
+          userId, tempId: worker.tempId, proposalId: fill.proposalId, strategyId: strategy.id, venue: "kraken", mode: "paper",
+          pair: market.pairId, symbol: market.spec.base, stop: levels.stop, target: levels.target, breakoutHigh: null,
+          params: ruleExitParams(rule), openNow: { qty: sized.volume, entry: entryPx },
+        });
+      }
       commitToBudget(budget, rule.asset, bucket, fill.costCents + fill.feeCents);
       committedThisRunCents += Math.round(fill.costCents + fill.feeCents);
       pendingPairs.add(market.pairId);
@@ -452,6 +476,15 @@ export async function runKrakenPass(input: KrakenPassInput): Promise<KrakenPassO
       .select("id")
       .single();
     if (insertError) throw new Error(insertError.message);
+    // A rule with exit columns: the fill opens a position on the exits engine.
+    if (ruleHasExits(rule)) {
+      const levels = ruleExitLevels(sized.limitPrice, rule);
+      await createPendingPosition({
+        userId, tempId: worker.tempId, proposalId: row.id, strategyId: strategy.id, venue: "kraken", mode: "live",
+        pair: market.pairId, symbol: market.spec.base, stop: levels.stop, target: levels.target, breakoutHigh: null,
+        params: ruleExitParams(rule),
+      });
+    }
 
     // Counted against the caps for the rest of this run.
     commitToBudget(budget, rule.asset, bucket, costCents);

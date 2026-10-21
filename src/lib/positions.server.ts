@@ -1,4 +1,4 @@
-import { decideExit, capSellQty, type PositionState } from "@/domain/exits";
+import { decideExit, decideRuleExit, isRuleExitParams, capSellQty, type PositionState } from "@/domain/exits";
 import { readPullbackParams } from "@/domain/pullback";
 import type { Candle } from "@/domain/indicators";
 import type { VenueExitAdapter } from "@/domain/venue";
@@ -108,6 +108,11 @@ async function replaceProtectiveStop(p: Row, stop: number, qty: number): Promise
     await note(p.id, "no quantity left to protect", { protective_order_id: null, protective_qty: null, protective_price: null });
     return;
   }
+  if (!(stop > 0)) {
+    // A rule with a take-profit but no stop: nothing to protect at the venue.
+    await note(p.id, "no stop on this rule; exits are managed each minute", { protective_order_id: null, protective_qty: null, protective_price: null });
+    return;
+  }
   const placed = await venue
     .placeStop(p.user_id, { symbol: p.pair, volume: capSellQty(qty, p.remaining_qty), stopPrice: stop, clientRef: clientRef(p.id, 900 + p.exit_seq) })
     .catch((e) => ({ ok: false as const, configured: true, reason: e instanceof Error ? e.message : String(e) }));
@@ -135,10 +140,12 @@ export async function managePositionsFor(userId: string, now = Date.now()): Prom
   for (const p of (open ?? []) as unknown as Row[]) {
     evaluated += 1;
     try {
+      const ruleExits = isRuleExitParams(p.params) ? p.params : null;
       const params = readPullbackParams(p.params);
-      const candles = await candlesFor(p.pair, params.timeframe_minutes);
+      const timeframe = ruleExits ? ruleExits.timeframe_minutes : params.timeframe_minutes;
+      const candles = await candlesFor(p.pair, timeframe);
       // Decide on closed candles only.
-      const closed = candles.filter((c) => c.t + params.timeframe_minutes * 60_000 <= now);
+      const closed = candles.filter((c) => c.t + timeframe * 60_000 <= now);
       const state: PositionState = {
         openedQty: Number(p.opened_qty),
         remainingQty: Number(p.remaining_qty),
@@ -150,7 +157,10 @@ export async function managePositionsFor(userId: string, now = Date.now()): Prom
         openedAt: p.opened_at ? Date.parse(p.opened_at) : now,
       };
       const orderMin = p.venue === "kraken" ? await (await import("@/lib/kraken-exits.server")).krakenOrderMin(p.pair) : 0;
-      const action = decideExit({ position: state, candles: closed, params, orderMin, now });
+      // A user strategy's own exit columns, or the Pullback exits: one engine either way.
+      const action = ruleExits
+        ? decideRuleExit({ position: state, candles: closed, params: ruleExits, now })
+        : decideExit({ position: state, candles: closed, params, orderMin, now });
       if (action.kind === "hold") {
         await note(p.id, action.detail);
         continue;
