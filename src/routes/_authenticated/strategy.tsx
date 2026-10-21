@@ -618,7 +618,7 @@ function StrategyCard({
       {venue === null && (
         <p className="mt-1 font-mono text-xs">
           Trades on: {own === null ? "the market picked on My Desk (no venue column)" : own === "paper" ? "paper only (venue column)" : own === "kraken" ? "Kraken (venue column)" : "Robinhood (venue column)"}
-          {exits ? " · exits are automatic (stop, take-profit, trailing or max hold)" : " · buy and hold, no exit columns"}
+          {exits ? " · exits are automatic (stop, take-profit, trailing, max hold or RSI)" : " · buy and hold, no exit columns"}
         </p>
       )}
       {r && (
