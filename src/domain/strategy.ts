@@ -42,6 +42,8 @@ export const OPTIONAL_HEADERS = [
   "max_hold_hours",
   "venue",
   "spot_entry",
+  "rsi_buy_below",
+  "rsi_sell_above",
 ] as const;
 
 export type SpotEntry = "dip" | "breakout" | "both";
@@ -51,8 +53,27 @@ export function spotEntryOf(rule: Pick<StrategyRule, "spot_entry">): SpotEntry {
   return rule.spot_entry ?? "both";
 }
 
+/** RSI is read over 14 hourly closes, the same candles as the spot mean. */
+export const RSI_PERIOD = 14;
+/** Absent = 30: RSI at or below it is oversold, an extra way into a buy. */
+export const DEFAULT_RSI_BUY_BELOW = 30;
+/** Absent = 70: RSI at or above it is overbought, a sell for a position in profit after fees. */
+export const DEFAULT_RSI_SELL_ABOVE = 70;
+
+/** The RSI buy level a rule uses, or null when it is off (0). */
+export function rsiBuyBelowOf(rule: { readonly rsi_buy_below?: number | null }): number | null {
+  const v = rule.rsi_buy_below ?? DEFAULT_RSI_BUY_BELOW;
+  return v > 0 ? v : null;
+}
+
+/** The RSI sell level a rule uses, or null when it is off (100). */
+export function rsiSellAboveOf(rule: { readonly rsi_sell_above?: number | null }): number | null {
+  const v = rule.rsi_sell_above ?? DEFAULT_RSI_SELL_ABOVE;
+  return v < 100 ? v : null;
+}
+
 /** Exit columns. Any of them set puts the rule's buys on the positions/exits engine. */
-export const EXIT_HEADERS = ["take_profit_pct", "stop_loss_pct", "trailing_stop_pct", "max_hold_hours"] as const;
+export const EXIT_HEADERS = ["take_profit_pct", "stop_loss_pct", "trailing_stop_pct", "max_hold_hours", "rsi_sell_above"] as const;
 export type RuleVenue = "kraken" | "robinhood" | "paper";
 
 
@@ -107,9 +128,16 @@ export const strategyRuleSchema = z
      * it, "both" takes either. Absent = both. Every entry is still a buy.
      */
     spot_entry: z.enum(["dip", "breakout", "both"]).nullable().default(null),
+    /** RSI at or below this opens a buy even when the mean gap is short of the floor. Absent = 30, 0 = off. */
+    rsi_buy_below: z.number().finite().min(0).max(100).nullable().default(null),
+    /** RSI at or above this sells an app-opened position that is in profit after fees. Absent = 70, 100 = off. */
+    rsi_sell_above: z.number().finite().min(0).max(100).nullable().default(null),
   })
   .refine((r) => r.min_days <= r.max_days, {
     message: "min_days is greater than max_days",
+  })
+  .refine((r) => rsiBuyBelowOf(r) === null || rsiSellAboveOf(r) === null || rsiBuyBelowOf(r)! < rsiSellAboveOf(r)!, {
+    message: "rsi_buy_below must be lower than rsi_sell_above",
   });
 
 export type StrategyRule = z.infer<typeof strategyRuleSchema>;
@@ -218,12 +246,16 @@ function coerceRow(record: Record<string, unknown>): Record<string, unknown> {
     max_hold_hours: num(t("max_hold_hours")),
     venue: t("venue") === "" ? null : t("venue").toLowerCase(),
     spot_entry: t("spot_entry") === "" ? null : t("spot_entry").toLowerCase(),
+    rsi_buy_below: num(t("rsi_buy_below")),
+    rsi_sell_above: num(t("rsi_sell_above")),
   };
 }
 
-/** True when the rule carries any exit: its buys go on the positions/exits engine. */
-export function ruleHasExits(rule: Pick<StrategyRule, "take_profit_pct" | "stop_loss_pct" | "trailing_stop_pct" | "max_hold_hours">): boolean {
-  return rule.take_profit_pct !== null || rule.stop_loss_pct !== null || rule.trailing_stop_pct !== null || rule.max_hold_hours !== null;
+/** True when the rule carries any exit, the RSI sell included: its buys go on the positions/exits engine. */
+export function ruleHasExits(
+  rule: Pick<StrategyRule, "take_profit_pct" | "stop_loss_pct" | "trailing_stop_pct" | "max_hold_hours"> & { readonly rsi_sell_above?: number | null },
+): boolean {
+  return rule.take_profit_pct !== null || rule.stop_loss_pct !== null || rule.trailing_stop_pct !== null || rule.max_hold_hours !== null || rsiSellAboveOf(rule) !== null;
 }
 
 /** The venue a user strategy trades on: the first rule's venue column, or the one set on My Desk. */
