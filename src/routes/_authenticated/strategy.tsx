@@ -26,7 +26,7 @@ import { STRATEGIES_KEY, distinctStrategies, useStrategies } from "@/lib/strateg
 import { PullbackStrategyCard } from "@/components/PullbackStrategyCard";
 import { PULLBACK_THEME } from "@/domain/pullback";
 import { SectionTabs } from "@/components/SectionTabs";
-import { slippageBps, spotEdgeFloorPoints, spotEntryOf } from "@/domain/strategy";
+import { rsiBuyBelowOf, rsiSellAboveOf, slippageBps, spotEdgeFloorPoints, spotEntryOf } from "@/domain/strategy";
 import { PRESET_THEME } from "@/domain/presets";
 import { GoLiveActions } from "@/components/GoLiveActions";
 import { PerTradeAmount } from "@/components/PerTradeAmount";
