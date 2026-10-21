@@ -41,7 +41,15 @@ export const OPTIONAL_HEADERS = [
   "trailing_stop_pct",
   "max_hold_hours",
   "venue",
+  "spot_entry",
 ] as const;
+
+export type SpotEntry = "dip" | "breakout" | "both";
+
+/** The entry side a spot rule uses. Absent = both, so a flat-but-rising market still offers entries. */
+export function spotEntryOf(rule: Pick<StrategyRule, "spot_entry">): SpotEntry {
+  return rule.spot_entry ?? "both";
+}
 
 /** Exit columns. Any of them set puts the rule's buys on the positions/exits engine. */
 export const EXIT_HEADERS = ["take_profit_pct", "stop_loss_pct", "trailing_stop_pct", "max_hold_hours"] as const;
@@ -93,6 +101,12 @@ export const strategyRuleSchema = z
     max_hold_hours: z.number().finite().positive().max(24 * 365).nullable().default(null),
     /** Where this rule trades. Absent = the venue picked on My Desk. */
     venue: z.enum(["kraken", "robinhood", "paper"]).nullable().default(null),
+    /**
+     * Which side of the recent mean a spot buy may enter on: "dip" buys when
+     * the price is the floor below it, "breakout" when it is the floor above
+     * it, "both" takes either. Absent = both. Every entry is still a buy.
+     */
+    spot_entry: z.enum(["dip", "breakout", "both"]).nullable().default(null),
   })
   .refine((r) => r.min_days <= r.max_days, {
     message: "min_days is greater than max_days",
