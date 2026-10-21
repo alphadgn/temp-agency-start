@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { VenueChip } from "@/components/VenueSurface";
+import { VenueChip, VenueSurface } from "@/components/VenueSurface";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 
@@ -94,7 +94,7 @@ export function DeskStatusPanel({ className }: { className?: string }) {
                 </p>
               )}
               {w.checklist && (
-                <details className="mt-2 border-2 border-line-soft p-2">
+                <VenueSurface as="details" venue={w.venue === "kraken" || w.venue === "robinhood" ? w.venue : null} className="mt-2 border-2 border-line-soft p-2">
                   <summary className="stencil cursor-pointer text-[11px]">
                     Rule checks, last run {clock(w.checklist.at)}
                   </summary>
@@ -105,7 +105,7 @@ export function DeskStatusPanel({ className }: { className?: string }) {
                       </li>
                     ))}
                   </ul>
-                </details>
+                </VenueSurface>
               )}
               {w.pendingPromotion && (
                 <PromotionSign tempId={w.tempId} from={w.pendingPromotion.from} to={w.pendingPromotion.to} />
