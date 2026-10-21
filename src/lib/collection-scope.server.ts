@@ -7,12 +7,21 @@ import { inCollection, type ScopedFill } from "@/domain/collection-performance";
  */
 export async function collectionFills(): Promise<ScopedFill[]> {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-  const [fills, links, hires] = await Promise.all([
-    supabaseAdmin.from("employment_events").select("user_id,temp_id,payload").eq("type", "fill").order("at", { ascending: true }).limit(50_000),
-    supabaseAdmin.from("wallet_links").select("user_id").limit(50_000),
-    supabaseAdmin.from("employment_events").select("user_id,temp_id").eq("type", "hired").limit(50_000),
-  ]);
-  if (fills.error || links.error || hires.error) throw new Error("Performance data is unavailable right now");
+  const { fetchAllPages } = await import("@/lib/paged");
+  // Paged: one read stops at 1,000 rows whatever .limit() asks for.
+  let fills: { data: { user_id: string; temp_id: number; payload: unknown }[] };
+  let links: { data: { user_id: string }[] };
+  let hires: { data: { user_id: string; temp_id: number }[] };
+  try {
+    const [f, l, h] = await Promise.all([
+      fetchAllPages((from, to) => supabaseAdmin.from("employment_events").select("user_id,temp_id,payload").eq("type", "fill").order("at", { ascending: true }).order("id", { ascending: true }).range(from, to)),
+      fetchAllPages((from, to) => supabaseAdmin.from("wallet_links").select("user_id").order("user_id").range(from, to)),
+      fetchAllPages((from, to) => supabaseAdmin.from("employment_events").select("user_id,temp_id").eq("type", "hired").order("at", { ascending: true }).order("id", { ascending: true }).range(from, to)),
+    ]);
+    fills = { data: f }; links = { data: l }; hires = { data: h };
+  } catch {
+    throw new Error("Performance data is unavailable right now");
+  }
   const linked = new Set((links.data ?? []).map((r) => r.user_id));
   const hired = new Set((hires.data ?? []).map((r) => `${r.user_id}:${r.temp_id}`));
   const out: ScopedFill[] = [];

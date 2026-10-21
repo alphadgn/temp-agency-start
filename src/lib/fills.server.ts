@@ -19,14 +19,18 @@ async function admin() {
 /** Rebuild the TEMP's lot book on this venue from its recorded fills. */
 async function lotBook(userId: string, tempId: number, venue: string, mode: string): Promise<{ book: LotBook; seen: Set<string> }> {
   const db = await admin();
-  const { data } = await db
-    .from("employment_events")
-    .select("payload")
-    .eq("user_id", userId)
-    .eq("temp_id", tempId)
-    .eq("type", "fill")
-    .order("at", { ascending: true })
-    .limit(5000);
+  const { fetchAllPages } = await import("@/lib/paged");
+  const data = await fetchAllPages((from, to) =>
+    db
+      .from("employment_events")
+      .select("payload")
+      .eq("user_id", userId)
+      .eq("temp_id", tempId)
+      .eq("type", "fill")
+      .order("at", { ascending: true })
+      .order("id", { ascending: true })
+      .range(from, to),
+  );
   const book: LotBook = new Map();
   const seen = new Set<string>();
   const fills = (data ?? [])
