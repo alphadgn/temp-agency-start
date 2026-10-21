@@ -39,6 +39,8 @@ const TYPE_LABEL: Record<EmploymentEvent["type"], string> = {
   unknown: "outcome unknown",
 };
 
+const PAGE = 200;
+
 const TYPE_ORDER: readonly EmploymentEvent["type"][] = [
   "hired",
   "clock_in",
@@ -216,6 +218,9 @@ export function EmploymentRecordTable({
 }) {
   const [type, setType] = useState<EmploymentEvent["type"] | "all">("all");
   const [temp, setTemp] = useState<number | "all">("all");
+  // A long record renders in pages, newest first on screen: thousands of rows
+  // at once stall a phone. Nothing is dropped; "Show older" reveals more.
+  const [limit, setLimit] = useState(PAGE);
 
   const rows = useMemo(() => {
     return [...events]
@@ -223,16 +228,18 @@ export function EmploymentRecordTable({
       .filter((e) => (temp === "all" ? true : e.tempId === temp))
       .sort((a, b) => a.at - b.at);
   }, [events, type, temp]);
+  const shown = rows.length > limit ? rows.slice(rows.length - limit) : rows;
+  const older = rows.length - shown.length;
 
   return (
     <div className={className}>
       {tempIds && tempIds.length > 0 && (
         <div className="flex flex-wrap gap-[2px]">
-          <Chip active={temp === "all"} onClick={() => setTemp("all")}>
+          <Chip active={temp === "all"} onClick={() => { setTemp("all"); setLimit(PAGE); }}>
             all temps
           </Chip>
           {tempIds.map((id) => (
-            <Chip key={id} active={temp === id} onClick={() => setTemp(id)}>
+            <Chip key={id} active={temp === id} onClick={() => { setTemp(id); setLimit(PAGE); }}>
               {padTokenId(id)}
             </Chip>
           ))}
@@ -240,20 +247,30 @@ export function EmploymentRecordTable({
       )}
 
       <div className="mt-[2px] flex flex-wrap gap-[2px]">
-        <Chip active={type === "all"} onClick={() => setType("all")}>
+        <Chip active={type === "all"} onClick={() => { setType("all"); setLimit(PAGE); }}>
           all events
         </Chip>
         {TYPE_ORDER.map((t) => (
-          <Chip key={t} active={type === t} onClick={() => setType(t)}>
+          <Chip key={t} active={type === t} onClick={() => { setType(t); setLimit(PAGE); }}>
             {TYPE_LABEL[t]}
           </Chip>
         ))}
       </div>
 
       <p className="mt-3 font-mono text-xs text-ink-muted">
-        {rows.length} of {events.length} events on the record, newest last. Entries are appended
-        only: none of them can be edited or deleted.
+        {rows.length} of {events.length} events on the record, newest last
+        {older > 0 ? `; showing the newest ${shown.length}` : ""}. Entries are appended only: none
+        of them can be edited or deleted.
       </p>
+      {older > 0 && (
+        <button
+          type="button"
+          onClick={() => setLimit((l) => l + PAGE)}
+          className="stencil mt-2 min-h-11 border-2 border-line bg-paper px-3 py-2 text-ink"
+        >
+          Show {Math.min(PAGE, older)} older ({older} not shown)
+        </button>
+      )}
 
       <div className="mt-2 overflow-x-auto border-2 border-line bg-paper">
         <table className="stack-sm w-full sm:min-w-[44rem] border-collapse text-left">
@@ -276,7 +293,7 @@ export function EmploymentRecordTable({
             </tr>
           </thead>
           <tbody>
-            {rows.map((event) => {
+            {shown.map((event) => {
               const d = describe(event);
               return (
                 <tr key={event.id} className="border-b-2 border-line-soft align-top">
