@@ -13,7 +13,7 @@ export const PRESET_IDS: readonly PresetId[] = ["balanced", "cautious", "aggress
 /** The family every house strategy belongs to. */
 export const PRESET_FAMILY = "Re-entry strategy";
 export const PRESET_THEME =
-  "Buys back in only after the price dips a set % below its recent hourly average. Buy-only spot; sizing, daily cap, open-position, slippage and liquidity limits all apply.";
+  "Buys when the price moves a set % away from its recent hourly average: a dip below it or a breakout above it, as chosen under Buy entry. Buy-only spot; sizing, daily cap, open-position, slippage and liquidity limits all apply.";
 
 export interface PresetShape {
   readonly id: PresetId;
