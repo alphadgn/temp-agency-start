@@ -29,6 +29,7 @@ import { SectionTabs } from "@/components/SectionTabs";
 import { slippageBps, spotEdgeFloorPoints } from "@/domain/strategy";
 import { PRESET_THEME } from "@/domain/presets";
 import { GoLiveActions } from "@/components/GoLiveActions";
+import { PerTradeAmount } from "@/components/PerTradeAmount";
 import { RobinhoodNotConnected } from "@/components/RobinhoodNotConnected";
 import { VenueChip, VenueSurface } from "@/components/VenueSurface";
 import { venueSelectedClass } from "@/lib/venue-style";
@@ -646,6 +647,7 @@ function StrategyCard({
           </div>
         </>
       )}
+      {r && <PerTradeAmount strategyId={s.id} current={r.max_stake_usd} />}
       <RuleTable rules={s.rules} columns={s.source === "house" ? CANONICAL_HEADERS : USER_COLUMNS} />
       <p className="mt-3 text-sm">
         {s.armed

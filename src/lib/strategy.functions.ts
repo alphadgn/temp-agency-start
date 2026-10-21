@@ -379,6 +379,40 @@ async function ensureSchedule(
 }
 
 /**
+ * The amount the TEMP spends on one buy. Applied to every rule of the
+ * holder's own strategy; every other field, the daily cap included, is kept.
+ * Spot is buy-only: this sets the size of a buy, never a short.
+ */
+export const setStrategyStake = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((data: unknown) =>
+    z.object({ id: z.string().uuid(), usd: z.number().finite() }).parse(data),
+  )
+  .handler(async ({ data, context }): Promise<{ ok: true; usd: number } | { ok: false; reason: string }> => {
+    const { setPerTradeStake } = await import("@/domain/stake");
+    const db = (await import("@/integrations/supabase/client.server")).supabaseAdmin;
+    const { data: row, error } = await db
+      .from("strategies")
+      .select("params")
+      .eq("id", data.id)
+      .eq("user_id", context.userId)
+      .maybeSingle();
+    if (error) throw new Error(error.message);
+    if (!row) return { ok: false, reason: "That strategy is not yours or no longer exists." };
+    const params = (row.params ?? {}) as Record<string, unknown>;
+    const change = setPerTradeStake(readRules(row.params), data.usd);
+    if (!change.ok) return change;
+    const { error: upd } = await db
+      .from("strategies")
+      .update({ params: { ...params, rules: change.rules } as never })
+      .eq("id", data.id)
+      .eq("user_id", context.userId);
+    if (upd) throw new Error(upd.message);
+    return { ok: true, usd: change.rules[0]!.max_stake_usd };
+  });
+
+
+/**
  * Arming names the book. One strategy is armed at a time.
  */
 export const setStrategyArmed = createServerFn({ method: "POST" })
