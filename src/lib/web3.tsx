@@ -595,7 +595,7 @@ export function Web3Root() {
     openDialog(null);
   }, [signOut, queryClient, reset, openDialog]);
 
-  const [ask, confirmNode] = useConfirm();
+  const [askConfirm, confirmNode] = useConfirm();
   const countsFn = useServerFn(readOpenTradeCounts);
   /** Every sign-out the holder starts asks first, with their open trades read server-side. */
   const confirmSignOut = useCallback(async (): Promise<boolean> => {
@@ -605,13 +605,13 @@ export function Web3Root() {
     } catch {
       counts = null;
     }
-    return ask({
+    return askConfirm({
       title: "Sign out",
       lines: signOutLines(signedInAs, counts),
       confirmLabel: "Sign out",
       cancelLabel: "Go back",
     });
-  }, [countsFn, ask, signedInAs]);
+  }, [countsFn, askConfirm, signedInAs]);
   const afterConfirm = useCallback(
     (action: () => Promise<unknown>) => {
       void (async () => {
