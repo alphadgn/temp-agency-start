@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { STRATEGY_SOURCES, strategySourcePath } from "@/domain/strategy-sources";
 import { useConfirm } from "@/components/ConfirmDialog";
 import { createPortal } from "react-dom";
 import { useLocation, Link } from "@tanstack/react-router";
@@ -20,7 +21,7 @@ const STARTERS = [
   "What does arming a strategy do?",
   "Why is my desk not trading?",
 ];
-const INTERNAL_PATHS = new Set(["/", "/how-it-works", "/risk", "/track-record", "/dashboard", "/live-trading", "/strategy", "/risk-review", "/floor", "/agency", "/hire", "/collection", "/jobs", "/training", "/employment-record", "/trades", "/performance", "/competition", "/profile"]);
+const INTERNAL_PATHS = new Set(["/", "/how-it-works", "/risk", "/track-record", "/dashboard", "/live-trading", "/strategy", ...STRATEGY_SOURCES.map((x) => strategySourcePath(x.id)), "/risk-review", "/floor", "/agency", "/hire", "/collection", "/jobs", "/training", "/employment-record", "/trades", "/performance", "/competition", "/profile"]);
 let tabMessages: UIMessage[] = [];
 
 function HelpDeskChat({ close, visible, onUnread, onCount }: { close: () => void; visible: boolean; onUnread: () => void; onCount: (n: number) => void }) {

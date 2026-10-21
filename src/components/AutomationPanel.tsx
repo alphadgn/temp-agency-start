@@ -8,7 +8,6 @@ import { listAssignments } from "@/lib/assignments.functions";
 import { listProposals } from "@/lib/desk-run.functions";
 import { DESK_TITLE } from "@/domain/events";
 import { padTokenId } from "@/domain/token";
-import { Link } from "@tanstack/react-router";
 import { VenueChip } from "@/components/VenueSurface";
 
 /**

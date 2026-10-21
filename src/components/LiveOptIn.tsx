@@ -1,4 +1,3 @@
-import { Link } from "@tanstack/react-router";
 import { StrategyLink } from "@/components/StrategyLink";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
