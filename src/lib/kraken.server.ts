@@ -388,6 +388,24 @@ export async function probeTrading(key: KrakenKey): Promise<{ canTrade: boolean;
   }
 }
 
+/**
+ * Whether this key may cancel orders: needed by any strategy with a stop,
+ * because moving the stop is cancel-and-replace. Asks Kraken to cancel an
+ * order id that cannot exist; "unknown order" proves the permission and
+ * nothing is cancelled.
+ */
+export async function probeCancel(key: KrakenKey): Promise<{ canCancel: boolean; detail: string }> {
+  try {
+    await privatePost("CancelOrder", { txid: "OAAAAA-AAAAA-AAAAAA" }, key);
+    return { canCancel: true, detail: "the key may cancel orders" };
+  } catch (err) {
+    const message = err instanceof Error ? err.message : "the venue refused the check";
+    if (/permission/i.test(message)) return { canCancel: false, detail: "the key has no permission to cancel orders" };
+    if (/unknown order|invalid order|EOrder/i.test(message)) return { canCancel: true, detail: "the key may cancel orders" };
+    return { canCancel: false, detail: `Kraken did not confirm the cancel permission: ${message.slice(0, 160)}` };
+  }
+}
+
 export interface PlacedOrder {
   readonly txid: string;
   readonly description: string;
