@@ -1,4 +1,4 @@
-import type { SpotEntry, StrategyRule } from "@/domain/strategy";
+import { strategyRuleSchema, type SpotEntry, type StrategyRule } from "@/domain/strategy";
 
 /** The most a holder may set as the amount for one trade, in USD. */
 export const MAX_PER_TRADE_USD = 10_000;
@@ -32,4 +32,22 @@ export function setPerTradeStake(rules: readonly StrategyRule[], usd: number): S
 export function setSpotEntry(rules: readonly StrategyRule[], entry: SpotEntry): StakeChange {
   if (rules.length === 0) return { ok: false, reason: "This strategy has no rules to change." };
   return { ok: true, rules: rules.map((r) => ({ ...r, spot_entry: entry })) };
+}
+
+/**
+ * Sets the RSI levels on every rule of a strategy. Pure. Buy at or below
+ * `buyBelow` (0 = off), sell an app-opened position in profit at or above
+ * `sellAbove` (100 = off). Both on: buy must be lower than sell.
+ */
+export function setRsiLevels(rules: readonly StrategyRule[], buyBelow: number, sellAbove: number): StakeChange {
+  if (rules.length === 0) return { ok: false, reason: "This strategy has no rules to change." };
+  if (!Number.isFinite(buyBelow) || buyBelow < 0 || buyBelow >= 100) return { ok: false, reason: "RSI buy level must be 0 (off) up to 99." };
+  if (!Number.isFinite(sellAbove) || sellAbove <= 0 || sellAbove > 100) return { ok: false, reason: "RSI sell level must be 1 up to 100 (off)." };
+  if (buyBelow > 0 && sellAbove < 100 && buyBelow >= sellAbove) return { ok: false, reason: "The RSI buy level must be lower than the sell level." };
+  const next = rules.map((r) => ({ ...r, rsi_buy_below: buyBelow, rsi_sell_above: sellAbove }));
+  for (const r of next) {
+    const ok = strategyRuleSchema.safeParse(r);
+    if (!ok.success) return { ok: false, reason: ok.error.issues[0]?.message ?? "Those RSI levels do not fit this strategy." };
+  }
+  return { ok: true, rules: next };
 }
