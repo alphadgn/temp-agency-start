@@ -236,7 +236,7 @@ export const adminHealth = createServerFn({ method: "GET" })
       d.from("proposals").select("venue,state,error").eq("mode", "live").gte("created_at", since).limit(5000),
     ]);
     const bySource = new Map<string, AdminHealth["sources"][number]>();
-    for (const s of ["cron:run-desks", "cron:reconcile-orders", "holder_read", "ai_gateway", "help_desk"]) {
+    for (const s of ["cron:run-desks", "cron:reconcile-orders", "kraken_public", "holder_read", "ai_gateway", "help_desk"]) {
       bySource.set(s, { source: s, lastAt: null, lastOk: null, lastDetail: "", failures24h: 0, total24h: 0 });
     }
     for (const e of ev ?? []) {
