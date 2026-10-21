@@ -539,14 +539,18 @@ export const countersignPromotion = createServerFn({ method: "POST" })
   .handler(async ({ data, context }): Promise<{ ok: boolean; detail: string }> => {
     const { userId } = context;
     const { supabaseAdmin: supabase } = await import("@/integrations/supabase/client.server");
-    const { data: rows, error } = await supabase
-      .from("employment_events")
-      .select("payload")
-      .eq("user_id", userId)
-      .eq("temp_id", data.tempId)
-      .order("at", { ascending: true });
-    if (error) throw new Error(error.message);
-    const events = (rows ?? []).map((r) => r.payload as unknown as EmploymentEvent);
+    const { fetchAllPages } = await import("@/lib/paged");
+    const rows = await fetchAllPages((from, to) =>
+      supabase
+        .from("employment_events")
+        .select("payload")
+        .eq("user_id", userId)
+        .eq("temp_id", data.tempId)
+        .order("at", { ascending: true })
+        .order("id", { ascending: true })
+        .range(from, to),
+    );
+    const events = rows.map((r) => r.payload as unknown as EmploymentEvent);
     const { pendingPromotion, grantFromEarned } = await import("@/domain/promotion-sign");
     const { foldCareer, evaluatePromotion } = await import("@/domain/career");
     const earned = pendingPromotion(data.tempId, events);
