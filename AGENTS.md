@@ -10,11 +10,12 @@
 <!-- LOVABLE:END -->
 
 ## Architecture rules
+- `src/` has its own `AGENTS.md`; read it before changing files there.
 - Kraken balances are read only through `src/lib/kraken-book.server.ts` (pure parsing in `src/domain/kraken-balance.ts`): one reader so every screen and the desk agree. That reader is shared across server instances through `kraken_book_cache` and the `claim_kraken_read` lease: only one instance calls Kraken's private API for a key at a time, so nonces arrive in order.
 - `profiles.trading_state` is checked at execution time by every propose/place path via `src/lib/trading-state.server.ts`: the kill switch must land mid-run.
 - Automatic placement calls `autoDecide` -> `confirmCore(via "auto")` in `approval.functions.ts`: one decision path for humans and the server.
 - Wallet-only login: `/auth` redirects to `/?connect=1`. `web3.tsx` discovers EIP-6963 wallets; `siwe.server.ts` verifies EIP-4361 before minting a session. Use `requestWalletDialog(next)` or `connectHref(next)`. Signature proves address control, not NFT ownership; check `ownerOf` on-chain.
-- A holder's TEMPs and their images are listed through `src/lib/alchemy.server.ts` (Alchemy NFT API, server secret `ALCHEMY_API_KEY`, never committed), falling back to the chain read when it is missing or fails. Hiring still verifies each TEMP on-chain with `ownersOf` in `src/lib/chain.server.ts`.
+- TEMPs and images are listed via `src/lib/alchemy.server.ts` (server secret `ALCHEMY_API_KEY`), falling back to the chain read; hiring still verifies each TEMP on-chain with `ownersOf` in `src/lib/chain.server.ts`.
 - Training is automatic: `trainingStep` in `src/domain/auto-training.ts` (pure) is run by `src/lib/training.server.ts` on hire, on every desk tick and from the cron. Promotion still goes through `evaluatePromotion` unchanged; training never loosens the gate.
 - The MCP server (`src/lib/mcp/`) is read-only and authenticates with backend OAuth so RLS runs as the holder: assistants must never place, approve or cancel orders.
 - Shared page artwork settings are stored in `artwork_settings` and may only be changed by a holder with a separate `user_roles` admin row: UI visibility alone does not authorize writes.
@@ -29,7 +30,5 @@
 - Robinhood desk decisions run only in `src/lib/robinhood-desk.server.ts` (same intent/adjudicate/caps/funds pipeline as Kraken, ending at confirmCore) and execution only in `src/lib/robinhood-execute.server.ts`; a TEMP posted to "both" picks the spot venue per decision with `chooseSpotVenue`: one path per venue, testable without a key.
 - Spot floors come only from `spotFloorFor` in `src/domain/desk.ts` (strategy spot floor, scaled by the TEMP's calibration ratio): the prediction-market floor is a different unit and must never gate spot.
 - Kraken allowlist additions require the holder's `addKrakenPairs` button; the desk uses the largest free cash quote and never widens the list. Venue selection uses `venueSelectedClass` and semantic tokens.
-
-
-- Spot rule checks, entry side (dip/breakout/both) and the RSI oversold entry included, run only through `evaluateSpotRule`/`governingSpotRule` in `src/domain/rule-check.ts`, shared by both desks and confirmCore's re-check: one evaluator, so a field is enforced on every spot path or none. An RSI entry reaches the supervisor as a typed `rsiSignal` it re-checks; RSI sells live only in `decideRuleExit` and only take a profit after fees. Pullback forces dip and RSI off.
+- Spot rule checks (entry side and RSI oversold entry included) run only through `evaluateSpotRule`/`governingSpotRule` in `src/domain/rule-check.ts`, shared by both desks and confirmCore: a field is enforced on every spot path or none. RSI entries reach the supervisor as a re-checked `rsiSignal`; RSI sells live only in `decideRuleExit` and only take profit after fees. Pullback forces dip, RSI off.
 - Exactly one armed strategy per holder: a unique index plus the `arm_strategy` database function (service role only) arm one and disarm the rest atomically; no path falls back to a house default.
