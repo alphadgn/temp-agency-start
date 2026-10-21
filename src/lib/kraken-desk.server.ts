@@ -119,6 +119,15 @@ export async function runKrakenPass(input: KrakenPassInput): Promise<KrakenPassO
   if (wanted.size === 0) return NONE;
 
   const board = await buildSpotBoard([...wanted.keys()], now);
+  // Every pair skipped before pricing is on the run record with its reason.
+  for (const u of board.unpriceable) {
+    input.checklist.push(`${u.pairId} Kraken skipped before pricing: ${u.reason}`);
+  }
+  for (const pairId of wanted.keys()) {
+    if (!board.priceable.some((m) => m.pairId === pairId) && !board.unpriceable.some((u) => u.pairId === pairId)) {
+      input.checklist.push(`${pairId} Kraken skipped before pricing: the pair name did not map to a Kraken spot pair`);
+    }
+  }
 
   // What is already committed at this venue in this book.
   const { data: openRows, error: openError } = await supabase
@@ -187,6 +196,7 @@ export async function runKrakenPass(input: KrakenPassInput): Promise<KrakenPassO
     const permitted = allowlistPermits(account.allowlist, market.pairId);
     if (!permitted.allowed) {
       refused += 1;
+      input.checklist.push(`${market.pairId} Kraken skipped: pair not on your allowed list (${permitted.detail})`);
       record(
         "cap_refused",
         `pair not permitted: ${permitted.detail}. Your free cash is ${quote.asset}, so this desk buys ${quote.asset}-quoted pairs; add ${market.pairId} to your allowed pairs on the Live Trading Settings page to let it trade`,
@@ -211,6 +221,7 @@ export async function runKrakenPass(input: KrakenPassInput): Promise<KrakenPassO
     });
     if (!sized.ok) {
       tooSmall += 1;
+      input.checklist.push(`${market.pairId} Kraken skipped: ${sized.reason}`);
       record("cap_refused", sized.reason, null, 0, 0);
       continue;
     }
