@@ -5,6 +5,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { PULLBACK_DEFAULTS, PULLBACK_NAME, PULLBACK_THEME, type PullbackParams } from "@/domain/pullback";
 import { savePullbackStrategy } from "@/lib/strategy.functions";
 import { STRATEGIES_KEY } from "@/lib/strategies";
+import { VenueSurface } from "@/components/VenueSurface";
 
 /** The Perfect Pullback strategy: its own group in the picker, with editable parameters. */
 export function PullbackStrategyCard() {
@@ -36,16 +37,16 @@ export function PullbackStrategyCard() {
     try {
       await save({ data: { params: p, caps } });
       await qc.invalidateQueries({ queryKey: STRATEGIES_KEY });
-      setState({ busy: false, msg: "Saved. Arm it from Saved strategies below; arming asks you to agree to automatic exits.", err: false });
+      setState({ busy: false, msg: "Saved. Press Go live (or Go paper) on it below; the Go live dialog asks you to agree to automatic exits.", err: false });
     } catch (e) {
       setState({ busy: false, msg: e instanceof Error ? e.message : "Couldn't save", err: true });
     }
   }
 
   return (
-    <section className="panel mt-6 p-4" aria-labelledby="pullback-h">
+    <VenueSurface venue="kraken" className="panel mt-6 p-4">
       <p className="stencil text-ink-muted">Strategy group: Perfect Pullback</p>
-      <h2 id="pullback-h" className="text-xl">{PULLBACK_NAME}</h2>
+      <h2 className="text-xl">{PULLBACK_NAME}</h2>
       <p className="mt-1 max-w-2xl text-sm text-ink-muted">{PULLBACK_THEME}</p>
       <ul className="mt-2 list-disc pl-5 text-sm">
         <li>Range: reward to the next resistance (swing highs, high of day, prior session high, daily 20 MA, round numbers) must be at least the R:R below, fees included.</li>
@@ -83,6 +84,6 @@ export function PullbackStrategyCard() {
         {state.busy ? "Saving" : "Save Perfect Pullback strategy"}
       </button>
       {state.msg && <p role="status" className={`mt-2 font-mono text-xs ${state.err ? "text-tie" : ""}`}>{state.msg}</p>}
-    </section>
+    </VenueSurface>
   );
 }
