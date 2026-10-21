@@ -10,7 +10,6 @@ import { IntelBoardPanel } from "@/components/IntelBoard";
 import { AutomationPanel } from "@/components/AutomationPanel";
 
 import {
-  AUTONOMOUS_CONFIRMATION,
   AUTO_COUNTERSIGN_TEXT,
   IDLE_TEXT,
   INFO_POLICY_TEXT,
@@ -59,7 +58,6 @@ function AgencyPage() {
   const { plan, status, setMode, setInfoPolicy, setRole, setAutoCountersign, changeAuthority } =
     useRosterPlan();
   const { now } = useReferenceNow();
-  const [confirming, setConfirming] = useState(false);
 
   const agents = useMemo(
     () =>
@@ -261,40 +259,12 @@ function AgencyPage() {
               >
                 Revoke Auto Signature
               </button>
-            ) : confirming ? (
-              <div className="mt-3 border-2 border-tie p-3">
-                <p className="font-mono text-xs text-tie">{AUTONOMOUS_CONFIRMATION}</p>
-                <div className="mt-3 flex flex-wrap gap-2">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      changeAuthority("autonomous", {
-                        confirmed: true,
-                        atMs: now ?? Date.now(),
-                      });
-                      setConfirming(false);
-                    }}
-                    className="stencil border-2 border-line bg-lime px-3 py-2"
-                  >
-                    I understand: give the signature in advance
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setConfirming(false)}
-                    className="stencil border-2 border-line bg-paper px-3 py-2"
-                  >
-                    Keep countersigning
-                  </button>
-                </div>
-              </div>
             ) : (
-              <button
-                type="button"
-                onClick={() => setConfirming(true)}
-                className="stencil mt-3 border-2 border-line bg-paper px-3 py-2"
-              >
-                Set orders to autonomous
-              </button>
+              <p className="mt-3 font-mono text-xs">
+                Autonomous is switched on in one place: Go live on a strategy, on the{" "}
+                <Link to="/strategy" className="underline">Strategy</Link> page. That dialog lists every agreement
+                and the caps, then switches everything together.
+              </p>
             )}
           </div>
 

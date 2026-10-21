@@ -6,6 +6,7 @@ import { getAutomation, setVenue, type VenueChoice } from "@/lib/automation.func
 import { robinhoodStatus } from "@/lib/venues.functions";
 import { cn } from "@/lib/utils";
 import { venueSelectedClass } from "@/lib/venue-style";
+import { RobinhoodNotConnected } from "@/components/RobinhoodNotConnected";
 
 /**
  * Which market the TEMPs work. The holder can change it at any time and the
@@ -85,7 +86,7 @@ export function VenueSwitch({ className }: { className?: string }) {
         {CHOICES.find((c) => c.key === choice)?.body}
       </p>
       {(choice === "robinhood" || choice === "both") && robinhood.data && !robinhood.data.connected && (
-        <p className="mt-2 font-mono text-xs">Connect Robinhood on the Live Trading Settings page first.</p>
+        <RobinhoodNotConnected className="mt-2" />
       )}
       {problem && (
         <p className="mt-2 border-2 border-tie p-2 font-mono text-xs" role="alert">

@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { VenueSurface } from "@/components/VenueSurface";
 import { useServerFn } from "@tanstack/react-start";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 
@@ -28,7 +29,7 @@ export function KrakenTradingPairs({ onChanged }: { onChanged: () => Promise<unk
   const toAdd = picked.filter((p) => !current.has(p));
 
   return (
-    <section id="kraken-pairs" className="mt-6 scroll-mt-24 border-2 border-line bg-bg-raised p-5">
+    <VenueSurface venue="kraken" id="kraken-pairs" className="mt-6 scroll-mt-24 border-2 border-line bg-bg-raised p-5">
       {confirmNode}
       <h2 className="stencil text-fg-muted">Trading pairs</h2>
       {query.isLoading ? (
@@ -126,6 +127,6 @@ export function KrakenTradingPairs({ onChanged }: { onChanged: () => Promise<unk
         </>
       )}
       {notice && <p className="mt-3 font-mono text-sm" role="status">{notice}</p>}
-    </section>
+    </VenueSurface>
   );
 }

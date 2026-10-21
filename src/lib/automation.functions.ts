@@ -56,6 +56,11 @@ export const setAutomation = createServerFn({ method: "POST" })
       .parse(data),
   )
   .handler(async ({ data, context }): Promise<AutomationSettings> => {
+    if (data.enabled) {
+      // The schedule is switched ON only by Go live / Go paper; here it can change interval or go off.
+      const { data: cur } = await context.supabase.from("automation_settings").select("enabled").eq("user_id", context.userId).maybeSingle();
+      if (cur?.enabled !== true) throw new Error("The schedule is switched on by Go live or Go paper on a strategy, on the Strategy page.");
+    }
     const { error } = await (await import("@/integrations/supabase/client.server")).supabaseAdmin.from("automation_settings").upsert(
       {
         user_id: context.userId,

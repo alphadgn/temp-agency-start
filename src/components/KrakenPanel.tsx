@@ -1,5 +1,6 @@
 /** Moved from its own route into the Live trading tab. */
 import { useState } from "react";
+import { VenueSurface } from "@/components/VenueSurface";
 import { useServerFn } from "@tanstack/react-start";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 
@@ -41,7 +42,7 @@ export function KrakenPanel() {
   const ready = keyProblem === null;
 
   return (
-    <section className="border-2 border-line bg-paper p-4 hard-sm sm:p-6">
+    <VenueSurface venue="kraken" className="border-2 border-line bg-paper p-4 hard-sm sm:p-6">
       <h2 className="font-display text-2xl font-black uppercase tracking-tight">Kraken spot</h2>
       <p className="mt-3 max-w-2xl text-sm text-fg-muted">
         Spot only. Limit orders only. This app never sends leverage and never sends reduce_only,
@@ -238,6 +239,6 @@ export function KrakenPanel() {
           <li>Nothing else. There is no withdrawal, transfer or sweep path in this codebase.</li>
         </ul>
       </section>
-    </section>
+    </VenueSurface>
   );
 }

@@ -41,6 +41,9 @@ export const saveAgencyPlan = createServerFn({ method: "POST" })
       .maybeSingle();
     const wantAuto = plan.tradeAuthority === "autonomous";
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    if (wantAuto && profile?.automatic !== true) {
+      throw new Error("Autonomous is switched on by Go live on a strategy, on the Strategy page.");
+    }
     if (wantAuto !== (profile?.automatic === true)) {
       const { applyAuthority } = await import("@/lib/authority.server");
       // Save the other choices first, so the authority switch builds on them.

@@ -1,13 +1,16 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { useEffect, useState } from "react";
 
 import {
   CANONICAL_HEADERS,
+  EXIT_HEADERS,
   OPTIONAL_HEADERS,
   EXAMPLE_CSV,
   parseStrategyCsv,
+  ruleHasExits,
+  strategyVenueOf,
   type RejectedRow,
   type StrategyMode,
   type StrategyRule,
@@ -25,6 +28,23 @@ import { PULLBACK_THEME } from "@/domain/pullback";
 import { SectionTabs } from "@/components/SectionTabs";
 import { slippageBps, spotEdgeFloorPoints } from "@/domain/strategy";
 import { PRESET_THEME } from "@/domain/presets";
+import { GoLiveActions } from "@/components/GoLiveActions";
+import { RobinhoodNotConnected } from "@/components/RobinhoodNotConnected";
+import { VenueChip, VenueSurface } from "@/components/VenueSurface";
+import { venueSelectedClass } from "@/lib/venue-style";
+import type { StoredStrategy } from "@/lib/strategy.functions";
+import { cn } from "@/lib/utils";
+
+type StrategyTab = "kraken" | "robinhood" | "user";
+const TABS: readonly { key: StrategyTab; label: string }[] = [
+  { key: "kraken", label: "Kraken CLI" },
+  { key: "robinhood", label: "Robinhood CLI" },
+  { key: "user", label: "User data" },
+];
+/** Kraken purple / Robinhood yellow when selected; User data stays neutral ink. */
+function tabSelectedClass(tab: StrategyTab): string {
+  return tab === "user" ? "bg-paper text-ink" : venueSelectedClass(tab);
+}
 
 export const Route = createFileRoute("/_authenticated/strategy")({
   head: () => ({
@@ -45,6 +65,10 @@ export const Route = createFileRoute("/_authenticated/strategy")({
       { name: "twitter:card", content: "summary_large_image" },
     ],
   }),
+  validateSearch: (search: Record<string, unknown>): { tab?: StrategyTab } => {
+    const t = search["tab"];
+    return t === "kraken" || t === "robinhood" || t === "user" ? { tab: t } : {};
+  },
   component: StrategyPage,
 });
 
@@ -60,7 +84,9 @@ interface Draft {
   readonly note: string;
 }
 
-function RuleTable({ rules }: { rules: readonly StrategyRule[] }) {
+const USER_COLUMNS = [...CANONICAL_HEADERS.filter((h) => h !== "notes"), ...EXIT_HEADERS, "venue", "notes"] as const;
+
+function RuleTable({ rules, columns = CANONICAL_HEADERS }: { rules: readonly StrategyRule[]; columns?: readonly (keyof StrategyRule)[] }) {
   return (
     <div className="mt-2 overflow-x-auto border-2 border-line">
       <table className="stack-sm w-full sm:min-w-[60rem] border-collapse font-mono text-xs">
@@ -69,7 +95,7 @@ function RuleTable({ rules }: { rules: readonly StrategyRule[] }) {
             <th scope="col" className="p-2 font-normal">
               #
             </th>
-            {CANONICAL_HEADERS.map((h) => (
+            {columns.map((h) => (
               <th key={h} scope="col" className="p-2 font-normal">
                 {h}
               </th>
@@ -80,7 +106,7 @@ function RuleTable({ rules }: { rules: readonly StrategyRule[] }) {
           {rules.map((r, i) => (
             <tr key={i} className="border-b-2 border-line-soft last:border-b-0">
               <td className="p-2 tabular-nums">{i + 1}</td>
-              {CANONICAL_HEADERS.map((h) => (
+              {columns.map((h) => (
                 <td key={h} className="p-2 tabular-nums">
                   {String(r[h] ?? "")}
                 </td>
@@ -258,12 +284,16 @@ function StrategyPage() {
     }
   }
 
-  const [exitAgree, setExitAgree] = useState<Record<string, boolean>>({});
-  async function onArm(id: string, armed: boolean, mode: StrategyMode) {
-    setBusy(armed ? `Arming into ${mode}.` : "Disarming.");
+  const search = Route.useSearch();
+  const navigate = useNavigate({ from: "/strategy" });
+  const tab: StrategyTab = search.tab ?? "kraken";
+  const setTab = (t: StrategyTab) => void navigate({ search: { tab: t }, replace: true });
+
+  async function onDisarm(id: string, mode: StrategyMode) {
+    setBusy("Disarming.");
     setError(null);
     try {
-      await arm({ data: { id, armed, mode, autoExitAgreed: exitAgree[id] === true } });
+      await arm({ data: { id, armed: false, mode } });
       await queryClient.invalidateQueries({ queryKey: STRATEGIES_KEY });
     } catch (e) {
       setError(e instanceof Error ? e.message : "the change failed");
@@ -272,17 +302,118 @@ function StrategyPage() {
     }
   }
 
+  const all = distinctStrategies(strategies.data ?? []);
+  const house = all.filter((s) => s.source === "house");
+  const userMade = all.filter((s) => s.source !== "house");
+
+  const listState = (
+    <>
+      {strategies.isLoading && <p className="mt-2 font-mono text-xs text-ink-muted">Reading your strategies.</p>}
+      {strategies.error && (
+        <p className="mt-2 font-mono text-xs text-tie">
+          {strategies.error instanceof Error ? strategies.error.message : "the read failed"}
+        </p>
+      )}
+    </>
+  );
+
   return (
     <main className="mx-auto max-w-6xl px-4 py-6">
       <SectionTabs section="agency" />
       <h1 className="text-2xl">Strategy</h1>
       <p className="mt-2 max-w-2xl text-sm text-ink-muted">
-        Write the strategy in plain English, or upload a spreadsheet or a CSV. All three end at the
-        same validator and the same confirmation table. One row is one rule. Rules are read in file
-        order and the first rule that matches a market governs it. Nothing is saved until you press
-        Save, and a saved strategy proposes nothing until you arm it.
+        Kraken CLI and Robinhood CLI hold the house strategies, wired to each venue through your stored API key.
+        User data is where you write your own, by upload, spreadsheet or plain English. A strategy places nothing
+        until you press Go live or Go paper on it.
       </p>
 
+      <div className="mt-4 sm:hidden">
+        <label className="block">
+          <span className="stencil text-ink-muted">Strategy source</span>
+          <select
+            value={tab}
+            onChange={(e) => setTab(e.target.value as StrategyTab)}
+            className={cn("mt-1 block min-h-11 w-full border-2 border-line px-2 text-base", tabSelectedClass(tab))}
+          >
+            {TABS.map((t) => (
+              <option key={t.key} value={t.key} className={tabSelectedClass(t.key)}>
+                {t.label}
+              </option>
+            ))}
+          </select>
+        </label>
+      </div>
+      <div role="tablist" aria-label="Strategy source" className="mt-4 hidden gap-1 border-b-2 border-line sm:flex">
+        {TABS.map((t) => (
+          <button
+            key={t.key}
+            type="button"
+            role="tab"
+            aria-selected={tab === t.key}
+            onClick={() => setTab(t.key)}
+            className={cn(
+              "stencil -mb-[2px] min-h-11 border-2 border-b-0 px-4 py-2 text-xs",
+              tab === t.key ? cn("border-line", tabSelectedClass(t.key)) : "border-transparent text-ink-muted hover:text-ink",
+            )}
+          >
+            {t.label}
+          </button>
+        ))}
+      </div>
+
+      {error && tab !== "user" && <p className="mt-3 font-mono text-xs text-tie">{error}</p>}
+
+      {tab === "kraken" && (
+        <div role="tabpanel">
+          <VenueSurface venue="kraken" className="panel mt-6 p-4">
+            <h2 className="text-xl">Kraken CLI</h2>
+            <p className="mt-1 text-sm">
+              Re-entry strategy and its variants, and Perfect Pullback. They trade Kraken spot through your stored Kraken
+              API key: buy-only, no leverage, every cap checked on every run and again when an order is decided.
+            </p>
+          </VenueSurface>
+          <PullbackStrategyCard />
+          <section className="mt-8">
+            <h2 className="text-xl">Saved Kraken strategies</h2>
+            {listState}
+            {strategies.data && house.length === 0 && (
+              <p className="mt-2 font-mono text-xs text-ink-muted">
+                No house strategy saved yet. Pick a Re-entry strategy on <Link to="/hire">Hire</Link>, or save Perfect Pullback above.
+              </p>
+            )}
+            <div className="mt-3 space-y-4">
+              {house.map((s) => (
+                <StrategyCard key={s.id} s={s} venue="kraken" busy={busy !== null} onDisarm={onDisarm} />
+              ))}
+            </div>
+          </section>
+        </div>
+      )}
+
+      {tab === "robinhood" && (
+        <div role="tabpanel">
+          <VenueSurface venue="robinhood" className="panel mt-6 p-4">
+            <h2 className="text-xl">Robinhood CLI</h2>
+            <p className="mt-1 text-sm">
+              The same Re-entry strategies, wired to Robinhood Crypto through your stored Robinhood API key. Perfect
+              Pullback is not offered here yet: Robinhood publishes no candles and no stop order type for the exits.
+            </p>
+            <RobinhoodNotConnected className="mt-3" />
+          </VenueSurface>
+          <section className="mt-8">
+            <h2 className="text-xl">Saved Robinhood strategies</h2>
+            {listState}
+            <div className="mt-3 space-y-4">
+              {house.filter((s) => s.kind === "reentry").map((s) => (
+                <StrategyCard key={s.id} s={s} venue="robinhood" busy={busy !== null} onDisarm={onDisarm} />
+              ))}
+            </div>
+          </section>
+        </div>
+      )}
+
+      {tab === "user" && (
+        <div role="tabpanel">
       <section className="panel mt-6 p-4">
         <h2 className="text-xl">Upload</h2>
         <p className="mt-1 font-mono text-xs text-ink-muted">
@@ -292,6 +423,11 @@ function StrategyPage() {
           Optional: {OPTIONAL_HEADERS.join(", ")}. Left out, the symbol cap is the daily cap and the
           bucket cap is half of it. A bucket is one symbol and one settlement date: six barriers on
           the same expiry are one opinion, not six edges.
+        </p>
+        <p className="mt-1 font-mono text-xs text-ink-muted">
+          Exits: take_profit_pct, stop_loss_pct, trailing_stop_pct (percent) and max_hold_hours. A rule with any of
+          them puts its buys on the automatic exits engine, the same one Perfect Pullback uses. venue is kraken,
+          robinhood or paper; left out, the market picked on My Desk is used.
         </p>
         <label className="mt-3 block">
           <span className="stencil text-ink-muted">CSV or spreadsheet file</span>
@@ -368,7 +504,7 @@ function StrategyPage() {
               No row survived validation, so there is nothing to save.
             </p>
           ) : (
-            <RuleTable rules={draft.rules} />
+            <RuleTable rules={draft.rules} columns={USER_COLUMNS} />
           )}
 
           <h3 className="mt-4 font-display text-base font-bold uppercase tracking-tight">
@@ -428,129 +564,120 @@ function StrategyPage() {
         </section>
       )}
 
-      <PullbackStrategyCard />
-
-      <section className="mt-8">
-        <h2 className="text-xl">Saved strategies</h2>
-        {strategies.isLoading && (
-          <p className="mt-2 font-mono text-xs text-ink-muted">Reading your strategies.</p>
-        )}
-        {strategies.error && (
-          <p className="mt-2 font-mono text-xs text-tie">
-            {strategies.error instanceof Error ? strategies.error.message : "the read failed"}
-          </p>
-        )}
-        {strategies.data && strategies.data.length === 0 && (
-          <p className="mt-2 font-mono text-xs text-ink-muted">No strategy saved yet.</p>
-        )}
-        <div className="mt-3 space-y-4">
-          {distinctStrategies(strategies.data ?? []).map((s) => (
-            <article key={s.id} className="panel p-4">
-              <div className="flex flex-wrap items-baseline justify-between gap-2">
-                <h3 className="text-base">{s.name}</h3>
-                <span className="flex gap-2">
-                  <span
-                    className={`stencil border-2 border-line px-2 py-1 ${s.mode === "live" ? "bg-amber" : "bg-paper"}`}
-                  >
-                    {s.mode}
-                  </span>
-                  <span
-                    className={`stencil border-2 border-line px-2 py-1 ${s.armed ? "bg-lime" : "bg-paper"}`}
-                  >
-                    {s.armed ? "armed" : "inert"}
-                  </span>
-                </span>
-              </div>
-              <p className="mt-1 font-mono text-xs text-ink-muted">
-                {s.rules.length} rule(s) · {s.source} · saved{" "}
-                {new Date(s.createdAt).toISOString().slice(0, 16).replace("T", " ")}
-              </p>
-              {s.rules.length > 0 && (() => {
-                const r = s.rules[0];
-                if (!r) return null;
-                return <>
-                  <p className="stencil mt-2 text-ink-muted">{s.kind === "pullback" ? "Group: Perfect Pullback" : "Group: Re-entry"}</p>
-                  {s.kind === "pullback" && s.pullback && (
-                    <p className="mt-1 font-mono text-[11px]">
-                      {s.pullback.timeframe_minutes}m candles · R:R ≥ {s.pullback.min_reward_risk} · stop buffer {s.pullback.stop_buffer_pct}% · trim {s.pullback.trim_pct}% · tail {s.pullback.topping_tail_wick_ratio}x · exit at target {s.pullback.exit_at_target ? "on" : "off"} · max hold {s.pullback.max_hold_hours}h · risk ${s.pullback.risk_per_trade_usd}/trade (timeframe, R:R, buffer, trim, tail, target and hold are our defaults, not from the video)
-                    </p>
-                  )}
-                  <p className="mt-2 text-sm text-ink-muted">{s.kind === "pullback" ? PULLBACK_THEME : s.source === "house" ? PRESET_THEME : "Rules are checked in file order; the first rule that names a market governs it."} Every field below is checked on every run and again when an order is decided.</p>
-                  <p className="mt-1 font-mono text-[11px] text-ink-muted">Not applied on spot: direction, outcome and min/max days describe prediction-market questions; spot is buy-only with no question, no yes/no leg and no expiry. On spot, slippage is the bid-ask spread against the rule's bp tolerance, liquidity is the displayed depth of the top 25 book levels, and 24h volume is Kraken's reported figure. Robinhood publishes neither, so both are read from Kraken's public book for the same coin.</p>
-                  <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 border-y-2 border-line-soft py-2 font-mono text-[11px]">
-                    <span>Entry: spot {spotEdgeFloorPoints(r)}% / prediction {r.edge_floor_points}pt</span>
-                    <span>Trade: ≤${r.max_stake_usd}</span>
-                    <span>Day: ≤${r.daily_cap_usd}</span>
-                    <span>Open: {r.max_open_positions}</span>
-                    <span>Size: ≤{r.max_shares} shares/units</span>
-                    <span>Slippage: {r.slippage_points}pt prediction / {slippageBps(r)}bp spot</span>
-                    <span>Horizon: {r.min_days}–{r.max_days} days (prediction)</span>
-                    <span>Liquidity: ≥${r.min_liquidity_usd.toLocaleString()} / volume ≥${r.min_volume24h_usd.toLocaleString()}</span>
-                    <span>Venue: Kraken / Robinhood spot or prediction market, set on My Desk</span>
-                    <span>Markets: {s.rules.map((rule) => rule.asset).join(", ")}</span>
-                  </div>
-                </>;
-              })()}
-              <RuleTable rules={s.rules} />
-              <p className="mt-3 text-sm">
-                {s.armed
-                  ? "This strategy is armed. The board is filtered through it and real orders will be proposed against your own money, each one still requiring your approval."
-                  : "A saved strategy proposes nothing until you arm it. Once armed it proposes real orders against real money, and nothing fills without your approval."}
-              </p>
-              <div className="mt-2 flex flex-wrap gap-2">
-                {s.armed ? (
-                  <button
-                    type="button"
-                    onClick={() => void onArm(s.id, false, s.mode)}
-                    disabled={busy !== null}
-                    className="stencil border-2 border-line bg-paper px-3 py-2 text-xs hard-sm disabled:opacity-50"
-                  >
-                    Disarm
-                  </button>
-                ) : (
-                  <>
-                    {s.kind === "pullback" && !s.autoExitAgreedAt && (
-                      <label className="flex min-h-11 w-full items-center gap-2 font-mono text-xs">
-                        <input
-                          type="checkbox"
-                          className="size-5"
-                          checked={exitAgree[s.id] === true}
-                          onChange={(e) => setExitAgree({ ...exitAgree, [s.id]: e.target.checked })}
-                        />
-                        I agree that stop-loss, trim and take-profit sells are placed automatically.
-                      </label>
-                    )}
-                    <button
-                      type="button"
-                      onClick={() => void onArm(s.id, true, "live")}
-                      disabled={busy !== null || (s.kind === "pullback" && !s.autoExitAgreedAt && exitAgree[s.id] !== true)}
-                      className="stencil border-2 border-line bg-amber px-3 py-2 text-xs hard-sm disabled:opacity-50"
-                    >
-                      Arm live: real money
-                    </button>
-                  </>
-                )}
-              </div>
-              {s.rawText && (
-                <details className="mt-3 border-2 border-line-soft p-3">
-                  <summary className="stencil cursor-pointer text-ink-muted">
-                    What you wrote
-                  </summary>
-                  <pre className="mt-2 whitespace-pre-wrap font-mono text-[11px]">{s.rawText}</pre>
-                </details>
-              )}
-              {s.rawCsv && (
-                <details className="mt-3 border-2 border-line-soft p-3">
-                  <summary className="stencil cursor-pointer text-ink-muted">
-                    The file you uploaded
-                  </summary>
-                  <pre className="mt-2 overflow-x-auto font-mono text-[11px]">{s.rawCsv}</pre>
-                </details>
-              )}
-            </article>
-          ))}
+          <section className="mt-8">
+            <h2 className="text-xl">Your strategies</h2>
+            {listState}
+            {strategies.data && userMade.length === 0 && (
+              <p className="mt-2 font-mono text-xs text-ink-muted">No strategy of your own saved yet.</p>
+            )}
+            <div className="mt-3 space-y-4">
+              {userMade.map((s) => (
+                <StrategyCard key={s.id} s={s} venue={null} busy={busy !== null} onDisarm={onDisarm} />
+              ))}
+            </div>
+          </section>
         </div>
-      </section>
+      )}
     </main>
+  );
+}
+
+function StrategyCard({
+  s,
+  venue,
+  busy,
+  onDisarm,
+}: {
+  s: StoredStrategy;
+  /** Fixed by the tab for house strategies; null = read from the strategy's own venue column. */
+  venue: "kraken" | "robinhood" | null;
+  busy: boolean;
+  onDisarm: (id: string, mode: StrategyMode) => void;
+}) {
+  const own = strategyVenueOf(s.rules);
+  const tradesOn: "kraken" | "robinhood" | "paper" | null = venue ?? own;
+  const exits = s.kind === "pullback" || s.rules.some(ruleHasExits);
+  const r = s.rules[0];
+  return (
+    <VenueSurface venue={venue} as="article" className="panel p-4">
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <h3 className="text-base">{s.name}</h3>
+        <span className="flex flex-wrap gap-2">
+          {venue === null && <VenueChip venue={own ?? "kraken"} />}
+          <span className={`stencil border-2 border-line px-2 py-1 ${s.armed ? "bg-lime" : "bg-paper"}`}>
+            {s.armed ? "armed" : "inert"}
+          </span>
+        </span>
+      </div>
+      <p className="mt-1 font-mono text-xs text-ink-muted">
+        {s.rules.length} rule(s) · {s.source} · saved {new Date(s.createdAt).toISOString().slice(0, 16).replace("T", " ")}
+      </p>
+      {venue === null && (
+        <p className="mt-1 font-mono text-xs">
+          Trades on: {own === null ? "the market picked on My Desk (no venue column)" : own === "paper" ? "paper only (venue column)" : own === "kraken" ? "Kraken (venue column)" : "Robinhood (venue column)"}
+          {exits ? " · exits are automatic (stop, take-profit, trailing or max hold)" : " · buy and hold, no exit columns"}
+        </p>
+      )}
+      {r && (
+        <>
+          <p className="stencil mt-2 text-ink-muted">{s.kind === "pullback" ? "Group: Perfect Pullback" : s.source === "house" ? "Group: Re-entry" : "Group: your own rules"}</p>
+          {s.kind === "pullback" && s.pullback && (
+            <p className="mt-1 font-mono text-[11px]">
+              {s.pullback.timeframe_minutes}m candles · R:R ≥ {s.pullback.min_reward_risk} · stop buffer {s.pullback.stop_buffer_pct}% · trim {s.pullback.trim_pct}% · tail {s.pullback.topping_tail_wick_ratio}x · exit at target {s.pullback.exit_at_target ? "on" : "off"} · max hold {s.pullback.max_hold_hours}h · risk ${s.pullback.risk_per_trade_usd}/trade (timeframe, R:R, buffer, trim, tail, target and hold are our defaults, not from the video)
+            </p>
+          )}
+          <p className="mt-2 text-sm text-ink-muted">{s.kind === "pullback" ? PULLBACK_THEME : s.source === "house" ? PRESET_THEME : "Rules are checked in file order; the first rule that names a market governs it."} Every field below is checked on every run and again when an order is decided.</p>
+          <p className="mt-1 font-mono text-[11px] text-ink-muted">Not applied on spot: direction, outcome and min/max days describe prediction-market questions; spot is buy-only with no question, no yes/no leg and no expiry. On spot, slippage is the bid-ask spread against the rule's bp tolerance, liquidity is the displayed depth of the top 25 book levels, and 24h volume is Kraken's reported figure. Robinhood publishes neither, so both are read from Kraken's public book for the same coin.</p>
+          <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 border-y-2 border-line-soft py-2 font-mono text-[11px]">
+            <span>Entry: spot {spotEdgeFloorPoints(r)}% / prediction {r.edge_floor_points}pt</span>
+            <span>Trade: ≤${r.max_stake_usd}</span>
+            <span>Day: ≤${r.daily_cap_usd}</span>
+            <span>Open: {r.max_open_positions}</span>
+            <span>Size: ≤{r.max_shares} shares/units</span>
+            <span>Slippage: {r.slippage_points}pt prediction / {slippageBps(r)}bp spot</span>
+            <span>Horizon: {r.min_days}–{r.max_days} days (prediction)</span>
+            <span>Liquidity: ≥${r.min_liquidity_usd.toLocaleString()} / volume ≥${r.min_volume24h_usd.toLocaleString()}</span>
+            {(r.stop_loss_pct !== null || r.take_profit_pct !== null || r.trailing_stop_pct !== null || r.max_hold_hours !== null) && (
+              <span>
+                Exits: stop {r.stop_loss_pct ?? "none"}% · take-profit {r.take_profit_pct ?? "none"}% · trailing {r.trailing_stop_pct ?? "none"}% · max hold {r.max_hold_hours ?? "none"}h
+              </span>
+            )}
+            <span>Markets: {s.rules.map((rule) => rule.asset).join(", ")}</span>
+          </div>
+        </>
+      )}
+      <RuleTable rules={s.rules} columns={s.source === "house" ? CANONICAL_HEADERS : USER_COLUMNS} />
+      <p className="mt-3 text-sm">
+        {s.armed
+          ? "This strategy is armed. Go live, Go paper and Stop live below control everything else in one step."
+          : "A saved strategy places nothing until you press Go live or Go paper. Go live lists every agreement and every cap before anything changes."}
+      </p>
+      {tradesOn === "paper" ? (
+        <p className="mt-2 font-mono text-xs">This strategy's venue column is paper, so it can only Go paper.</p>
+      ) : null}
+      <GoLiveActions strategyId={s.id} venue={tradesOn === "robinhood" ? "robinhood" : "kraken"} armed={s.armed} />
+      {s.armed && (
+        <button
+          type="button"
+          onClick={() => onDisarm(s.id, s.mode)}
+          disabled={busy}
+          className="stencil mt-2 min-h-11 border-2 border-line bg-paper px-3 py-2 text-xs hard-sm disabled:opacity-50"
+        >
+          Disarm
+        </button>
+      )}
+      {s.rawText && (
+        <details className="mt-3 border-2 border-line-soft p-3">
+          <summary className="stencil cursor-pointer text-ink-muted">What you wrote</summary>
+          <pre className="mt-2 whitespace-pre-wrap font-mono text-[11px]">{s.rawText}</pre>
+        </details>
+      )}
+      {s.rawCsv && (
+        <details className="mt-3 border-2 border-line-soft p-3">
+          <summary className="stencil cursor-pointer text-ink-muted">The file you uploaded</summary>
+          <pre className="mt-2 overflow-x-auto font-mono text-[11px]">{s.rawCsv}</pre>
+        </details>
+      )}
+    </VenueSurface>
   );
 }

@@ -2,7 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-import type { GoLiveReadiness } from "@/lib/go-live.server";
+import type { GoLiveReadiness } from "@/domain/go-live";
 
 /**
  * The one place that turns live trading on, off, or to paper. Every switch

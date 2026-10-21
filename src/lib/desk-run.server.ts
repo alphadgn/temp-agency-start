@@ -122,6 +122,8 @@ export interface RunDeskInput {
   readonly origin: string;
   /** Which book the holder wants worked. They switch this whenever they like. */
   readonly venue?: VenueChoice;
+  /** Operator verification only: run in PAPER whatever the profile says. It can only downgrade live to paper. */
+  readonly forcePaper?: true;
 }
 
 /**
@@ -144,7 +146,7 @@ export async function runDeskFor(input: RunDeskInput): Promise<DeskRunOutcome> {
     const approvalEmail = profile?.approval_email ?? null;
     // PAPER is the default. Real funds only once the holder has opted in;
     // every other live gate below still applies on top of this one.
-    const execution: "paper" | "live" = profile?.live_enabled === true ? "live" : "paper";
+    const execution: "paper" | "live" = input.forcePaper !== true && profile?.live_enabled === true ? "live" : "paper";
     // Polymarket has no paper path yet, so with live off it is not worked at all.
     const spotOnly = venueChoice === "kraken" || venueChoice === "robinhood";
     const workPolymarket = !spotOnly && execution === "live";
@@ -792,7 +794,7 @@ export async function runDeskFor(input: RunDeskInput): Promise<DeskRunOutcome> {
 
     if (proposed === 0)
       notes.push(
-        `Nothing cleared the effective floor and the caps on this ${mode} run. That is a result, not a silence.`,
+        `Nothing cleared the effective floor and the caps on this ${execution === "paper" ? "PAPER" : "live"} run. That is a result, not a silence.`,
       );
     notes.push(`Priced ${spotPriced} spot pairs and ${board.priceable.length} prediction markets; ${board.unpriceable.length} prediction markets could not be priced.`);
 

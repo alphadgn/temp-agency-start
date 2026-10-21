@@ -124,3 +124,14 @@ export function fitStakeUsd(args: {
   const lossPerDollar = args.stopPct === null ? 1 : Math.min(1, args.stopPct / 100 + 2 * args.feeRate);
   return Math.floor((leftUsd / lossPerDollar) * 100) / 100;
 }
+
+export interface GoLiveReadiness {
+  readonly strategyId: string;
+  readonly strategyName: string;
+  readonly venue: GoLiveVenue;
+  readonly hasExits: boolean;
+  readonly caps: GoLiveCaps | null;
+  readonly acknowledgments: readonly string[];
+  readonly blockers: readonly string[];
+  readonly sizes: readonly SizeFact[];
+}

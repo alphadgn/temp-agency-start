@@ -393,3 +393,62 @@
 .overflow-x-auto::-webkit-scrollbar-thumb {
   background: var(--line);
 }
+
+/*
+ * Venue surfaces: every Kraken-only or Robinhood-only container. The
+ * semantic tokens are redefined inside, so text, muted text, links, borders,
+ * inputs and buttons stay readable (WCAG AA) without per-component colours.
+ * Use <VenueSurface venue=...> or venueSurfaceClass(); never hand-roll it.
+ */
+.venue-surface-kraken {
+  --background: #7132f5;
+  --bg-raised: #7132f5;
+  --bg-sunk: #5a22d6;
+  --fg: #ffffff;
+  --fg-muted: #ece4fe;
+  --fg-faint: #e0d4fd;
+  --line: #ffffff;
+  --line-soft: #b99cfa;
+  --tie: #ffd5d1;
+  --status-on: #dcf98a;
+  background-color: var(--venue-kraken);
+  color: var(--fg);
+}
+.venue-surface-robinhood {
+  --background: #ccff00;
+  --bg-raised: #ccff00;
+  --bg-sunk: #b4e000;
+  --fg: #111111;
+  --fg-muted: #2a2f10;
+  --fg-faint: #3a4012;
+  --line: #111111;
+  --line-soft: #6f8a00;
+  --tie: #9a1408;
+  --status-on: #1d4a1c;
+  background-color: var(--venue-robinhood);
+  color: var(--fg);
+}
+.venue-surface-kraken a,
+.venue-surface-robinhood a {
+  color: var(--fg);
+  text-decoration: underline;
+}
+/* Light fills inside a purple surface keep dark text. */
+.venue-surface-kraken :is(.bg-lime, .bg-amber, .bg-tie, .venue-selected-robinhood) {
+  --fg: #222834;
+  --fg-muted: #3b4150;
+  --line: #222834;
+  color: #222834;
+}
+.venue-surface-robinhood :is(.bg-tie, .venue-selected-kraken) {
+  --fg: #ffffff;
+  color: #ffffff;
+}
+.venue-chip-kraken {
+  background-color: var(--venue-kraken);
+  color: var(--venue-kraken-fg);
+}
+.venue-chip-robinhood {
+  background-color: var(--venue-robinhood);
+  color: var(--venue-robinhood-fg);
+}

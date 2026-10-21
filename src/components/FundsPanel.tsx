@@ -1,4 +1,5 @@
 import { Link } from "@tanstack/react-router";
+import { VenueSurface } from "@/components/VenueSurface";
 import { useServerFn } from "@tanstack/react-start";
 import { useQuery } from "@tanstack/react-query";
 
@@ -43,7 +44,7 @@ export function FundsPanel() {
       ) : (
         <div className="mt-3 grid gap-px bg-line sm:grid-cols-2">
           {rows.map((f) => (
-            <div key={f.venue} className="bg-paper p-4">
+            <VenueSurface as="div" key={f.venue} venue={f.venue === "kraken" || f.venue === "robinhood" ? f.venue : null} className="bg-paper p-4">
               <p className="stencil text-ink-muted">{LABEL[f.venue]}</p>
               {f.balanceUsd === null ? (
                 <>
@@ -70,7 +71,7 @@ export function FundsPanel() {
                   )}
                 </>
               )}
-            </div>
+            </VenueSurface>
           ))}
         </div>
       )}

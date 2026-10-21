@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { VenueChip, VenueSurface } from "@/components/VenueSurface";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 
@@ -76,8 +77,8 @@ export function DeskStatusPanel({ className }: { className?: string }) {
                   {STATE_LABEL[w.state]}
                 </span>
               </div>
-              <div className="stencil mt-1 text-ink-muted">
-                {w.desk} · {w.venue}
+              <div className="stencil mt-1 flex flex-wrap items-center gap-2 text-ink-muted">
+                {w.desk} <VenueChip venue={w.venue} />
               </div>
               <p className="mt-1 font-mono text-[11px] text-ink-muted">{w.detail}</p>
               <p className="mt-1 font-mono text-[11px] text-ink-faint">
@@ -93,7 +94,7 @@ export function DeskStatusPanel({ className }: { className?: string }) {
                 </p>
               )}
               {w.checklist && (
-                <details className="mt-2 border-2 border-line-soft p-2">
+                <VenueSurface as="details" venue={w.venue === "kraken" || w.venue === "robinhood" ? w.venue : null} className="mt-2 border-2 border-line-soft p-2">
                   <summary className="stencil cursor-pointer text-[11px]">
                     Rule checks, last run {clock(w.checklist.at)}
                   </summary>
@@ -104,7 +105,7 @@ export function DeskStatusPanel({ className }: { className?: string }) {
                       </li>
                     ))}
                   </ul>
-                </details>
+                </VenueSurface>
               )}
               {w.pendingPromotion && (
                 <PromotionSign tempId={w.tempId} from={w.pendingPromotion.from} to={w.pendingPromotion.to} />

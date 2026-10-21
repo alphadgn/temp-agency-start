@@ -7,7 +7,8 @@ import { listAssignments } from "@/lib/assignments.functions";
 import { listProposals } from "@/lib/desk-run.functions";
 import { DESK_TITLE } from "@/domain/events";
 import { padTokenId } from "@/domain/token";
-import { cn } from "@/lib/utils";
+import { Link } from "@tanstack/react-router";
+import { VenueChip } from "@/components/VenueSurface";
 
 /**
  * The schedule, and what every posted TEMP is doing right now. The schedule
@@ -62,29 +63,29 @@ export function AutomationPanel() {
     <section className="mt-8">
       <h2 className="text-xl">Working on their own</h2>
       <p className="mt-1 max-w-3xl text-sm">
-        With the schedule on, posted TEMPs work without you: they read the venue, price it, and put
-        proposals to you. They can never place an order: every fill still needs your approval, in
-        the app or from the emailed link.
+        With the schedule on, posted TEMPs work without you: they read the venue, price it and
+        evaluate the armed strategy on every run. With Automatic off every proposal waits for your
+        approval; with Automatic on (set by Go live) the server places orders inside the caps.
       </p>
 
       <div className="panel mt-3 p-4">
         <div className="flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            disabled={saving}
-            onClick={() => {
-              const next = !enabled;
-              setEnabled(next);
-              void save({ enabled: next, intervalMinutes: minutes });
-            }}
-            aria-pressed={enabled}
-            className={cn(
-              "stencil border-2 border-line px-4 py-2 hard-sm disabled:opacity-40",
-              enabled ? "bg-lime" : "bg-paper",
-            )}
-          >
-            {enabled ? "Schedule on" : "Schedule off"}
-          </button>
+          {enabled ? (
+            <button
+              type="button"
+              disabled={saving}
+              onClick={() => {
+                setEnabled(false);
+                void save({ enabled: false, intervalMinutes: minutes });
+              }}
+              aria-pressed
+              className="stencil min-h-11 border-2 border-line bg-lime px-4 py-2 hard-sm disabled:opacity-40"
+            >
+              Schedule on: turn off
+            </button>
+          ) : (
+            <span className="stencil border-2 border-line bg-paper px-4 py-2">Schedule off</span>
+          )}
 
           <label className="stencil text-ink-muted" htmlFor="interval">
             every
@@ -108,6 +109,12 @@ export function AutomationPanel() {
 
         </div>
 
+        {!enabled && (
+          <p className="mt-2 font-mono text-xs">
+            The schedule is switched on by Go live or Go paper on a strategy, on the{" "}
+            <Link to="/strategy">Strategy</Link> page: one step that also arms the strategy and sets the venue.
+          </p>
+        )}
         <p className="mt-2 font-mono text-xs text-ink-muted">
           {settings.data?.lastRunAtIso
             ? `Last run ${settings.data.lastRunAtIso}.`
@@ -134,8 +141,9 @@ export function AutomationPanel() {
                 key={a.id}
                 className="flex flex-wrap items-center justify-between gap-2 border-b-2 border-line-soft p-3 last:border-b-0"
               >
-                <span className="font-mono text-xs">
+                <span className="flex flex-wrap items-center gap-2 font-mono text-xs">
                   {padTokenId(a.tempId)} · {DESK_TITLE[a.desk]} · {a.mode}
+                  <VenueChip venue={(a as { venue?: string }).venue ?? null} />
                 </span>
                 <span className="stencil text-ink-muted">
                   {status}

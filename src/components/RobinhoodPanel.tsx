@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { VenueSurface } from "@/components/VenueSurface";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 
@@ -34,7 +35,7 @@ export function RobinhoodPanel() {
   const cap = q.data;
 
   return (
-    <section className="panel p-4">
+    <VenueSurface venue="robinhood" className="panel p-4">
       <div className="flex items-center justify-between gap-2">
         <h2 className="text-base">Robinhood</h2>
         <MoneyMode mode="live" />
@@ -107,6 +108,6 @@ export function RobinhoodPanel() {
         </button>
       </div>
       {v.data && <p className="mt-2 font-mono text-[11px]">{v.data.detail}</p>}
-    </section>
+    </VenueSurface>
   );
 }

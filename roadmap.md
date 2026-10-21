@@ -32,12 +32,13 @@
 - [ ] Approval and notice emails: wait on a mail sender key
 
 ## 2026-10-21: autonomous trading fixes + venue UI
-- [ ] A1 Research never replaces trading (and full work-record reads, no 1000-row cut)
-- [ ] A2 Kraken pricing: noise no longer drops pairs; per-pair skip reasons on the run record; kraken_public health
-- [ ] A3 Drawdown ceiling: worst case uses stop when a stop exists; ceiling restored, not raised; My Desk shows the stake that fits vs Kraken minimum
-- [ ] A4 Robinhood "not connected" wherever selected
-- [ ] A5 Paper desk run for the founder, report notes and rule checks
-- [ ] B Strategy page sub-tabs (Kraken CLI / Robinhood CLI / User data), exit + venue columns, exits engine for user strategies
-- [ ] C VenueSurface + venueSurfaceClass, colour-code Kraken/Robinhood containers
-- [ ] D One Go live dialog + single transaction; Go paper; Stop live
-- [ ] Help Desk guide, AGENTS.md, tests, scan
+- [x] A1 Research never replaces trading (and full work-record reads, no 1000-row cut)
+- [x] A2 Kraken pricing: noise no longer drops pairs; per-pair skip reasons on the run record; kraken_public health
+- [x] A3 Drawdown ceiling: worst case uses stop when a stop exists; ceiling restored, not raised; My Desk shows the stake that fits vs Kraken minimum
+- [x] A4 Robinhood "not connected" wherever selected
+- [x] A5 Paper desk run for the founder, report notes and rule checks
+- [x] B Strategy page sub-tabs (Kraken CLI / Robinhood CLI / User data), exit + venue columns, exits engine for user strategies
+- [x] C VenueSurface + venueSurfaceClass, colour-code Kraken/Robinhood containers
+- [x] D One Go live dialog + single transaction; Go paper; Stop live
+- [x] Help Desk guide, AGENTS.md, tests, scan
+- [ ] Help Desk answers: venue chips inside chat replies not done (answers are free text)
