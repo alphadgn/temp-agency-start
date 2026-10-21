@@ -31,5 +31,5 @@
 - Kraken allowlist additions require the holder's `addKrakenPairs` button; the desk uses the largest free cash quote and never widens the list. Venue selection uses `venueSelectedClass` and semantic tokens.
 
 
-- Spot rule checks, entry side (dip/breakout/both) included, run only through `evaluateSpotRule`/`governingSpotRule` in `src/domain/rule-check.ts`, shared by both desks and confirmCore's re-check: one evaluator, so a field is enforced on every spot path or none. Pullback forces dip.
+- Spot rule checks, entry side (dip/breakout/both) and the RSI oversold entry included, run only through `evaluateSpotRule`/`governingSpotRule` in `src/domain/rule-check.ts`, shared by both desks and confirmCore's re-check: one evaluator, so a field is enforced on every spot path or none. An RSI entry reaches the supervisor as a typed `rsiSignal` it re-checks; RSI sells live only in `decideRuleExit` and only take a profit after fees. Pullback forces dip and RSI off.
 - Exactly one armed strategy per holder: a unique index plus the `arm_strategy` database function (service role only) arm one and disarm the rest atomically; no path falls back to a house default.
