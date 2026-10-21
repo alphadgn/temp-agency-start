@@ -402,7 +402,9 @@ export async function runDeskFor(input: RunDeskInput): Promise<DeskRunOutcome> {
     const origin = input.origin;
 
     // Ask / Auto: a solo agent that went its last two runs without a proposal
-    // needs information. It never leaves with an open position or order.
+    // needs information. Research runs ALONGSIDE pricing, at most once every
+    // few hours, and never replaces it: the armed strategy is priced and
+    // evaluated on every run below, whatever this step says.
     const workerRuns = events.filter(
       (e): e is DeskRunEvent => e.type === "desk_run" && e.tempId === worker.tempId,
     );
@@ -413,26 +415,20 @@ export async function runDeskFor(input: RunDeskInput): Promise<DeskRunOutcome> {
     );
     const needsInfo = lastTwo.length === 2 && lastTwo.every((e) => e.proposed === 0 && e.at > lastProposalAt);
     const lastPlanAction = workerRuns.at(-1)?.plan?.action;
-    const infoAction = soloInfoStep({
+    const researchAts = workerRuns.filter((e) => e.plan?.action === "research").map((e) => e.at);
+    const { deskRunStep } = await import("@/domain/plan");
+    const infoAction = deskRunStep({
       plan,
       needsInfo,
       openPositions,
-      lastAction: lastPlanAction && lastPlanAction !== "role_blocked" ? lastPlanAction : null,
-    });
+      lastResearchAt: researchAts.length > 0 ? Math.max(...researchAts) : null,
+      now,
+    }).action;
     notes.push(`TEMP #${worker.tempId}: ${INFO_ACTION_TEXT[infoAction]} (role ${workerRole}, ${authority}).`);
     if (infoAction === "needs_info" && lastPlanAction !== "needs_info") {
       await sendNeedsInfoNotice(userId, worker.tempId);
     }
-    if (infoAction === "research") {
-      planInserts.push(planRow(worker.tempId, desk, INFO_ACTION_TEXT.research, "research", workerRole));
-      await supabase.from("employment_events").insert(planInserts);
-      return {
-        proposed: 0, refused: 0, stoodAside: 0, suppressed: 0, capRefused: 0, tooSmall: 0,
-        concentrationSkipped: 0,
-        bookSizeSource: "left the desk for research",
-        notes,
-      };
-    }
+    void soloInfoStep;
 
     // Exactly one strategy is armed (a unique index guarantees it). It is the
     // only rule set used anywhere on this run.

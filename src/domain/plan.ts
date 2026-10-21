@@ -227,9 +227,33 @@ export function soloInfoStep(input: {
   return input.plan.infoPolicy === "ask" ? "needs_info" : "research";
 }
 
+/** Research is noted at most this often; it never replaces pricing. */
+export const RESEARCH_EVERY_MS = 6 * 60 * 60 * 1000;
+
+/**
+ * One desk run's plan. Research NEVER replaces pricing and trading: the armed
+ * strategy is priced and evaluated on every run, whatever the info policy.
+ * With policy Auto and a flat book, research runs alongside pricing, at most
+ * once per RESEARCH_EVERY_MS. `evaluateStrategy` is always true, by type.
+ */
+export function deskRunStep(input: {
+  readonly plan: RosterPlan;
+  readonly needsInfo: boolean;
+  readonly openPositions: number;
+  /** When this TEMP last researched, epoch ms; null = never. */
+  readonly lastResearchAt: number | null;
+  readonly now: number;
+}): { readonly action: InfoAction; readonly evaluateStrategy: true } {
+  const step = soloInfoStep({ plan: input.plan, needsInfo: input.needsInfo, openPositions: input.openPositions, lastAction: null });
+  if (step === "research" && input.lastResearchAt !== null && input.now - input.lastResearchAt < RESEARCH_EVERY_MS) {
+    return { action: "trade", evaluateStrategy: true };
+  }
+  return { action: step, evaluateStrategy: true };
+}
+
 export const INFO_ACTION_TEXT: Record<InfoAction, string> = {
   trade: "trading",
   hold: "needs information but holds a position, so it stays and watches the trade",
-  needs_info: "needs information: waiting on you (your info policy is Ask), still at the desk",
-  research: "book is flat: left the desk for research this run (your info policy is Auto), back next run",
+  needs_info: "needs information: waiting on you (your info policy is Ask), still at the desk and still pricing",
+  research: "book is flat: researched alongside pricing this run (your info policy is Auto); the armed strategy was still priced and evaluated",
 };
