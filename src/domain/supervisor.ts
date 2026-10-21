@@ -68,6 +68,15 @@ export const intentSchema = z.discriminatedUnion("kind", [
     volume: z.number().finite().positive(),
     edgePoints: z.number().finite(),
     rationale: z.string().min(1),
+    /**
+     * The protective stop the position will carry, cents per unit. Present
+     * only when the strategy places one (Perfect Pullback, or a rule with a
+     * stop_loss_pct); it must sit below the limit. Without it the worst case
+     * stays the whole cost.
+     */
+    stopCents: z.number().finite().positive().optional(),
+    /** Venue fee rate per side (taker), used in the stopped worst case. */
+    feeRate: z.number().finite().min(0).max(0.05).optional(),
   }),
   z.object({
     kind: z.literal("stand_aside"),
@@ -312,12 +321,16 @@ export function adjudicate(intent: Intent, ctx: SupervisorContext, nowMs: number
     );
   }
 
-  // Resulting exposure against remaining drawdown. For a buy the worst case
-  // is exactly the cost; for a sell nothing further can be lost.
-  const maxLossCents = intent.kind === "sell" ? 0 : notionalCents;
+  // Resulting exposure against remaining drawdown. For a buy with no stop the
+  // worst case is exactly the cost; with a protective stop it is the distance
+  // to the stop plus fees on both sides; a sell loses nothing further.
+  const maxLossCents = worstCaseCents(intent);
   const exposureBps =
     ctx.bookSizeUsd > 0 ? (maxLossCents / 100 / ctx.bookSizeUsd) * 10_000 : Infinity;
   const remainingBps = ctx.mandate.drawdownBps - ctx.usedDrawdownBps;
+  if (intent.kind === "spot_buy" && intent.stopCents !== undefined && !(intent.stopCents < intent.limitCents)) {
+    return refuse(intent, "price_out_of_range", "the protective stop is not below the entry", nowMs);
+  }
   if (exposureBps > remainingBps) {
     return refuse(
       intent,
@@ -413,4 +426,35 @@ export function approveWithSignature(
     adjudicatedAt: receipt.at,
     note: `signed by the holder: ${receipt.signature.slice(0, 18)}…`,
   };
+}
+
+
+/**
+ * The most this order can lose, in cents. No stop: the whole cost (spot has
+ * no leverage, so that is the ceiling). With a protective stop below the
+ * entry: (entry - stop) x qty plus the fee on the entry and on the stop sale.
+ * A sell can lose nothing further.
+ */
+export function worstCaseCents(intent: Intent): number {
+  if (intent.kind === "sell" || intent.kind === "stand_aside") return 0;
+  if (intent.kind === "buy") return intent.shares * intent.limitCents;
+  const cost = intent.volume * intent.limitCents;
+  if (intent.stopCents === undefined || !(intent.stopCents < intent.limitCents)) return cost;
+  const fee = intent.feeRate ?? 0;
+  const stopped = (intent.limitCents - intent.stopCents) * intent.volume + fee * cost + fee * intent.stopCents * intent.volume;
+  return Math.min(cost, stopped);
+}
+
+/**
+ * When the drawdown ceiling refuses an order: the largest stake (USD of
+ * cost) that would fit what is left of the ceiling, at the same loss per
+ * dollar. Pure arithmetic for the holder; it changes no ceiling.
+ */
+export function stakeThatFitsUsd(intent: Intent, ctx: Pick<SupervisorContext, "mandate" | "usedDrawdownBps" | "bookSizeUsd">): number {
+  if (intent.kind !== "spot_buy" && intent.kind !== "buy") return 0;
+  const notional = intent.kind === "spot_buy" ? intent.volume * intent.limitCents : intent.shares * intent.limitCents;
+  const worst = worstCaseCents(intent);
+  if (!(notional > 0) || !(worst > 0)) return 0;
+  const remainingUsd = (Math.max(0, ctx.mandate.drawdownBps - ctx.usedDrawdownBps) / 10_000) * ctx.bookSizeUsd;
+  return Math.floor((remainingUsd / (worst / notional)) * 100) / 100;
 }

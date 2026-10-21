@@ -152,9 +152,11 @@ export function workingDesk(rank: Rank, posted: Desk, ownerCleared: boolean): De
 }
 
 /**
- * The owner's rule is the mandate. One order may commit up to the daily cap;
- * per-trade stake, running daily spend, open positions and exposure are still
- * enforced by evaluateSpotRule / capBreach on the desk and again in confirmCore.
+ * The owner's rule sizes the book: it is the daily cap, and one order may
+ * commit up to it (turnover). The TEMP's drawdown ceiling and what it has
+ * already used are kept exactly as the record says: never raised, never
+ * removed. Per-trade stake, running daily spend, open positions and exposure
+ * are still enforced by evaluateSpotRule / capBreach and again in confirmCore.
  */
 export function ownerMandateContext(
   base: SupervisorContext,
@@ -163,7 +165,7 @@ export function ownerMandateContext(
   const rank = args.ownerCleared && !rankReaches(base.rank, args.desk) ? DESK_RANK_FLOOR[args.desk] : base.rank;
   return {
     ...base, rank, desk: args.desk, edgeFloorPoints: args.edgeFloorPoints, bookSizeUsd: args.dailyCapUsd,
-    mandate: { drawdownBps: 10_000, turnoverTurns: 1 }, usedDrawdownBps: 0, usedTurnoverTurns: 0,
+    mandate: { drawdownBps: base.mandate.drawdownBps, turnoverTurns: 1 }, usedDrawdownBps: base.usedDrawdownBps, usedTurnoverTurns: 0,
   };
 }
 
