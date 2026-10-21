@@ -43,6 +43,8 @@ import { Route as ApiHelpDeskRouteImport } from './routes/api/help-desk'
 import { Route as ApproveTokenRouteImport } from './routes/approve/$token'
 import { Route as RejectTokenRouteImport } from './routes/reject/$token'
 import { Route as DotlovableOauthConsentRouteImport } from './routes/[.]lovable.oauth.consent'
+import { Route as AuthenticatedStrategyIndexRouteImport } from './routes/_authenticated/strategy.index'
+import { Route as AuthenticatedStrategySourceRouteImport } from './routes/_authenticated/strategy.$source'
 import { Route as AuthenticatedTempsIdRouteImport } from './routes/_authenticated/temps.$id'
 import { Route as ApiPublicCronReconcileOrdersRouteImport } from './routes/api/public/cron/reconcile-orders'
 import { Route as ApiPublicCronRunDesksRouteImport } from './routes/api/public/cron/run-desks'
@@ -223,6 +225,18 @@ const DotlovableOauthConsentRoute = DotlovableOauthConsentRouteImport.update({
   path: '/.lovable/oauth/consent',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AuthenticatedStrategyIndexRoute =
+  AuthenticatedStrategyIndexRouteImport.update({
+    id: '/strategy/',
+    path: '/strategy/',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
+const AuthenticatedStrategySourceRoute =
+  AuthenticatedStrategySourceRouteImport.update({
+    id: '/strategy/$source',
+    path: '/strategy/$source',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
 const AuthenticatedTempsIdRoute = AuthenticatedTempsIdRouteImport.update({
   id: '/temps/$id',
   path: '/temps/$id',
@@ -284,7 +298,9 @@ export interface FileRoutesByFullPath {
   '/approve/$token': typeof ApproveTokenRoute
   '/reject/$token': typeof RejectTokenRoute
   '/.lovable/oauth/consent': typeof DotlovableOauthConsentRoute
+  '/strategy/$source': typeof AuthenticatedStrategySourceRoute
   '/temps/$id': typeof AuthenticatedTempsIdRoute
+  '/strategy/': typeof AuthenticatedStrategyIndexRoute
   '/api/public/cron/reconcile-orders': typeof ApiPublicCronReconcileOrdersRoute
   '/api/public/cron/run-desks': typeof ApiPublicCronRunDesksRoute
   '/api/public/temp-image/$id': typeof ApiPublicTempImageIdRoute
@@ -324,7 +340,9 @@ export interface FileRoutesByTo {
   '/approve/$token': typeof ApproveTokenRoute
   '/reject/$token': typeof RejectTokenRoute
   '/.lovable/oauth/consent': typeof DotlovableOauthConsentRoute
+  '/strategy/$source': typeof AuthenticatedStrategySourceRoute
   '/temps/$id': typeof AuthenticatedTempsIdRoute
+  '/strategy': typeof AuthenticatedStrategyIndexRoute
   '/api/public/cron/reconcile-orders': typeof ApiPublicCronReconcileOrdersRoute
   '/api/public/cron/run-desks': typeof ApiPublicCronRunDesksRoute
   '/api/public/temp-image/$id': typeof ApiPublicTempImageIdRoute
@@ -366,7 +384,9 @@ export interface FileRoutesById {
   '/approve/$token': typeof ApproveTokenRoute
   '/reject/$token': typeof RejectTokenRoute
   '/.lovable/oauth/consent': typeof DotlovableOauthConsentRoute
+  '/_authenticated/strategy/$source': typeof AuthenticatedStrategySourceRoute
   '/_authenticated/temps/$id': typeof AuthenticatedTempsIdRoute
+  '/_authenticated/strategy/': typeof AuthenticatedStrategyIndexRoute
   '/api/public/cron/reconcile-orders': typeof ApiPublicCronReconcileOrdersRoute
   '/api/public/cron/run-desks': typeof ApiPublicCronRunDesksRoute
   '/api/public/temp-image/$id': typeof ApiPublicTempImageIdRoute
@@ -408,7 +428,9 @@ export interface FileRouteTypes {
     | '/approve/$token'
     | '/reject/$token'
     | '/.lovable/oauth/consent'
+    | '/strategy/$source'
     | '/temps/$id'
+    | '/strategy/'
     | '/api/public/cron/reconcile-orders'
     | '/api/public/cron/run-desks'
     | '/api/public/temp-image/$id'
@@ -448,7 +470,9 @@ export interface FileRouteTypes {
     | '/approve/$token'
     | '/reject/$token'
     | '/.lovable/oauth/consent'
+    | '/strategy/$source'
     | '/temps/$id'
+    | '/strategy'
     | '/api/public/cron/reconcile-orders'
     | '/api/public/cron/run-desks'
     | '/api/public/temp-image/$id'
@@ -489,7 +513,9 @@ export interface FileRouteTypes {
     | '/approve/$token'
     | '/reject/$token'
     | '/.lovable/oauth/consent'
+    | '/_authenticated/strategy/$source'
     | '/_authenticated/temps/$id'
+    | '/_authenticated/strategy/'
     | '/api/public/cron/reconcile-orders'
     | '/api/public/cron/run-desks'
     | '/api/public/temp-image/$id'
@@ -756,6 +782,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof DotlovableOauthConsentRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/_authenticated/strategy/': {
+      id: '/_authenticated/strategy/'
+      path: '/strategy'
+      fullPath: '/strategy/'
+      preLoaderRoute: typeof AuthenticatedStrategyIndexRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/strategy/$source': {
+      id: '/_authenticated/strategy/$source'
+      path: '/strategy/$source'
+      fullPath: '/strategy/$source'
+      preLoaderRoute: typeof AuthenticatedStrategySourceRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/temps/$id': {
       id: '/_authenticated/temps/$id'
       path: '/temps/$id'
@@ -816,7 +856,9 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedTradesRoute: typeof AuthenticatedTradesRoute
   AuthenticatedTrainingRoute: typeof AuthenticatedTrainingRoute
   AuthenticatedWalletRoute: typeof AuthenticatedWalletRoute
+  AuthenticatedStrategySourceRoute: typeof AuthenticatedStrategySourceRoute
   AuthenticatedTempsIdRoute: typeof AuthenticatedTempsIdRoute
+  AuthenticatedStrategyIndexRoute: typeof AuthenticatedStrategyIndexRoute
 }
 
 const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
@@ -841,7 +883,9 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedTradesRoute: AuthenticatedTradesRoute,
   AuthenticatedTrainingRoute: AuthenticatedTrainingRoute,
   AuthenticatedWalletRoute: AuthenticatedWalletRoute,
+  AuthenticatedStrategySourceRoute: AuthenticatedStrategySourceRoute,
   AuthenticatedTempsIdRoute: AuthenticatedTempsIdRoute,
+  AuthenticatedStrategyIndexRoute: AuthenticatedStrategyIndexRoute,
 }
 
 const AuthenticatedRouteRouteWithChildren =
