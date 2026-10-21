@@ -4,16 +4,24 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type ReactNode,
 } from "react";
 
 import type { EmploymentEvent } from "@/domain/events";
+import { NON_LEDGER_ROW_TYPES, toLedgerEvents } from "@/domain/ledger-rows";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/lib/auth";
 import { useServerFn } from "@tanstack/react-start";
 import { appendHolderEvent } from "@/lib/ledger.functions";
 import { fetchAllPages } from "@/lib/paged";
+
+interface LedgerRow {
+  readonly id: string;
+  readonly at: string;
+  readonly payload: unknown;
+}
 
 /**
  * The employment record. Append-only: the only operation is insert. There is
@@ -49,45 +57,67 @@ export function LedgerProvider({ children }: { children: ReactNode }) {
   const [generation, setGeneration] = useState(0);
   const reload = useCallback(() => setGeneration((g) => g + 1), []);
 
+  // Rows already on screen, and the time of the newest one: later reads only
+  // fetch what is new instead of the whole history again.
+  const cursor = useRef<{ userId: string; seen: Set<string>; lastAt: string | null } | null>(null);
+  const userId = user?.id ?? null;
+
   useEffect(() => {
     if (!ready) return;
-    if (!user) {
+    if (!userId) {
+      cursor.current = null;
       setEvents([]);
       setLoading(false);
       return;
     }
+    if (cursor.current?.userId !== userId) {
+      cursor.current = { userId, seen: new Set(), lastAt: null };
+      setEvents([]);
+      setLoading(true);
+    }
     let cancelled = false;
-    setLoading(true);
-    // Paged: a single read stops at 1,000 rows and the newest work would vanish.
-    const load = () =>
-      void fetchAllPages((from, to) =>
-        supabase
+    let busy = false;
+    const load = () => {
+      const cur = cursor.current;
+      if (!cur || busy) return;
+      busy = true;
+      const since = cur.lastAt;
+      // Paged: a single read stops at 1,000 rows and the newest work would vanish.
+      void fetchAllPages<LedgerRow>((from, to) => {
+        let q = supabase
           .from("employment_events")
-          .select("payload")
-          .order("at", { ascending: true })
-          .order("id", { ascending: true })
-          .range(from, to),
-      ).then(
-        (data) => {
-          if (cancelled) return;
+          .select("id, at, payload")
+          .not("type", "in", `(${NON_LEDGER_ROW_TYPES.join(",")})`);
+        if (since) q = q.gte("at", since);
+        return q.order("at", { ascending: true }).order("id", { ascending: true }).range(from, to);
+      }).then(
+        (rows) => {
+          busy = false;
+          if (cancelled || cursor.current !== cur) return;
+          const fresh = rows.filter((r) => !cur.seen.has(r.id));
+          for (const r of fresh) cur.seen.add(r.id);
+          if (rows.length > 0) cur.lastAt = rows[rows.length - 1].at;
           setError(null);
-          setEvents(data.map((row) => row.payload as unknown as EmploymentEvent));
+          const add = toLedgerEvents(fresh);
+          if (add.length > 0) setEvents((prev) => (since ? [...prev, ...add] : add));
           setLoading(false);
         },
         (err: unknown) => {
+          busy = false;
           if (cancelled) return;
           setError(err instanceof Error ? err.message : "the record could not be read");
           setLoading(false);
         },
       );
+    };
     load();
-    // The server writes to the record too (training, desk runs): read it again.
+    // The server writes to the record too (training, desk runs): read what is new.
     const timer = setInterval(load, RELOAD_MS);
     return () => {
       cancelled = true;
       clearInterval(timer);
     };
-  }, [user, ready, generation]);
+  }, [userId, ready, generation]);
 
   const nextEventId = useCallback(() => {
     return `ev-${Date.now().toString(36)}-${Math.floor(performance.now() * 1000).toString(36)}`;
