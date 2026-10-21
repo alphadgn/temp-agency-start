@@ -236,6 +236,8 @@ export interface SpotAssessment {
   readonly edgePoints: number;
   /** The gap measured in standard deviations of one bar. */
   readonly zScore: number | null;
+  /** |z| < 1: the gap is inside one bar's noise. Recorded, never a pre-pricing drop. */
+  readonly insideNoise: boolean;
   readonly rationale: string;
 }
 
