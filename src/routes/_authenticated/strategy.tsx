@@ -1,13 +1,16 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { useEffect, useState } from "react";
 
 import {
   CANONICAL_HEADERS,
+  EXIT_HEADERS,
   OPTIONAL_HEADERS,
   EXAMPLE_CSV,
   parseStrategyCsv,
+  ruleHasExits,
+  strategyVenueOf,
   type RejectedRow,
   type StrategyMode,
   type StrategyRule,
@@ -25,6 +28,23 @@ import { PULLBACK_THEME } from "@/domain/pullback";
 import { SectionTabs } from "@/components/SectionTabs";
 import { slippageBps, spotEdgeFloorPoints } from "@/domain/strategy";
 import { PRESET_THEME } from "@/domain/presets";
+import { GoLiveActions } from "@/components/GoLiveActions";
+import { RobinhoodNotConnected } from "@/components/RobinhoodNotConnected";
+import { VenueChip, VenueSurface } from "@/components/VenueSurface";
+import { venueSelectedClass } from "@/lib/venue-style";
+import type { StoredStrategy } from "@/lib/strategy.functions";
+import { cn } from "@/lib/utils";
+
+type StrategyTab = "kraken" | "robinhood" | "user";
+const TABS: readonly { key: StrategyTab; label: string }[] = [
+  { key: "kraken", label: "Kraken CLI" },
+  { key: "robinhood", label: "Robinhood CLI" },
+  { key: "user", label: "User data" },
+];
+/** Kraken purple / Robinhood yellow when selected; User data stays neutral ink. */
+function tabSelectedClass(tab: StrategyTab): string {
+  return tab === "user" ? "bg-paper text-ink" : venueSelectedClass(tab);
+}
 
 export const Route = createFileRoute("/_authenticated/strategy")({
   head: () => ({
@@ -45,6 +65,10 @@ export const Route = createFileRoute("/_authenticated/strategy")({
       { name: "twitter:card", content: "summary_large_image" },
     ],
   }),
+  validateSearch: (search: Record<string, unknown>): { tab?: StrategyTab } => {
+    const t = search["tab"];
+    return t === "kraken" || t === "robinhood" || t === "user" ? { tab: t } : {};
+  },
   component: StrategyPage,
 });
 
@@ -60,7 +84,9 @@ interface Draft {
   readonly note: string;
 }
 
-function RuleTable({ rules }: { rules: readonly StrategyRule[] }) {
+const USER_COLUMNS = [...CANONICAL_HEADERS.filter((h) => h !== "notes"), ...EXIT_HEADERS, "venue", "notes"] as const;
+
+function RuleTable({ rules, columns = CANONICAL_HEADERS }: { rules: readonly StrategyRule[]; columns?: readonly (keyof StrategyRule)[] }) {
   return (
     <div className="mt-2 overflow-x-auto border-2 border-line">
       <table className="stack-sm w-full sm:min-w-[60rem] border-collapse font-mono text-xs">
@@ -69,7 +95,7 @@ function RuleTable({ rules }: { rules: readonly StrategyRule[] }) {
             <th scope="col" className="p-2 font-normal">
               #
             </th>
-            {CANONICAL_HEADERS.map((h) => (
+            {columns.map((h) => (
               <th key={h} scope="col" className="p-2 font-normal">
                 {h}
               </th>
@@ -80,7 +106,7 @@ function RuleTable({ rules }: { rules: readonly StrategyRule[] }) {
           {rules.map((r, i) => (
             <tr key={i} className="border-b-2 border-line-soft last:border-b-0">
               <td className="p-2 tabular-nums">{i + 1}</td>
-              {CANONICAL_HEADERS.map((h) => (
+              {columns.map((h) => (
                 <td key={h} className="p-2 tabular-nums">
                   {String(r[h] ?? "")}
                 </td>
