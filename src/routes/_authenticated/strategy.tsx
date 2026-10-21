@@ -31,6 +31,7 @@ import { PRESET_THEME } from "@/domain/presets";
 import { GoLiveActions } from "@/components/GoLiveActions";
 import { PerTradeAmount } from "@/components/PerTradeAmount";
 import { EntrySide } from "@/components/EntrySide";
+import { RsiSettings } from "@/components/RsiSettings";
 import { RobinhoodNotConnected } from "@/components/RobinhoodNotConnected";
 import { VenueChip, VenueSurface } from "@/components/VenueSurface";
 import { venueSelectedClass } from "@/lib/venue-style";
@@ -644,12 +645,20 @@ function StrategyCard({
                 Exits: stop {r.stop_loss_pct ?? "none"}% · take-profit {r.take_profit_pct ?? "none"}% · trailing {r.trailing_stop_pct ?? "none"}% · max hold {r.max_hold_hours ?? "none"}h
               </span>
             )}
+            {s.kind !== "pullback" && (
+              <span>
+                RSI: buy ≤{rsiBuyBelowOf(r) ?? "off"} · sell in profit ≥{rsiSellAboveOf(r) ?? "off"}
+              </span>
+            )}
             <span>Markets: {s.rules.map((rule) => rule.asset).join(", ")}</span>
           </div>
         </>
       )}
       {r && <PerTradeAmount strategyId={s.id} current={r.max_stake_usd} />}
       {r && s.kind !== "pullback" && <EntrySide strategyId={s.id} current={spotEntryOf(r)} />}
+      {r && s.kind !== "pullback" && (
+        <RsiSettings strategyId={s.id} buyBelow={rsiBuyBelowOf(r) ?? 0} sellAbove={rsiSellAboveOf(r) ?? 100} />
+      )}
       <RuleTable rules={s.rules} columns={s.source === "house" ? CANONICAL_HEADERS : USER_COLUMNS} />
       <p className="mt-3 text-sm">
         {s.armed
