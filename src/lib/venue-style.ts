@@ -4,3 +4,22 @@ export function venueSelectedClass(venue: string): string {
   if (venue === "robinhood") return "venue-selected-robinhood";
   return "bg-lime text-ink";
 }
+
+export type SurfaceVenue = "kraken" | "robinhood";
+
+/**
+ * The one background variant for a Kraken-only or Robinhood-only container.
+ * Tokens inside are redefined for contrast; anything else stays neutral.
+ */
+export function venueSurfaceClass(venue: string | null | undefined): string {
+  if (venue === "kraken") return "venue-surface-kraken";
+  if (venue === "robinhood") return "venue-surface-robinhood";
+  return "";
+}
+
+/** The small per-row chip for mixed or neutral containers. */
+export function venueChipClass(venue: string | null | undefined): string {
+  if (venue === "kraken") return "venue-chip-kraken";
+  if (venue === "robinhood") return "venue-chip-robinhood";
+  return "bg-sunk text-ink";
+}
