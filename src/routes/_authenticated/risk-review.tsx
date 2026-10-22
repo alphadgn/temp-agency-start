@@ -62,35 +62,57 @@ function ReviewView({ rec, baseText }: { rec: ReviewRecord; baseText: string | n
         ))}
       </ul>
       <h3 className="mt-3 text-base">Suggested adjustments</h3>
-      <p className="text-xs text-ink-muted">Nothing is applied automatically. Apply opens the strategy form pre-filled; you confirm and save there.</p>
+      <p className="text-xs text-ink-muted">
+        Every suggestion is checked by the app first. A holder choice can be applied: Apply opens the strategy form pre-filled and you confirm and save there. Anything the app already enforces is marked and has no Apply.
+      </p>
+      {r.adjustments.length === 0 && <p className="text-sm text-ink-muted">None left after the check.</p>}
       <ul className="mt-1 space-y-2">
         {r.adjustments.map((a, i) => (
           <li key={i} className="border-2 border-line p-2 text-sm">
-            <div className="font-mono text-xs">
-              {a.setting}: {a.current} {"->"} <strong>{a.suggested}</strong>
+            <div className="flex flex-wrap items-baseline justify-between gap-2">
+              <span className="font-mono text-xs">
+                {a.setting}: {a.current} {"->"} <strong>{a.suggested}</strong>
+              </span>
+              <span className={cn("stencil border-2 border-line px-1", a.label === "applied by the app" ? "bg-sunk" : "bg-paper")}>
+                {a.label ?? "holder choice"}
+              </span>
             </div>
             <p className="mt-1">{a.why}</p>
             <p className="mt-1 text-xs text-ink-muted">Expected effect: {a.expectedEffect}</p>
-            <button
-              type="button"
-              className="stencil mt-2 border-2 border-line bg-lime px-2 py-1"
-              onClick={() => {
-                try {
-                  window.sessionStorage.setItem(
-                    APPLY_KEY,
-                    `${baseText ? `${baseText}\n\n` : ""}Change ${a.setting} from ${a.current} to ${a.suggested}.`,
-                  );
-                } catch {
-                  // storage unavailable
-                }
-                void navigate({ to: "/strategy/$source", params: { source: "user-data" } });
-              }}
-            >
-              Apply
-            </button>
+            {a.label !== "applied by the app" && (
+              <button
+                type="button"
+                className="stencil mt-2 min-h-11 border-2 border-line bg-lime px-3 py-1"
+                onClick={() => {
+                  try {
+                    window.sessionStorage.setItem(
+                      APPLY_KEY,
+                      `${baseText ? `${baseText}\n\n` : ""}Change ${a.setting} from ${a.current} to ${a.suggested}.`,
+                    );
+                  } catch {
+                    // storage unavailable
+                  }
+                  void navigate({ to: "/strategy/$source", params: { source: "user-data" } });
+                }}
+              >
+                Apply
+              </button>
+            )}
           </li>
         ))}
       </ul>
+      {r.dropped.length > 0 && (
+        <details className="mt-3 border-2 border-line-soft p-2">
+          <summary className="stencil cursor-pointer text-ink-muted">Filtered out by the app ({r.dropped.length})</summary>
+          <ul className="mt-2 space-y-1 font-mono text-xs">
+            {r.dropped.map((d, i) => (
+              <li key={i}>
+                {d.setting}: {d.current} {"->"} {d.suggested}. Not shown because {d.reason}.
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
       {r.dataGaps.length > 0 && (
         <>
           <h3 className="mt-3 text-base">Data gaps</h3>
