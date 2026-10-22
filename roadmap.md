@@ -61,7 +61,7 @@
 
 ## 2026-10-22 (pm): indicators editable, wallet open links, chart labels, risk review
 - [x] 1 Every indicator listed (Entry/Exit) and editable per strategy kind, server-validated; tests per parameter
-- [x] 2 Connect dialog: "Open in <wallet>" deep links for every wallet; "Don't have it? Install"; Rabby via WalletConnect/Reown
+- [x] 2 Connect dialog: "Open in <wallet>" deep links for every wallet; "Don't have it? Install"; Rabby: manual step + Copy link (no published Rabby link; Reown not added)
 - [x] 3 Chart end-label collision (home collection chart + P&L + history)
 - [x] 4A Risk review: real product rules, data-gap feeds, null symbol cap = stake, daily cap clamped to balance, TP vs fees, suggestion validator
 - [x] 4 Paper/dry risk review for founder; Help Desk guide; build, tests, security scan
