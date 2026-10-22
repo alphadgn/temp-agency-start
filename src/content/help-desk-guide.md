@@ -70,3 +70,19 @@ TEMP Agency staff have a separate admin console. It is for staff only, and there
 - On Kraken a stop order is placed at the venue after each buy fills, so the stop holds even if this app is down. The key needs permission to create and cancel orders.
 - Open positions (entry, current stop, target, trims done, unrealised P&L) appear on My Desk and the Employment Record. Paper mode runs the same buys and sells on the same candles.
 - Robinhood is not configured yet for this strategy and does not trade it.
+- A rule's stop-loss, take-profit, trailing stop and maximum hold all carry over to the position it opens, and the stop and take-profit are worked out from the actual fill price. A change to a position's exits after it opened is written to the record as "position updated".
+
+## User data strategies: editing the numbers
+- On Strategy > User data `/strategy/user-data`, each of your own strategies has "Edit this strategy's numbers": entry edge % (distance from the hourly average), stop-loss %, take-profit %, trailing stop % (0 switches an exit off), stake per trade, max open positions and daily cap. Saving applies the numbers to every rule; the server checks each rule again and refuses anything an upload would have refused. Open positions keep the exits they opened with. The RSI setting on the card switches the "or RSI at or below 30" buy on or off (0 = off). Go live uses the same single Go live dialog.
+
+## Short (paper)
+- Strategy > Short (paper) `/strategy/short` is a strategy that sells short in simulation: it enters when the price is a set % above its hourly average, or when RSI(14) is at or above a level (default 70), and buys back at a take-profit % below the entry or a stop-loss % above it, with an optional trailing stop that only moves down and an optional maximum hold. It is priced from Kraken's public quotes.
+- It is paper only. Kraken spot cannot short, and live shorting needs margin or futures, which means leverage and losses that can exceed the stake; the app does not allow either. Its Go live button is disabled and the server refuses it. Use Go paper to arm it. The long strategies are unchanged and stay buy-only.
+- Paper shorts appear in Open positions marked SHORT, and their profit and loss (entry proceeds minus the cost to buy back, fees on both legs) shows on the Employment Record as PAPER, with SHORT and COVER trades.
+
+## Price history
+- The app keeps Kraken's public candles for BTC, ETH and SOL against USDC (1m, 5m, 15m, 1h, 4h and 1d), as far back as Kraken returns, and extends 1h and 1d further back from Kraken's public trade history a little every minute. 1-minute candles are kept for 30 days. RSI, the hourly average, EMA, VWAP and breakout checks read this store first and fall back to Kraken live, so they work from the first run. Each strategy page shows "price history: N candles since <date>" per pair.
+
+## Phone notifications
+- Profile `/profile` has "Notify this phone when a trade fills" and "Send test notification". When a live Kraken buy fills, the phone gets one notification per fill, for example "TEMP #25 bought 0.0024 ETH at $2,404.55 on Kraken. Stop-loss $2,284.32 · Take-profit $2,476.69". A stop-loss or take-profit sell also sends one. Tapping it opens My Desk. A failed notification never holds up a trade.
+- On iPhone this works only on iOS 16.4 or later, after Safari > Share > Add to Home Screen, opening TEMP Agency from that icon, turning the switch on there and allowing notifications. The site can be added to the Home Screen on other phones too.
