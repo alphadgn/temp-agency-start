@@ -13,6 +13,10 @@ import { p256 } from "@noble/curves/nist.js";
 
 const enc = new TextEncoder();
 
+type Bytes = Uint8Array<ArrayBuffer>;
+/** A copy on a plain ArrayBuffer, which is what WebCrypto and fetch accept. */
+const own = (u: Uint8Array): Bytes => new Uint8Array(u);
+
 export function b64uEncode(bytes: Uint8Array): string {
   let bin = "";
   for (const b of bytes) bin += String.fromCharCode(b);
@@ -28,7 +32,7 @@ export function b64uDecode(s: string): Uint8Array {
   return out;
 }
 
-function concat(...parts: Uint8Array[]): Uint8Array {
+function concat(...parts: Uint8Array[]): Bytes {
   const out = new Uint8Array(parts.reduce((n, p) => n + p.length, 0));
   let o = 0;
   for (const p of parts) {
@@ -64,9 +68,9 @@ export async function vapidAuthorization(endpoint: string, keys: VapidKeys, subj
   return `vapid t=${input}.${b64uEncode(sig)}, k=${b64uEncode(keys.publicKey)}`;
 }
 
-async function hmac(key: Uint8Array, data: Uint8Array): Promise<Uint8Array> {
-  const k = await crypto.subtle.importKey("raw", key, { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
-  return new Uint8Array(await crypto.subtle.sign("HMAC", k, data));
+async function hmac(key: Uint8Array, data: Uint8Array): Promise<Bytes> {
+  const k = await crypto.subtle.importKey("raw", own(key), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+  return new Uint8Array(await crypto.subtle.sign("HMAC", k, own(data)));
 }
 
 async function deriveKeys(ecdhSecret: Uint8Array, authSecret: Uint8Array, uaPublic: Uint8Array, asPublic: Uint8Array, salt: Uint8Array) {
@@ -80,18 +84,18 @@ async function deriveKeys(ecdhSecret: Uint8Array, authSecret: Uint8Array, uaPubl
 }
 
 /** Encrypt one push message for a subscription (single aes128gcm record). */
-export async function encryptPush(plaintext: Uint8Array, p256dh: string, auth: string): Promise<Uint8Array> {
+export async function encryptPush(plaintext: Uint8Array, p256dh: string, auth: string): Promise<Bytes> {
   const uaPublic = b64uDecode(p256dh);
   const authSecret = b64uDecode(auth);
   if (uaPublic.length !== 65 || authSecret.length < 16) throw new Error("the subscription keys are not valid");
   const asPair = (await crypto.subtle.generateKey({ name: "ECDH", namedCurve: "P-256" }, true, ["deriveBits"])) as CryptoKeyPair;
   const asPublic = new Uint8Array(await crypto.subtle.exportKey("raw", asPair.publicKey));
-  const uaKey = await crypto.subtle.importKey("raw", uaPublic, { name: "ECDH", namedCurve: "P-256" }, false, []);
+  const uaKey = await crypto.subtle.importKey("raw", own(uaPublic), { name: "ECDH", namedCurve: "P-256" }, false, []);
   const ecdh = new Uint8Array(await crypto.subtle.deriveBits({ name: "ECDH", public: uaKey }, asPair.privateKey, 256));
   const salt = crypto.getRandomValues(new Uint8Array(16));
   const { cek, nonce } = await deriveKeys(ecdh, authSecret, uaPublic, asPublic, salt);
-  const aes = await crypto.subtle.importKey("raw", cek, { name: "AES-GCM" }, false, ["encrypt"]);
-  const body = new Uint8Array(await crypto.subtle.encrypt({ name: "AES-GCM", iv: nonce }, aes, concat(plaintext, new Uint8Array([2]))));
+  const aes = await crypto.subtle.importKey("raw", own(cek), { name: "AES-GCM" }, false, ["encrypt"]);
+  const body = new Uint8Array(await crypto.subtle.encrypt({ name: "AES-GCM", iv: own(nonce) }, aes, concat(plaintext, new Uint8Array([2]))));
   const rs = new Uint8Array([0, 0, 0x10, 0]); // 4096
   return concat(salt, rs, new Uint8Array([asPublic.length]), asPublic, body);
 }
@@ -102,11 +106,11 @@ export async function decryptPush(payload: Uint8Array, uaPrivate: CryptoKey, uaP
   const idLen = payload[20]!;
   const asPublic = payload.slice(21, 21 + idLen);
   const body = payload.slice(21 + idLen);
-  const asKey = await crypto.subtle.importKey("raw", asPublic, { name: "ECDH", namedCurve: "P-256" }, false, []);
+  const asKey = await crypto.subtle.importKey("raw", own(asPublic), { name: "ECDH", namedCurve: "P-256" }, false, []);
   const ecdh = new Uint8Array(await crypto.subtle.deriveBits({ name: "ECDH", public: asKey }, uaPrivate, 256));
   const { cek, nonce } = await deriveKeys(ecdh, authSecret, uaPublic, asPublic, salt);
-  const aes = await crypto.subtle.importKey("raw", cek, { name: "AES-GCM" }, false, ["decrypt"]);
-  const plain = new Uint8Array(await crypto.subtle.decrypt({ name: "AES-GCM", iv: nonce }, aes, body));
+  const aes = await crypto.subtle.importKey("raw", own(cek), { name: "AES-GCM" }, false, ["decrypt"]);
+  const plain = new Uint8Array(await crypto.subtle.decrypt({ name: "AES-GCM", iv: own(nonce) }, aes, own(body)));
   let end = plain.length - 1;
   while (end >= 0 && plain[end] === 0) end--;
   if (plain[end] !== 2) throw new Error("not a final record");
