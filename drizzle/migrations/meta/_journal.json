@@ -8,6 +8,13 @@
       "when": 1792566074387,
       "tag": "0000_go_live_single_transaction",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1792664274534,
+      "tag": "0001_short_paper_candles_push",
+      "breakpoints": true
     }
   ]
 }

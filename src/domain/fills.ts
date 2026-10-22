@@ -18,25 +18,36 @@ export interface FillPayload {
   readonly orderId: string;
   readonly tradeId: string;
   readonly filledAt: string;
-  /** Present only on a closing (sell) fill. */
+  /** Present only on a closing fill: a sell for a long, a buy (cover) for a paper short. */
   readonly realisedUsd?: number;
+  /** "short" only on PAPER short fills: a sell opens the short, a buy covers it. Absent = long. */
+  readonly position?: "short";
 }
 
 export interface Lot {
   size: number;
-  /** USD cost per unit including the buy fee. */
+  /** USD cost per unit including the buy fee. For a short lot: USD proceeds per unit after the sell fee. */
   unitCostUsd: number;
+  /** A paper short lot: profit when the price falls. */
+  short?: true;
 }
 
 export type LotBook = Map<string, Lot[]>;
 
-const lotKey = (venue: string, symbol: string) => `${venue}:${symbol}`;
+const SHORT_SUFFIX = ":short";
+const lotKey = (venue: string, symbol: string, short = false) => `${venue}:${symbol}${short ? SHORT_SUFFIX : ""}`;
+
+/** The marks key of a lot key: a short lot is marked at the same price as its pair. */
+export function markKeyOfLot(key: string): string {
+  return key.endsWith(SHORT_SUFFIX) ? key.slice(0, -SHORT_SUFFIX.length) : key;
+}
 
 /** Apply one fill to the lot book. Returns realised USD for a sell, else null. */
 export function applyFill(
   book: LotBook,
-  f: Pick<FillPayload, "venue" | "symbol" | "side" | "size" | "notionalUsd" | "feeUsd">,
+  f: Pick<FillPayload, "venue" | "symbol" | "side" | "size" | "notionalUsd" | "feeUsd"> & { readonly position?: "short" },
 ): number | null {
+  if (f.position === "short") return applyShortFill(book, f);
   const k = lotKey(f.venue, f.symbol);
   const lots = book.get(k) ?? [];
   if (!(f.size > 0)) return f.side === "sell" ? 0 : null;
@@ -54,6 +65,38 @@ export function applyFill(
     const lot = lots[0]!;
     const take = Math.min(lot.size, remaining);
     realised += take * (unitProceeds - lot.unitCostUsd);
+    lot.size -= take;
+    remaining -= take;
+    if (lot.size <= 1e-12) lots.shift();
+  }
+  book.set(k, lots);
+  return realised;
+}
+
+/**
+ * A PAPER short: the sell opens a short lot at its proceeds after fee, the buy
+ * covers FIFO. Realised = proceeds - cover cost (fees on both legs), on the
+ * covering buy. A cover with no open short lot realises nothing (no guess).
+ */
+function applyShortFill(
+  book: LotBook,
+  f: Pick<FillPayload, "venue" | "symbol" | "side" | "size" | "notionalUsd" | "feeUsd">,
+): number | null {
+  const k = lotKey(f.venue, f.symbol, true);
+  const lots = book.get(k) ?? [];
+  if (!(f.size > 0)) return f.side === "buy" ? 0 : null;
+  if (f.side === "sell") {
+    lots.push({ size: f.size, unitCostUsd: (f.notionalUsd - f.feeUsd) / f.size, short: true });
+    book.set(k, lots);
+    return null;
+  }
+  const unitCover = (f.notionalUsd + f.feeUsd) / f.size;
+  let remaining = f.size;
+  let realised = 0;
+  while (remaining > 1e-12 && lots.length > 0) {
+    const lot = lots[0]!;
+    const take = Math.min(lot.size, remaining);
+    realised += take * (lot.unitCostUsd - unitCover);
     lot.size -= take;
     remaining -= take;
     if (lot.size <= 1e-12) lots.shift();
@@ -110,6 +153,7 @@ export function parseFillPayload(p: Record<string, unknown>): FillPayload | null
     tradeId: String(p["tradeId"] ?? ""),
     filledAt: String(p["filledAt"] ?? ""),
     ...(r == null || !Number.isFinite(Number(r)) ? {} : { realisedUsd: Number(r) }),
+    ...(p["position"] === "short" ? { position: "short" as const } : {}),
   };
 }
 

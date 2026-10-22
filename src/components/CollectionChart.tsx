@@ -6,6 +6,7 @@ import {
   DEFAULT_RANGE,
   RANGES,
   RANGE_MS,
+  markerSideLabel,
   type LineId,
   type PerfMarker,
   type RangeKey,
@@ -362,7 +363,7 @@ export function CollectionChart() {
           <div className="flex justify-between gap-2">
             <span>
               {new Date(nearest.m.atMs).toLocaleString()} · {nearest.m.venue} ·{" "}
-              <strong>{nearest.m.mode === "live" ? "LIVE · real funds" : "PAPER"}</strong> · {nearest.m.side.toUpperCase()}
+              <strong>{nearest.m.mode === "live" ? "LIVE · real funds" : "PAPER"}</strong> · {markerSideLabel(nearest.m)}
             </span>
             {pinned && (
               <button type="button" className="underline" onClick={() => setPinned(null)}>
@@ -498,7 +499,7 @@ export function CollectionChart() {
                 </td>
                 <td>{new Date(m.atMs).toISOString()}</td>
                 <td>
-                  {m.side} {m.size} at {formatUsd(m.price)}, notional {formatUsd(m.notionalUsd)}, fee {formatUsd(m.feeUsd)}
+                  {markerSideLabel(m).toLowerCase()} {m.size} at {formatUsd(m.price)}, notional {formatUsd(m.notionalUsd)}, fee {formatUsd(m.feeUsd)}
                 </td>
                 <td>{formatUsd(m.cumUsd)}</td>
               </tr>

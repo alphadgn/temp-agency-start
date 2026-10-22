@@ -186,3 +186,87 @@ export function decideRuleExit(args: {
   }
   return { kind: "hold", detail: `holding; ${p.stop > 0 ? `stop ${p.stop}` : "no stop"}${p.target === null ? "" : `, take-profit ${p.target}`}${rsiLevel === null ? "" : rsiNow === null ? `, RSI sell at ${rsiLevel} (RSI not read)` : rsiNote || `, RSI ${rsiNow.toFixed(1)} vs sell at ${rsiLevel}`}` };
 }
+
+/** The exit columns of a strategy rule, exactly as the positions engine stores them: every one carries over. */
+export function ruleExitParamsOf(
+  rule: Pick<RuleExitParams, "stop_loss_pct" | "take_profit_pct" | "trailing_stop_pct" | "max_hold_hours"> & { readonly rsi_sell_above?: number | null },
+  rsiSellAbove: number | null,
+  timeframeMinutes = 5,
+): RuleExitParams {
+  return {
+    kind: "rule_exits",
+    stop_loss_pct: rule.stop_loss_pct ?? null,
+    take_profit_pct: rule.take_profit_pct ?? null,
+    trailing_stop_pct: rule.trailing_stop_pct ?? null,
+    max_hold_hours: rule.max_hold_hours ?? null,
+    rsi_sell_above: rsiSellAbove,
+    timeframe_minutes: timeframeMinutes,
+  };
+}
+
+/**
+ * What a new long position gets from its rule: the stored exit params plus
+ * the stop and take-profit levels from the entry. Called again with the
+ * actual fill price when the buy fills, so the levels follow the real entry.
+ */
+export function positionExitPlan(params: RuleExitParams, entry: number): { params: RuleExitParams; stop: number; target: number | null } {
+  const levels = ruleExitLevels(entry, params);
+  return { params, stop: levels.stop, target: levels.target };
+}
+
+/* ------------------------------------------------------------ paper shorts */
+
+/**
+ * Exits for a PAPER short, the mirror of decideRuleExit. A short profits when
+ * the price falls: the stop sits ABOVE the entry, the take-profit BELOW it,
+ * and a trailing stop follows the low DOWN and never moves up. Only ever
+ * reached for paper positions (a database check refuses a live short).
+ * "sell_all" here means: buy back (cover) everything still short.
+ */
+export function shortExitLevels(entry: number, p: Pick<RuleExitParams, "stop_loss_pct" | "take_profit_pct" | "trailing_stop_pct">): { stop: number; target: number | null } {
+  const stops = [p.stop_loss_pct, p.trailing_stop_pct].filter((x): x is number => x !== null && x > 0);
+  const stop = stops.length > 0 ? entry * (1 + Math.min(...stops) / 100) : 0;
+  return { stop, target: p.take_profit_pct !== null ? entry * (1 - p.take_profit_pct / 100) : null };
+}
+
+/** The short stop only ratchets down. */
+export function ratchetShortStop(current: number, proposed: number): number {
+  if (!(current > 0)) return proposed;
+  return proposed < current ? proposed : current;
+}
+
+export function decideShortExit(args: {
+  readonly position: PositionState;
+  readonly candles: readonly Candle[];
+  readonly params: RuleExitParams;
+  readonly now: number;
+}): ExitAction {
+  const { position: p, candles, params, now } = args;
+  if (!(p.remainingQty > 0)) return { kind: "hold", detail: "nothing left to cover" };
+  const all = (reason: "stop" | "target" | "max_hold", detail: string): ExitAction => ({
+    kind: "sell_all",
+    reason,
+    qty: capSellQty(p.remainingQty, p.remainingQty),
+    detail,
+  });
+  if (params.max_hold_hours !== null && now - p.openedAt >= params.max_hold_hours * 3_600_000) {
+    return all("max_hold", `short held ${params.max_hold_hours}h, the maximum: cover at market`);
+  }
+  const last = candles.at(-1);
+  if (!last) return { kind: "hold", detail: "no candle to read" };
+  if (p.stop > 0 && last.h >= p.stop) return all("stop", `high ${last.h} touched the short stop ${p.stop}: cover`);
+  if (p.target !== null && last.l <= p.target) return all("target", `low ${last.l} reached the short take-profit ${p.target}: cover`);
+  if (params.trailing_stop_pct !== null) {
+    const trail = ratchetShortStop(p.stop, last.l * (1 + params.trailing_stop_pct / 100));
+    if (p.stop > 0 && trail < p.stop) {
+      return { kind: "raise_stop", newStop: trail, newBreakoutHigh: last.l, detail: `short trailing stop lowered to ${trail} (${params.trailing_stop_pct}% over the low ${last.l})` };
+    }
+  }
+  return { kind: "hold", detail: `holding the short; ${p.stop > 0 ? `stop ${p.stop}` : "no stop"}${p.target === null ? "" : `, take-profit ${p.target}`}` };
+}
+
+/** Unrealised USD of a short after the cover fee; null when there is no price (never guessed). */
+export function shortUnrealisedUsd(p: { remainingQty: number; entry: number }, mark: number | null, feeRate: number): number | null {
+  if (mark === null || !(mark > 0)) return null;
+  return p.remainingQty * (p.entry - mark) - p.remainingQty * mark * feeRate;
+}

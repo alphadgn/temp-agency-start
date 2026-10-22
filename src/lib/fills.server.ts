@@ -69,7 +69,12 @@ export async function broadcastFill() {
  * concurrent writer that wins the race is caught by the unique index.
  * Returns how many new fills were written.
  */
-export async function recordFills(userId: string, tempId: number, fills: readonly NewFill[]): Promise<number> {
+export async function recordFills(
+  userId: string,
+  tempId: number,
+  fills: readonly NewFill[],
+  hint: { exitReason?: import("@/domain/push-message").ExitReason } = {},
+): Promise<number> {
   if (fills.length === 0) return 0;
   const db = await admin();
   const groups = new Map<string, NewFill[]>();
@@ -101,6 +106,16 @@ export async function recordFills(userId: string, tempId: number, fills: readonl
       }
       written += 1;
       await broadcastFill();
+      // A live Kraken fill notifies the holder's phone, once: only the pass
+      // whose insert won reaches here. Never blocks or fails the fill.
+      if (payload.mode === "live" && payload.venue === "kraken") {
+        try {
+          const { notifyFillPush } = await import("@/lib/push.server");
+          await notifyFillPush(userId, tempId, payload, hint);
+        } catch {
+          // logged inside notifyFillPush
+        }
+      }
     }
   }
   return written;

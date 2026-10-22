@@ -27,13 +27,13 @@ export function OpenPositionsPanel({ id = "open-positions" }: { id?: string }) {
           {q.data.map((p) => (
             <VenueSurface as="article" key={p.id} venue={p.venue === "kraken" || p.venue === "robinhood" ? p.venue : null} className="panel p-3 font-mono text-xs">
               <div className="flex flex-wrap items-baseline justify-between gap-2">
-                <span className="stencil">{p.pair} · TEMP #{p.tempId}</span>
+                <span className="stencil">{p.pair}{p.side === "short" ? " · SHORT" : ""} · TEMP #{p.tempId}</span>
                 <span className={`stencil border-2 border-line px-2 py-0.5 ${p.mode === "paper" ? "bg-paper" : "bg-amber"}`}>
                   {p.mode === "paper" ? "PAPER" : "LIVE · real funds"}
                 </span>
               </div>
               <dl className="mt-2 grid grid-cols-2 gap-x-3 gap-y-1">
-                <dt className="text-ink-muted">Status</dt><dd>{p.status === "pending_entry" ? "waiting for the buy to fill" : "open"}</dd>
+                <dt className="text-ink-muted">Status</dt><dd>{p.status === "pending_entry" ? "waiting for the buy to fill" : p.side === "short" ? "open short (paper): stop above, take-profit below" : "open"}</dd>
                 <dt className="text-ink-muted">Entry</dt><dd>{px(p.entry)}</dd>
                 <dt className="text-ink-muted">Current stop</dt><dd>{px(p.stop)}{p.mode === "live" && p.status === "open" ? (p.protectiveOrder ? " (stop order at the venue)" : " (checked every minute)") : ""}</dd>
                 <dt className="text-ink-muted">Target</dt><dd>{px(p.target)}</dd>

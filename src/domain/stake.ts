@@ -51,3 +51,51 @@ export function setRsiLevels(rules: readonly StrategyRule[], buyBelow: number, s
   }
   return { ok: true, rules: next };
 }
+
+export interface RuleNumbers {
+  /** Entry edge, % away from the hourly mean (spot). */
+  readonly spot_edge_floor_points: number;
+  /** null or 0 = off. */
+  readonly stop_loss_pct: number | null;
+  readonly take_profit_pct: number | null;
+  readonly trailing_stop_pct: number | null;
+  readonly max_stake_usd: number;
+  readonly max_open_positions: number;
+  readonly daily_cap_usd: number;
+}
+
+/**
+ * Sets the editable numbers on every rule of a holder's own strategy. Pure.
+ * Each rule is re-validated against the strategy schema, so an edit can never
+ * save a rule an upload would have refused. 0 or empty switches an exit off.
+ */
+export function setRuleNumbers(rules: readonly StrategyRule[], n: RuleNumbers): StakeChange {
+  if (rules.length === 0) return { ok: false, reason: "This strategy has no rules to change." };
+  const off = (v: number | null) => (v === null || v === 0 ? null : v);
+  if (!Number.isFinite(n.max_stake_usd) || n.max_stake_usd <= 0) return { ok: false, reason: "Enter a stake above $0." };
+  if (n.max_stake_usd > MAX_PER_TRADE_USD) return { ok: false, reason: `The most per trade is $${MAX_PER_TRADE_USD.toLocaleString()}.` };
+  if (!Number.isInteger(n.max_open_positions) || n.max_open_positions < 1) return { ok: false, reason: "Max open must be a whole number of 1 or more." };
+  if (!(n.daily_cap_usd > 0)) return { ok: false, reason: "Enter a daily cap above $0." };
+  if (n.max_stake_usd > n.daily_cap_usd) return { ok: false, reason: `$${n.max_stake_usd} a trade is more than the $${n.daily_cap_usd} daily cap.` };
+  for (const [label, v] of [["stop-loss", n.stop_loss_pct], ["take-profit", n.take_profit_pct], ["trailing stop", n.trailing_stop_pct]] as const) {
+    if (v !== null && (!Number.isFinite(v) || v < 0)) return { ok: false, reason: `The ${label} must be 0 (off) or a positive %.` };
+  }
+  const next = rules.map((r) => ({
+    ...r,
+    spot_edge_floor_points: n.spot_edge_floor_points,
+    stop_loss_pct: off(n.stop_loss_pct),
+    take_profit_pct: off(n.take_profit_pct),
+    trailing_stop_pct: off(n.trailing_stop_pct),
+    max_stake_usd: Math.round(n.max_stake_usd * 100) / 100,
+    max_open_positions: n.max_open_positions,
+    daily_cap_usd: Math.round(n.daily_cap_usd * 100) / 100,
+  }));
+  for (const r of next) {
+    const ok = strategyRuleSchema.safeParse(r);
+    if (!ok.success) {
+      const issue = ok.error.issues[0];
+      return { ok: false, reason: issue ? `${issue.path.join(".") || "rule"}: ${issue.message}` : "Those numbers do not fit this strategy." };
+    }
+  }
+  return { ok: true, rules: next };
+}

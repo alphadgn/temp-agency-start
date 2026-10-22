@@ -16,20 +16,12 @@ import { preflightOrder, type KrakenKey } from "@/lib/kraken.server";
 import type { PairAllowlist } from "@/domain/kraken";
 import { loadKraken } from "@/lib/kraken-credentials.server";
 import { ruleHasExits, rsiSellAboveOf } from "@/domain/strategy";
-import { ruleExitLevels, type RuleExitParams } from "@/domain/exits";
+import { ruleExitLevels, ruleExitParamsOf, type RuleExitParams } from "@/domain/exits";
 import { createPendingPosition } from "@/lib/positions.server";
 
-/** The exit columns of a rule, as the positions engine stores them. */
+/** The exit columns of a rule, as the positions engine stores them: stop, take-profit, trailing and max hold all carry over. */
 function ruleExitParams(rule: StrategyRule): RuleExitParams {
-  return {
-    kind: "rule_exits",
-    stop_loss_pct: rule.stop_loss_pct,
-    take_profit_pct: rule.take_profit_pct,
-    trailing_stop_pct: rule.trailing_stop_pct,
-    max_hold_hours: rule.max_hold_hours,
-    rsi_sell_above: rsiSellAboveOf(rule),
-    timeframe_minutes: 5,
-  };
+  return ruleExitParamsOf(rule, rsiSellAboveOf(rule));
 }
 
 /**

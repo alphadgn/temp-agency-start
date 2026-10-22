@@ -169,3 +169,102 @@ export async function simulatePaperSell(input: {
   ]);
   return { price: filled, feeUsd, notionalUsd };
 }
+
+/**
+ * PAPER short entry: sells borrowed-in-simulation units at the real bid less
+ * slippage, modelled fee. No venue is touched and no money moves. The fill is
+ * marked position "short", so FIFO matches it against the later cover (a
+ * buy) instead of against any long lot.
+ */
+export async function simulatePaperShortOpen(input: Omit<PaperFillInput, "askPrice"> & { readonly bidPrice: number }): Promise<PaperFill> {
+  if (!(input.bidPrice > 0) || !(input.volume > 0)) throw new Error("PAPER short refused: no usable quote");
+  // Slippage always works against the seller.
+  const filled = input.bidPrice * (1 - Math.max(0, input.slippagePoints) / 10_000);
+  const priceCents = filled * 100;
+  const costCents = priceCents * input.volume;
+  const feeCents = feeForFill({ venue: "kraken", size: input.volume, priceCents, rate: DEFAULT_TAKER_RATE });
+  const { data, error } = await input.supabase
+    .from("proposals")
+    .insert({
+      user_id: input.userId,
+      temp_id: input.tempId,
+      strategy_id: input.strategyId,
+      rule_index: input.ruleIndex,
+      venue: input.venue,
+      pair: input.pair,
+      question: `PAPER: short ${input.pair} (${input.venue} prices, simulated)`,
+      outcome: "spot",
+      limit_cents: Math.round(priceCents),
+      size: input.volume,
+      filled_size: input.volume,
+      avg_fill_cents: priceCents,
+      fee_cents: feeCents,
+      max_loss_cents: Math.round(costCents),
+      model_cents: input.modelCents,
+      venue_cents: input.bidPrice * 100,
+      edge_points: input.edgePoints,
+      rationale: input.rationale,
+      state: "filled",
+      decided_at: new Date(input.now).toISOString(),
+      decided_via: "paper",
+      symbol: input.symbol,
+      bucket: `${input.venue}:${input.pair}:short`,
+      mode: "paper",
+    })
+    .select("id")
+    .single();
+  if (error) throw new Error(error.message);
+  await recordFills(input.userId, input.tempId, [
+    {
+      mode: "paper",
+      venue: input.venue,
+      symbol: input.pair,
+      side: "sell",
+      position: "short",
+      size: input.volume,
+      price: filled,
+      notionalUsd: costCents / 100,
+      feeUsd: feeCents / 100,
+      orderId: `paper-short:${data.id}`,
+      tradeId: `paper-short:${data.id}`,
+      filledAt: new Date(input.now).toISOString(),
+    },
+  ]);
+  return { proposalId: data.id, priceCents, costCents, feeCents };
+}
+
+/** PAPER cover of a short: buys back at the price the caller read, slippage against the buyer. Idempotent on (position, step). */
+export async function simulatePaperCover(input: {
+  readonly userId: string;
+  readonly tempId: number;
+  readonly positionId: string;
+  readonly step: number;
+  readonly venue: "kraken" | "robinhood";
+  readonly pair: string;
+  readonly price: number;
+  readonly volume: number;
+  readonly slippageBps: number;
+  readonly now: number;
+}): Promise<{ price: number; feeUsd: number; notionalUsd: number }> {
+  if (!(input.price > 0) || !(input.volume > 0)) throw new Error("PAPER cover refused: no usable price");
+  const filled = input.price * (1 + Math.max(0, input.slippageBps) / 10_000);
+  const notionalUsd = filled * input.volume;
+  const feeUsd = notionalUsd * DEFAULT_TAKER_RATE;
+  await recordFills(input.userId, input.tempId, [
+    {
+      mode: "paper",
+      venue: input.venue,
+      symbol: input.pair,
+      side: "buy",
+      position: "short",
+      size: input.volume,
+      price: filled,
+      notionalUsd,
+      feeUsd,
+      orderId: `paper-cover:${input.positionId}:${input.step}`,
+      tradeId: `paper-cover:${input.positionId}:${input.step}`,
+      filledAt: new Date(input.now).toISOString(),
+    },
+  ]);
+  return { price: filled, feeUsd, notionalUsd };
+}

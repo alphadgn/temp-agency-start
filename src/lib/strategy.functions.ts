@@ -11,6 +11,7 @@ import {
 } from "@/domain/strategy";
 import type { RejectedRow, StrategyMode, StrategyRule } from "@/domain/strategy";
 import { pullbackParamsSchema, readPullbackParams, strategyKindOf, PULLBACK_NAME, PULLBACK_THEME } from "@/domain/pullback";
+import { readShortParams } from "@/domain/short";
 
 /**
  * The strategy read/write path. Three formats: a CSV, a spreadsheet, and
@@ -284,6 +285,7 @@ export interface StoredStrategy {
   readonly rules: readonly StrategyRule[];
   readonly kind: import("@/domain/pullback").StrategyKind;
   readonly pullback: import("@/domain/pullback").PullbackParams | null;
+  readonly short: import("@/domain/short").ShortParams | null;
   readonly autoExitAgreedAt: string | null;
 }
 
@@ -318,6 +320,7 @@ export const listStrategies = createServerFn({ method: "GET" })
       rules: readRules(r.params),
       kind: strategyKindOf(r.kind),
       pullback: strategyKindOf(r.kind) === "pullback" ? readPullbackParams((r.params as { pullback?: unknown } | null)?.pullback) : null,
+      short: strategyKindOf(r.kind) === "short" ? readShortParams((r.params as { short?: unknown } | null)?.short) : null,
       autoExitAgreedAt: r.auto_exit_agreed_at,
     }));
   });
@@ -336,15 +339,78 @@ export const saveStrategy = createServerFn({ method: "POST" })
       .parse(data),
   )
   .handler(async ({ data, context }): Promise<{ id: string }> => {
-    const { data: row, error } = await (await import("@/integrations/supabase/client.server")).supabaseAdmin
+    const { insertUserStrategy } = await import("@/lib/strategy-store.server");
+    const { id } = await insertUserStrategy(context.userId, data);
+    return { id };
+  });
+
+/**
+ * Edit the numbers of one of the caller's own strategies: entry edge %,
+ * stop-loss %, take-profit %, trailing %, stake, max open and daily cap.
+ * Applied to every rule and re-validated on the server against the same
+ * schema as an upload; Perfect Pullback and Short (paper) have their own
+ * settings and are refused here.
+ */
+export const setStrategyNumbers = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((data: unknown) =>
+    z
+      .object({
+        id: z.string().uuid(),
+        numbers: z.object({
+          spot_edge_floor_points: z.number().finite(),
+          stop_loss_pct: z.number().finite().nullable(),
+          take_profit_pct: z.number().finite().nullable(),
+          trailing_stop_pct: z.number().finite().nullable(),
+          max_stake_usd: z.number().finite(),
+          max_open_positions: z.number().finite(),
+          daily_cap_usd: z.number().finite(),
+        }),
+      })
+      .parse(data),
+  )
+  .handler(async ({ data, context }): Promise<{ ok: true } | { ok: false; reason: string }> => {
+    const { setRuleNumbers } = await import("@/domain/stake");
+    const db = (await import("@/integrations/supabase/client.server")).supabaseAdmin;
+    const { data: row, error } = await db
+      .from("strategies")
+      .select("params,kind")
+      .eq("id", data.id)
+      .eq("user_id", context.userId)
+      .maybeSingle();
+    if (error) throw new Error(error.message);
+    if (!row) return { ok: false, reason: "That strategy is not yours or no longer exists." };
+    if (row.kind !== "reentry") return { ok: false, reason: "This strategy has its own settings." };
+    const params = (row.params ?? {}) as Record<string, unknown>;
+    const change = setRuleNumbers(readRules(row.params), data.numbers);
+    if (!change.ok) return change;
+    const { error: upd } = await db
+      .from("strategies")
+      .update({ params: { ...params, rules: change.rules } as never })
+      .eq("id", data.id)
+      .eq("user_id", context.userId);
+    if (upd) throw new Error(upd.message);
+    return { ok: true };
+  });
+
+/** Save a Short (paper) strategy. Not armed; it can only ever Go paper. */
+export const saveShortStrategy = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((data: unknown) => z.object({ params: z.unknown() }).parse(data))
+  .handler(async ({ data, context }): Promise<{ id: string }> => {
+    const { shortParamsSchema, SHORT_NAME, SHORT_THEME } = await import("@/domain/short");
+    const parsed = shortParamsSchema.safeParse(data.params);
+    if (!parsed.success) throw new Error(parsed.error.issues[0]?.message ?? "Those settings are not valid.");
+    const db = (await import("@/integrations/supabase/client.server")).supabaseAdmin;
+    const { data: row, error } = await db
       .from("strategies")
       .insert({
         user_id: context.userId,
-        name: data.name,
-        source: data.source,
-        raw_csv: data.rawCsv,
-        raw_text: data.rawText,
-        params: { rules: data.rules },
+        name: SHORT_NAME,
+        source: "house",
+        kind: "short",
+        raw_text: SHORT_THEME,
+        params: { rules: [], short: parsed.data } as never,
         armed: false,
         mode: "live",
       })
@@ -352,6 +418,24 @@ export const saveStrategy = createServerFn({ method: "POST" })
       .single();
     if (error) throw new Error(error.message);
     return { id: row.id };
+  });
+
+/** Edit a saved Short (paper) strategy's settings; re-validated on the server. */
+export const setShortParams = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((data: unknown) => z.object({ id: z.string().uuid(), params: z.unknown() }).parse(data))
+  .handler(async ({ data, context }): Promise<{ ok: true } | { ok: false; reason: string }> => {
+    const { shortParamsSchema } = await import("@/domain/short");
+    const parsed = shortParamsSchema.safeParse(data.params);
+    if (!parsed.success) return { ok: false, reason: parsed.error.issues[0]?.message ?? "Those settings are not valid." };
+    const db = (await import("@/integrations/supabase/client.server")).supabaseAdmin;
+    const { data: row } = await db.from("strategies").select("params,kind").eq("id", data.id).eq("user_id", context.userId).maybeSingle();
+    if (!row) return { ok: false, reason: "That strategy is not yours or no longer exists." };
+    if (row.kind !== "short") return { ok: false, reason: "That is not a Short (paper) strategy." };
+    const params = (row.params ?? {}) as Record<string, unknown>;
+    const { error } = await db.from("strategies").update({ params: { ...params, short: parsed.data } as never }).eq("id", data.id).eq("user_id", context.userId);
+    if (error) throw new Error(error.message);
+    return { ok: true };
   });
 
 /** Arming puts the strategy on the schedule: the cron picks the holder up from here. */
@@ -434,7 +518,7 @@ export const setStrategyEntry = createServerFn({ method: "POST" })
       .maybeSingle();
     if (error) throw new Error(error.message);
     if (!row) return { ok: false, reason: "That strategy is not yours or no longer exists." };
-    if (row.kind === "pullback") return { ok: false, reason: "Perfect Pullback uses its own entry checks." };
+    if (row.kind !== "reentry") return { ok: false, reason: "This strategy uses its own entry checks." };
     const params = (row.params ?? {}) as Record<string, unknown>;
     const change = setSpotEntry(readRules(row.params), data.entry);
     if (!change.ok) return change;
@@ -469,7 +553,7 @@ export const setStrategyRsi = createServerFn({ method: "POST" })
       .maybeSingle();
     if (error) throw new Error(error.message);
     if (!row) return { ok: false, reason: "That strategy is not yours or no longer exists." };
-    if (row.kind === "pullback") return { ok: false, reason: "Perfect Pullback uses its own entry checks and exits." };
+    if (row.kind !== "reentry") return { ok: false, reason: "This strategy uses its own entry checks and exits." };
     const params = (row.params ?? {}) as Record<string, unknown>;
     const change = setRsiLevels(readRules(row.params), data.buyBelow, data.sellAbove);
     if (!change.ok) return change;

@@ -1,6 +1,6 @@
 import { useMemo } from "react";
 import type { EmploymentEvent } from "@/domain/events";
-import { DESK_TITLE, PROPOSAL_OUTCOME_LABEL } from "@/domain/events";
+import { DESK_TITLE, PROPOSAL_OUTCOME_LABEL, proposalVerb } from "@/domain/events";
 import { padTokenId } from "@/domain/token";
 import { cn } from "@/lib/utils";
 
@@ -110,7 +110,7 @@ function line(event: EmploymentEvent): {
     case "cancelled":
     case "unknown":
       return {
-        text: `proposal ${PROPOSAL_OUTCOME_LABEL[event.type]}: ${event.market}: BUY ${(event.outcome ?? "spot").toUpperCase()} ${event.shares} @ ${event.limitCents}c, most it can lose $${(event.maxLossCents / 100).toFixed(2)}: ${event.detail}`,
+        text: `proposal ${PROPOSAL_OUTCOME_LABEL[event.type]}: ${event.market}: ${proposalVerb(event)} ${(event.outcome ?? "spot").toUpperCase()} ${event.shares} @ ${event.limitCents}c, most it can lose $${(event.maxLossCents / 100).toFixed(2)}: ${event.detail}`,
         tone:
           event.type === "approved" || event.type === "placed"
             ? "seal"
@@ -120,6 +120,8 @@ function line(event: EmploymentEvent): {
                 ? "aside"
                 : "refusal",
       };
+    case "position_updated":
+      return { text: `position updated: ${event.pair}: ${event.detail}`, tone: "normal" };
   }
 
 }

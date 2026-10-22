@@ -168,7 +168,7 @@ export function readPullbackParams(raw: unknown): PullbackParams {
   return parsed.success ? parsed.data : PULLBACK_DEFAULTS;
 }
 
-export type StrategyKind = "reentry" | "pullback";
+export type StrategyKind = "reentry" | "pullback" | "short";
 export function strategyKindOf(v: unknown): StrategyKind {
-  return v === "pullback" ? "pullback" : "reentry";
+  return v === "pullback" ? "pullback" : v === "short" ? "short" : "reentry";
 }

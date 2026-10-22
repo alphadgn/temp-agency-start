@@ -26,6 +26,20 @@ export const Route = createFileRoute("/api/public/cron/reconcile-orders")({
         }
         if (!allowed) return new Response("Unauthorized", { status: 401 });
 
+        // Price store first, so the exits below decide on fresh closed candles.
+        // Public data only; a failure here never stops reconciliation.
+        let candleNote = "candles: skipped";
+        try {
+          const { syncCandles, extendCandlesFromTrades, pruneCandles } = await import("@/lib/candles.server");
+          const now = Date.now();
+          const synced = await syncCandles(now);
+          const extended = await extendCandlesFromTrades(2);
+          if (Math.floor(now / 60_000) % 60 === 7) await pruneCandles(now);
+          candleNote = `candles: ${synced.written} synced, ${extended.candles} built from trades${synced.failed.length > 0 ? `, failed ${synced.failed.join("; ")}` : ""}`;
+        } catch (e) {
+          candleNote = `candles: failed (${e instanceof Error ? e.message.slice(0, 120) : "error"})`;
+        }
+
         const { data: open } = await supabaseAdmin
           .from("proposals")
           .select("user_id")
@@ -59,9 +73,9 @@ export const Route = createFileRoute("/api/public/cron/reconcile-orders")({
         }
         {
           const { logSystemEvent } = await import("@/lib/admin.server");
-          await logSystemEvent("cron:reconcile-orders", failed === 0, `${users.length} holders, ${checked} checked, ${filled} filled, ${exits} exits, ${failed} failed`);
+          await logSystemEvent("cron:reconcile-orders", failed === 0, `${users.length} holders, ${checked} checked, ${filled} filled, ${exits} exits, ${failed} failed; ${candleNote}`.slice(0, 500));
         }
-        return Response.json({ holders: users.length, checked, filled, exits, failed });
+        return Response.json({ holders: users.length, checked, filled, exits, failed, candles: candleNote });
       },
     },
   },

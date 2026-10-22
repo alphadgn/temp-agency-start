@@ -29,3 +29,22 @@ describe("per-trade amount", () => {
     expect(setPerTradeStake([rule("BTC", 150)], -5).ok).toBe(false);
   });
 });
+
+import { setRuleNumbers } from "@/domain/stake";
+import { presetRules as presetRulesForNumbers } from "@/domain/presets";
+
+describe("editing a strategy's numbers", () => {
+  const numbers = { spot_edge_floor_points: 1.5, stop_loss_pct: 5, take_profit_pct: 3, trailing_stop_pct: 0, max_stake_usd: 6, max_open_positions: 3, daily_cap_usd: 150 };
+  it("sets every rule and switches a 0 exit off", () => {
+    const r = setRuleNumbers(presetRulesForNumbers("balanced"), numbers);
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    for (const rule of r.rules) {
+      expect([rule.spot_edge_floor_points, rule.stop_loss_pct, rule.take_profit_pct, rule.trailing_stop_pct, rule.max_stake_usd, rule.max_open_positions, rule.daily_cap_usd]).toEqual([1.5, 5, 3, null, 6, 3, 150]);
+    }
+  });
+  it("refuses a stake above the daily cap and a stop the schema refuses", () => {
+    expect(setRuleNumbers(presetRulesForNumbers("balanced"), { ...numbers, max_stake_usd: 200 }).ok).toBe(false);
+    expect(setRuleNumbers(presetRulesForNumbers("balanced"), { ...numbers, stop_loss_pct: 80 }).ok).toBe(false);
+  });
+});

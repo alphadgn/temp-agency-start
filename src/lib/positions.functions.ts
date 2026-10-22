@@ -21,6 +21,8 @@ export interface OpenPositionView {
   readonly protectiveOrder: boolean;
   readonly lastNote: string | null;
   readonly openedAt: string | null;
+  /** "short" only for PAPER shorts. */
+  readonly side: "long" | "short";
 }
 
 /** The holder's own open and pending positions, read as the holder (RLS), marked from Kraken public prices. */
@@ -35,7 +37,7 @@ export const listOpenPositions = createServerFn({ method: "GET" })
       .limit(100);
     if (error) throw new Error(error.message);
     const { spotMarkCents } = await import("@/lib/kraken-board.server");
-    const { unrealisedUsd } = await import("@/domain/exits");
+    const { unrealisedUsd, shortUnrealisedUsd } = await import("@/domain/exits");
     const { DEFAULT_TAKER_RATE } = await import("@/domain/fees");
     const marks = new Map<string, number | null>();
     for (const pair of new Set((data ?? []).map((r) => r.pair))) {
@@ -63,11 +65,12 @@ export const listOpenPositions = createServerFn({ method: "GET" })
         target: r.target_price === null ? null : Number(r.target_price),
         trimsDone: r.trims_done,
         mark,
-        unrealisedUsd: entry === null ? null : unrealisedUsd({ remainingQty: Number(r.remaining_qty), entry }, mark, DEFAULT_TAKER_RATE),
+        unrealisedUsd: entry === null ? null : (r.side === "short" ? shortUnrealisedUsd : unrealisedUsd)({ remainingQty: Number(r.remaining_qty), entry }, mark, DEFAULT_TAKER_RATE),
         realisedUsd: Number(r.realised_usd),
         protectiveOrder: r.protective_order_id !== null,
         lastNote: r.last_note,
         openedAt: r.opened_at,
+        side: r.side === "short" ? "short" : "long",
       };
     });
   });

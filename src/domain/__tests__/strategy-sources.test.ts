@@ -9,11 +9,12 @@ import {
 import { toLedgerEvent } from "@/domain/ledger-rows";
 
 describe("strategy source registry", () => {
-  it("lists Kraken CLI, Robinhood CLI and User data, each with its own page", () => {
+  it("lists Kraken CLI, Robinhood CLI, User data and Short (paper), each with its own page", () => {
     expect(STRATEGY_SOURCES.map((s) => [s.id, s.label, s.venue])).toEqual([
       ["kraken", "Kraken CLI", "kraken"],
       ["robinhood", "Robinhood CLI", "robinhood"],
       ["user-data", "User data", null],
+      ["short", "Short (paper)", null],
     ]);
     expect(new Set(STRATEGY_SOURCES.map((s) => s.id)).size).toBe(STRATEGY_SOURCES.length);
   });

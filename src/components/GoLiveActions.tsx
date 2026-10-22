@@ -30,10 +30,13 @@ export function GoLiveActions({
   strategyId,
   venue,
   armed,
+  paperOnly = null,
 }: {
   strategyId: string;
   venue: "kraken" | "robinhood";
   armed: boolean;
+  /** Set for a strategy that can never trade real money: Go live is disabled with this reason (the server refuses it too). */
+  paperOnly?: string | null;
 }) {
   const qc = useQueryClient();
   const readLive = useServerFn(liveTradingStatus);
@@ -134,8 +137,14 @@ export function GoLiveActions({
     <div className="mt-2">
       {confirmNode}
       <div className="flex flex-wrap gap-2">
-        <button type="button" onClick={() => void openDialog()} disabled={busy !== null} className={cn(btn, "bg-amber")}>
-          {armed && isLive ? "Live: review" : "Go live: real money"}
+        <button
+          type="button"
+          onClick={() => void openDialog()}
+          disabled={busy !== null || paperOnly !== null}
+          aria-describedby={paperOnly ? `paper-only-${strategyId}` : undefined}
+          className={cn(btn, "bg-amber")}
+        >
+          {paperOnly ? "Go live: not available" : armed && isLive ? "Live: review" : "Go live: real money"}
         </button>
         <button type="button" onClick={() => void onPaper()} disabled={busy !== null} className={cn(btn, "bg-paper")}>
           Go paper
@@ -146,6 +155,7 @@ export function GoLiveActions({
           </button>
         )}
       </div>
+      {paperOnly && <p id={`paper-only-${strategyId}`} className="mt-2 border-2 border-line p-2 font-mono text-xs">{paperOnly}</p>}
       {busy && <p className="mt-2 font-mono text-xs text-ink-muted" aria-live="polite">{busy}</p>}
       {result && (
         <p className={cn("mt-2 border-2 p-2 font-mono text-xs", result.ok ? "border-line" : "border-tie")} role="status">
