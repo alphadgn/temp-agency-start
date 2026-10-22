@@ -30,9 +30,15 @@ export const reviewSchema = z.object({
       suggested: z.string(),
       why: z.string(),
       expectedEffect: z.string(),
+      /** Set by the deterministic filter: only "holder choice" gets an Apply button. */
+      label: z.enum(["holder choice", "applied by the app"]).optional(),
     }),
   ),
   dataGaps: z.array(z.string()),
+  /** Suggestions the filter removed, with the reason. */
+  dropped: z
+    .array(z.object({ setting: z.string(), current: z.string(), suggested: z.string(), why: z.string(), expectedEffect: z.string(), reason: z.string() }))
+    .default([]),
 });
 export type RiskReview = z.infer<typeof reviewSchema>;
 
@@ -71,9 +77,14 @@ export const listRiskReviews = createServerFn({ method: "GET" })
       .order("created_at", { ascending: false })
       .limit(20);
     if (error) throw new Error("Past reviews could not be read");
+    const { filterSuggestions } = await import("@/domain/risk-review");
     return (data ?? []).flatMap((r) => {
       const parsed = reviewSchema.safeParse(r.review);
       if (!parsed.success) return [];
+      // Reviews saved before the filter existed are filtered on read, from the data the model saw.
+      const review = parsed.data.adjustments.every((a) => a.label !== undefined)
+        ? parsed.data
+        : applyFilter(parsed.data, contextFromSummary(r.input_summary), filterSuggestions);
       return [
         {
           id: r.id,
@@ -82,11 +93,25 @@ export const listRiskReviews = createServerFn({ method: "GET" })
           strategyId: r.strategy_id,
           model: r.model,
           inputSummary: JSON.stringify(r.input_summary ?? {}, null, 2),
-          review: parsed.data,
+          review,
         },
       ];
     });
   });
+
+type Filter = typeof import("@/domain/risk-review").filterSuggestions;
+type Ctx = import("@/domain/risk-review").SuggestionContext;
+
+function contextFromSummary(summary: unknown): Ctx {
+  const s = (summary ?? {}) as { strategy?: { rules?: unknown; kind?: string } | null; account?: { automatic?: boolean | null; liveEnabled?: boolean | null } };
+  const rules = Array.isArray(s.strategy?.rules) ? (s.strategy!.rules as Record<string, unknown>[]) : [];
+  return { rules, automatic: s.account?.automatic ?? null, liveEnabled: s.account?.liveEnabled ?? null, spot: true };
+}
+
+function applyFilter(review: RiskReview, ctx: Ctx, filter: Filter): RiskReview {
+  const out = filter(review.adjustments, ctx);
+  return { ...review, adjustments: out.kept, dropped: [...review.dropped, ...out.dropped] };
+}
 
 const ORDER_KEYS = new Set(["orderId", "tradeId", "order_id", "venue_order_id", "txid", "userref", "address", "email", "approval_email", "positionId", "proposalId"]);
 
