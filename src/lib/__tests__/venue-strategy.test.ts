@@ -10,6 +10,7 @@ const base = {
   rules: presetRules("balanced"),
   kind: "reentry" as const,
   pullback: null,
+  short: null,
   autoExitAgreedAt: null,
 };
 

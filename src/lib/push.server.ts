@@ -75,7 +75,7 @@ export async function sendPushToUser(userId: string, msg: PushMessage, opts: { e
             "Content-Type": "application/octet-stream",
             Authorization: await vapidAuthorization(s.endpoint, k, SUBJECT, Math.floor(Date.now() / 1000)),
           },
-          body: payload,
+          body: payload as BodyInit,
           signal: AbortSignal.timeout(10_000),
         });
         if (res.status === 404 || res.status === 410) {
