@@ -26,6 +26,8 @@ export interface ExitParams {
   readonly topping_tail_wick_ratio: number;
   readonly exit_at_target: boolean;
   readonly max_hold_hours: number;
+  /** Candles averaged for "above-average volume" on a topping tail; absent = 20. */
+  readonly avg_volume_period?: number;
 }
 
 export type ExitAction =
@@ -80,7 +82,7 @@ export function decideExit(args: {
   if (params.exit_at_target && p.target !== null && last.h >= p.target) {
     return all("target", `high ${last.h} reached the planned target ${p.target}`);
   }
-  const avgVol = averageVolume(candles.slice(0, -1));
+  const avgVol = averageVolume(candles.slice(0, -1), params.avg_volume_period ?? 20);
   if (isToppingTail(last, avgVol, params.topping_tail_wick_ratio)) {
     return all("topping_tail", `topping tail on above-average volume (upper wick ≥ ${params.topping_tail_wick_ratio}x body)`);
   }
@@ -127,6 +129,9 @@ export interface RuleExitParams {
   /** RSI sell level; absent or null = no RSI sell (rows saved before RSI). */
   readonly rsi_sell_above?: number | null;
   readonly timeframe_minutes: number;
+  /** RSI period and candles for the RSI sell; absent = 14 on hourly candles (rows saved before these existed). */
+  readonly rsi_period?: number | null;
+  readonly rsi_interval_minutes?: number | null;
 }
 
 export function isRuleExitParams(v: unknown): v is RuleExitParams {
@@ -189,9 +194,14 @@ export function decideRuleExit(args: {
 
 /** The exit columns of a strategy rule, exactly as the positions engine stores them: every one carries over. */
 export function ruleExitParamsOf(
-  rule: Pick<RuleExitParams, "stop_loss_pct" | "take_profit_pct" | "trailing_stop_pct" | "max_hold_hours"> & { readonly rsi_sell_above?: number | null },
+  rule: Pick<RuleExitParams, "stop_loss_pct" | "take_profit_pct" | "trailing_stop_pct" | "max_hold_hours"> & {
+    readonly rsi_sell_above?: number | null;
+    readonly exit_candle_minutes?: number | null | undefined;
+    readonly rsi_period?: number | null | undefined;
+    readonly candle_interval_minutes?: number | null | undefined;
+  },
   rsiSellAbove: number | null,
-  timeframeMinutes = 5,
+  timeframeMinutes?: number,
 ): RuleExitParams {
   return {
     kind: "rule_exits",
@@ -200,7 +210,9 @@ export function ruleExitParamsOf(
     trailing_stop_pct: rule.trailing_stop_pct ?? null,
     max_hold_hours: rule.max_hold_hours ?? null,
     rsi_sell_above: rsiSellAbove,
-    timeframe_minutes: timeframeMinutes,
+    timeframe_minutes: timeframeMinutes ?? rule.exit_candle_minutes ?? 5,
+    rsi_period: rule.rsi_period ?? null,
+    rsi_interval_minutes: rule.candle_interval_minutes ?? null,
   };
 }
 

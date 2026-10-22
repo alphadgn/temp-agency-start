@@ -23,6 +23,7 @@ import {
   useWalletSlots,
 } from "@/lib/wallet-slots";
 import { cn } from "@/lib/utils";
+import { openLinkFor } from "@/domain/wallet-links";
 import { useConfirm } from "@/components/ConfirmDialog";
 import { readOpenTradeCounts } from "@/lib/open-trades.functions";
 import { signOutLines, type OpenTradeCounts } from "@/domain/open-trades";
@@ -74,7 +75,7 @@ const RECOMMENDED = [
     url: "https://www.coinbase.com/wallet/downloads",
     tint: "#0052ff",
   },
-  { name: "Phantom", rdns: "app.phantom", url: "https://phantom.app/download", tint: "#ab9ff2" },
+  { name: "Phantom", rdns: "app.phantom", url: "https://phantom.com/download", tint: "#ab9ff2" },
   {
     name: "Trust Wallet",
     rdns: "com.trustwallet.app",
@@ -87,28 +88,74 @@ const RECOMMENDED = [
 /**
  * On a phone there is usually no injected wallet: the wallet is an app, not a
  * browser extension. The way in is to ask the wallet app to open this page in
- * its own browser, where the provider exists. Only published link formats.
+ * its own browser, where the provider exists. Only published link formats:
+ * see src/domain/wallet-links.ts for each wallet's format and its source.
  */
 function walletBrowserLink(rdns: string, here: string): string | null {
-  let url: URL;
-  try {
-    url = new URL(here);
-  } catch {
-    return null;
-  }
-  const bare = `${url.host}${url.pathname}${url.search}`;
-  switch (rdns) {
-    case "io.metamask":
-      return `https://metamask.app.link/dapp/${bare}`;
-    case "com.coinbase.wallet":
-      return `https://go.cb-w.com/dapp?cb_url=${encodeURIComponent(here)}`;
-    case "com.trustwallet.app":
-      return `https://link.trustwallet.com/open_url?coin_id=60&url=${encodeURIComponent(here)}`;
-    case "app.phantom":
-      return `https://phantom.app/ul/browse/${encodeURIComponent(here)}?ref=${encodeURIComponent(url.origin)}`;
-    default:
-      return null;
-  }
+  const open = openLinkFor(rdns, here);
+  return open?.kind === "deeplink" ? open.href : null;
+}
+
+/**
+ * One suggested wallet on a phone: "Open in <wallet>" first, always. iOS
+ * cannot tell whether an app is installed, so it never guesses "Install";
+ * the download page is a small link underneath.
+ */
+function RecommendedRow({ entry, here, handheld }: { entry: (typeof RECOMMENDED)[number]; here: string; handheld: boolean }) {
+  const [shown, setShown] = useState(false);
+  const [copied, setCopied] = useState<"idle" | "ok" | "err">("idle");
+  const open = here !== "" ? openLinkFor(entry.rdns, here) : null;
+  const rowCls = "flex min-h-11 w-full items-center gap-3 border-2 border-transparent px-3 py-2 text-left transition-colors hover:border-line-soft hover:bg-sunk";
+  const label = (
+    <>
+      <Monogram label={entry.name.slice(0, 1)} tint={entry.tint} />
+      <span className="min-w-0 flex-1 truncate text-sm font-semibold text-ink-muted">{entry.name}</span>
+    </>
+  );
+  return (
+    <li>
+      {!handheld ? (
+        <a href={entry.url} target="_blank" rel="noopener noreferrer" className={rowCls}>
+          {label}
+          <span className="stencil shrink-0 text-ink-faint">Get it ↗</span>
+        </a>
+      ) : open?.kind === "deeplink" ? (
+        <a href={open.href} className={rowCls}>
+          {label}
+          <span className="stencil shrink-0 text-ink-faint">Open in {entry.name.replace(/ Wallet$/, "")} ↗</span>
+        </a>
+      ) : (
+        <button type="button" onClick={() => setShown((v) => !v)} aria-expanded={shown} className={rowCls}>
+          {label}
+          <span className="stencil shrink-0 text-ink-faint">Open in {entry.name.replace(/ Wallet$/, "")}</span>
+        </button>
+      )}
+      {handheld && shown && open?.kind === "manual" && (
+        <div className="mx-3 mb-2 border-l-2 border-line-soft pl-2.5">
+          <p className="text-xs leading-relaxed text-ink-muted">{open.steps}</p>
+          <button
+            type="button"
+            onClick={() => {
+              void navigator.clipboard
+                ?.writeText(here)
+                .then(() => setCopied("ok"))
+                .catch(() => setCopied("err"));
+              if (!navigator.clipboard) setCopied("err");
+            }}
+            className={cn(SMALL, "mt-2 min-h-11 bg-paper")}
+          >
+            {copied === "ok" ? "Link copied" : "Copy link"}
+          </button>
+          {copied === "err" && <p className="mt-1 text-xs text-tie">Couldn&rsquo;t copy. Press and hold the address above to copy it.</p>}
+        </div>
+      )}
+      {handheld && (
+        <a href={entry.url} target="_blank" rel="noopener noreferrer" className="ml-14 inline-flex min-h-8 items-center font-mono text-[11px] text-ink-muted underline">
+          Don&rsquo;t have it? Install
+        </a>
+      )}
+    </li>
+  );
 }
 
 /**
@@ -1068,18 +1115,6 @@ function Dialog({
                 ? "No wallet can be reached from this browser. On a phone, wallets are apps rather than extensions, so the agency has to be opened inside one of them to sign in."
                 : "No browser wallet detected. Every page of the agency is readable without one. You only need a wallet to sign in and put TEMPs to work."}
             </p>
-            {handheld && here !== "" && (
-              <div className="mt-3 flex flex-wrap gap-2">
-                {RECOMMENDED.map((entry) => {
-                  const link = walletBrowserLink(entry.rdns, here);
-                  return link === null ? null : (
-                    <a key={entry.rdns} href={link} className={cn(SMALL, "bg-paper")}>
-                      Open in {entry.name}
-                    </a>
-                  );
-                })}
-              </div>
-            )}
           </div>
         ) : (
           <section className="px-5 pb-4 pt-4">
@@ -1136,30 +1171,11 @@ function Dialog({
 
         {missing.length > 0 && (
           <section className="border-t-2 border-line-soft px-5 pb-4 pt-4">
-            <p className="stencil text-ink-muted">Recommended</p>
+            <p className="stencil text-ink-muted">{handheld ? "Open in your wallet app" : "Recommended"}</p>
             <ul className="mt-2.5 space-y-1.5">
-              {missing.map((entry) => {
-                // On a phone, open the agency inside the wallet app, not the app store.
-                const inApp = handheld ? walletBrowserLink(entry.rdns, here) : null;
-                return (
-                  <li key={entry.rdns}>
-                    <a
-                      href={inApp ?? entry.url}
-                      target={inApp === null ? "_blank" : undefined}
-                      rel={inApp === null ? "noopener noreferrer" : undefined}
-                      className="flex items-center gap-3 border-2 border-transparent px-3 py-2 transition-colors hover:border-line-soft hover:bg-sunk"
-                    >
-                      <Monogram label={entry.name.slice(0, 1)} tint={entry.tint} />
-                      <span className="min-w-0 flex-1 truncate text-sm font-semibold text-ink-muted">
-                        {entry.name}
-                      </span>
-                      <span className="stencil shrink-0 text-ink-faint">
-                        {inApp === null ? "Install ↗" : "Open ↗"}
-                      </span>
-                    </a>
-                  </li>
-                );
-              })}
+              {missing.map((entry) => (
+                <RecommendedRow key={entry.rdns} entry={entry} here={here} handheld={handheld} />
+              ))}
             </ul>
           </section>
         )}

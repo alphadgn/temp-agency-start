@@ -6,6 +6,7 @@ import {
   CANONICAL_HEADERS,
   OPTIONAL_HEADERS,
   rulesFromRows,
+  slippageBps,
   strategyRuleSchema,
   type RawStrategyRow,
 } from "@/domain/strategy";
@@ -339,6 +340,11 @@ export const saveStrategy = createServerFn({ method: "POST" })
       .parse(data),
   )
   .handler(async ({ data, context }): Promise<{ id: string }> => {
+    const { takeProfitShortfall } = await import("@/domain/fees");
+    for (const [i, rule] of data.rules.entries()) {
+      const tp = takeProfitShortfall(rule.take_profit_pct, slippageBps(rule));
+      if (tp) throw new Error(`Rule ${i + 1} (${rule.asset}): the ${tp}. Raise the take-profit or lower slippage_bps.`);
+    }
     const { insertUserStrategy } = await import("@/lib/strategy-store.server");
     const { id } = await insertUserStrategy(context.userId, data);
     return { id };
@@ -390,6 +396,71 @@ export const setStrategyNumbers = createServerFn({ method: "POST" })
       .eq("id", data.id)
       .eq("user_id", context.userId);
     if (upd) throw new Error(upd.message);
+    return { ok: true };
+  });
+
+/**
+ * Edit every setting a Re-entry or User data strategy's evaluator reads (see
+ * REENTRY_PARAMS). Applied to every rule, re-validated against the same rule
+ * schema as an upload, then the spot save checks: the stake fits the daily
+ * cap and a take-profit clears fees plus slippage. Owner-scoped.
+ */
+export const setStrategyParams = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((data: unknown) => z.object({ id: z.string().uuid(), values: z.record(z.string(), z.unknown()) }).parse(data))
+  .handler(async ({ data, context }): Promise<{ ok: true } | { ok: false; reason: string }> => {
+    const { reentryPatch, REENTRY_PARAMS } = await import("@/domain/strategy-params");
+    const { takeProfitShortfall } = await import("@/domain/fees");
+    const db = (await import("@/integrations/supabase/client.server")).supabaseAdmin;
+    const { data: row, error } = await db.from("strategies").select("params,kind").eq("id", data.id).eq("user_id", context.userId).maybeSingle();
+    if (error) throw new Error(error.message);
+    if (!row) return { ok: false, reason: "That strategy is not yours or no longer exists." };
+    if (row.kind !== "reentry") return { ok: false, reason: "This strategy has its own settings." };
+    const rules = readRules(row.params);
+    if (rules.length === 0) return { ok: false, reason: "This strategy has no rules to change." };
+    const patch = reentryPatch(data.values);
+    const label = (key: string) => REENTRY_PARAMS.find((p) => p.key === key)?.label ?? key;
+    const next: StrategyRule[] = [];
+    for (const r of rules) {
+      const parsed = strategyRuleSchema.safeParse({ ...r, ...patch });
+      if (!parsed.success) {
+        const issue = parsed.error.issues[0];
+        const key = String(issue?.path[0] ?? (issue?.message.split(":")[0] ?? "rule"));
+        return { ok: false, reason: `${label(key)}: ${issue?.message.replace(/^[a-z_]+: /, "") ?? "not valid"}` };
+      }
+      const rule = parsed.data;
+      if (rule.max_stake_usd > rule.daily_cap_usd) return { ok: false, reason: `$${rule.max_stake_usd} a trade is more than the $${rule.daily_cap_usd} daily cap.` };
+      const tp = takeProfitShortfall(rule.take_profit_pct, slippageBps(rule));
+      if (tp) return { ok: false, reason: `Not saved: the ${tp}. Raise the take-profit or lower the slippage tolerance.` };
+      next.push(rule);
+    }
+    const params = (row.params ?? {}) as Record<string, unknown>;
+    const { error: upd } = await db.from("strategies").update({ params: { ...params, rules: next } as never }).eq("id", data.id).eq("user_id", context.userId);
+    if (upd) throw new Error(upd.message);
+    return { ok: true };
+  });
+
+/** Edit a saved Perfect Pullback strategy: every checklist and exit setting plus its caps. */
+export const setPullbackSettings = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((data: unknown) => z.object({ id: z.string().uuid(), params: z.unknown(), caps: z.unknown() }).parse(data))
+  .handler(async ({ data, context }): Promise<{ ok: true } | { ok: false; reason: string }> => {
+    const p = pullbackParamsSchema.safeParse(data.params);
+    if (!p.success) return { ok: false, reason: p.error.issues.map((i) => `${i.path.join(".") || "settings"}: ${i.message}`)[0] ?? "Those settings are not valid." };
+    const c = pullbackCaps.safeParse(data.caps);
+    if (!c.success) return { ok: false, reason: c.error.issues.map((i) => `${i.path.join(".") || "caps"}: ${i.message}`)[0] ?? "Those caps are not valid." };
+    if (c.data.daily_cap_usd < c.data.max_stake_usd) return { ok: false, reason: "The daily cap must be at least one trade's stake." };
+    const db = (await import("@/integrations/supabase/client.server")).supabaseAdmin;
+    const { data: row } = await db.from("strategies").select("params,kind").eq("id", data.id).eq("user_id", context.userId).maybeSingle();
+    if (!row) return { ok: false, reason: "That strategy is not yours or no longer exists." };
+    if (row.kind !== "pullback") return { ok: false, reason: "That is not a Perfect Pullback strategy." };
+    const params = (row.params ?? {}) as Record<string, unknown>;
+    const { error } = await db
+      .from("strategies")
+      .update({ params: { ...params, rules: pullbackRules(p.data, c.data), pullback: p.data, caps: c.data } as never })
+      .eq("id", data.id)
+      .eq("user_id", context.userId);
+    if (error) throw new Error(error.message);
     return { ok: true };
   });
 
@@ -688,6 +759,8 @@ const pullbackCaps = z.object({
   slippage_bps: z.number().finite().min(0).max(500),
   min_liquidity_usd: z.number().finite().min(0),
   min_volume24h_usd: z.number().finite().min(0),
+  max_symbol_exposure_usd: z.number().finite().positive().max(100_000).nullable().default(null),
+  max_bucket_exposure_usd: z.number().finite().positive().max(100_000).nullable().default(null),
 });
 
 export function pullbackRules(params: import("@/domain/pullback").PullbackParams, caps: z.infer<typeof pullbackCaps>): StrategyRule[] {
@@ -707,7 +780,7 @@ export function pullbackRules(params: import("@/domain/pullback").PullbackParams
     slippage_points: 0,
     slippage_bps: caps.slippage_bps,
     notes: `${PULLBACK_NAME}: ${asset}`,
-    max_symbol_exposure_usd: null,
+    max_symbol_exposure_usd: caps.max_symbol_exposure_usd ?? null,
     take_profit_pct: null,
     stop_loss_pct: null,
     trailing_stop_pct: null,
@@ -717,7 +790,7 @@ export function pullbackRules(params: import("@/domain/pullback").PullbackParams
     // Perfect Pullback has its own entry checklist and exits: RSI is off.
     rsi_buy_below: 0,
     rsi_sell_above: 100,
-    max_bucket_exposure_usd: null,
+    max_bucket_exposure_usd: caps.max_bucket_exposure_usd ?? null,
     spot_edge_floor_points: 0,
   }));
 }
@@ -725,8 +798,13 @@ export function pullbackRules(params: import("@/domain/pullback").PullbackParams
 /** Save a Perfect Pullback strategy. It is not armed: arming needs the auto-exit agreement. */
 export const savePullbackStrategy = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((data: unknown) => z.object({ params: pullbackParamsSchema, caps: pullbackCaps }).parse(data))
-  .handler(async ({ data, context }): Promise<{ id: string }> => {
+  .inputValidator((data: unknown) => z.object({ params: z.unknown(), caps: z.unknown() }).parse(data))
+  .handler(async ({ data: raw, context }): Promise<{ id: string }> => {
+    const p = pullbackParamsSchema.safeParse(raw.params);
+    if (!p.success) throw new Error(p.error.issues.map((i) => `${i.path.join(".") || "settings"}: ${i.message}`)[0] ?? "Those settings are not valid.");
+    const c = pullbackCaps.safeParse(raw.caps);
+    if (!c.success) throw new Error(c.error.issues.map((i) => `${i.path.join(".") || "caps"}: ${i.message}`)[0] ?? "Those caps are not valid.");
+    const data = { params: p.data, caps: c.data };
     if (data.caps.daily_cap_usd < data.caps.max_stake_usd) throw new Error("The daily cap must be at least one trade's stake.");
     const db = (await import("@/integrations/supabase/client.server")).supabaseAdmin;
     const rules = pullbackRules(data.params, data.caps);

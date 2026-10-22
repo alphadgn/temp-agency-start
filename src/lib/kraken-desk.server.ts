@@ -15,7 +15,7 @@ import { buildSpotBoard, pairForAsset } from "@/lib/kraken-board.server";
 import { preflightOrder, type KrakenKey } from "@/lib/kraken.server";
 import type { PairAllowlist } from "@/domain/kraken";
 import { loadKraken } from "@/lib/kraken-credentials.server";
-import { ruleHasExits, rsiSellAboveOf } from "@/domain/strategy";
+import { ruleHasExits, rsiSellAboveOf, spotIndicatorsOf } from "@/domain/strategy";
 import { ruleExitLevels, ruleExitParamsOf, type RuleExitParams } from "@/domain/exits";
 import { createPendingPosition } from "@/lib/positions.server";
 
@@ -134,7 +134,10 @@ export async function runKrakenPass(input: KrakenPassInput): Promise<KrakenPassO
     return NONE;
   }
 
-  const board = await buildSpotBoard([...wanted.keys()], now);
+  const board = await buildSpotBoard([...wanted.keys()], now, (pairId) => {
+    const w = wanted.get(pairId);
+    return w ? spotIndicatorsOf(w.rule) : undefined;
+  });
   // Every pair skipped before pricing is on the run record with its reason.
   for (const u of board.unpriceable) {
     input.checklist.push(`${u.pairId} Kraken skipped before pricing: ${u.reason}`);
@@ -262,6 +265,8 @@ export async function runKrakenPass(input: KrakenPassInput): Promise<KrakenPassO
       symbolExposureCents: budget.symbolExposure.get(assetOf(rule.asset)) ?? 0,
       bucketExposureCents: budget.bucketExposure.get(bucket) ?? 0,
       rsi: market.rsi,
+      // LIVE: the daily cap is never more than today's spend plus the free cash.
+      availableUsd: quote.free === null ? null : Math.max(0, quote.free * quote.usdRate - committedThisRunCents / 100),
     });
     const line = `${market.pairId} Kraken ${formatChecklist(index, evaluation.checks)}`;
     // Dip or breakout: the strength of the entry, in the entry's own direction.

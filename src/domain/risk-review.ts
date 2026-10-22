@@ -1,0 +1,177 @@
+import { DEFAULT_TAKER_RATE, KRAKEN_STARTER_TAKER_RATE } from "./fees";
+import { MAX_PLAUSIBLE_SPOT_POINTS } from "./kraken";
+
+/**
+ * The facts and filters around the AI risk review. Pure: no I/O.
+ *
+ * The review is only as good as what it is told, so the product rules, the
+ * units and the fee schedule are written here once, and every suggestion the
+ * model returns passes `filterSuggestions` before a holder sees it.
+ */
+
+export const PRODUCT_RULES = [
+  "Live spot is buy-only: no leverage, no margin, no live shorting. Shorts exist only as a paper strategy.",
+  "Every position the app opens gets automatic exits from its rule: a stop-loss % below the fill (also placed as a native stop order at Kraken after the buy fills), a take-profit % above it, an optional trailing stop that only moves up, an optional max hold, and an optional RSI sell that only takes a profit after fees.",
+  "Exits are checked every minute by the server and are never blocked by Pause, Stop or the kill switch; those block new entries only.",
+  "Sells only ever close or trim positions the app opened, capped at the remaining quantity.",
+  "Every order passes the Risk Supervisor (drawdown ceiling, edge floor) and the rule caps (stake, daily cap, open positions, per-coin and per-pair exposure, spread, volume, book depth) before it is placed.",
+  "With Automatic on, the server places within those caps without asking; with it off, the holder approves each order.",
+].join(" ");
+
+export const UNITS_GLOSSARY: Record<string, string> = {
+  spot_edge_floor_points: `Spot only: % distance of the price from its mean (the mean of the last N candles). 1.5 = 1.5%. Gaps above ${MAX_PLAUSIBLE_SPOT_POINTS}% are treated as bad data.`,
+  edge_floor_points: "Prediction markets only: cents of edge on a $1 share. Not used on spot.",
+  slippage_points: "Prediction markets only: widest book in cents. Not used on spot.",
+  slippage_bps: "Spot: the price tolerance at decision time and the default max spread, in basis points (50 = 0.5%).",
+  max_spread_bps: "Spot: widest bid-ask spread accepted, basis points. Blank = slippage_bps.",
+  max_symbol_exposure_usd: "Most held in one coin, USD. Blank = one trade's stake (one position per coin).",
+  max_bucket_exposure_usd: "Most held in one pair at one venue, USD. Blank = half the daily cap.",
+  daily_cap_usd: "Most bought in one UTC day, USD. Live, it is never more than today's spend plus the free cash.",
+  stop_loss_pct: "% below the fill price.",
+  take_profit_pct: "% above the fill price; must clear fees on both sides plus slippage.",
+  rsi_buy_below: "RSI at or below this is an extra way into a buy (0 = off).",
+  rsi_sell_above: "RSI at or above this sells a position in profit after fees (100 = off).",
+};
+
+export const FEE_SCHEDULE = {
+  kraken: {
+    takerPerSidePct: KRAKEN_STARTER_TAKER_RATE * 100,
+    makerPerSidePct: 0.25,
+    appEstimatePerSidePct: DEFAULT_TAKER_RATE * 100,
+    note: "Kraken Pro starter tier. Real fills record the fee Kraken reported; the app's pre-trade estimate uses the lower rate, and the take-profit check uses the higher one.",
+  },
+  robinhood: { commissionPct: 0, note: "No commission; the cost is in the spread." },
+} as const;
+
+/** One cap refusal, sorted into a reason a holder can act on. */
+export function refusalReason(detail: string): string {
+  const d = detail.trim();
+  const field = /^([a-z_0-9/]+) blocked:/.exec(d);
+  if (field) return field[1]!;
+  const sup = /^supervisor refused: ([a-z_]+)/.exec(d);
+  if (sup) return sup[1]!;
+  if (d.startsWith("pair not permitted")) return "pair_not_on_allowlist";
+  if (d.startsWith("pre-flight rejected")) return "venue_preflight";
+  if (d.startsWith("stand aside")) return "stand_aside";
+  if (/minimum|too small|below .* order/i.test(d)) return "order_size";
+  if (/cash|funds|balance/i.test(d)) return "funds";
+  if (/key cannot/i.test(d)) return "key_permissions";
+  return "other";
+}
+
+export function refusalBreakdown(rows: readonly { readonly detail: string; readonly ruleIndex: number | null }[]): { rule: number | null; reason: string; count: number }[] {
+  const m = new Map<string, { rule: number | null; reason: string; count: number }>();
+  for (const r of rows) {
+    const reason = refusalReason(r.detail);
+    const rule = r.ruleIndex === null ? null : r.ruleIndex + 1;
+    const key = `${rule}|${reason}`;
+    const cur = m.get(key) ?? { rule, reason, count: 0 };
+    cur.count += 1;
+    m.set(key, cur);
+  }
+  return [...m.values()].sort((a, b) => b.count - a.count);
+}
+
+/* ---------------------------------------------------- suggestion filter */
+
+export interface Suggestion {
+  readonly setting: string;
+  readonly current: string;
+  readonly suggested: string;
+  readonly why: string;
+  readonly expectedEffect: string;
+}
+
+export type SuggestionLabel = "holder choice" | "applied by the app";
+
+export interface SuggestionContext {
+  /** The reviewed strategy's rules as stored (spot or prediction fields). */
+  readonly rules: readonly Record<string, unknown>[];
+  /** True when the holder confirmed Automatic through Go live. */
+  readonly automatic: boolean | null;
+  readonly liveEnabled: boolean | null;
+  /** Spot strategy: prediction-market fields do not apply. */
+  readonly spot: boolean;
+}
+
+export interface FilteredSuggestions {
+  readonly kept: (Suggestion & { readonly label: SuggestionLabel })[];
+  readonly dropped: (Suggestion & { readonly reason: string })[];
+}
+
+const PREDICTION_ONLY = new Set(["edge_floor_points", "slippage_points", "direction", "outcome", "min_days", "max_days", "max_shares"]);
+/** Settings the app already enforces on its own: a suggestion about them is labelled, not applied. */
+const APP_ENFORCED = new Set(["max_symbol_exposure_usd"]);
+
+const keyOf = (setting: string): string => {
+  const s = setting.toLowerCase().trim();
+  const m = /([a-z][a-z0-9_]*_[a-z0-9_]+|automatic|autonomous)/.exec(s);
+  return m ? m[1]! : s;
+};
+
+const numberIn = (text: string): number | null => {
+  const m = /-?\d+(?:\.\d+)?/.exec(text.replace(/,/g, ""));
+  return m ? Number(m[0]) : null;
+};
+
+const isOff = (text: string) => /\b(false|off|disable|disabled|manual|no|approve each|holder approves)\b/i.test(text);
+
+/**
+ * Drop suggestions that mix units, overturn a choice the holder confirmed in
+ * Go live, or restate what is already in place; label the rest. Deterministic.
+ */
+export function filterSuggestions(list: readonly Suggestion[], ctx: SuggestionContext): FilteredSuggestions {
+  const kept: (Suggestion & { label: SuggestionLabel })[] = [];
+  const dropped: (Suggestion & { reason: string })[] = [];
+  const rule = ctx.rules[0] ?? {};
+  for (const s of list) {
+    const key = keyOf(s.setting);
+    const suggestedN = numberIn(s.suggested);
+
+    if (ctx.spot && PREDICTION_ONLY.has(key)) {
+      dropped.push({ ...s, reason: `${key} is a prediction-market field and is not used on spot` });
+      continue;
+    }
+    if (key === "spot_edge_floor_points" && suggestedN !== null) {
+      const current = numberIn(String(rule["spot_edge_floor_points"] ?? "")) ?? null;
+      const predictionFloor = numberIn(String(rule["edge_floor_points"] ?? "")) ?? null;
+      const mixed =
+        /\b(pt|pts|points?|cents?)\b/i.test(s.suggested) ||
+        suggestedN > MAX_PLAUSIBLE_SPOT_POINTS ||
+        (predictionFloor !== null && suggestedN === predictionFloor && current !== null && current !== predictionFloor) ||
+        (current !== null && current > 0 && suggestedN >= current * 4);
+      if (mixed) {
+        dropped.push({ ...s, reason: "unit mix-up: spot_edge_floor_points is a % distance from the mean, not prediction-market points" });
+        continue;
+      }
+    }
+    if ((key === "automatic" || key === "autonomous" || /automatic|autonomous|approval/i.test(s.setting)) && ctx.automatic === true && isOff(s.suggested)) {
+      dropped.push({ ...s, reason: "the holder confirmed Automatic in Go live; switching it off is the holder's call, not a review finding" });
+      continue;
+    }
+    if (/live_enabled|go paper|paper mode/i.test(s.setting) && ctx.liveEnabled === true && isOff(s.suggested)) {
+      dropped.push({ ...s, reason: "the holder confirmed live trading in Go live" });
+      continue;
+    }
+    const actual = rule[key];
+    const actualN = typeof actual === "number" ? actual : null;
+    if (
+      s.suggested.trim().toLowerCase() === s.current.trim().toLowerCase() ||
+      (suggestedN !== null && actualN !== null && Math.abs(suggestedN - actualN) < 1e-9)
+    ) {
+      dropped.push({ ...s, reason: "already in place: it restates the current value" });
+      continue;
+    }
+    if (APP_ENFORCED.has(key)) {
+      const stake = typeof rule["max_stake_usd"] === "number" ? (rule["max_stake_usd"] as number) : null;
+      if (actual === null && stake !== null && suggestedN !== null && suggestedN >= stake) {
+        dropped.push({ ...s, reason: `already in place: a blank per-coin cap is one trade's stake ($${stake})` });
+        continue;
+      }
+      kept.push({ ...s, label: "applied by the app" });
+      continue;
+    }
+    kept.push({ ...s, label: "holder choice" });
+  }
+  return { kept, dropped };
+}

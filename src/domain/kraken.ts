@@ -271,8 +271,11 @@ export function assessSpot(args: {
   sigma: number | null;
   /** Bars a year for the candle series the closes came from. */
   barsPerYear: number;
+  /** Closes the mean averages; absent = MEAN_BARS (20). */
+  meanBars?: number;
 }): SpotAssessmentResult {
   const { pair, bid, ask, closes, sigma, barsPerYear } = args;
+  const meanBars = args.meanBars ?? MEAN_BARS;
 
   if (bid === null || ask === null || !(bid > 0) || !(ask > 0)) {
     return { ok: false, code: "no_book", reason: SPOT_REFUSAL_LABEL.no_book };
@@ -280,11 +283,11 @@ export function assessSpot(args: {
   if (ask <= bid) {
     return { ok: false, code: "one_sided_book", reason: SPOT_REFUSAL_LABEL.one_sided_book };
   }
-  if (closes.length < MEAN_BARS) {
-    return { ok: false, code: "lookback_too_short", reason: SPOT_REFUSAL_LABEL.lookback_too_short };
+  if (closes.length < meanBars) {
+    return { ok: false, code: "lookback_too_short", reason: `fewer than ${meanBars} closes, so the mean is not supported by the data` };
   }
 
-  const window = closes.slice(-MEAN_BARS);
+  const window = closes.slice(-meanBars);
   const fairValue = window.reduce((s, c) => s + c, 0) / window.length;
   const costPrice = ask;
   const midPrice = (bid + ask) / 2;
@@ -316,7 +319,7 @@ export function assessSpot(args: {
       zScore,
       insideNoise,
       rationale:
-        `the last ${MEAN_BARS} closes average ${fairValue.toFixed(2)}; it costs ${costPrice.toFixed(2)} to buy now, ` +
+        `the last ${meanBars} closes average ${fairValue.toFixed(2)}; it costs ${costPrice.toFixed(2)} to buy now, ` +
         `a gap of ${edgePoints.toFixed(2)} points` +
         (zScore !== null ? ` and ${zScore.toFixed(2)} standard deviations of one bar${insideNoise ? " (inside one bar's noise)" : ""}` : " (no volatility estimate)"),
     },

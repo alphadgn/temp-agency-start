@@ -4,7 +4,7 @@ import type { Desk, EmploymentEvent } from "@/domain/events";
 import { ceilingFitLine, contextFor, ownerMandateContext, spotFloorFor } from "@/domain/desk";
 import { adjudicate, parseIntent, stakeThatFitsUsd, worstCaseCents } from "@/domain/supervisor";
 import { assetOf, commitToBudget, entryRationaleOf, evaluateSpotRule, formatChecklist, governingSpotRule, spreadBpsOf, type SpotBudget } from "@/domain/rule-check";
-import { type StrategyMode, type StrategyRule } from "@/domain/strategy";
+import { spotIndicatorsOf, type StrategyMode, type StrategyRule } from "@/domain/strategy";
 import {
   ROBINHOOD_V1_FEE_RATE,
   chooseSpotVenue,
@@ -221,7 +221,10 @@ export async function runRobinhoodPass(input: RobinhoodPassInput): Promise<Robin
   }
 
   // The model: fair value from public hourly closes, the same as Kraken.
-  const board = await buildSpotBoard([...wanted.keys()].map((a) => pairForAsset(a, "USD")), now);
+  const board = await buildSpotBoard([...wanted.keys()].map((a) => pairForAsset(a, "USD")), now, (pairId) => {
+    for (const [a, w] of wanted) if (pairForAsset(a, "USD") === pairId) return spotIndicatorsOf(w.rule);
+    return undefined;
+  });
   priced = board.priceable.length;
   const symbols = [...wanted.keys()].map(robinhoodSymbolForAsset);
 

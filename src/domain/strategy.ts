@@ -27,8 +27,8 @@ export const CANONICAL_HEADERS = [
 ] as const;
 
 /**
- * Optional columns. Absent from a file, they default: the symbol cap to the
- * daily cap and the bucket cap to half of it, so an existing file keeps
+ * Optional columns. Absent from a file, they default: the symbol cap to one
+ * trade's stake and the bucket cap to half the daily cap, so an existing file keeps
  * working and still cannot put a whole day's budget into one opinion.
  */
 export const OPTIONAL_HEADERS = [
@@ -44,6 +44,12 @@ export const OPTIONAL_HEADERS = [
   "spot_entry",
   "rsi_buy_below",
   "rsi_sell_above",
+  "candle_interval_minutes",
+  "mean_lookback_hours",
+  "rsi_period",
+  "entry_logic",
+  "max_spread_bps",
+  "exit_candle_minutes",
 ] as const;
 
 export type SpotEntry = "dip" | "breakout" | "both";
@@ -100,7 +106,7 @@ export const strategyRuleSchema = z
      */
     slippage_bps: z.number().finite().min(0).max(2000).nullable().default(null),
     notes: z.string(),
-    /** Optional. Defaults to daily_cap_usd: see symbolCapUsd. */
+    /** Optional. Defaults to max_stake_usd (one position per coin): see symbolCapUsd. */
     max_symbol_exposure_usd: z.number().finite().positive().nullable().default(null),
     /** Optional. Defaults to half of daily_cap_usd: see bucketCapUsd. */
     max_bucket_exposure_usd: z.number().finite().positive().nullable().default(null),
@@ -132,15 +138,72 @@ export const strategyRuleSchema = z
     rsi_buy_below: z.number().finite().min(0).max(100).nullable().default(null),
     /** RSI at or above this sells an app-opened position that is in profit after fees. Absent = 70, 100 = off. */
     rsi_sell_above: z.number().finite().min(0).max(100).nullable().default(null),
+    /** Spot candles the mean and RSI are read from, minutes. Absent = 60 (hourly). */
+    candle_interval_minutes: z.union([z.literal(15), z.literal(60), z.literal(240)]).nullish(),
+    /** How far back the spot mean looks, hours. Absent = 20. */
+    mean_lookback_hours: z.number().finite().positive().max(2880).nullish(),
+    /** RSI period in candles. Absent = 14. */
+    rsi_period: z.number().int().min(2).max(50).nullish(),
+    /** "or": the mean gap OR RSI oversold opens a buy. "and": both are needed. Absent = or. */
+    entry_logic: z.enum(["or", "and"]).nullish(),
+    /** Widest bid-ask spread a spot buy accepts, bp. Absent = slippage_bps. */
+    max_spread_bps: z.number().finite().min(0).max(2000).nullish(),
+    /** Candles the exit check reads (stop, target, trailing), minutes. Absent = 5. */
+    exit_candle_minutes: z.union([z.literal(1), z.literal(5), z.literal(15)]).nullish(),
   })
   .refine((r) => r.min_days <= r.max_days, {
     message: "min_days is greater than max_days",
   })
   .refine((r) => rsiBuyBelowOf(r) === null || rsiSellAboveOf(r) === null || rsiBuyBelowOf(r)! < rsiSellAboveOf(r)!, {
     message: "rsi_buy_below must be lower than rsi_sell_above",
-  });
+  })
+  .refine((r) => {
+    const bars = meanBarsFor(r.mean_lookback_hours ?? DEFAULT_MEAN_LOOKBACK_HOURS, r.candle_interval_minutes ?? DEFAULT_SPOT_INTERVAL_MINUTES);
+    return bars >= MIN_MEAN_BARS && bars <= MAX_MEAN_BARS;
+  }, { message: "mean_lookback_hours: the mean must cover 5 to 700 candles at the chosen candle interval" });
 
 export type StrategyRule = z.infer<typeof strategyRuleSchema>;
+
+/* ---------------------------------------------------- spot indicator settings */
+
+export const DEFAULT_SPOT_INTERVAL_MINUTES = 60;
+export const DEFAULT_MEAN_LOOKBACK_HOURS = 20;
+export const DEFAULT_EXIT_CANDLE_MINUTES = 5;
+export const MIN_MEAN_BARS = 5;
+/** Kraken returns about 720 candles per interval; 700 leaves room for the RSI warm-up. */
+export const MAX_MEAN_BARS = 700;
+
+export function meanBarsFor(hours: number, intervalMinutes: number): number {
+  return Math.round((hours * 60) / intervalMinutes);
+}
+
+export interface SpotIndicatorSettings {
+  readonly intervalMinutes: number;
+  readonly meanBars: number;
+  readonly rsiPeriod: number;
+}
+
+/** The candles, mean window and RSI period one spot rule reads. Absent fields take today's defaults (60m, 20 bars, RSI 14). */
+export function spotIndicatorsOf(
+  rule: Partial<Pick<StrategyRule, "candle_interval_minutes" | "mean_lookback_hours" | "rsi_period">>,
+): SpotIndicatorSettings {
+  const intervalMinutes = rule.candle_interval_minutes ?? DEFAULT_SPOT_INTERVAL_MINUTES;
+  const bars = meanBarsFor(rule.mean_lookback_hours ?? DEFAULT_MEAN_LOOKBACK_HOURS, intervalMinutes);
+  return {
+    intervalMinutes,
+    meanBars: Math.min(MAX_MEAN_BARS, Math.max(MIN_MEAN_BARS, bars)),
+    rsiPeriod: rule.rsi_period ?? RSI_PERIOD,
+  };
+}
+
+export function entryLogicOf(rule: Partial<Pick<StrategyRule, "entry_logic">>): "or" | "and" {
+  return rule.entry_logic ?? "or";
+}
+
+/** The widest spread a spot buy accepts: its own column, else the re-price tolerance. */
+export function maxSpreadBpsOf(rule: Pick<StrategyRule, "slippage_bps"> & Partial<Pick<StrategyRule, "max_spread_bps">>): number {
+  return rule.max_spread_bps ?? slippageBps(rule);
+}
 
 export interface RejectedRow {
   readonly line: number;
@@ -248,6 +311,12 @@ function coerceRow(record: Record<string, unknown>): Record<string, unknown> {
     spot_entry: t("spot_entry") === "" ? null : t("spot_entry").toLowerCase(),
     rsi_buy_below: num(t("rsi_buy_below")),
     rsi_sell_above: num(t("rsi_sell_above")),
+    candle_interval_minutes: num(t("candle_interval_minutes")),
+    mean_lookback_hours: num(t("mean_lookback_hours")),
+    rsi_period: num(t("rsi_period")),
+    entry_logic: t("entry_logic") === "" ? null : t("entry_logic").toLowerCase(),
+    max_spread_bps: num(t("max_spread_bps")),
+    exit_candle_minutes: num(t("exit_candle_minutes")),
   };
 }
 

@@ -2,6 +2,7 @@ import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 
+import { layoutEndLabels } from "@/domain/chart-labels";
 import {
   DEFAULT_RANGE,
   RANGES,
@@ -284,20 +285,23 @@ export function CollectionChart() {
           }}
           onPointerLeave={() => setHoverAt(null)}
         >
-          <line x1={PAD.left} x2={W - PAD.right} y1={y(0)} y2={y(0)} stroke="rgba(255,255,255,0.25)" />
-          <text x={W - PAD.right + 8} y={y(0) + 6} fill="rgba(255,255,255,0.6)" fontSize={15} fontFamily={mono}>
-            $0.00
-          </text>
-          {hasData && (
-            <>
-              <text x={W - PAD.right + 8} y={y(max) + 12} fill="rgba(255,255,255,0.6)" fontSize={15} fontFamily={mono}>
-                {formatUsd(max)}
-              </text>
-              <text x={W - PAD.right + 8} y={y(min)} fill="rgba(255,255,255,0.6)" fontSize={15} fontFamily={mono}>
-                {formatUsd(min)}
-              </text>
-            </>
-          )}
+          <line x1={PAD.left} x2={W - PAD.right} y1={Math.round(y(0)) + 0.5} y2={Math.round(y(0)) + 0.5} stroke="rgba(255,255,255,0.25)" />
+          {layoutEndLabels(
+            [
+              { id: "zero", text: formatUsd(0), y: y(0) + 6, priority: 1 },
+              ...(hasData
+                ? [
+                    { id: "max", text: formatUsd(max), y: y(max) + 12 },
+                    { id: "min", text: formatUsd(min), y: y(min) },
+                  ]
+                : []),
+            ],
+            { minGap: 18, top: PAD.top + 12, bottom: H - PAD.bottom },
+          ).map((l) => (
+            <text key={l.id} x={W - PAD.right + 8} y={l.y} fill="rgba(255,255,255,0.6)" fontSize={15} fontFamily={mono}>
+              {l.text}
+            </text>
+          ))}
           {lines
             .filter((l) => l.points.length > 0 || l.carryInUsd !== 0 || l.markers.length > 0)
             .map((l) => {

@@ -58,3 +58,10 @@
 - [x] 5 Short (paper) source, kind short, mirrored exits, Go live disabled, tests
 - [x] 6 candles table, backfill + cron sync, indicators read store first, coverage on strategy pages
 - [x] Help Desk guide, AGENTS, build, tests, security scan
+
+## 2026-10-22 (pm): indicators editable, wallet open links, chart labels, risk review
+- [ ] 1 Every indicator listed (Entry/Exit) and editable per strategy kind, server-validated; tests per parameter
+- [ ] 2 Connect dialog: "Open in <wallet>" deep links for every wallet; "Don't have it? Install"; Rabby via WalletConnect/Reown
+- [ ] 3 Chart end-label collision (home collection chart + P&L + history)
+- [ ] 4A Risk review: real product rules, data-gap feeds, null symbol cap = stake, daily cap clamped to balance, TP vs fees, suggestion validator
+- [ ] 4 Paper/dry risk review for founder; Help Desk guide; build, tests, security scan

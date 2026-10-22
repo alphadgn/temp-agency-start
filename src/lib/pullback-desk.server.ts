@@ -94,7 +94,7 @@ export async function runPullbackPass(input: PullbackPassInput): Promise<Pullbac
       bookDepthQuote(spec).catch(() => null),
     ]);
     // Only closed candles: the last one may still be forming.
-    const closed = intraday.filter((c) => c.t + params.timeframe_minutes * 60_000 <= now).slice(-200);
+    const closed = intraday.filter((c) => c.t + params.timeframe_minutes * 60_000 <= now).slice(-Math.max(200, params.min_candles));
     out.priced += 1;
     const setup = evaluatePullback({ intraday: closed, daily, params, feeRate: DEFAULT_TAKER_RATE });
     const line = `${pairId} Perfect Pullback: ${setup.line}`;

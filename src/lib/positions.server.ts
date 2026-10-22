@@ -133,13 +133,18 @@ async function replaceProtectiveStop(p: Row, stop: number, qty: number): Promise
 }
 
 /** RSI(14) of closed hourly candles, only when the rule sells on RSI. null = not read: it never sells. */
-async function hourlyRsi(pair: string, params: { rsi_sell_above?: number | null }, now: number): Promise<number | null> {
+async function hourlyRsi(
+  pair: string,
+  params: { rsi_sell_above?: number | null; rsi_period?: number | null; rsi_interval_minutes?: number | null },
+  now: number,
+): Promise<number | null> {
   if (params.rsi_sell_above === null || params.rsi_sell_above === undefined) return null;
   try {
-    const hourly = (await candlesFor(pair, 60)).filter((c) => c.t + 60 * 60_000 <= now);
+    const interval = params.rsi_interval_minutes ?? 60;
+    const closed = (await candlesFor(pair, interval)).filter((c) => c.t + interval * 60_000 <= now);
     const { rsi } = await import("@/domain/indicators");
     const { RSI_PERIOD } = await import("@/domain/strategy");
-    return rsi(hourly.map((c) => c.c), RSI_PERIOD);
+    return rsi(closed.map((c) => c.c), params.rsi_period ?? RSI_PERIOD);
   } catch {
     return null;
   }

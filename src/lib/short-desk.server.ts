@@ -45,7 +45,12 @@ export async function runShortPass(input: ShortPassInput): Promise<ShortPassOutc
   const { proposalEvent, ledgerRow } = await import("@/lib/proposals.server");
 
   const pairIds = p.assets.map((a) => `${a === "BTC" ? "XBT" : a}/${p.quote}`);
-  const board = await buildSpotBoard(pairIds, now);
+  const settings = {
+    intervalMinutes: p.candle_interval_minutes,
+    meanBars: Math.round((p.mean_lookback_hours * 60) / p.candle_interval_minutes),
+    rsiPeriod: p.rsi_period,
+  };
+  const board = await buildSpotBoard(pairIds, now, () => settings);
   for (const u of board.unpriceable) {
     input.checklist.push(`${u.pairId} short (PAPER): not priced: ${u.reason} ✗`);
     out.refused += 1;
@@ -114,6 +119,7 @@ export async function runShortPass(input: ShortPassInput): Promise<ShortPassOutc
     const exitParams = ruleExitParamsOf(
       { stop_loss_pct: p.stop_loss_pct, take_profit_pct: p.take_profit_pct, trailing_stop_pct: p.trailing_stop_pct, max_hold_hours: p.max_hold_hours },
       null,
+      p.exit_candle_minutes,
     );
     const levels = shortExitLevels(entry, exitParams);
     await createPendingPosition({

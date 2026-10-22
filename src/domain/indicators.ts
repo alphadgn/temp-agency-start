@@ -79,11 +79,16 @@ export function utcDayStart(ms: number): number {
   return Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate());
 }
 
-/** Session VWAP over the UTC day of the last candle: sum(typical price x volume) / sum(volume). */
-export function sessionVwap(candles: readonly Candle[]): number | null {
+export type VwapSession = "utc_day" | "rolling_24h";
+
+/**
+ * Session VWAP: sum(typical price x volume) / sum(volume) over the UTC day of
+ * the last candle ("utc_day", the default) or the 24 hours up to it ("rolling_24h").
+ */
+export function sessionVwap(candles: readonly Candle[], session: VwapSession = "utc_day"): number | null {
   const last = candles.at(-1);
   if (!last) return null;
-  const start = utcDayStart(last.t);
+  const start = session === "rolling_24h" ? last.t - 24 * 3_600_000 + 1 : utcDayStart(last.t);
   let pv = 0;
   let vol = 0;
   for (const c of candles) {
@@ -140,11 +145,20 @@ export function roundStep(price: number): number {
   return 0.1;
 }
 
+export const RESISTANCE_SOURCES = ["swing_high", "high_of_day", "prior_session_high", "daily_ma", "round_number"] as const;
+export type ResistanceSource = (typeof RESISTANCE_SOURCES)[number];
+
 export interface ResistanceInputs {
   readonly entry: number;
   readonly intraday: readonly Candle[];
   /** Daily candles, oldest first; the last is today. */
   readonly daily: readonly Candle[];
+  /** Which levels count; absent = all five. */
+  readonly sources?: readonly ResistanceSource[];
+  /** Swing span for "prior swing high"; absent = 2. */
+  readonly swingSpan?: number;
+  /** Period of the daily moving average; absent = 20. */
+  readonly dailyMaPeriod?: number;
 }
 
 export interface Resistance {
@@ -155,21 +169,27 @@ export interface Resistance {
 /** Every resistance level above the entry, nearest first. */
 export function resistanceLadder(r: ResistanceInputs): Resistance[] {
   const out: Resistance[] = [];
+  const on = new Set<ResistanceSource>(r.sources ?? RESISTANCE_SOURCES);
   const add = (price: number | null | undefined, source: string) => {
     if (price !== null && price !== undefined && Number.isFinite(price) && price > r.entry) out.push({ price, source });
   };
-  for (const s of swings(r.intraday).highs) add(s.price, "prior swing high");
+  if (on.has("swing_high")) for (const s of swings(r.intraday, r.swingSpan ?? 2).highs) add(s.price, "prior swing high");
   const today = r.daily.at(-1);
   const lastT = r.intraday.at(-1)?.t;
-  if (lastT !== undefined) {
-    const start = utcDayStart(lastT);
-    const dayHigh = Math.max(...r.intraday.filter((c) => c.t >= start).map((c) => c.h));
-    add(Number.isFinite(dayHigh) ? dayHigh : null, "high of day");
-  } else if (today) add(today.h, "high of day");
-  add(r.daily.at(-2)?.h, "prior session high");
-  add(sma(r.daily.map((d) => d.c), 20), "daily 20 MA");
-  const step = roundStep(r.entry);
-  add(Math.ceil((r.entry + 1e-9) / step) * step, "round number");
+  if (on.has("high_of_day")) {
+    if (lastT !== undefined) {
+      const start = utcDayStart(lastT);
+      const dayHigh = Math.max(...r.intraday.filter((c) => c.t >= start).map((c) => c.h));
+      add(Number.isFinite(dayHigh) ? dayHigh : null, "high of day");
+    } else if (today) add(today.h, "high of day");
+  }
+  if (on.has("prior_session_high")) add(r.daily.at(-2)?.h, "prior session high");
+  const maPeriod = r.dailyMaPeriod ?? 20;
+  if (on.has("daily_ma")) add(sma(r.daily.map((d) => d.c), maPeriod), `daily ${maPeriod} MA`);
+  if (on.has("round_number")) {
+    const step = roundStep(r.entry);
+    add(Math.ceil((r.entry + 1e-9) / step) * step, "round number");
+  }
   return out.sort((a, b) => a.price - b.price);
 }
 
@@ -183,7 +203,14 @@ export function isWickRetest(c: Candle, ema9: number): boolean {
  * the `lookback` candles before the trigger is below the average of the
  * `lookback` before them, and the trigger's volume is above the pullback average.
  */
-export function volumeDryUpAndReturn(candles: readonly Candle[], lookback = 3): { ok: boolean; detail: string } {
+export function volumeDryUpAndReturn(
+  candles: readonly Candle[],
+  lookback = 3,
+  /** The pullback average must be below this multiple of the prior average. */
+  dryUpRatio = 1,
+  /** The trigger volume must be above this multiple of the pullback average. */
+  returnRatio = 1,
+): { ok: boolean; detail: string } {
   if (candles.length < lookback * 2 + 1) return { ok: false, detail: "not enough candles to read volume" };
   const trigger = candles.at(-1)!;
   const pull = candles.slice(-1 - lookback, -1);
@@ -191,7 +218,7 @@ export function volumeDryUpAndReturn(candles: readonly Candle[], lookback = 3): 
   const avg = (xs: readonly Candle[]) => xs.reduce((s, c) => s + c.v, 0) / xs.length;
   const pullAvg = avg(pull);
   const priorAvg = avg(prior);
-  const ok = pullAvg < priorAvg && trigger.v > pullAvg;
+  const ok = pullAvg < priorAvg * dryUpRatio && trigger.v > pullAvg * returnRatio;
   return { ok, detail: `pullback vol ${pullAvg.toFixed(2)} vs prior ${priorAvg.toFixed(2)}, trigger ${trigger.v.toFixed(2)}` };
 }
 

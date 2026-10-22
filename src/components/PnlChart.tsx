@@ -2,6 +2,7 @@ import { useId, useRef, useState } from "react";
 
 import type { PnlPoint } from "@/domain/pnl";
 import { signedMoney } from "@/domain/agent-card";
+import { layoutEndLabels } from "@/domain/chart-labels";
 
 /**
  * Realised P&L over time, inline SVG on the dark desk surface. The line steps:
@@ -117,25 +118,23 @@ export function PnlChart({
         </defs>
 
         {ticks.map((v) => (
-          <g key={v}>
-            <line
-              x1={PAD.left}
-              x2={W - PAD.right}
-              y1={y(v)}
-              y2={y(v)}
-              stroke="rgba(255,255,255,0.12)"
-              strokeDasharray={v === 0 ? undefined : "2 4"}
-            />
-            <text
-              x={W - PAD.right + 8}
-              y={y(v) + 6}
-              fill="rgba(255,255,255,0.55)"
-              fontSize={18}
-              fontFamily="ui-monospace, monospace"
-            >
-              {v === 0 ? "$0" : signedMoney(v)}
-            </text>
-          </g>
+          <line
+            key={v}
+            x1={PAD.left}
+            x2={W - PAD.right}
+            y1={y(v)}
+            y2={y(v)}
+            stroke="rgba(255,255,255,0.12)"
+            strokeDasharray={v === 0 ? undefined : "2 4"}
+          />
+        ))}
+        {layoutEndLabels(
+          ticks.map((v) => ({ id: String(v), text: v === 0 ? "$0" : signedMoney(v), y: y(v) + 6, priority: v === 0 ? 1 : 0 })),
+          { minGap: 22, top: PAD.top + 6, bottom: H - PAD.bottom + 6 },
+        ).map((l) => (
+          <text key={l.id} x={W - PAD.right + 8} y={l.y} fill="rgba(255,255,255,0.55)" fontSize={18} fontFamily="ui-monospace, monospace">
+            {l.text}
+          </text>
         ))}
 
         <path d={area} fill={GOOD} fillOpacity={0.12} clipPath={`url(#${clipId}-up)`} />

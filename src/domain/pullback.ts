@@ -1,6 +1,6 @@
 import { z } from "zod";
 import {
-  averageVolume,
+  RESISTANCE_SOURCES,
   emaSeries,
   higherHighsHigherLows,
   isWickRetest,
@@ -31,7 +31,31 @@ export const pullbackParamsSchema = z.object({
   risk_per_trade_usd: z.number().finite().positive().max(100_000).default(10),
   assets: z.array(z.enum(["BTC", "ETH", "SOL"])).min(1).default(["BTC", "ETH", "SOL"]),
   quote: z.enum(["USDC", "USD"]).default("USDC"),
-});
+  /** Fast and slow EMA lengths, candles (the video's 9 and 20). */
+  ema_fast: z.number().int().min(2).max(50).default(9),
+  ema_slow: z.number().int().min(3).max(200).default(20),
+  /** VWAP session: the UTC day of the trigger candle, or the 24 hours before it. */
+  vwap_session: z.enum(["utc_day", "rolling_24h"]).default("utc_day"),
+  /** Candles either side that make a swing high or low. */
+  swing_span: z.number().int().min(1).max(10).default(2),
+  /** Candles needed before the checklist is read at all. */
+  min_candles: z.number().int().min(10).max(300).default(30),
+  /** Which levels count as the next resistance. */
+  resistance_sources: z.array(z.enum(RESISTANCE_SOURCES)).min(1).default([...RESISTANCE_SOURCES]),
+  /** Period of the daily moving average used as resistance, days. */
+  daily_ma_period: z.number().int().min(5).max(200).default(20),
+  /** Candles in the pullback (and in the window before it) for the volume read. */
+  volume_lookback: z.number().int().min(1).max(20).default(3),
+  /** Pullback volume must average below this multiple of the window before it. */
+  volume_dry_up_ratio: z.number().finite().min(0.1).max(2).default(1),
+  /** The trigger candle's volume must be above this multiple of the pullback average. */
+  volume_return_ratio: z.number().finite().min(0.5).max(10).default(1),
+  /** Candles averaged for "above-average volume" on a topping tail. */
+  avg_volume_period: z.number().int().min(5).max(100).default(20),
+}).refine((p) => p.ema_fast < p.ema_slow, { message: "ema_fast must be shorter than ema_slow" })
+  .refine((p) => p.min_candles >= p.ema_slow && p.min_candles >= p.volume_lookback * 2 + 1, {
+    message: "min_candles must cover the slow EMA and both volume windows",
+  });
 
 export type PullbackParams = z.infer<typeof pullbackParamsSchema>;
 
@@ -93,33 +117,40 @@ export function evaluatePullback(args: {
     rewardRisk: null,
     line: text,
   });
-  if (intraday.length < 30) return fail(`only ${intraday.length} candles; the checklist needs 30`);
+  if (intraday.length < params.min_candles) return fail(`only ${intraday.length} candles; the checklist needs ${params.min_candles}`);
 
   const closes = intraday.map((c) => c.c);
-  const e9 = emaSeries(closes, 9);
-  const e20 = emaSeries(closes, 20);
+  const fast = params.ema_fast;
+  const slow = params.ema_slow;
   const trigger = intraday.at(-1)!;
-  const ema9 = e9.at(-1) ?? null;
-  const ema20 = e20.at(-1) ?? null;
-  const vwap = sessionVwap(intraday);
+  const ema9 = emaSeries(closes, fast).at(-1) ?? null;
+  const ema20 = emaSeries(closes, slow).at(-1) ?? null;
+  const vwap = sessionVwap(intraday, params.vwap_session);
 
   // Uptrend
   const aboveVwap = vwap !== null && trigger.c > vwap;
   const emaStack = ema9 !== null && ema20 !== null && ema9 > ema20;
-  const structure = higherHighsHigherLows(intraday.slice(0, -1));
+  const structure = higherHighsHigherLows(intraday.slice(0, -1), params.swing_span);
   const uptrend = aboveVwap && emaStack && structure.ok;
-  const uptrendText = `Uptrend: above VWAP${vwap === null ? " (no VWAP)" : ` ${money(vwap)}`} ${tick(aboveVwap)}, 9>20 ${tick(emaStack)}, HL/HH ${tick(structure.ok)}`;
+  const uptrendText = `Uptrend: above VWAP${vwap === null ? " (no VWAP)" : ` ${money(vwap)}`} ${tick(aboveVwap)}, ${fast}>${slow} ${tick(emaStack)}, HL/HH ${tick(structure.ok)}`;
 
   // Confirmation
   const retest = ema9 !== null && isWickRetest(trigger, ema9);
-  const vol = volumeDryUpAndReturn(intraday);
+  const vol = volumeDryUpAndReturn(intraday, params.volume_lookback, params.volume_dry_up_ratio, params.volume_return_ratio);
   const confirmation = retest && vol.ok;
-  const confText = `Confirmation: 9 EMA wick-retest ${tick(retest)}, volume dry-up and return ${tick(vol.ok)}`;
+  const confText = `Confirmation: ${fast} EMA wick-retest ${tick(retest)}, volume dry-up and return ${tick(vol.ok)}`;
 
   // Range
   const entry = trigger.c;
   const stop = trigger.l * (1 - params.stop_buffer_pct / 100);
-  const ladder = resistanceLadder({ entry, intraday: intraday.slice(0, -1), daily });
+  const ladder = resistanceLadder({
+    entry,
+    intraday: intraday.slice(0, -1),
+    daily,
+    sources: params.resistance_sources,
+    swingSpan: params.swing_span,
+    dailyMaPeriod: params.daily_ma_period,
+  });
   const next = ladder[0] ?? null;
   let rr: number | null = null;
   let rangeOk = false;

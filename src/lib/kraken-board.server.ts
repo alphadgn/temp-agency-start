@@ -8,7 +8,8 @@ import {
 } from "@/domain/kraken";
 import { assetPairs, bookDepthQuote, ohlcCloses, realisedSigma, ticker } from "@/lib/kraken.server";
 import { rsi } from "@/domain/indicators";
-import { RSI_PERIOD } from "@/domain/strategy";
+import { MEAN_BARS } from "@/domain/kraken";
+import { RSI_PERIOD, type SpotIndicatorSettings } from "@/domain/strategy";
 
 /**
  * The Kraken side of the board. Real prices only. Nothing here fabricates a
@@ -20,14 +21,19 @@ import { RSI_PERIOD } from "@/domain/strategy";
 export const SPOT_INTERVAL_MINUTES = 60;
 const BARS_PER_YEAR = 24 * 365;
 
+/** Today's defaults: hourly candles, a 20-candle mean and RSI(14). */
+export const DEFAULT_SPOT_SETTINGS: SpotIndicatorSettings = { intervalMinutes: SPOT_INTERVAL_MINUTES, meanBars: MEAN_BARS, rsiPeriod: RSI_PERIOD };
+
 export interface SpotMarket {
   readonly pairId: string;
   readonly spec: PairSpec;
   readonly assessment: SpotAssessment;
   /** Liquidity facts, quote currency, from Kraken's public ticker and book. */
   readonly liquidity: SpotLiquidity;
-  /** RSI(14) of the same hourly closes the mean came from; null when too few closes. */
+  /** RSI of the same closes the mean came from (the rule's period); null when too few closes. */
   readonly rsi: number | null;
+  /** The candles, mean window and RSI period this pair was read with. */
+  readonly settings: SpotIndicatorSettings;
 }
 
 export interface SpotLiquidity {
@@ -57,7 +63,12 @@ export function pairForAsset(asset: string, quote = "USD"): string {
   return canon?.id ?? `${asset}/${quote}`;
 }
 
-export async function buildSpotBoard(pairIds: readonly string[], now: number): Promise<SpotBoard> {
+export async function buildSpotBoard(
+  pairIds: readonly string[],
+  now: number,
+  /** Per-pair candle interval, mean window and RSI period from the governing rule; absent = today's defaults. */
+  settingsFor?: (pairId: string) => SpotIndicatorSettings | undefined,
+): Promise<SpotBoard> {
   const wanted = [...new Set(pairIds.map((p) => canonicalPair(p)?.id).filter((p): p is string => !!p))];
   const priceable: SpotMarket[] = [];
   const unpriceable: SpotUnpriceable[] = [];
@@ -84,10 +95,11 @@ export async function buildSpotBoard(pairIds: readonly string[], now: number): P
       continue;
     }
 
+    const settings = settingsFor?.(pairId) ?? DEFAULT_SPOT_SETTINGS;
     let top: Awaited<ReturnType<typeof ticker>>;
     let closes: number[];
     try {
-      [top, closes] = await Promise.all([ticker(spec), ohlcCloses(spec, SPOT_INTERVAL_MINUTES)]);
+      [top, closes] = await Promise.all([ticker(spec), ohlcCloses(spec, settings.intervalMinutes)]);
     } catch (e) {
       unpriceable.push({
         pairId,
@@ -102,8 +114,9 @@ export async function buildSpotBoard(pairIds: readonly string[], now: number): P
       bid: top.bid,
       ask: top.ask,
       closes,
-      sigma: realisedSigma(closes, BARS_PER_YEAR),
-      barsPerYear: BARS_PER_YEAR,
+      sigma: realisedSigma(closes, barsPerYearFor(settings.intervalMinutes)),
+      barsPerYear: barsPerYearFor(settings.intervalMinutes),
+      meanBars: settings.meanBars,
     });
     if (!result.ok) {
       unpriceable.push({ pairId, code: result.code, reason: result.reason });
@@ -122,7 +135,8 @@ export async function buildSpotBoard(pairIds: readonly string[], now: number): P
       spec,
       assessment: result.assessment,
       liquidity: { bid: top.bid, ask: top.ask, volume24hQuote, depthQuote },
-      rsi: rsi(closes, RSI_PERIOD),
+      rsi: rsi(closes, settings.rsiPeriod),
+      settings,
     });
   }
 
@@ -164,13 +178,17 @@ export async function spotMarkCents(pairId: string): Promise<number | null> {
   }
 }
 
-/** Fresh RSI(14) of the hourly closes for one pair, for the decision-time re-check. null = not read. */
-export async function spotRsiFor(pairId: string): Promise<number | null> {
+function barsPerYearFor(intervalMinutes: number): number {
+  return intervalMinutes === SPOT_INTERVAL_MINUTES ? BARS_PER_YEAR : (365 * 24 * 60) / intervalMinutes;
+}
+
+/** Fresh RSI for one pair on the rule's candles and period, for the decision-time re-check. null = not read. */
+export async function spotRsiFor(pairId: string, settings: Pick<SpotIndicatorSettings, "intervalMinutes" | "rsiPeriod"> = DEFAULT_SPOT_SETTINGS): Promise<number | null> {
   try {
     const specs = await assetPairs();
     const spec = specs.get(pairId);
     if (!spec) return null;
-    return rsi(await ohlcCloses(spec, SPOT_INTERVAL_MINUTES), RSI_PERIOD);
+    return rsi(await ohlcCloses(spec, settings.intervalMinutes), settings.rsiPeriod);
   } catch {
     return null;
   }
