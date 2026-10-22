@@ -260,21 +260,9 @@ export async function bookDepthQuote(spec: PairSpec, count = 25): Promise<number
   return total > 0 ? total : null;
 }
 
-/** Closes, oldest first, at the given granularity in minutes. */
+/** Closes, oldest first, at the given granularity in minutes. Same source as ohlcCandles: the store first, then live. */
 export async function ohlcCloses(spec: PairSpec, intervalMinutes: number): Promise<number[]> {
-  const raw = await publicGet<Record<string, unknown>>("OHLC", {
-    pair: spec.krakenName,
-    interval: String(intervalMinutes),
-  });
-  const series = Object.entries(raw).find(([k]) => k !== "last")?.[1];
-  if (!Array.isArray(series)) return [];
-  const closes: number[] = [];
-  for (const bar of series as unknown[]) {
-    if (!Array.isArray(bar)) continue;
-    const close = Number((bar as unknown[])[4]);
-    if (Number.isFinite(close) && close > 0) closes.push(close);
-  }
-  return closes;
+  return (await ohlcCandles(spec, intervalMinutes)).map((c) => c.c);
 }
 
 /** Annualised realised volatility from the same candles the mean came from. */
@@ -541,19 +529,38 @@ export async function orderTrades(txid: string, key: KrakenKey): Promise<KrakenT
 
 /* ------------------------------------------------------- candles and exits */
 
-/** Full OHLC candles, oldest first. Public data only. */
+/**
+ * Full OHLC candles, oldest first. Public data only. Read from the price
+ * store (`candles`) when it is current, otherwise fetched live from Kraken
+ * and written back to the store, so indicators are warm from the first run.
+ */
 export async function ohlcCandles(spec: PairSpec, intervalMinutes: number): Promise<import("@/domain/indicators").Candle[]> {
-  const raw = await publicGet<Record<string, unknown>>("OHLC", { pair: spec.krakenName, interval: String(intervalMinutes) });
-  const series = Object.entries(raw).find(([k]) => k !== "last")?.[1];
-  if (!Array.isArray(series)) return [];
-  const out: import("@/domain/indicators").Candle[] = [];
-  for (const bar of series as unknown[]) {
-    if (!Array.isArray(bar)) continue;
-    const b = bar as unknown[];
-    const c = { t: Number(b[0]) * 1000, o: Number(b[1]), h: Number(b[2]), l: Number(b[3]), c: Number(b[4]), v: Number(b[6]) };
-    if ([c.t, c.o, c.h, c.l, c.c, c.v].every(Number.isFinite) && c.c > 0) out.push(c);
+  const { readStoredCandles, upsertCandles } = await import("@/lib/candles.server");
+  const stored = await readStoredCandles(spec.canonicalId, intervalMinutes);
+  if (stored && stored.length > 0) return stored;
+  const live = await ohlcLive(spec, intervalMinutes);
+  try {
+    await upsertCandles(spec.canonicalId, intervalMinutes, live, "ohlc");
+  } catch {
+    // The store is a cache of public data: a failed write never blocks a read.
   }
-  return out;
+  return live.map(({ t, o, h, l, c, v }) => ({ t, o, h, l, c, v }));
+}
+
+/** Kraken's public OHLC, live, oldest first (about 720 candles, or those after `sinceSec`). */
+export async function ohlcLive(spec: PairSpec, intervalMinutes: number, sinceSec?: number): Promise<import("@/domain/candles").StoredCandle[]> {
+  const { parseKrakenOhlc } = await import("@/domain/candles");
+  const query: Record<string, string> = { pair: spec.krakenName, interval: String(intervalMinutes) };
+  if (sinceSec !== undefined) query["since"] = String(sinceSec);
+  const raw = await publicGet<Record<string, unknown>>("OHLC", query);
+  return parseKrakenOhlc(Object.entries(raw).find(([k]) => k !== "last")?.[1]);
+}
+
+/** One page (up to 1,000) of Kraken's public trades after `since` (seconds, or the previous page's `last`). */
+export async function publicTrades(spec: PairSpec, since: string): Promise<{ trades: unknown; last: string }> {
+  const raw = await publicGet<Record<string, unknown>>("Trades", { pair: spec.krakenName, since, count: "1000" });
+  const trades = Object.entries(raw).find(([k]) => k !== "last")?.[1];
+  return { trades, last: String(raw["last"] ?? since) };
 }
 
 export interface ExitOrderRequest {

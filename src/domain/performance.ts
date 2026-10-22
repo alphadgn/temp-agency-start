@@ -4,7 +4,7 @@
  */
 
 import type { FillPayload } from "@/domain/fills";
-import { applyFill as applyLotFill, type LotBook as Book } from "@/domain/fills";
+import { applyFill as applyLotFill, markKeyOfLot, type LotBook as Book } from "@/domain/fills";
 
 
 export type LineId = "collection_paper" | "kraken_live" | "robinhood_live" | "mine_paper" | "mine_live";
@@ -62,6 +62,14 @@ export interface PerfMarker {
   readonly feeUsd: number;
   readonly realisedUsd: number | null;
   readonly cumUsd: number;
+  /** "short" on PAPER short fills: the sell opens the short, the buy covers it. */
+  readonly position?: "short";
+}
+
+/** How a marker reads: BUY, SELL, SHORT (paper short opened) or COVER (paper short bought back). */
+export function markerSideLabel(m: Pick<PerfMarker, "side" | "position">): string {
+  if (m.position === "short") return m.side === "sell" ? "SHORT" : "COVER";
+  return m.side.toUpperCase();
 }
 
 export interface PerfLine {
@@ -115,6 +123,7 @@ export function foldLine(id: LineId, fills: readonly FillPayload[], win: Window)
       feeUsd: f.feeUsd,
       realisedUsd: f.realisedUsd ?? null,
       cumUsd: cum,
+      ...(f.position === "short" ? { position: "short" as const } : {}),
     });
     if (f.realisedUsd != null) raw.push({ atMs: t, cumUsd: cum });
   }
@@ -189,7 +198,7 @@ export function valueBook(book: Book, marks: Marks, t: number, closeFeeRate: num
     const size = lots.reduce((s, l) => s + l.size, 0);
     if (size <= 1e-12) continue;
     open += 1;
-    const series = marks.get(key);
+    const series = marks.get(markKeyOfLot(key));
     const m = markAt(series, t);
     if (!m) {
       unpriced += 1;
@@ -197,7 +206,8 @@ export function valueBook(book: Book, marks: Marks, t: number, closeFeeRate: num
     }
     if (t - m.atMs > maxGapMs) stale = true;
     const cost = lots.reduce((s, l) => s + l.size * l.unitCostUsd, 0);
-    unrealised += size * m.price * (1 - closeFeeRate) - cost;
+    // A paper short gains when the price falls: proceeds kept minus the cost to cover now.
+    unrealised += lots[0]?.short ? cost - size * m.price * (1 + closeFeeRate) : size * m.price * (1 - closeFeeRate) - cost;
     source = series!.source;
     markAtMs = markAtMs === null ? m.atMs : Math.min(markAtMs, m.atMs);
   }

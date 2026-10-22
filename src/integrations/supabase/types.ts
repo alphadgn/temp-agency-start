@@ -176,6 +176,102 @@ export type Database = {
         }
         Relationships: []
       }
+      candle_backfill: {
+        Row: {
+          c: number | null
+          cursor: string
+          empty_periods: number
+          exhausted: boolean
+          h: number | null
+          interval_minutes: number
+          l: number | null
+          o: number | null
+          pair: string
+          period_start: string
+          pv: number
+          trades: number
+          updated_at: string
+          v: number
+        }
+        Insert: {
+          c?: number | null
+          cursor: string
+          empty_periods?: number
+          exhausted?: boolean
+          h?: number | null
+          interval_minutes: number
+          l?: number | null
+          o?: number | null
+          pair: string
+          period_start: string
+          pv?: number
+          trades?: number
+          updated_at?: string
+          v?: number
+        }
+        Update: {
+          c?: number | null
+          cursor?: string
+          empty_periods?: number
+          exhausted?: boolean
+          h?: number | null
+          interval_minutes?: number
+          l?: number | null
+          o?: number | null
+          pair?: string
+          period_start?: string
+          pv?: number
+          trades?: number
+          updated_at?: string
+          v?: number
+        }
+        Relationships: []
+      }
+      candles: {
+        Row: {
+          close: number
+          high: number
+          interval_minutes: number
+          low: number
+          open: number
+          open_time: string
+          pair: string
+          source: string
+          trades: number | null
+          updated_at: string
+          volume: number
+          vwap: number | null
+        }
+        Insert: {
+          close: number
+          high: number
+          interval_minutes: number
+          low: number
+          open: number
+          open_time: string
+          pair: string
+          source?: string
+          trades?: number | null
+          updated_at?: string
+          volume: number
+          vwap?: number | null
+        }
+        Update: {
+          close?: number
+          high?: number
+          interval_minutes?: number
+          low?: number
+          open?: number
+          open_time?: string
+          pair?: string
+          source?: string
+          trades?: number | null
+          updated_at?: string
+          volume?: number
+          vwap?: number | null
+        }
+        Relationships: []
+      }
       employment_events: {
         Row: {
           at: string
@@ -376,6 +472,7 @@ export type Database = {
           protective_qty: number | null
           realised_usd: number
           remaining_qty: number
+          side: string
           status: string
           stop_price: number
           strategy_id: string | null
@@ -409,6 +506,7 @@ export type Database = {
           protective_qty?: number | null
           realised_usd?: number
           remaining_qty?: number
+          side?: string
           status?: string
           stop_price: number
           strategy_id?: string | null
@@ -442,6 +540,7 @@ export type Database = {
           protective_qty?: number | null
           realised_usd?: number
           remaining_qty?: number
+          side?: string
           status?: string
           stop_price?: number
           strategy_id?: string | null
@@ -636,6 +735,45 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
+      }
+      push_subscriptions: {
+        Row: {
+          auth: string
+          created_at: string
+          endpoint: string
+          failures: number
+          id: string
+          last_error: string | null
+          last_success_at: string | null
+          p256dh: string
+          user_agent: string | null
+          user_id: string
+        }
+        Insert: {
+          auth: string
+          created_at?: string
+          endpoint: string
+          failures?: number
+          id?: string
+          last_error?: string | null
+          last_success_at?: string | null
+          p256dh: string
+          user_agent?: string | null
+          user_id: string
+        }
+        Update: {
+          auth?: string
+          created_at?: string
+          endpoint?: string
+          failures?: number
+          id?: string
+          last_error?: string | null
+          last_success_at?: string | null
+          p256dh?: string
+          user_agent?: string | null
+          user_id?: string
+        }
+        Relationships: []
       }
       risk_reviews: {
         Row: {
@@ -936,6 +1074,15 @@ export type Database = {
       arm_strategy: {
         Args: { _strategy_id: string; _user_id: string }
         Returns: boolean
+      }
+      candle_coverage: {
+        Args: never
+        Returns: {
+          candles: number
+          latest: string
+          pair: string
+          since: string
+        }[]
       }
       claim_help_desk_message: {
         Args: { p_identity_hash: string; p_limit: number }

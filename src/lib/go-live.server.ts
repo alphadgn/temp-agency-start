@@ -37,6 +37,8 @@ export async function readGoLive(userId: string, strategyId: string, venue: GoLi
     .filter((p) => p.success)
     .map((p) => p.data!);
   const kind = strategyKindOf(row?.kind);
+  const { SHORT_PAPER_ONLY_REASON } = await import("@/domain/short");
+  const paperOnly = kind === "short" ? SHORT_PAPER_ONLY_REASON : null;
   const hasStops = kind === "pullback" || rules.some((r) => r.stop_loss_pct !== null || r.trailing_stop_pct !== null);
   const hasExits = kind === "pullback" || rules.some(ruleHasExits);
   const first = rules[0];
@@ -144,6 +146,7 @@ export async function readGoLive(userId: string, strategyId: string, venue: GoLi
     capsComplete: rules.length > 0 && rules.every((r) => r.max_stake_usd > 0 && r.daily_cap_usd > 0),
     freeCashUsd,
     sizes,
+    paperOnly,
   };
   return {
     strategyId,
@@ -151,7 +154,7 @@ export async function readGoLive(userId: string, strategyId: string, venue: GoLi
     venue,
     hasExits,
     caps,
-    acknowledgments: caps ? goLiveAcknowledgments(facts, caps) : [],
+    acknowledgments: caps && !paperOnly ? goLiveAcknowledgments(facts, caps) : [],
     blockers: goLiveBlockers(facts),
     sizes,
   };

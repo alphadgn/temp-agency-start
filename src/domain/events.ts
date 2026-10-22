@@ -337,6 +337,25 @@ export interface ProposalLifecycleEvent extends EventBase {
   readonly detail: string;
 }
 
+/**
+ * A correction to an open position's exits (for example a take-profit that
+ * did not carry over from its rule). Appended, never edited: the position row
+ * changes, and this records what changed and why.
+ */
+export interface PositionUpdatedEvent extends EventBase {
+  readonly type: "position_updated";
+  readonly positionId: string;
+  readonly pair: string;
+  readonly mode: "paper" | "live";
+  readonly changes: Readonly<Record<string, { readonly from: number | null; readonly to: number | null }>>;
+  readonly detail: string;
+}
+
+/** BUY for every long; SHORT (PAPER) for a paper short's proposal events. */
+export function proposalVerb(e: { readonly market: string }): string {
+  return / short \(PAPER/.test(e.market) ? "SHORT (PAPER)" : "BUY";
+}
+
 export type EmploymentEvent =
   | HiredEvent
   | AssignmentChangedEvent
@@ -354,7 +373,8 @@ export type EmploymentEvent =
   | IntelPublishedEvent
   | IntelCitedEvent
   | ProposalLifecycleEvent
-  | FinancialResultEvent;
+  | FinancialResultEvent
+  | PositionUpdatedEvent;
 
 
 /** A per-TEMP ledger. Append with appendEvent; never splice, never patch. */

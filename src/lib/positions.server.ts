@@ -1,4 +1,4 @@
-import { decideExit, decideRuleExit, isRuleExitParams, capSellQty, type PositionState } from "@/domain/exits";
+import { decideExit, decideRuleExit, decideShortExit, isRuleExitParams, capSellQty, positionExitPlan, ruleExitParamsOf, type PositionState } from "@/domain/exits";
 import { readPullbackParams } from "@/domain/pullback";
 import type { Candle } from "@/domain/indicators";
 import type { VenueExitAdapter } from "@/domain/venue";
@@ -38,6 +38,7 @@ type Row = {
   exit_seq: number;
   realised_usd: number;
   opened_at: string | null;
+  side: string;
 };
 
 async function db() {
@@ -84,15 +85,22 @@ export async function activateFilled(userId: string): Promise<string[]> {
     if (!(qty > 0) || prop.avg_fill_cents === null) continue;
     if (prop.state !== "filled") continue; // wait for the whole buy before protecting it
     const entry = Number(prop.avg_fill_cents) / 100;
+    // A rule's stop and take-profit follow the real fill, not the limit price.
+    const plan = isRuleExitParams(p.params) ? positionExitPlan(p.params, entry) : null;
+    const stop = plan ? plan.stop : Number(p.stop_price);
+    const target = plan ? plan.target : p.target_price;
     const { data: claimed } = await d
       .from("positions")
-      .update({ status: "open", opened_qty: qty, remaining_qty: qty, entry_price: entry, opened_at: new Date().toISOString() })
+      .update({
+        status: "open", opened_qty: qty, remaining_qty: qty, entry_price: entry, opened_at: new Date().toISOString(),
+        ...(plan ? { stop_price: stop, initial_stop: stop, target_price: target } : {}),
+      })
       .eq("id", p.id)
       .eq("status", "pending_entry")
       .select("id");
     if (!claimed || claimed.length === 0) continue;
-    notes.push(`${p.pair}: position opened, ${qty} at ${entry}, stop ${p.stop_price}`);
-    if (p.mode === "live") await replaceProtectiveStop({ ...p, opened_qty: qty, remaining_qty: qty, entry_price: entry }, p.stop_price, qty);
+    notes.push(`${p.pair}: position opened, ${qty} at ${entry}, stop ${stop}${target === null ? "" : `, take-profit ${target}`}`);
+    if (p.mode === "live") await replaceProtectiveStop({ ...p, opened_qty: qty, remaining_qty: qty, entry_price: entry, stop_price: stop, target_price: target }, stop, qty);
   }
   return notes;
 }
@@ -170,10 +178,19 @@ export async function managePositionsFor(userId: string, now = Date.now()): Prom
         openedAt: p.opened_at ? Date.parse(p.opened_at) : now,
       };
       const orderMin = p.venue === "kraken" ? await (await import("@/lib/kraken-exits.server")).krakenOrderMin(p.pair) : 0;
-      // A user strategy's own exit columns, or the Pullback exits: one engine either way.
-      const action = ruleExits
-        ? decideRuleExit({ position: state, candles: closed, params: ruleExits, now, rsi: await hourlyRsi(p.pair, ruleExits, now), feeRate: DEFAULT_TAKER_RATE })
-        : decideExit({ position: state, candles: closed, params, orderMin, now });
+      const isShort = p.side === "short";
+      if (isShort && p.mode !== "paper") {
+        // Never reached: a database check refuses a live short. Refuse here too.
+        await note(p.id, "a short can only be paper; this position is left alone");
+        continue;
+      }
+      // A user strategy's own exit columns, the Pullback exits, or the mirrored
+      // paper-short exits: one engine either way.
+      const action = isShort
+        ? decideShortExit({ position: state, candles: closed, params: ruleExits ?? ruleExitParamsOf({ stop_loss_pct: null, take_profit_pct: null, trailing_stop_pct: null, max_hold_hours: null }, null), now })
+        : ruleExits
+          ? decideRuleExit({ position: state, candles: closed, params: ruleExits, now, rsi: await hourlyRsi(p.pair, ruleExits, now), feeRate: DEFAULT_TAKER_RATE })
+          : decideExit({ position: state, candles: closed, params, orderMin, now });
       if (action.kind === "hold") {
         await note(p.id, action.detail);
         continue;
@@ -201,7 +218,7 @@ export async function managePositionsFor(userId: string, now = Date.now()): Prom
           : action.kind === "sell_all" && action.reason === "target" && state.target !== null
             ? state.target
             : last?.c ?? null;
-      const sold = await sell(row, qty, price, now);
+      const sold = isShort ? await coverPaperShort(row, qty, price, now) : await sell(row, qty, price, now, action.kind === "trim" ? "trim" : action.reason);
       if (!sold.ok) {
         await note(p.id, `exit not placed: ${sold.reason}`);
         notes.push(`${p.pair}: exit not placed: ${sold.reason}`);
@@ -209,7 +226,11 @@ export async function managePositionsFor(userId: string, now = Date.now()): Prom
       }
       exits += 1;
       const remaining = Math.max(0, state.remainingQty - qty);
-      const realised = sold.notionalUsd === null ? 0 : sold.notionalUsd - qty * state.entry - (sold.feeUsd ?? 0);
+      const realised = sold.notionalUsd === null
+        ? 0
+        : isShort
+          ? qty * state.entry - sold.notionalUsd - (sold.feeUsd ?? 0)
+          : sold.notionalUsd - qty * state.entry - (sold.feeUsd ?? 0);
       if (action.kind === "trim") {
         await d
           .from("positions")
@@ -232,8 +253,26 @@ export async function managePositionsFor(userId: string, now = Date.now()): Prom
   return { evaluated, exits, notes };
 }
 
+/**
+ * Buy back (cover) `qty` of a PAPER short. Never touches a venue: only the
+ * paper module, which imports no order or key code. A live short cannot
+ * exist (database check), and this refuses one anyway.
+ */
+async function coverPaperShort(p: Row, qty: number, price: number | null, now: number): Promise<{ ok: true; notionalUsd: number | null; feeUsd: number | null } | { ok: false; reason: string }> {
+  if (p.mode !== "paper" || p.side !== "short") return { ok: false, reason: "only a paper short can be covered" };
+  const capped = capSellQty(qty, Number(p.remaining_qty));
+  if (!(capped > 0)) return { ok: false, reason: "nothing left to cover" };
+  if (price === null) return { ok: false, reason: "no price to fill the paper cover at" };
+  const { simulatePaperCover } = await import("@/lib/paper.server");
+  const r = await simulatePaperCover({
+    userId: p.user_id, tempId: p.temp_id, positionId: p.id, step: p.exit_seq,
+    venue: p.venue === "robinhood" ? "robinhood" : "kraken", pair: p.pair, price, volume: capped, slippageBps: 10, now,
+  });
+  return { ok: true, notionalUsd: r.notionalUsd, feeUsd: r.feeUsd };
+}
+
 /** Sell `qty` (already capped) of one position. Live cancels the native stop first. */
-async function sell(p: Row, qty: number, price: number | null, now: number): Promise<{ ok: true; notionalUsd: number | null; feeUsd: number | null } | { ok: false; reason: string }> {
+async function sell(p: Row, qty: number, price: number | null, now: number, reason: import("@/domain/push-message").ExitReason = null): Promise<{ ok: true; notionalUsd: number | null; feeUsd: number | null } | { ok: false; reason: string }> {
   const capped = capSellQty(qty, Number(p.remaining_qty));
   if (!(capped > 0)) return { ok: false, reason: "nothing left to sell" };
   if (p.mode === "paper") {
@@ -262,7 +301,7 @@ async function sell(p: Row, qty: number, price: number | null, now: number): Pro
       const stored = await loadKraken(p.user_id);
       if (stored?.key) {
         const { captureKrakenFills } = await import("@/lib/kraken-fills.server");
-        await captureKrakenFills({ userId: p.user_id, tempId: p.temp_id, txid: placed.value.orderId, key: stored.key });
+        await captureKrakenFills({ userId: p.user_id, tempId: p.temp_id, txid: placed.value.orderId, key: stored.key, exitReason: reason });
       }
     } catch {
       // Picked up by the next reconcile pass.
@@ -284,7 +323,10 @@ export async function createPendingPosition(args: {
   userId: string; tempId: number; proposalId: string; strategyId: string; venue: string; mode: "live" | "paper";
   pair: string; symbol: string; stop: number; target: number | null; breakoutHigh: number | null; params: unknown;
   openNow?: { qty: number; entry: number };
+  /** "short" only for PAPER shorts; the database refuses a live short. */
+  side?: "long" | "short";
 }): Promise<void> {
+  if (args.side === "short" && args.mode !== "paper") throw new Error("a short can only be paper");
   const d = await db();
   const { error } = await d.from("positions").insert({
     user_id: args.userId,
@@ -305,6 +347,7 @@ export async function createPendingPosition(args: {
     target_price: args.target,
     last_breakout_high: args.breakoutHigh,
     params: args.params as never,
+    side: args.side ?? "long",
   });
   if (error) throw new Error(error.message);
 }

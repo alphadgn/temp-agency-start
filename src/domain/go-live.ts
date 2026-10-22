@@ -42,6 +42,8 @@ export interface GoLiveFacts {
   /** Free cash at the venue in USD; null = unknown. */
   readonly freeCashUsd: number | null;
   readonly sizes: readonly SizeFact[];
+  /** Set for a strategy that can never trade real money (Short (paper)): the reason, shown as the only blocker. */
+  readonly paperOnly?: string | null;
 }
 
 const VENUE_NAME: Record<GoLiveVenue, string> = { kraken: "Kraken", robinhood: "Robinhood" };
@@ -51,6 +53,7 @@ export function goLiveBlockers(f: GoLiveFacts): string[] {
   const out: string[] = [];
   const name = VENUE_NAME[f.venue];
   if (!f.strategyFound) return ["That strategy is not yours or no longer exists."];
+  if (f.paperOnly) return [f.paperOnly];
   if (f.strategyVenue === "paper") out.push("This strategy's venue column says paper. Use Go paper, or change the venue column to kraken or robinhood.");
   else if (f.strategyVenue !== null && f.strategyVenue !== f.venue) {
     out.push(`This strategy's venue column says ${f.strategyVenue}, not ${f.venue}.`);

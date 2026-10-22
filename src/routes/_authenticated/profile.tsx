@@ -14,6 +14,7 @@ import { useAuth } from "@/lib/auth";
 import { walletOfUser } from "@/domain/wallet-auth";
 import { TEMP_EXPLORER } from "@/domain/chain";
 import { stampUtc } from "@/components/EmploymentRecordTable";
+import { PushNotifications } from "@/components/PushNotifications";
 
 export const Route = createFileRoute("/_authenticated/profile")({
   head: () => ({
@@ -121,6 +122,8 @@ function ProfilePage() {
         <Button type="button" variant="outline" disabled={sending || !email.data} className="mt-3 min-h-11 rounded-none border-2" onClick={async () => { setSending(true); setTestStatus(""); try { const r = await testEmail(); setTestStatus(`Accepted by Resend (id ${r.id}) — check your inbox and spam folder`); } catch (e) { setTestStatus(e instanceof Error ? e.message : "The test email failed."); } finally { setSending(false); } }}>Send me a test email</Button>
         {testStatus && <p role="status" className="mt-2 break-all font-mono text-sm">{testStatus}</p>}
       </section>
+
+      <PushNotifications />
 
       <p className="mt-3 font-mono text-xs text-ink-faint">
         {appendedCount} event{appendedCount === 1 ? "" : "s"} appended this session.{" "}

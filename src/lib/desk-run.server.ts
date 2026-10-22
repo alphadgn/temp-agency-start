@@ -21,6 +21,7 @@ import {
 import type { Assessment } from "@/domain/pricing";
 import type { PriceableMarket } from "@/domain/board";
 import { readPullbackParams, strategyKindOf } from "@/domain/pullback";
+import { readShortParams } from "@/domain/short";
 
 /**
  * The desk run. The holder's button and the cron both call this. With
@@ -199,6 +200,7 @@ export async function runDeskFor(input: RunDeskInput): Promise<DeskRunOutcome> {
       rules: rulesOf(r.params),
       kind: strategyKindOf(r.kind),
       pullback: readPullbackParams((r.params as { pullback?: unknown } | null)?.pullback),
+      short: readShortParams((r.params as { short?: unknown } | null)?.short),
     }));
     if (strategies.length === 0) {
       // Logged on the record of every posted TEMP: no fallback, no house default.
@@ -727,10 +729,15 @@ export async function runDeskFor(input: RunDeskInput): Promise<DeskRunOutcome> {
       let krakenAssets: ReadonlySet<string> | undefined;
       let robinhoodAssets: ReadonlySet<string> | undefined;
       let venueReason: ((a: string) => string | undefined) | undefined;
-      if (strategy.kind === "pullback") {
+      if (strategy.kind === "short") {
+        // PAPER only, whatever the live setting: there is no live short path.
+        const { runShortPass } = await import("@/lib/short-desk.server");
+        passes.push(await runShortPass({ supabase, userId, now, worker: { tempId: worker.tempId }, strategy: { id: strategy.id, name: strategy.name, short: strategy.short }, checklist, ledgerInserts }));
+        if (execution === "live") notes.push("Short (paper) is armed: it only ever trades paper money, so no live order was proposed this run.");
+      } else if (strategy.kind === "pullback") {
         const { runPullbackPass } = await import("@/lib/pullback-desk.server");
         passes.push(await runPullbackPass({ ...shared, worker: { tempId: worker.tempId, venue: spotVenue }, strategy: { id: strategy.id, name: strategy.name, rules: strategy.rules, pullback: strategy.pullback } }));
-      } else if (spotVenue === "both") {
+      } else if (spotVenue === "both" && strategy.kind === "reentry") {
         const { planSpotVenues } = await import("@/lib/robinhood-desk.server");
         const plan = await planSpotVenues({ userId, execution, strategies: [strategy], now });
         krakenAssets = plan.kraken;

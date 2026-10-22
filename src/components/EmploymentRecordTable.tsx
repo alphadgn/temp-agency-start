@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import type { EmploymentEvent } from "@/domain/events";
-import { DESK_TITLE, PROPOSAL_OUTCOME_LABEL, RANK_TITLE } from "@/domain/events";
+import { DESK_TITLE, PROPOSAL_OUTCOME_LABEL, RANK_TITLE, proposalVerb } from "@/domain/events";
 import { padTokenId } from "@/domain/token";
 import { formatCents } from "@/domain/financial";
 import { cn } from "@/lib/utils";
@@ -37,6 +37,7 @@ const TYPE_LABEL: Record<EmploymentEvent["type"], string> = {
   failed: "venue refused",
   cancelled: "cancelled",
   unknown: "outcome unknown",
+  position_updated: "position updated",
 };
 
 const PAGE = 200;
@@ -175,7 +176,12 @@ function describe(event: EmploymentEvent): { what: string; reason: string | null
     case "cancelled":
     case "unknown":
       return {
-        what: `${event.market}: proposal ${PROPOSAL_OUTCOME_LABEL[event.type]}: BUY ${(event.outcome ?? "spot").toUpperCase()} ${event.shares} at ${formatCents(event.limitCents)}, most it can lose $${(event.maxLossCents / 100).toFixed(2)}: ${event.detail}`,
+        what: `${event.market}: proposal ${PROPOSAL_OUTCOME_LABEL[event.type]}: ${proposalVerb(event)} ${(event.outcome ?? "spot").toUpperCase()} ${event.shares} at ${formatCents(event.limitCents)}, most it can lose $${(event.maxLossCents / 100).toFixed(2)}: ${event.detail}`,
+        reason: null,
+      };
+    case "position_updated":
+      return {
+        what: `${event.pair} position (${event.mode === "paper" ? "PAPER" : "LIVE"}): ${event.detail}`,
         reason: null,
       };
   }

@@ -48,3 +48,12 @@
 - [x] Test: those routes render their heading with a 2,000-event history
 - [x] Strategy tab opens a menu from a strategy-source registry; /strategy/$source pages; /strategy redirects; links updated
 - [x] Help Desk guide, build, tests, security scan
+
+## 2026-10-22: take-profit carry-over, user strategy, push, short (paper), candles
+- [ ] 1 Take-profit/trailing/max-hold carried from rule to position; backfill 3 open founder positions; test
+- [ ] 2 Report: research fix code path + latest cron evaluations
+- [ ] 3 "My Kraken strategy" (User data, kraken, unarmed) via server save path; editable numbers on cards
+- [ ] 4 Web Push: manifest, service worker, VAPID, push_subscriptions, Profile toggle + test, fill pushes
+- [ ] 5 Short (paper) source, kind short, mirrored exits, Go live disabled, tests
+- [ ] 6 candles table, backfill + cron sync, indicators read store first, coverage on strategy pages
+- [ ] Help Desk guide, AGENTS, build, tests, security scan

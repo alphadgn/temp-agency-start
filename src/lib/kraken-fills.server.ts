@@ -19,6 +19,8 @@ export async function captureKrakenFills(args: {
   tempId: number;
   txid: string;
   key: KrakenKey;
+  /** Why the app sold, when this order was an exit: named in the phone notification. */
+  exitReason?: import("@/domain/push-message").ExitReason;
 }): Promise<{ written: number; skipped: number }> {
   const { orderTrades } = await import("@/lib/kraken.server");
   const trades = await orderTrades(args.txid, args.key);
@@ -43,6 +45,6 @@ export async function captureKrakenFills(args: {
       filledAt: new Date(t.timeMs).toISOString(),
     });
   }
-  const written = await recordFills(args.userId, args.tempId, fills);
+  const written = await recordFills(args.userId, args.tempId, fills, { exitReason: args.exitReason ?? null });
   return { written, skipped };
 }

@@ -9,13 +9,15 @@ import type { StrategyKind } from "@/domain/pullback";
  * - template "venue": the house strategies of `kinds`, coloured and wired to `venue`.
  * - template "builder": the upload / spreadsheet / plain-English builder and
  *   the holder's own strategies (neutral ink; each card shows its own venue).
+ * - template "paper": a strategy kind that can only ever trade paper money
+ *   (Short (paper)); its Go live is disabled and refused on the server.
  */
 export interface StrategySource {
   readonly id: string;
   readonly label: string;
   /** Colours the menu item and the page; null = neutral ink. */
   readonly venue: "kraken" | "robinhood" | null;
-  readonly template: "venue" | "builder";
+  readonly template: "venue" | "builder" | "paper";
   /** House strategy kinds offered on a venue page. */
   readonly kinds: readonly StrategyKind[];
   readonly intro: string;
@@ -49,6 +51,15 @@ export const STRATEGY_SOURCES: readonly StrategySource[] = [
     intro:
       "Write your own strategy by upload, spreadsheet or plain English. Every row is shown back to you before it is saved, and each strategy shows the venue it will trade on.",
   },
+  {
+    id: "short",
+    label: "Short (paper)",
+    venue: null,
+    template: "paper",
+    kinds: ["short"],
+    intro:
+      "Sells short in simulation when the price runs above its hourly average or RSI is overbought, priced from Kraken's public quotes. Paper money only: Kraken spot cannot short, and live shorting needs margin or futures, which this app never uses. Go live is not available here.",
+  },
 ];
 
 export const DEFAULT_STRATEGY_SOURCE = "kraken";
@@ -62,7 +73,7 @@ export function sourceIdForStrategy(s: { readonly source: string; readonly kind:
   if (s.source !== "house") {
     return STRATEGY_SOURCES.find((x) => x.template === "builder")?.id ?? DEFAULT_STRATEGY_SOURCE;
   }
-  return STRATEGY_SOURCES.find((x) => x.template === "venue" && x.kinds.includes(s.kind))?.id ?? DEFAULT_STRATEGY_SOURCE;
+  return STRATEGY_SOURCES.find((x) => x.template !== "builder" && x.kinds.includes(s.kind))?.id ?? DEFAULT_STRATEGY_SOURCE;
 }
 
 /** Old /strategy?tab= links. */
