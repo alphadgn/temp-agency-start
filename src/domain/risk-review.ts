@@ -1,3 +1,5 @@
+import { z } from "zod";
+
 import { DEFAULT_TAKER_RATE, KRAKEN_STARTER_TAKER_RATE } from "./fees";
 import { MAX_PLAUSIBLE_SPOT_POINTS } from "./kraken";
 
@@ -175,3 +177,63 @@ export function filterSuggestions(list: readonly Suggestion[], ctx: SuggestionCo
   }
   return { kept, dropped };
 }
+
+/* ------------------------------------------------------- stored review */
+
+export const MODEL = "openai/gpt-6-astra";
+
+export const reviewSchema = z.object({
+  exposureSummary: z.string().min(1),
+  risks: z.array(
+    z.object({
+      title: z.string(),
+      severity: z.enum(["low", "medium", "high"]),
+      evidence: z.string(),
+    }),
+  ),
+  adjustments: z.array(
+    z.object({
+      setting: z.string(),
+      current: z.string(),
+      suggested: z.string(),
+      why: z.string(),
+      expectedEffect: z.string(),
+      /** Set by the deterministic filter: only "holder choice" gets an Apply button. */
+      label: z.enum(["holder choice", "applied by the app"]).optional(),
+    }),
+  ),
+  dataGaps: z.array(z.string()),
+  /** Suggestions the filter removed, with the reason. */
+  dropped: z
+    .array(z.object({ setting: z.string(), current: z.string(), suggested: z.string(), why: z.string(), expectedEffect: z.string(), reason: z.string() }))
+    .default([]),
+});
+export type RiskReview = z.infer<typeof reviewSchema>;
+
+type Filter = typeof filterSuggestions;
+type Ctx = SuggestionContext;
+
+export function contextFromSummary(summary: unknown): Ctx {
+  const s = (summary ?? {}) as { strategy?: { rules?: unknown; kind?: string } | null; account?: { automatic?: boolean | null; liveEnabled?: boolean | null } };
+  const rules = Array.isArray(s.strategy?.rules) ? (s.strategy!.rules as Record<string, unknown>[]) : [];
+  return { rules, automatic: s.account?.automatic ?? null, liveEnabled: s.account?.liveEnabled ?? null, spot: true };
+}
+
+export function applyFilter(review: RiskReview, ctx: Ctx, filter: Filter): RiskReview {
+  const out = filter(review.adjustments, ctx);
+  return { ...review, adjustments: out.kept, dropped: [...review.dropped, ...out.dropped] };
+}
+
+const ORDER_KEYS = new Set(["orderId", "tradeId", "order_id", "venue_order_id", "txid", "userref", "address", "email", "approval_email", "positionId", "proposalId"]);
+
+export function scrub(v: unknown): unknown {
+  if (Array.isArray(v)) return v.map(scrub);
+  if (v && typeof v === "object") {
+    const out: Record<string, unknown> = {};
+    for (const [k, val] of Object.entries(v)) if (!ORDER_KEYS.has(k)) out[k] = scrub(val);
+    return out;
+  }
+  if (typeof v === "string") return v.replace(/0x[a-fA-F0-9]{40}/g, "[address]").replace(/[\w.+-]+@[\w-]+\.[\w.]+/g, "[email]");
+  return v;
+}
+

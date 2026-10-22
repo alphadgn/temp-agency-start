@@ -34,3 +34,10 @@
 - Every route uses the router's default pending and error components (`src/components/RouteStates.tsx`): a broken page shows its error and Retry inside the shell, never a blank app.
 - Candle reads go through `ohlcCandles` (store first via `readStoredCandles`, live fallback written back); the per-minute cron runs `syncCandles` and `extendCandlesFromTrades`: indicators are warm after a deploy and every reader sees the same candles.
 - Phone pushes are sent only from `recordFills` after a fill insert wins (`notifyFillPush`, live Kraken only) and never throw; endpoints are limited to known push services (`isPushEndpoint`): one push per trade, no SSRF.
+
+## Strategy settings, risk review, wallets, charts
+- Every setting a strategy evaluator reads is listed in `src/domain/strategy-params.ts` (`REENTRY_PARAMS`, `PULLBACK_PARAMS`, `SHORT_PARAMS`) and saved only through `setStrategyParams` / `setPullbackSettings` / `setShortParams`, which re-validate against the kind's schema: a new evaluator input gets a catalogue entry and a schema field with today's value as the default, never a hard-coded constant.
+- Spot caps: a blank per-coin cap is one trade's stake (`symbolCapUsd`); live, the daily cap is clamped by `effectiveDailyCapUsd`; a take-profit must clear `takeProfitShortfall` (save paths refuse, `evaluateSpotRule` fails it): so no default lets buys stack and no target loses to fees.
+- The AI risk review is built only by `reviewFor` in `src/lib/risk-review.server.ts` (explicit owner filter on every read) from the facts in `src/domain/risk-review.ts`, and every suggestion passes `filterSuggestions` before display; only "holder choice" gets Apply.
+- Phone wallet links live only in `src/domain/wallet-links.ts`, each with its documented source; the dialog never shows "Install" as the main action and never invents a link (Rabby is a manual step).
+- Chart value labels go through `layoutEndLabels` (`src/domain/chart-labels.ts`): identical labels at one height draw once, and every y is a whole pixel.
