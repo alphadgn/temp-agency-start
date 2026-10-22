@@ -35,6 +35,9 @@ import { RsiSettings } from "@/components/RsiSettings";
 import { RobinhoodNotConnected } from "@/components/RobinhoodNotConnected";
 import { VenueChip, VenueSurface } from "@/components/VenueSurface";
 import type { StoredStrategy } from "@/lib/strategy.functions";
+import { PriceHistory } from "@/components/PriceHistory";
+import { RuleNumbers } from "@/components/RuleNumbers";
+import { SavedShortCard, ShortStrategyCard } from "@/components/ShortStrategyCard";
 import type { StrategySource } from "@/domain/strategy-sources";
 
 type DraftSource = "csv" | "csv+ai" | "xlsx" | "xlsx+ai" | "text+ai";
@@ -255,6 +258,7 @@ export function StrategySourcePage({ source }: { source: StrategySource }) {
   }
 
   const builder = source.template === "builder";
+  const paperOnly = source.template === "paper";
 
   async function onDisarm(id: string, mode: StrategyMode) {
     setBusy("Disarming.");
@@ -271,7 +275,7 @@ export function StrategySourcePage({ source }: { source: StrategySource }) {
 
   const all = distinctStrategies(strategies.data ?? []);
   const house = all.filter((s) => s.source === "house");
-  const userMade = all.filter((s) => s.source !== "house");
+  const userMade = all.filter((s) => s.source !== "house" && s.kind === "reentry");
 
   const listState = (
     <>
@@ -295,12 +299,37 @@ export function StrategySourcePage({ source }: { source: StrategySource }) {
 
       {error && !builder && <p className="mt-3 font-mono text-xs text-tie">{error}</p>}
 
+      {paperOnly && (
+        <div>
+          <section className="panel mt-6 p-4">
+            <p className="text-sm">{source.intro}</p>
+            <PriceHistory className="mt-3" />
+          </section>
+          {source.kinds.includes("short") && <ShortStrategyCard />}
+          <section className="mt-8">
+            <h2 className="text-xl">Saved {source.label} strategies</h2>
+            {listState}
+            {strategies.data && all.filter((s) => source.kinds.includes(s.kind)).length === 0 && (
+              <p className="mt-2 font-mono text-xs text-ink-muted">None saved yet. Save one above.</p>
+            )}
+            <div className="mt-3 space-y-4">
+              {all
+                .filter((s) => source.kinds.includes(s.kind))
+                .map((s) => (
+                  <SavedShortCard key={s.id} s={s} />
+                ))}
+            </div>
+          </section>
+        </div>
+      )}
+
       {!builder && source.venue && (
         <div>
           <VenueSurface venue={source.venue} className="panel mt-6 p-4">
             <h2 className="text-xl">{source.label}</h2>
             <p className="mt-1 text-sm">{source.intro}</p>
             {source.venue === "robinhood" && <RobinhoodNotConnected className="mt-3" />}
+            <PriceHistory className="mt-3" />
           </VenueSurface>
           {source.kinds.includes("pullback") && <PullbackStrategyCard />}
           <section className="mt-8">
@@ -327,6 +356,7 @@ export function StrategySourcePage({ source }: { source: StrategySource }) {
         <div>
       <section className="panel mt-6 p-4">
         <p className="text-sm text-ink-muted">{source.intro}</p>
+        <PriceHistory className="mt-3" />
         <h2 className="mt-4 text-xl">Upload</h2>
         <p className="mt-1 font-mono text-xs text-ink-muted">
           Canonical headers: {CANONICAL_HEADERS.join(", ")}
@@ -563,7 +593,11 @@ function StrategyCard({
           </div>
         </>
       )}
-      {r && <PerTradeAmount strategyId={s.id} current={r.max_stake_usd} />}
+      {r && s.source !== "house" && s.kind === "reentry" ? (
+        <RuleNumbers strategyId={s.id} rule={r} />
+      ) : (
+        r && <PerTradeAmount strategyId={s.id} current={r.max_stake_usd} />
+      )}
       {r && s.kind !== "pullback" && <EntrySide strategyId={s.id} current={spotEntryOf(r)} />}
       {r && s.kind !== "pullback" && (
         <RsiSettings strategyId={s.id} buyBelow={rsiBuyBelowOf(r) ?? 0} sellAbove={rsiSellAboveOf(r) ?? 100} />
