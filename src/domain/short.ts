@@ -38,8 +38,21 @@ export const shortParamsSchema = z
     max_open_positions: z.number().int().positive().max(20).default(3),
     daily_cap_usd: z.number().finite().positive().max(100_000).default(150),
     slippage_bps: z.number().finite().min(0).max(500).default(50),
+    /** Candles the mean and RSI are read from, minutes. */
+    candle_interval_minutes: z.union([z.literal(15), z.literal(60), z.literal(240)]).default(60),
+    /** How far back the mean looks, hours. */
+    mean_lookback_hours: z.number().finite().positive().max(2880).default(20),
+    rsi_period: z.number().int().min(2).max(50).default(14),
+    /** "or": premium OR RSI opens a short; "and": both are needed. */
+    entry_logic: z.enum(["or", "and"]).default("or"),
+    /** Candles the exit check reads, minutes. */
+    exit_candle_minutes: z.union([z.literal(1), z.literal(5), z.literal(15)]).default(5),
   })
-  .refine((p) => p.daily_cap_usd >= p.stake_usd, { message: "The daily cap must be at least one trade's stake." });
+  .refine((p) => p.daily_cap_usd >= p.stake_usd, { message: "The daily cap must be at least one trade's stake." })
+  .refine((p) => {
+    const bars = Math.round((p.mean_lookback_hours * 60) / p.candle_interval_minutes);
+    return bars >= 5 && bars <= 700;
+  }, { message: "mean_lookback_hours: the mean must cover 5 to 700 candles at the chosen candle interval" });
 
 export type ShortParams = z.infer<typeof shortParamsSchema>;
 export const SHORT_DEFAULTS: ShortParams = shortParamsSchema.parse({});
@@ -87,11 +100,12 @@ export function evaluateShortEntry(args: {
   const rsiOn = p.rsi_enter_above < 100;
   const byPremium = premiumPct >= p.entry_pct;
   const byRsi = rsiOn && args.rsi !== null && args.rsi >= p.rsi_enter_above;
-  const trigger = byPremium ? "premium" : byRsi ? "rsi" : null;
+  const both = p.entry_logic === "and" && rsiOn;
+  const trigger = both ? (byPremium && byRsi ? "premium" : null) : byPremium ? "premium" : byRsi ? "rsi" : null;
   checks.push({
     name: "entry",
     pass: trigger !== null,
-    text: `price ${premiumPct >= 0 ? "+" : ""}${premiumPct.toFixed(2)}% vs mean (needs ≥ +${p.entry_pct}%)${rsiOn ? ` or RSI ${args.rsi === null ? "not read" : args.rsi.toFixed(1)} (needs ≥ ${p.rsi_enter_above})` : " (RSI entry off)"}`,
+    text: `price ${premiumPct >= 0 ? "+" : ""}${premiumPct.toFixed(2)}% vs mean (needs ≥ +${p.entry_pct}%)${rsiOn ? ` ${both ? "and" : "or"} RSI ${args.rsi === null ? "not read" : args.rsi.toFixed(1)} (needs ≥ ${p.rsi_enter_above})` : " (RSI entry off)"}`,
   });
   const spreadBps = args.ask !== null && args.ask > 0 ? ((args.ask - args.bid) / ((args.ask + args.bid) / 2)) * 10_000 : null;
   checks.push({

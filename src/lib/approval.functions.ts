@@ -417,7 +417,8 @@ async function decisionTimeRuleFailure(
     if (!governing) return `asset ${sym} is not the rule's ${rule.asset}`;
     const { spotLiquidityFor, spotRsiFor, pairForAsset } = await import("@/lib/kraken-board.server");
     const pairId = venue === "kraken" && p.pair ? p.pair : pairForAsset(sym, "USD");
-    const [liq, rsiNow] = await Promise.all([spotLiquidityFor(pairId), spotRsiFor(pairId)]);
+    const { spotIndicatorsOf } = await import("@/domain/strategy");
+    const [liq, rsiNow] = await Promise.all([spotLiquidityFor(pairId), spotRsiFor(pairId, spotIndicatorsOf(rule))]);
     const model = p.model_cents ?? null;
     const edge = model !== null && liveCents > 0 ? ((model - liveCents) / liveCents) * 100 : -Infinity;
     const ev = evaluateSpotRule(rule, {

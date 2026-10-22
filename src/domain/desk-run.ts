@@ -103,14 +103,32 @@ export function bucketLabel(bucket: string): string {
   return `${symbol ?? "?"} settling ${date ?? "?"}`;
 }
 
-/** The symbol cap defaults to the daily cap: no wider by accident. */
-export function symbolCapUsd(rule: StrategyRule): number {
-  return rule.max_symbol_exposure_usd ?? rule.daily_cap_usd;
+/**
+ * The symbol cap defaults to one trade's stake: one position per coin, so a
+ * missing column never lets repeat buys stack up to the whole daily cap.
+ */
+export function symbolCapUsd(rule: Pick<StrategyRule, "max_symbol_exposure_usd" | "max_stake_usd">): number {
+  return rule.max_symbol_exposure_usd ?? rule.max_stake_usd;
 }
 
 /** The bucket cap defaults to half the daily cap. */
-export function bucketCapUsd(rule: StrategyRule): number {
+export function bucketCapUsd(rule: Pick<StrategyRule, "max_bucket_exposure_usd" | "daily_cap_usd">): number {
   return rule.max_bucket_exposure_usd ?? rule.daily_cap_usd / 2;
+}
+
+/**
+ * The daily cap that applies right now: never more than what has been spent
+ * today plus the free cash at the venue. A $150 cap on a $30 account is a $30
+ * cap. availableUsd null = not read (paper), so the written cap applies.
+ */
+export function effectiveDailyCapUsd(
+  dailyCapUsd: number,
+  availableUsd: number | null,
+  spentTodayUsd: number,
+): { usd: number; limitedByBalance: boolean } {
+  if (availableUsd === null || !Number.isFinite(availableUsd)) return { usd: dailyCapUsd, limitedByBalance: false };
+  const ceiling = Math.max(0, spentTodayUsd) + Math.max(0, availableUsd);
+  return ceiling < dailyCapUsd ? { usd: Math.floor(ceiling * 100) / 100, limitedByBalance: true } : { usd: dailyCapUsd, limitedByBalance: false };
 }
 
 export type ConcentrationBreach =

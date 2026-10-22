@@ -1,6 +1,7 @@
 import { spotFloorFor } from "./desk";
-import { bucketCapUsd, symbolCapUsd } from "./desk-run";
-import { rsiBuyBelowOf, slippageBps, spotEntryOf, type SpotEntry, type StrategyRule } from "./strategy";
+import { bucketCapUsd, effectiveDailyCapUsd, symbolCapUsd } from "./desk-run";
+import { takeProfitShortfall } from "./fees";
+import { entryLogicOf, maxSpreadBpsOf, rsiBuyBelowOf, slippageBps, spotEntryOf, type SpotEntry, type StrategyRule } from "./strategy";
 
 /**
  * The one spot rule evaluator. Kraken and Robinhood both call it on every
@@ -58,8 +59,10 @@ export interface SpotFacts {
   readonly spentTodayCents: number;
   readonly symbolExposureCents: number;
   readonly bucketExposureCents: number;
-  /** RSI(14) of the hourly closes; null or absent = not read, so it cannot open a buy. */
+  /** RSI of the rule's candles; null or absent = not read, so it cannot open a buy. */
   readonly rsi?: number | null;
+  /** Free cash at the venue, USD, after what this run already committed. null/absent = not read (paper): no clamp. */
+  readonly availableUsd?: number | null;
 }
 
 const usd = (n: number) => `$${n.toLocaleString("en-US", { maximumFractionDigits: 2 })}`;
@@ -124,7 +127,9 @@ export function evaluateSpotRule(rule: StrategyRule, f: SpotFacts): SpotEvaluati
   const meanOk = entry.points >= floor.points;
   const rsiNow = f.rsi ?? null;
   const rsiCheck = rsiEntryOk(rule, rsiNow);
-  const edgeOk = meanOk || rsiCheck.ok;
+  // "and" needs both signals; with RSI buys off (or n/a) the mean gap alone decides.
+  const logic = entryLogicOf(rule);
+  const edgeOk = logic === "and" && rsiCheck.level !== null ? meanOk && rsiCheck.ok : meanOk || rsiCheck.ok;
   const rsiText =
     rsiCheck.level === null
       ? spotEntryOf(rule) === "breakout"
@@ -136,7 +141,7 @@ export function evaluateSpotRule(rule: StrategyRule, f: SpotFacts): SpotEvaluati
   add(
     "spot_edge_floor_points",
     edgeOk,
-    `${entry.kind === "dip" ? "dip" : "breakout"} ${entry.points.toFixed(2)}% ${entry.kind === "dip" ? "below" : "above"} the mean (entry ${spotEntryOf(rule)}) ${meanOk ? "≥" : "<"} ${floor.points}% floor ${mark(meanOk)} or ${rsiText}`,
+    `${entry.kind === "dip" ? "dip" : "breakout"} ${entry.points.toFixed(2)}% ${entry.kind === "dip" ? "below" : "above"} the mean (entry ${spotEntryOf(rule)}) ${meanOk ? "≥" : "<"} ${floor.points}% floor ${mark(meanOk)} ${logic === "and" && rsiCheck.level !== null ? "and" : "or"} ${rsiText}`,
   );
 
   const costCents = f.costUsd * 100;
@@ -147,19 +152,27 @@ export function evaluateSpotRule(rule: StrategyRule, f: SpotFacts): SpotEvaluati
   add("max_shares", sharesOk, `size ${f.volume} ${sharesOk ? "≤" : ">"} ${rule.max_shares} units ${mark(sharesOk)}`);
 
   const dayAfter = f.spentTodayCents + costCents;
-  const dayOk = dayAfter <= Math.round(rule.daily_cap_usd * 100);
-  add("daily_cap_usd", dayOk, `daily ${usd(f.spentTodayCents / 100)}+${usd(f.costUsd)}/${usd(rule.daily_cap_usd)} ${mark(dayOk)}`);
+  const day = effectiveDailyCapUsd(rule.daily_cap_usd, f.availableUsd ?? null, f.spentTodayCents / 100);
+  const dayOk = dayAfter <= Math.round(day.usd * 100);
+  add(
+    "daily_cap_usd",
+    dayOk,
+    `daily ${usd(f.spentTodayCents / 100)}+${usd(f.costUsd)}/${usd(day.usd)}${day.limitedByBalance ? ` (effective, limited by balance; cap ${usd(rule.daily_cap_usd)})` : ""} ${mark(dayOk)}`,
+  );
 
   const openOk = f.openPositions < rule.max_open_positions;
   add("max_open_positions", openOk, `open ${f.openPositions}/${rule.max_open_positions} ${mark(openOk)}`);
 
-  const tol = slippageBps(rule);
+  const tol = maxSpreadBpsOf(rule);
   const spreadOk = f.spreadBps !== null && f.spreadBps <= tol;
   add(
     "slippage_bps",
     spreadOk,
     f.spreadBps === null ? `spread unknown vs ${tol}bp ✗` : `spread ${f.spreadBps.toFixed(1)}bp ${spreadOk ? "≤" : ">"} ${tol}bp ${mark(spreadOk)}`,
   );
+
+  const tpShort = takeProfitShortfall(rule.take_profit_pct, slippageBps(rule));
+  add("take_profit_pct", tpShort === null, tpShort === null ? (rule.take_profit_pct === null ? "take-profit: none set ✓" : `take-profit ${rule.take_profit_pct}% clears fees and slippage ✓`) : `${tpShort} ✗`);
 
   if (rule.min_volume24h_usd > 0) {
     const ok = f.volume24hUsd !== null && f.volume24hUsd >= rule.min_volume24h_usd;

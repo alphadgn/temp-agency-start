@@ -36,3 +36,23 @@ export function feeForFill(args: {
     ? spotFeeCents(args.size, args.priceCents, args.rate)
     : predictionFeeCents(args.size, args.priceCents, args.rate);
 }
+
+/**
+ * Kraken Pro's published taker fee at the lowest volume tier (0.40% per side,
+ * https://www.kraken.com/features/fee-schedule). The take-profit check uses
+ * this, the higher of the two, so a target is never set inside the costs.
+ */
+export const KRAKEN_STARTER_TAKER_RATE = 0.004;
+
+/** What a round trip costs in % of the entry: the fee on both sides plus the slippage allowed. */
+export function roundTripCostPct(slippageBps: number, feeRate = KRAKEN_STARTER_TAKER_RATE): number {
+  return 2 * feeRate * 100 + Math.max(0, slippageBps) / 100;
+}
+
+/** A take-profit at or under the round-trip cost loses money when it is hit. null = no target, nothing to check. */
+export function takeProfitShortfall(takeProfitPct: number | null, slippageBps: number, feeRate = KRAKEN_STARTER_TAKER_RATE): string | null {
+  if (takeProfitPct === null || !(takeProfitPct > 0)) return null;
+  const cost = roundTripCostPct(slippageBps, feeRate);
+  if (takeProfitPct > cost) return null;
+  return `take-profit ${takeProfitPct}% is not above the round-trip cost of ${cost.toFixed(2)}% (${(feeRate * 100).toFixed(2)}% fee each side plus ${slippageBps}bp slippage), so a hit target would lose money`;
+}

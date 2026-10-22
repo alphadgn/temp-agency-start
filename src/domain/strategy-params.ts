@@ -1,0 +1,277 @@
+import {
+  DEFAULT_EXIT_CANDLE_MINUTES,
+  DEFAULT_MEAN_LOOKBACK_HOURS,
+  DEFAULT_RSI_BUY_BELOW,
+  DEFAULT_RSI_SELL_ABOVE,
+  DEFAULT_SPOT_INTERVAL_MINUTES,
+  RSI_PERIOD,
+  maxSpreadBpsOf,
+  slippageBps,
+  spotEdgeFloorPoints,
+  spotEntryOf,
+  type StrategyRule,
+} from "./strategy";
+import { bucketCapUsd, symbolCapUsd } from "./desk-run";
+import { PULLBACK_DEFAULTS, type PullbackParams } from "./pullback";
+import { SHORT_DEFAULTS, type ShortParams } from "./short";
+import { RESISTANCE_SOURCES } from "./indicators";
+import { KRAKEN_STARTER_TAKER_RATE } from "./fees";
+
+/**
+ * Every setting each strategy kind's evaluator reads, in one list per kind:
+ * which group it belongs to (Entry or Exit), its unit, its range and today's
+ * default. The strategy pages render these lists and the server validates
+ * against the strategy's own schema, so a field shown here is a field the
+ * evaluator actually uses. Pure: no I/O.
+ */
+
+export type ParamValue = number | string | boolean | null | readonly string[];
+
+export interface ParamSpec {
+  readonly key: string;
+  readonly label: string;
+  readonly group: "entry" | "exit";
+  /** Entry settings are split into the signal and the size and caps. */
+  readonly section: "signal" | "caps" | "exit";
+  /** What the evaluator does with it, in one line. */
+  readonly use: string;
+  readonly unit: string;
+  readonly kind: "number" | "select" | "toggle" | "multi";
+  readonly min?: number;
+  readonly max?: number;
+  readonly step?: number;
+  readonly integer?: boolean;
+  readonly options?: readonly { readonly value: string | number; readonly label: string }[];
+  /** A number field that may be left blank; the text says what blank means. */
+  readonly blank?: string;
+  /** For "0 = off" style fields: the stored value that switches it off. */
+  readonly off?: { readonly value: number; readonly label: string };
+  /** Today's default, shown next to the field. */
+  readonly defaultValue: ParamValue;
+}
+
+/* -------------------------------------------------------------- Re-entry */
+
+export const REENTRY_PARAMS: readonly ParamSpec[] = [
+  { key: "spot_entry", label: "Entry side", group: "entry", section: "signal", use: "Which side of the mean a buy may enter on: a dip below it, a breakout above it, or either.", unit: "", kind: "select", options: [{ value: "dip", label: "Dips" }, { value: "breakout", label: "Breakouts" }, { value: "both", label: "Both" }], defaultValue: "both" },
+  { key: "candle_interval_minutes", label: "Candle interval", group: "entry", section: "signal", use: "Candles the mean and RSI are read from.", unit: "min", kind: "select", options: [{ value: 15, label: "15 min" }, { value: 60, label: "1 hour" }, { value: 240, label: "4 hours" }], defaultValue: DEFAULT_SPOT_INTERVAL_MINUTES },
+  { key: "mean_lookback_hours", label: "Mean lookback", group: "entry", section: "signal", use: "How far back the average price looks. Must cover 5 to 700 candles.", unit: "h", kind: "number", min: 1, max: 2880, step: 1, defaultValue: DEFAULT_MEAN_LOOKBACK_HOURS },
+  { key: "spot_edge_floor_points", label: "Entry distance from the mean", group: "entry", section: "signal", use: "A buy needs the price at least this far from the mean (on the entry side).", unit: "%", kind: "number", min: 0, max: 25, step: 0.01, defaultValue: 1.5 },
+  { key: "rsi_period", label: "RSI period", group: "entry", section: "signal", use: "Candles in the RSI average (Wilder).", unit: "candles", kind: "number", min: 2, max: 50, step: 1, integer: true, defaultValue: RSI_PERIOD },
+  { key: "rsi_buy_below", label: "RSI buy at or below", group: "entry", section: "signal", use: "RSI at or below this is oversold: a way into a buy (dips only).", unit: "RSI", kind: "number", min: 0, max: 100, step: 1, off: { value: 0, label: "0 = off" }, defaultValue: DEFAULT_RSI_BUY_BELOW },
+  { key: "entry_logic", label: "Entry logic", group: "entry", section: "signal", use: "Or: the mean distance OR RSI oversold opens a buy. And: both are needed.", unit: "", kind: "select", options: [{ value: "or", label: "Distance OR RSI" }, { value: "and", label: "Distance AND RSI" }], defaultValue: "or" },
+  { key: "max_stake_usd", label: "Stake per trade", group: "entry", section: "caps", use: "The most one buy costs.", unit: "$", kind: "number", min: 0.01, max: 10_000, step: 0.01, defaultValue: 6 },
+  { key: "max_shares", label: "Max size per order", group: "entry", section: "caps", use: "The most units of the coin one order may buy.", unit: "units", kind: "number", min: 1, max: 1_000_000_000, step: 1, integer: true, defaultValue: 200 },
+  { key: "max_open_positions", label: "Max open positions", group: "entry", section: "caps", use: "No new buy while this many positions are open.", unit: "", kind: "number", min: 1, max: 50, step: 1, integer: true, defaultValue: 3 },
+  { key: "daily_cap_usd", label: "Daily cap", group: "entry", section: "caps", use: "The most bought in one UTC day. Live, it is never more than today's spend plus the free cash.", unit: "$", kind: "number", min: 0.01, max: 100_000, step: 0.01, defaultValue: 150 },
+  { key: "max_symbol_exposure_usd", label: "Per-coin cap", group: "entry", section: "caps", use: "The most held in one coin across positions.", unit: "$", kind: "number", min: 0.01, max: 100_000, step: 0.01, blank: "blank = one trade's stake (one position per coin)", defaultValue: null },
+  { key: "max_bucket_exposure_usd", label: "Per-pair cap", group: "entry", section: "caps", use: "The most held in one trading pair at one venue.", unit: "$", kind: "number", min: 0.01, max: 100_000, step: 0.01, blank: "blank = half the daily cap", defaultValue: null },
+  { key: "max_spread_bps", label: "Max spread", group: "entry", section: "caps", use: "No buy when the bid-ask spread is wider than this.", unit: "bp", kind: "number", min: 0, max: 2000, step: 1, blank: "blank = the slippage tolerance", defaultValue: null },
+  { key: "slippage_bps", label: "Slippage tolerance", group: "entry", section: "caps", use: "At decision time the live price may move this far from the proposal; also counted in the take-profit fee check.", unit: "bp", kind: "number", min: 0, max: 2000, step: 1, defaultValue: 50 },
+  { key: "min_volume24h_usd", label: "24h volume floor", group: "entry", section: "caps", use: "No buy when the venue's 24h volume is below this.", unit: "$", kind: "number", min: 0, max: 1_000_000_000_000, step: 1, off: { value: 0, label: "0 = no floor" }, defaultValue: 0 },
+  { key: "min_liquidity_usd", label: "Book depth floor", group: "entry", section: "caps", use: "No buy when the top 25 book levels hold less than this.", unit: "$", kind: "number", min: 0, max: 1_000_000_000_000, step: 1, off: { value: 0, label: "0 = no floor" }, defaultValue: 0 },
+  { key: "stop_loss_pct", label: "Stop-loss", group: "exit", section: "exit", use: "Sell everything this far below the fill price. A native stop goes on at the venue too.", unit: "%", kind: "number", min: 0, max: 50, step: 0.01, off: { value: 0, label: "0 = off" }, defaultValue: null },
+  { key: "take_profit_pct", label: "Take-profit", group: "exit", section: "exit", use: `Sell everything this far above the fill price. Must clear ${(KRAKEN_STARTER_TAKER_RATE * 200).toFixed(1)}% fees plus slippage.`, unit: "%", kind: "number", min: 0, max: 500, step: 0.01, off: { value: 0, label: "0 = off" }, defaultValue: null },
+  { key: "trailing_stop_pct", label: "Trailing stop", group: "exit", section: "exit", use: "The stop follows the high this far below it and never moves down.", unit: "%", kind: "number", min: 0, max: 50, step: 0.01, off: { value: 0, label: "0 = off" }, defaultValue: null },
+  { key: "max_hold_hours", label: "Max hold", group: "exit", section: "exit", use: "Sell at market after this long.", unit: "h", kind: "number", min: 0, max: 8760, step: 0.25, off: { value: 0, label: "0 = off" }, defaultValue: null },
+  { key: "rsi_sell_above", label: "RSI sell at or above", group: "exit", section: "exit", use: "RSI at or above this sells a position, only when it is in profit after fees.", unit: "RSI", kind: "number", min: 0, max: 100, step: 1, off: { value: 100, label: "100 = off" }, defaultValue: DEFAULT_RSI_SELL_ABOVE },
+  { key: "exit_candle_minutes", label: "Exit candles", group: "exit", section: "exit", use: "Candles the per-minute exit check reads for the stop, target and trail.", unit: "min", kind: "select", options: [{ value: 1, label: "1 min" }, { value: 5, label: "5 min" }, { value: 15, label: "15 min" }], defaultValue: DEFAULT_EXIT_CANDLE_MINUTES },
+];
+
+/** Prediction-market fields: shown on spot pages as "n/a on spot" with their value, never edited there. */
+export const PREDICTION_ONLY_FIELDS = ["edge_floor_points", "slippage_points", "direction", "outcome", "min_days", "max_days"] as const;
+
+/** Values for the editor: what each field reads as today (blank only where blank has a meaning). */
+export function reentryValues(rule: StrategyRule): Record<string, ParamValue> {
+  return {
+    spot_entry: spotEntryOf(rule),
+    candle_interval_minutes: rule.candle_interval_minutes ?? DEFAULT_SPOT_INTERVAL_MINUTES,
+    mean_lookback_hours: rule.mean_lookback_hours ?? DEFAULT_MEAN_LOOKBACK_HOURS,
+    spot_edge_floor_points: spotEdgeFloorPoints(rule),
+    rsi_period: rule.rsi_period ?? RSI_PERIOD,
+    rsi_buy_below: rule.rsi_buy_below ?? DEFAULT_RSI_BUY_BELOW,
+    entry_logic: rule.entry_logic ?? "or",
+    max_stake_usd: rule.max_stake_usd,
+    max_shares: rule.max_shares,
+    max_open_positions: rule.max_open_positions,
+    daily_cap_usd: rule.daily_cap_usd,
+    max_symbol_exposure_usd: rule.max_symbol_exposure_usd,
+    max_bucket_exposure_usd: rule.max_bucket_exposure_usd,
+    max_spread_bps: rule.max_spread_bps ?? null,
+    slippage_bps: slippageBps(rule),
+    min_volume24h_usd: rule.min_volume24h_usd,
+    min_liquidity_usd: rule.min_liquidity_usd,
+    stop_loss_pct: rule.stop_loss_pct ?? 0,
+    take_profit_pct: rule.take_profit_pct ?? 0,
+    trailing_stop_pct: rule.trailing_stop_pct ?? 0,
+    max_hold_hours: rule.max_hold_hours ?? 0,
+    rsi_sell_above: rule.rsi_sell_above ?? DEFAULT_RSI_SELL_ABOVE,
+    exit_candle_minutes: rule.exit_candle_minutes ?? DEFAULT_EXIT_CANDLE_MINUTES,
+  };
+}
+
+/** Effective values worth spelling out next to a field ("effective $6"). */
+export function reentryEffective(rule: StrategyRule): Record<string, string> {
+  return {
+    max_symbol_exposure_usd: `effective $${symbolCapUsd(rule)}`,
+    max_bucket_exposure_usd: `effective $${bucketCapUsd(rule)}`,
+    max_spread_bps: `effective ${maxSpreadBpsOf(rule)}bp`,
+  };
+}
+
+/**
+ * Turn editor values into rule columns. "0 = off" exits become null; blank
+ * optional caps become null. Only keys in REENTRY_PARAMS are read: nothing
+ * else on the rule can be changed through this path.
+ */
+export function reentryPatch(values: Record<string, unknown>): Record<string, unknown> {
+  const out: Record<string, unknown> = {};
+  for (const spec of REENTRY_PARAMS) {
+    if (!(spec.key in values)) continue;
+    const v = values[spec.key];
+    if (spec.kind === "number") {
+      if (v === null || v === "" || v === undefined) {
+        if (spec.blank) out[spec.key] = null;
+        else out[spec.key] = Number.NaN;
+        continue;
+      }
+      const n = typeof v === "number" ? v : Number(v);
+      if (spec.off && spec.off.value === 0 && n === 0 && ["stop_loss_pct", "take_profit_pct", "trailing_stop_pct", "max_hold_hours"].includes(spec.key)) out[spec.key] = null;
+      else out[spec.key] = n;
+    } else if (spec.key === "candle_interval_minutes" || spec.key === "exit_candle_minutes") {
+      out[spec.key] = Number(v);
+    } else out[spec.key] = v;
+  }
+  return out;
+}
+
+/* -------------------------------------------------------------- Pullback */
+
+const RESISTANCE_LABEL: Record<(typeof RESISTANCE_SOURCES)[number], string> = {
+  swing_high: "Prior swing highs",
+  high_of_day: "High of day",
+  prior_session_high: "Prior session high",
+  daily_ma: "Daily moving average",
+  round_number: "Round numbers",
+};
+
+export const PULLBACK_PARAMS: readonly ParamSpec[] = [
+  { key: "timeframe_minutes", label: "Timeframe", group: "entry", section: "signal", use: "Candles the whole checklist is read on.", unit: "min", kind: "select", options: [{ value: 1, label: "1 min" }, { value: 5, label: "5 min" }, { value: 15, label: "15 min" }], defaultValue: PULLBACK_DEFAULTS.timeframe_minutes },
+  { key: "min_candles", label: "Candles needed", group: "entry", section: "signal", use: "The checklist is not read with fewer closed candles than this.", unit: "candles", kind: "number", min: 10, max: 300, step: 1, integer: true, defaultValue: PULLBACK_DEFAULTS.min_candles },
+  { key: "ema_fast", label: "Fast EMA", group: "entry", section: "signal", use: "Uptrend needs fast EMA over slow EMA; the trigger wicks under the fast EMA.", unit: "candles", kind: "number", min: 2, max: 50, step: 1, integer: true, defaultValue: PULLBACK_DEFAULTS.ema_fast },
+  { key: "ema_slow", label: "Slow EMA", group: "entry", section: "signal", use: "The slower EMA the fast one must be above.", unit: "candles", kind: "number", min: 3, max: 200, step: 1, integer: true, defaultValue: PULLBACK_DEFAULTS.ema_slow },
+  { key: "vwap_session", label: "VWAP session", group: "entry", section: "signal", use: "Uptrend needs the trigger close above VWAP over this session.", unit: "", kind: "select", options: [{ value: "utc_day", label: "UTC day" }, { value: "rolling_24h", label: "Rolling 24h" }], defaultValue: PULLBACK_DEFAULTS.vwap_session },
+  { key: "swing_span", label: "Swing lookback", group: "entry", section: "signal", use: "Candles either side that make a swing high or low (higher highs and lows, swing resistance).", unit: "candles", kind: "number", min: 1, max: 10, step: 1, integer: true, defaultValue: PULLBACK_DEFAULTS.swing_span },
+  { key: "resistance_sources", label: "Resistance sources", group: "entry", section: "signal", use: "Levels that count as the next resistance (the target).", unit: "", kind: "multi", options: RESISTANCE_SOURCES.map((s) => ({ value: s, label: RESISTANCE_LABEL[s] })), defaultValue: PULLBACK_DEFAULTS.resistance_sources },
+  { key: "daily_ma_period", label: "Daily MA period", group: "entry", section: "signal", use: "Length of the daily moving average used as resistance.", unit: "days", kind: "number", min: 5, max: 200, step: 1, integer: true, defaultValue: PULLBACK_DEFAULTS.daily_ma_period },
+  { key: "min_reward_risk", label: "Minimum reward:risk", group: "entry", section: "signal", use: "Reward to the next resistance over risk to the stop, fees included, must reach this.", unit: "x", kind: "number", min: 0.5, max: 20, step: 0.1, defaultValue: PULLBACK_DEFAULTS.min_reward_risk },
+  { key: "volume_lookback", label: "Volume window", group: "entry", section: "signal", use: "Candles in the pullback, compared with the same number before it.", unit: "candles", kind: "number", min: 1, max: 20, step: 1, integer: true, defaultValue: PULLBACK_DEFAULTS.volume_lookback },
+  { key: "volume_dry_up_ratio", label: "Volume dry-up", group: "entry", section: "signal", use: "Pullback volume must average below this multiple of the window before it.", unit: "x", kind: "number", min: 0.1, max: 2, step: 0.05, defaultValue: PULLBACK_DEFAULTS.volume_dry_up_ratio },
+  { key: "volume_return_ratio", label: "Volume return", group: "entry", section: "signal", use: "The trigger candle's volume must be above this multiple of the pullback average.", unit: "x", kind: "number", min: 0.5, max: 10, step: 0.05, defaultValue: PULLBACK_DEFAULTS.volume_return_ratio },
+  { key: "risk_per_trade_usd", label: "Risk per trade", group: "entry", section: "caps", use: "Size = min(stake / entry, risk / (entry - stop)).", unit: "$", kind: "number", min: 0.01, max: 100_000, step: 0.01, defaultValue: PULLBACK_DEFAULTS.risk_per_trade_usd },
+  { key: "stop_buffer_pct", label: "Stop buffer", group: "exit", section: "exit", use: "The stop sits this far under the trigger candle's low.", unit: "%", kind: "number", min: 0, max: 5, step: 0.01, defaultValue: PULLBACK_DEFAULTS.stop_buffer_pct },
+  { key: "trim_pct", label: "Trim per breakout", group: "exit", section: "exit", use: "Share of what is left sold on each breakout; the stop moves up to that candle's low.", unit: "%", kind: "number", min: 0, max: 100, step: 1, defaultValue: PULLBACK_DEFAULTS.trim_pct },
+  { key: "topping_tail_wick_ratio", label: "Topping-tail wick", group: "exit", section: "exit", use: "Sell all on an upper wick at least this many times the body, on above-average volume.", unit: "x", kind: "number", min: 0.5, max: 20, step: 0.1, defaultValue: PULLBACK_DEFAULTS.topping_tail_wick_ratio },
+  { key: "avg_volume_period", label: "Average volume period", group: "exit", section: "exit", use: "Candles averaged for \"above-average volume\" on a topping tail.", unit: "candles", kind: "number", min: 5, max: 100, step: 1, integer: true, defaultValue: PULLBACK_DEFAULTS.avg_volume_period },
+  { key: "exit_at_target", label: "Sell at the target", group: "exit", section: "exit", use: "Sell everything when the planned resistance is reached.", unit: "", kind: "toggle", defaultValue: PULLBACK_DEFAULTS.exit_at_target },
+  { key: "max_hold_hours", label: "Max hold", group: "exit", section: "exit", use: "Sell at market after this long.", unit: "h", kind: "number", min: 0.25, max: 336, step: 0.25, defaultValue: PULLBACK_DEFAULTS.max_hold_hours },
+];
+
+/** Caps on a Pullback strategy: stored as its rules, checked by the shared spot rule checker. */
+export const PULLBACK_CAP_PARAMS: readonly ParamSpec[] = [
+  { key: "max_stake_usd", label: "Stake per trade", group: "entry", section: "caps", use: "The most one buy costs.", unit: "$", kind: "number", min: 0.01, max: 10_000, step: 0.01, defaultValue: 50 },
+  { key: "max_open_positions", label: "Max open positions", group: "entry", section: "caps", use: "No new buy while this many positions are open.", unit: "", kind: "number", min: 1, max: 20, step: 1, integer: true, defaultValue: 2 },
+  { key: "daily_cap_usd", label: "Daily cap", group: "entry", section: "caps", use: "The most bought in one UTC day. Live, never more than today's spend plus the free cash.", unit: "$", kind: "number", min: 0.01, max: 100_000, step: 0.01, defaultValue: 150 },
+  { key: "max_symbol_exposure_usd", label: "Per-coin cap", group: "entry", section: "caps", use: "The most held in one coin.", unit: "$", kind: "number", min: 0.01, max: 100_000, step: 0.01, blank: "blank = one trade's stake (one position per coin)", defaultValue: null },
+  { key: "max_bucket_exposure_usd", label: "Per-pair cap", group: "entry", section: "caps", use: "The most held in one pair.", unit: "$", kind: "number", min: 0.01, max: 100_000, step: 0.01, blank: "blank = half the daily cap", defaultValue: null },
+  { key: "slippage_bps", label: "Slippage / max spread", group: "entry", section: "caps", use: "Widest spread accepted, and how far the entry may be chased.", unit: "bp", kind: "number", min: 0, max: 500, step: 1, defaultValue: 30 },
+  { key: "min_volume24h_usd", label: "24h volume floor", group: "entry", section: "caps", use: "No buy below this 24h volume.", unit: "$", kind: "number", min: 0, max: 1_000_000_000_000, step: 1, off: { value: 0, label: "0 = no floor" }, defaultValue: 0 },
+  { key: "min_liquidity_usd", label: "Book depth floor", group: "entry", section: "caps", use: "No buy below this displayed depth.", unit: "$", kind: "number", min: 0, max: 1_000_000_000_000, step: 1, off: { value: 0, label: "0 = no floor" }, defaultValue: 0 },
+];
+
+export function pullbackValues(p: PullbackParams, rule: StrategyRule | undefined): Record<string, ParamValue> {
+  const out: Record<string, ParamValue> = {};
+  for (const s of PULLBACK_PARAMS) out[s.key] = (p as unknown as Record<string, ParamValue>)[s.key] ?? s.defaultValue;
+  if (rule) {
+    out["max_stake_usd"] = rule.max_stake_usd;
+    out["max_open_positions"] = rule.max_open_positions;
+    out["daily_cap_usd"] = rule.daily_cap_usd;
+    out["max_symbol_exposure_usd"] = rule.max_symbol_exposure_usd;
+    out["max_bucket_exposure_usd"] = rule.max_bucket_exposure_usd;
+    out["slippage_bps"] = slippageBps(rule);
+    out["min_volume24h_usd"] = rule.min_volume24h_usd;
+    out["min_liquidity_usd"] = rule.min_liquidity_usd;
+  } else for (const s of PULLBACK_CAP_PARAMS) out[s.key] = s.defaultValue;
+  return out;
+}
+
+/** Split editor values into the pullback params and the caps the server validates. */
+export function pullbackPatch(values: Record<string, unknown>, base: PullbackParams): { params: Record<string, unknown>; caps: Record<string, unknown> } {
+  const num = (v: unknown, blank: boolean) => (v === null || v === "" || v === undefined ? (blank ? null : Number.NaN) : Number(v));
+  const params: Record<string, unknown> = { assets: base.assets, quote: base.quote };
+  for (const s of PULLBACK_PARAMS) {
+    const v = values[s.key];
+    params[s.key] = s.kind === "number" ? num(v, false) : s.key === "timeframe_minutes" ? Number(v) : v;
+  }
+  const caps: Record<string, unknown> = {};
+  for (const s of PULLBACK_CAP_PARAMS) caps[s.key] = num(values[s.key], !!s.blank);
+  return { params, caps };
+}
+
+/* ----------------------------------------------------------------- Short */
+
+export const SHORT_PARAMS: readonly ParamSpec[] = [
+  { key: "candle_interval_minutes", label: "Candle interval", group: "entry", section: "signal", use: "Candles the mean and RSI are read from.", unit: "min", kind: "select", options: [{ value: 15, label: "15 min" }, { value: 60, label: "1 hour" }, { value: 240, label: "4 hours" }], defaultValue: SHORT_DEFAULTS.candle_interval_minutes },
+  { key: "mean_lookback_hours", label: "Mean lookback", group: "entry", section: "signal", use: "How far back the average price looks. Must cover 5 to 700 candles.", unit: "h", kind: "number", min: 1, max: 2880, step: 1, defaultValue: SHORT_DEFAULTS.mean_lookback_hours },
+  { key: "entry_pct", label: "Entry: above the mean by", group: "entry", section: "signal", use: "A short needs the bid at least this far above the mean.", unit: "%", kind: "number", min: 0.1, max: 25, step: 0.01, defaultValue: SHORT_DEFAULTS.entry_pct },
+  { key: "rsi_period", label: "RSI period", group: "entry", section: "signal", use: "Candles in the RSI average (Wilder).", unit: "candles", kind: "number", min: 2, max: 50, step: 1, integer: true, defaultValue: SHORT_DEFAULTS.rsi_period },
+  { key: "rsi_enter_above", label: "RSI short at or above", group: "entry", section: "signal", use: "RSI at or above this is overbought: a way into a short.", unit: "RSI", kind: "number", min: 50, max: 100, step: 1, off: { value: 100, label: "100 = off" }, defaultValue: SHORT_DEFAULTS.rsi_enter_above },
+  { key: "entry_logic", label: "Entry logic", group: "entry", section: "signal", use: "Or: distance OR RSI opens a short. And: both are needed.", unit: "", kind: "select", options: [{ value: "or", label: "Distance OR RSI" }, { value: "and", label: "Distance AND RSI" }], defaultValue: SHORT_DEFAULTS.entry_logic },
+  { key: "stake_usd", label: "Stake per short (paper)", group: "entry", section: "caps", use: "Paper notional of one short.", unit: "$", kind: "number", min: 0.01, max: 10_000, step: 0.01, defaultValue: SHORT_DEFAULTS.stake_usd },
+  { key: "max_open_positions", label: "Max open shorts", group: "entry", section: "caps", use: "No new short while this many are open.", unit: "", kind: "number", min: 1, max: 20, step: 1, integer: true, defaultValue: SHORT_DEFAULTS.max_open_positions },
+  { key: "daily_cap_usd", label: "Daily cap (paper)", group: "entry", section: "caps", use: "The most shorted in one UTC day.", unit: "$", kind: "number", min: 0.01, max: 100_000, step: 0.01, defaultValue: SHORT_DEFAULTS.daily_cap_usd },
+  { key: "slippage_bps", label: "Max spread", group: "entry", section: "caps", use: "No short when the spread is wider than this.", unit: "bp", kind: "number", min: 0, max: 500, step: 1, defaultValue: SHORT_DEFAULTS.slippage_bps },
+  { key: "stop_loss_pct", label: "Stop-loss, above entry", group: "exit", section: "exit", use: "Buy back everything this far above the entry.", unit: "%", kind: "number", min: 0.01, max: 50, step: 0.01, defaultValue: SHORT_DEFAULTS.stop_loss_pct },
+  { key: "take_profit_pct", label: "Take-profit, below entry", group: "exit", section: "exit", use: "Buy back everything this far below the entry.", unit: "%", kind: "number", min: 0.01, max: 90, step: 0.01, defaultValue: SHORT_DEFAULTS.take_profit_pct },
+  { key: "trailing_stop_pct", label: "Trailing stop", group: "exit", section: "exit", use: "The stop follows the low this far above it and never moves up.", unit: "%", kind: "number", min: 0, max: 50, step: 0.01, off: { value: 0, label: "0 = off" }, defaultValue: 0 },
+  { key: "max_hold_hours", label: "Max hold", group: "exit", section: "exit", use: "Buy back at market after this long.", unit: "h", kind: "number", min: 0, max: 720, step: 0.25, off: { value: 0, label: "0 = off" }, defaultValue: 0 },
+  { key: "exit_candle_minutes", label: "Exit candles", group: "exit", section: "exit", use: "Candles the per-minute exit check reads.", unit: "min", kind: "select", options: [{ value: 1, label: "1 min" }, { value: 5, label: "5 min" }, { value: 15, label: "15 min" }], defaultValue: SHORT_DEFAULTS.exit_candle_minutes },
+];
+
+export function shortValues(p: ShortParams): Record<string, ParamValue> {
+  const out: Record<string, ParamValue> = {};
+  for (const s of SHORT_PARAMS) out[s.key] = (p as unknown as Record<string, ParamValue>)[s.key] ?? s.defaultValue;
+  out["trailing_stop_pct"] = p.trailing_stop_pct ?? 0;
+  out["max_hold_hours"] = p.max_hold_hours ?? 0;
+  return out;
+}
+
+export function shortPatch(values: Record<string, unknown>, base: ShortParams): Record<string, unknown> {
+  const out: Record<string, unknown> = { assets: base.assets, quote: base.quote };
+  for (const s of SHORT_PARAMS) {
+    const v = values[s.key];
+    if (s.kind === "select") out[s.key] = typeof s.defaultValue === "number" ? Number(v) : v;
+    else {
+      const n = v === null || v === "" || v === undefined ? Number.NaN : Number(v);
+      out[s.key] = (s.key === "trailing_stop_pct" || s.key === "max_hold_hours") && (n === 0 || Number.isNaN(n)) ? null : n;
+    }
+  }
+  return out;
+}
+
+/** Fixed facts each kind uses that are not settings, listed so nothing on the page is hidden. */
+export const FIXED_NOTES: Record<"reentry" | "pullback" | "short", readonly string[]> = {
+  reentry: [
+    "A gap of more than 10% from the mean is treated as a bad price read, not a signal (data-fault guard).",
+    `Take-profit is checked against Kraken's ${(KRAKEN_STARTER_TAKER_RATE * 100).toFixed(2)}% starter taker fee on each side plus the slippage tolerance.`,
+    "An RSI sell only fires when the close is above the entry after fees.",
+  ],
+  pullback: [
+    "Stop: under the trigger candle's low by the stop buffer; raised to each breakout candle's low; never lowered.",
+    "Markets: BTC, ETH and SOL vs USDC on Kraken.",
+  ],
+  short: [
+    "Paper only: no live short path exists.",
+    "Profit and loss: entry proceeds minus the cost to buy back, fees on both legs.",
+  ],
+};

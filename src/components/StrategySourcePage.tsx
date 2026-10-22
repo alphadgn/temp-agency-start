@@ -29,14 +29,11 @@ import { SectionTabs } from "@/components/SectionTabs";
 import { rsiBuyBelowOf, rsiSellAboveOf, slippageBps, spotEdgeFloorPoints, spotEntryOf } from "@/domain/strategy";
 import { PRESET_THEME } from "@/domain/presets";
 import { GoLiveActions } from "@/components/GoLiveActions";
-import { PerTradeAmount } from "@/components/PerTradeAmount";
-import { EntrySide } from "@/components/EntrySide";
-import { RsiSettings } from "@/components/RsiSettings";
 import { RobinhoodNotConnected } from "@/components/RobinhoodNotConnected";
 import { VenueChip, VenueSurface } from "@/components/VenueSurface";
 import type { StoredStrategy } from "@/lib/strategy.functions";
 import { PriceHistory } from "@/components/PriceHistory";
-import { RuleNumbers } from "@/components/RuleNumbers";
+import { ReentrySettings, SavedPullbackSettings } from "@/components/StrategySettings";
 import { SavedShortCard, ShortStrategyCard } from "@/components/ShortStrategyCard";
 import type { StrategySource } from "@/domain/strategy-sources";
 
@@ -593,15 +590,8 @@ function StrategyCard({
           </div>
         </>
       )}
-      {r && s.source !== "house" && s.kind === "reentry" ? (
-        <RuleNumbers strategyId={s.id} rule={r} />
-      ) : (
-        r && <PerTradeAmount strategyId={s.id} current={r.max_stake_usd} />
-      )}
-      {r && s.kind !== "pullback" && <EntrySide strategyId={s.id} current={spotEntryOf(r)} />}
-      {r && s.kind !== "pullback" && (
-        <RsiSettings strategyId={s.id} buyBelow={rsiBuyBelowOf(r) ?? 0} sellAbove={rsiSellAboveOf(r) ?? 100} />
-      )}
+      {r && s.kind === "reentry" && <ReentrySettings s={s} rule={r} />}
+      {s.kind === "pullback" && s.pullback && <SavedPullbackSettings s={s} params={s.pullback} rule={r} />}
       <RuleTable rules={s.rules} columns={s.source === "house" ? CANONICAL_HEADERS : USER_COLUMNS} />
       <p className="mt-3 text-sm">
         {s.armed
