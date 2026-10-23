@@ -3,7 +3,6 @@ import { useServerFn } from "@tanstack/react-start";
 import { Link } from "@tanstack/react-router";
 import { useState } from "react";
 
-import { SectionTabs } from "@/components/SectionTabs";
 import { VenueChip, VenueSurface } from "@/components/VenueSurface";
 import { StrategyParamsEditor } from "@/components/StrategyParamsEditor";
 import { BacktestPanel } from "@/components/BacktestPanel";
@@ -14,14 +13,13 @@ import { kalshiStatus, readPerps, readPerpsGoLive, savePerps } from "@/lib/kalsh
 
 const STATUS: Record<string, string> = { live: "live", paper: "paper only", read: "connected for reads", later: "later" };
 
-/** Pages for the Kalshi Perps and Prediction-market sources: the group, its venues and indicators, and (perps) settings, Go live and backtest. */
+/** The Kalshi Perps and probability-edge sections of a venue/category page: the group, its venues and indicators, and (perps) settings, Go live and backtest. */
 export function GroupStrategyPage({ source }: { source: StrategySource }) {
   const group = assetGroupById(source.group);
   return (
-    <main className="mx-auto max-w-6xl px-4 py-6">
-      <SectionTabs section="agency" />
+    <section id={source.anchor} aria-label={source.label} className="mt-6 scroll-mt-4">
       <VenueSurface venue={source.venue} className="panel p-4">
-        <h1 className="text-2xl">Strategy: {source.label}</h1>
+        <h2 className="text-xl">{source.label}</h2>
         <p className="mt-2 max-w-3xl text-sm">{source.intro}</p>
       </VenueSurface>
       {group && (
@@ -53,13 +51,13 @@ export function GroupStrategyPage({ source }: { source: StrategySource }) {
           <h2 className="text-base">Polymarket today</h2>
           <p className="mt-1 text-sm">
             The probability-edge rules already run on Polymarket through the strategies on{" "}
-            <Link to="/strategy/$source" params={{ source: "user-data" }} className="underline">User data</Link>: model probability vs price, the
+            <Link to="/strategy/$venue/$category" params={{ venue: "user-data", category: "prediction" }} className="underline">User data · Prediction markets</Link>: model probability vs price, the
             edge floor, liquidity, volume and days to resolution, with the most a contract can lose equal to its cost. Kalshi event contracts are
             read with your Kalshi key; placing them is not built yet.
           </p>
         </section>
       )}
-    </main>
+    </section>
   );
 }
 

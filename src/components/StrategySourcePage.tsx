@@ -25,7 +25,6 @@ import {
 import { STRATEGIES_KEY, distinctStrategies, useStrategies } from "@/lib/strategies";
 import { PullbackStrategyCard } from "@/components/PullbackStrategyCard";
 import { PULLBACK_THEME } from "@/domain/pullback";
-import { SectionTabs } from "@/components/SectionTabs";
 import { rsiBuyBelowOf, rsiSellAboveOf, slippageBps, spotEdgeFloorPoints, spotEntryOf } from "@/domain/strategy";
 import { PRESET_THEME } from "@/domain/presets";
 import { GoLiveActions } from "@/components/GoLiveActions";
@@ -37,7 +36,7 @@ import { ReentrySettings, SavedPullbackSettings } from "@/components/StrategySet
 import { StakeMinimumNotice } from "@/components/StakeMinimumNotice";
 import { BacktestPanel } from "@/components/BacktestPanel";
 import { SavedShortCard, ShortStrategyCard } from "@/components/ShortStrategyCard";
-import type { StrategySource } from "@/domain/strategy-sources";
+import { scopeBuilderRules, strategyCategoryById, type StrategySource } from "@/domain/strategy-sources";
 
 type DraftSource = "csv" | "csv+ai" | "xlsx" | "xlsx+ai" | "text+ai";
 
@@ -87,9 +86,10 @@ function RuleTable({ rules, columns = CANONICAL_HEADERS }: { rules: readonly Str
 }
 
 /**
- * One strategy source page (/strategy/$source). The source decides the
- * content: a venue page shows that venue's house strategies, the builder page
- * shows the upload and the holder's own strategies.
+ * One strategy section on a venue/category page (/strategy/$venue/$category).
+ * The source decides the content: a venue section shows that venue's house
+ * strategies, the builder shows the upload and the holder's own strategies,
+ * scoped to the page's category.
  */
 export function StrategySourcePage({ source }: { source: StrategySource }) {
   const strategies = useStrategies();
@@ -106,6 +106,7 @@ export function StrategySourcePage({ source }: { source: StrategySource }) {
   const [applyNote, setApplyNote] = useState<string | null>(null);
   // A suggestion from Risk review arrives pre-filled; it is saved only through this page's normal confirm and save.
   useEffect(() => {
+    if (source.template !== "builder") return;
     try {
       const v = window.sessionStorage.getItem("temp-risk-apply");
       if (v) {
@@ -116,9 +117,20 @@ export function StrategySourcePage({ source }: { source: StrategySource }) {
     } catch {
       // storage unavailable
     }
-  }, []);
+  }, [source.template]);
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+
+  const categoryLabel = strategyCategoryById(source.group)?.label ?? source.group;
+  /** Rows a category page does not accept are refused with a reason, never dropped. */
+  function setScopedDraft(d: Draft) {
+    if (!source.builder) {
+      setDraft(d);
+      return;
+    }
+    const scoped = scopeBuilderRules(d.rules, source.builder, categoryLabel);
+    setDraft({ ...d, rules: scoped.rules, rejected: [...d.rejected, ...scoped.refused] });
+  }
 
   async function onFile(file: File) {
     setError(null);
@@ -131,7 +143,7 @@ export function StrategySourcePage({ source }: { source: StrategySource }) {
     const text = await file.text();
     const parsed = parseStrategyCsv(text);
     if (parsed.headersMatch) {
-      setDraft({
+      setScopedDraft({
         name: file.name,
         source: "csv",
         rawCsv: text,
@@ -151,7 +163,7 @@ export function StrategySourcePage({ source }: { source: StrategySource }) {
       setBusy(null);
       return;
     }
-    setDraft({
+    setScopedDraft({
       name: file.name,
       source: "csv+ai",
       rawCsv: text,
@@ -183,7 +195,7 @@ export function StrategySourcePage({ source }: { source: StrategySource }) {
         return;
       }
       const canonical = CANONICAL_HEADERS.every((h) => result.headers.includes(h));
-      setDraft({
+      setScopedDraft({
         name: file.name,
         source: canonical ? "xlsx" : "xlsx+ai",
         rawCsv: [result.headers.join(","), ...result.rules.map(() => "")].join("\n").trim(),
@@ -215,7 +227,7 @@ export function StrategySourcePage({ source }: { source: StrategySource }) {
         return;
       }
       setName((n) => n || "Typed strategy");
-      setDraft({
+      setScopedDraft({
         name: "Typed strategy",
         source: "text+ai",
         rawCsv: "",
@@ -274,7 +286,12 @@ export function StrategySourcePage({ source }: { source: StrategySource }) {
 
   const all = distinctStrategies(strategies.data ?? []);
   const house = all.filter((s) => s.source === "house");
-  const userMade = all.filter((s) => s.source !== "house" && s.kind === "reentry");
+  const userMade = all.filter(
+    (s) =>
+      s.source !== "house" &&
+      s.kind === "reentry" &&
+      (!source.builder || scopeBuilderRules(s.rules, source.builder, categoryLabel).refused.length === 0),
+  );
 
   const listState = (
     <>
@@ -288,20 +305,15 @@ export function StrategySourcePage({ source }: { source: StrategySource }) {
   );
 
   return (
-    <main className="mx-auto max-w-6xl px-4 py-6">
-      <SectionTabs section="agency" />
-      <h1 className="text-2xl">Strategy: {source.label}</h1>
-      <p className="mt-2 max-w-2xl text-sm text-ink-muted">
-        A strategy places nothing until you press Go live or Go paper on it. Other strategy sources are in the
-        Strategy menu above.
-      </p>
+    <section id={source.anchor} aria-label={source.label} className="scroll-mt-4">
 
       {error && !builder && <p className="mt-3 font-mono text-xs text-tie">{error}</p>}
 
       {paperOnly && (
         <div>
           <section className="panel mt-6 p-4">
-            <p className="text-sm">{source.intro}</p>
+            <h2 className="text-xl">{source.label}</h2>
+            <p className="mt-1 text-sm">{source.intro}</p>
             <PriceHistory className="mt-3" />
           </section>
           {source.kinds.includes("short") && <ShortStrategyCard />}
@@ -323,7 +335,7 @@ export function StrategySourcePage({ source }: { source: StrategySource }) {
         </div>
       )}
 
-      {!builder && source.venue && source.venue !== "kalshi" && (
+      {source.template === "venue" && source.venue && source.venue !== "kalshi" && (
         <div>
           <VenueSurface venue={source.venue} className="panel mt-6 p-4">
             <h2 className="text-xl">{source.label}</h2>
@@ -368,8 +380,8 @@ export function StrategySourcePage({ source }: { source: StrategySource }) {
         </p>
         <p className="mt-1 font-mono text-xs text-ink-muted">
           Exits: take_profit_pct, stop_loss_pct, trailing_stop_pct (percent) and max_hold_hours. A rule with any of
-          them puts its buys on the automatic exits engine, the same one Perfect Pullback uses. venue is kraken,
-          robinhood or paper; left out, the market picked on My Desk is used.
+          them puts its buys on the automatic exits engine, the same one Perfect Pullback uses.{" "}
+          {source.builder?.note ?? "venue is kraken, robinhood or paper; left out, the market picked on My Desk is used."}
         </p>
         <label className="mt-3 block">
           <span className="stencil text-ink-muted">CSV or spreadsheet file</span>
@@ -510,7 +522,7 @@ export function StrategySourcePage({ source }: { source: StrategySource }) {
             <h2 className="text-xl">Your strategies</h2>
             {listState}
             {strategies.data && userMade.length === 0 && (
-              <p className="mt-2 font-mono text-xs text-ink-muted">No strategy of your own saved yet.</p>
+              <p className="mt-2 font-mono text-xs text-ink-muted">No strategy of your own saved for {categoryLabel} yet.</p>
             )}
             <div className="mt-3 space-y-4">
               {userMade.map((s) => (
@@ -520,7 +532,7 @@ export function StrategySourcePage({ source }: { source: StrategySource }) {
           </section>
         </div>
       )}
-    </main>
+    </section>
   );
 }
 
