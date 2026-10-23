@@ -83,7 +83,7 @@ export function StrategyMenuTab({ className }: { className: string }) {
     >
       <DropdownMenuTrigger
         aria-current={active ? "page" : undefined}
-        className={cn(className, "gap-1.5 outline-none focus-visible:ring-2 focus-visible:ring-ring")}
+        className={cn(className, "max-w-full gap-1.5 whitespace-normal text-left outline-none focus-visible:ring-2 focus-visible:ring-ring sm:whitespace-nowrap")}
       >
         {strategyTabLabel(path)}
         <ChevronDown aria-hidden className="h-3.5 w-3.5" />
