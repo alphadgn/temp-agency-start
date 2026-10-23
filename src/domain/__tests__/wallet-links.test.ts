@@ -39,3 +39,19 @@ describe("openLinkFor", () => {
     }
   });
 });
+
+import { walletConnectLinkFor, WALLETCONNECT_PAIRED } from "@/domain/wallet-links";
+
+describe("WalletConnect pairing links from the Reown registry", () => {
+  const wc = "wc:abc@2?relay-protocol=irn&symKey=xyz";
+  it("Rabby (native rabby://, no universal) opens rabby://wc?uri=<encoded>", () => {
+    expect(walletConnectLinkFor({ native: "rabby://", universal: null }, wc)).toBe(`rabby://wc?uri=${encodeURIComponent(wc)}`);
+    expect(WALLETCONNECT_PAIRED).toContain("io.rabby");
+  });
+  it("prefers a universal link when the registry has one", () => {
+    expect(walletConnectLinkFor({ native: "rainbow://", universal: "https://rnbwapp.com" }, wc)).toBe(`https://rnbwapp.com/wc?uri=${encodeURIComponent(wc)}`);
+  });
+  it("gives no link when the registry has neither", () => {
+    expect(walletConnectLinkFor({ native: null, universal: null }, wc)).toBeNull();
+  });
+});
