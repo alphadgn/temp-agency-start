@@ -75,7 +75,8 @@ export function walletConnectLinkFor(links: { readonly native: string | null; re
   const enc = encodeURIComponent(wcUri);
   if (links.universal) return `${links.universal.replace(/\/+$/, "")}/wc?uri=${enc}`;
   if (links.native) {
-    const base = links.native.includes("://") ? links.native.replace(/\/+$/, "") + (links.native.endsWith("://") ? "" : "/") : `${links.native.replace(/:+$/, "")}://`;
+    const n = links.native;
+    const base = n.endsWith("://") ? n : n.includes("://") ? `${n.replace(/\/+$/, "")}/` : `${n.replace(/:+$/, "")}://`;
     return `${base}wc?uri=${enc}`;
   }
   return null;
