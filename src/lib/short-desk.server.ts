@@ -2,6 +2,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/integrations/supabase/types";
 import { evaluateShortEntry, shortVolume, type ShortParams } from "@/domain/short";
 import { ruleExitParamsOf, shortExitLevels } from "@/domain/exits";
+import { genericEntryFeatures } from "@/domain/trade-features";
 
 /**
  * The Short (paper) desk pass. PAPER ONLY, whatever the holder's live
@@ -117,7 +118,7 @@ export async function runShortPass(input: ShortPassInput): Promise<ShortPassOutc
     });
     const entry = fill.priceCents / 100;
     const exitParams = ruleExitParamsOf(
-      { stop_loss_pct: p.stop_loss_pct, take_profit_pct: p.take_profit_pct, trailing_stop_pct: p.trailing_stop_pct, max_hold_hours: p.max_hold_hours },
+      { stop_loss_pct: p.stop_loss_pct, take_profit_pct: p.take_profit_pct, trailing_stop_pct: p.trailing_stop_pct, max_hold_hours: p.max_hold_hours, min_profit_pct: p.min_profit_pct, force_exit_at_max_hold: p.force_exit_at_max_hold, slippage_bps: p.slippage_bps },
       null,
       p.exit_candle_minutes,
     );
@@ -126,6 +127,14 @@ export async function runShortPass(input: ShortPassInput): Promise<ShortPassOutc
       userId, tempId: worker.tempId, proposalId: fill.proposalId, strategyId: strategy.id, venue: "kraken", mode: "paper",
       pair: m.pairId, symbol: m.spec.base, stop: levels.stop, target: levels.target, breakoutHigh: null,
       params: exitParams, openNow: { qty: volume, entry }, side: "short",
+      features: genericEntryFeatures({
+        price: bid, mean: m.assessment.fairValue, distance_pct: ev.premiumPct ?? null, entry_side: "premium", trigger: ev.trigger,
+        rsi: m.rsi ?? null, rsi_period: p.rsi_period, spread_bps: m.liquidity.bid && m.liquidity.ask ? ((m.liquidity.ask - m.liquidity.bid) / ((m.liquidity.ask + m.liquidity.bid) / 2)) * 10_000 : null,
+        fee_rate: 0.004, stake_usd: p.stake_usd, stop: levels.stop, target: levels.target, candle_interval_minutes: p.candle_interval_minutes,
+        mean_lookback_hours: p.mean_lookback_hours,
+        thresholds: { entry_pct: p.entry_pct, rsi_enter_above: p.rsi_enter_above, stop_loss_pct: p.stop_loss_pct, take_profit_pct: p.take_profit_pct, min_profit_pct: p.min_profit_pct },
+      }),
+      strategyParams: p,
     });
     busy.add(m.pairId);
     openShorts += 1;

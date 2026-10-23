@@ -407,37 +407,19 @@ export const setStrategyNumbers = createServerFn({ method: "POST" })
  */
 export const setStrategyParams = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((data: unknown) => z.object({ id: z.string().uuid(), values: z.record(z.string(), z.unknown()) }).parse(data))
+  .inputValidator((data: unknown) =>
+    z
+      .object({
+        id: z.string().uuid(),
+        values: z.record(z.string(), z.unknown()),
+        detail: z.enum(["holder changed strategy settings", "holder applied risk-review suggestions"]).optional(),
+      })
+      .parse(data),
+  )
   .handler(async ({ data, context }): Promise<{ ok: true } | { ok: false; reason: string }> => {
-    const { reentryPatch, REENTRY_PARAMS } = await import("@/domain/strategy-params");
-    const { takeProfitShortfall } = await import("@/domain/fees");
-    const db = (await import("@/integrations/supabase/client.server")).supabaseAdmin;
-    const { data: row, error } = await db.from("strategies").select("params,kind").eq("id", data.id).eq("user_id", context.userId).maybeSingle();
-    if (error) throw new Error(error.message);
-    if (!row) return { ok: false, reason: "That strategy is not yours or no longer exists." };
-    if (row.kind !== "reentry") return { ok: false, reason: "This strategy has its own settings." };
-    const rules = readRules(row.params);
-    if (rules.length === 0) return { ok: false, reason: "This strategy has no rules to change." };
-    const patch = reentryPatch(data.values);
-    const label = (key: string) => REENTRY_PARAMS.find((p) => p.key === key)?.label ?? key;
-    const next: StrategyRule[] = [];
-    for (const r of rules) {
-      const parsed = strategyRuleSchema.safeParse({ ...r, ...patch });
-      if (!parsed.success) {
-        const issue = parsed.error.issues[0];
-        const key = String(issue?.path[0] ?? (issue?.message.split(":")[0] ?? "rule"));
-        return { ok: false, reason: `${label(key)}: ${issue?.message.replace(/^[a-z_]+: /, "") ?? "not valid"}` };
-      }
-      const rule = parsed.data;
-      if (rule.max_stake_usd > rule.daily_cap_usd) return { ok: false, reason: `$${rule.max_stake_usd} a trade is more than the $${rule.daily_cap_usd} daily cap.` };
-      const tp = takeProfitShortfall(rule.take_profit_pct, slippageBps(rule));
-      if (tp) return { ok: false, reason: `Not saved: the ${tp}. Raise the take-profit or lower the slippage tolerance.` };
-      next.push(rule);
-    }
-    const params = (row.params ?? {}) as Record<string, unknown>;
-    const { error: upd } = await db.from("strategies").update({ params: { ...params, rules: next } as never }).eq("id", data.id).eq("user_id", context.userId);
-    if (upd) throw new Error(upd.message);
-    return { ok: true };
+    const { saveReentryValues } = await import("@/lib/strategy-store.server");
+    const r = await saveReentryValues(context.userId, data.id, data.values, data.detail ?? "holder changed strategy settings");
+    return r.ok ? { ok: true } : r;
   });
 
 /** Edit a saved Perfect Pullback strategy: every checklist and exit setting plus its caps. */
@@ -755,7 +737,8 @@ export async function armHousePreset(
 const pullbackCaps = z.object({
   max_stake_usd: z.number().finite().positive().max(10_000),
   daily_cap_usd: z.number().finite().positive().max(100_000),
-  max_open_positions: z.number().int().positive().max(20),
+  max_open_positions: z.number().int().positive().max(20).nullable(),
+  min_account_balance_usd: z.number().finite().min(0).max(10_000_000).nullable().default(null),
   slippage_bps: z.number().finite().min(0).max(500),
   min_liquidity_usd: z.number().finite().min(0),
   min_volume24h_usd: z.number().finite().min(0),
@@ -776,6 +759,7 @@ export function pullbackRules(params: import("@/domain/pullback").PullbackParams
     max_shares: 1_000_000,
     outcome: "auto" as const,
     max_open_positions: caps.max_open_positions,
+    min_account_balance_usd: caps.min_account_balance_usd,
     daily_cap_usd: caps.daily_cap_usd,
     slippage_points: 0,
     slippage_bps: caps.slippage_bps,

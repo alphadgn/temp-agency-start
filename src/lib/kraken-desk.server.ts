@@ -4,10 +4,11 @@ import type { Desk, EmploymentEvent } from "@/domain/events";
 import { ceilingFitLine, contextFor, ownerMandateContext, spotFloorFor } from "@/domain/desk";
 import { adjudicate, parseIntent, stakeThatFitsUsd, worstCaseCents } from "@/domain/supervisor";
 import { checkVenueFunds, readVenueFunds } from "@/lib/funds.server";
-import { assetOf, commitToBudget, entryRationaleOf, evaluateSpotRule, formatChecklist, governingSpotRule, spreadBpsOf, type SpotBudget } from "@/domain/rule-check";
+import { assetOf, commitToBudget, entryRationaleOf, evaluateSpotRule, formatChecklist, governingSpotRule, spreadBpsOf, venueMinimumShortfall, type SpotBudget } from "@/domain/rule-check";
 import {
   type StrategyMode,
   type StrategyRule,
+  slippageBps,
 } from "@/domain/strategy";
 import { allowlistPermits, sizeSpotOrder } from "@/domain/kraken";
 import { DEFAULT_TAKER_RATE } from "@/domain/fees";
@@ -18,10 +19,12 @@ import { loadKraken } from "@/lib/kraken-credentials.server";
 import { ruleHasExits, rsiSellAboveOf, spotIndicatorsOf } from "@/domain/strategy";
 import { ruleExitLevels, ruleExitParamsOf, type RuleExitParams } from "@/domain/exits";
 import { createPendingPosition } from "@/lib/positions.server";
+import { spotEntryFeatures } from "@/domain/trade-features";
+import { worstCaseUsd } from "@/domain/risk-budget";
 
 /** The exit columns of a rule, as the positions engine stores them: stop, take-profit, trailing and max hold all carry over. */
 function ruleExitParams(rule: StrategyRule): RuleExitParams {
-  return ruleExitParamsOf(rule, rsiSellAboveOf(rule));
+  return ruleExitParamsOf({ ...rule, slippage_bps: slippageBps(rule) }, rsiSellAboveOf(rule));
 }
 
 /**
@@ -92,6 +95,7 @@ export async function runKrakenPass(input: KrakenPassInput): Promise<KrakenPassO
   // public quote. LIVE buys with the cash the holder actually has.
   let account: { accountLabel: string; key: KrakenKey | null; canTrade: boolean; allowlist: PairAllowlist };
   let quote: { asset: string; usdRate: number; free: number | null };
+  let equityUsd: number | null = null;
   if (paper) {
     account = { accountLabel: "PAPER", key: null, canTrade: false, allowlist: null };
     quote = { asset: "USD", usdRate: 1, free: null };
@@ -113,7 +117,11 @@ export async function runKrakenPass(input: KrakenPassInput): Promise<KrakenPassO
       return { ...NONE, notes: ["Kraken reports no free cash in USD, USDC, USDT, EUR, GBP or CAD, so nothing can be bought."] };
     }
     quote = book.quote;
+    equityUsd = book.totalUsd;
   }
+  // The account risk budget (live only): worst cases already open or resting.
+  const openWorstAtStart = paper ? 0 : await (await import("@/lib/risk-budget.server")).openWorstCaseUsd(userId, "kraken", "live", DEFAULT_TAKER_RATE);
+  let runWorstUsd = 0;
 
   const { mintTokens, buildProposalEmail, sendProposalEmail, proposalEvent, ledgerRow, TOKEN_TTL_MS } =
     await import("@/lib/proposals.server");
@@ -230,6 +238,19 @@ export async function runKrakenPass(input: KrakenPassInput): Promise<KrakenPassO
     // stakes more than the free cash can pay for, fee included: the order is
     // sized down to what is affordable, and the venue minimum still applies.
     const ruleStake = rule.max_stake_usd / quote.usdRate;
+    // A stake under the venue minimum is reported by name, never skipped silently.
+    const minShort = venueMinimumShortfall({
+      venueName: "Kraken",
+      pair: market.pairId,
+      stakeUsd: rule.max_stake_usd,
+      minOrderUsd: market.spec.orderMin * market.assessment.costPrice * quote.usdRate,
+    });
+    if (minShort) {
+      tooSmall += 1;
+      input.checklist.push(`${market.pairId} Kraken skipped: ${minShort}`);
+      record("cap_refused", minShort, null, 0, 0);
+      continue;
+    }
     const affordable =
       quote.free === null ? ruleStake : Math.max(0, (quote.free - committedThisRunCents / 100 / quote.usdRate) / (1 + DEFAULT_TAKER_RATE));
     const sized = sizeSpotOrder({
@@ -267,6 +288,15 @@ export async function runKrakenPass(input: KrakenPassInput): Promise<KrakenPassO
       rsi: market.rsi,
       // LIVE: the daily cap is never more than today's spend plus the free cash.
       availableUsd: quote.free === null ? null : Math.max(0, quote.free * quote.usdRate - committedThisRunCents / 100),
+      risk: paper
+        ? undefined
+        : {
+            equityUsd,
+            freeCashUsd: quote.free === null ? null : Math.max(0, quote.free * quote.usdRate - committedThisRunCents / 100),
+            openWorstUsd: openWorstAtStart + runWorstUsd,
+            stopPrice: rule.stop_loss_pct !== null ? sized.limitPrice * quote.usdRate * (1 - rule.stop_loss_pct / 100) : null,
+            feeRate: DEFAULT_TAKER_RATE,
+          },
     });
     const line = `${market.pairId} Kraken ${formatChecklist(index, evaluation.checks)}`;
     // Dip or breakout: the strength of the entry, in the entry's own direction.
@@ -281,6 +311,25 @@ export async function runKrakenPass(input: KrakenPassInput): Promise<KrakenPassO
       continue;
     }
 
+    const featuresFor = (entryPx: number) => {
+      const levels = ruleExitLevels(entryPx, rule);
+      return spotEntryFeatures({
+        price: market.assessment.costPrice,
+        mean: market.assessment.fairValue,
+        entry: evaluation.entry,
+        trigger: evaluation.trigger,
+        rsi: market.rsi ?? null,
+        spreadBps: spreadBpsOf(market.liquidity.bid, market.liquidity.ask),
+        volume24hUsd: market.liquidity.volume24hQuote === null ? null : market.liquidity.volume24hQuote * quote.usdRate,
+        depthUsd: market.liquidity.depthQuote === null ? null : market.liquidity.depthQuote * quote.usdRate,
+        feeRate: DEFAULT_TAKER_RATE,
+        stakeUsd: costCents / 100,
+        stop: levels.stop > 0 ? levels.stop : null,
+        target: levels.target,
+        settings: spotIndicatorsOf(rule),
+        rule: rule as unknown as Record<string, unknown>,
+      });
+    };
     const parsed = parseIntent({
       kind: "spot_buy",
       tempId: worker.tempId,
@@ -385,6 +434,7 @@ export async function runKrakenPass(input: KrakenPassInput): Promise<KrakenPassO
           userId, tempId: worker.tempId, proposalId: fill.proposalId, strategyId: strategy.id, venue: "kraken", mode: "paper",
           pair: market.pairId, symbol: market.spec.base, stop: levels.stop, target: levels.target, breakoutHigh: null,
           params: ruleExitParams(rule), openNow: { qty: sized.volume, entry: entryPx },
+          features: featuresFor(entryPx), strategyParams: rule,
         });
       }
       commitToBudget(budget, rule.asset, bucket, fill.costCents + fill.feeCents);
@@ -487,11 +537,17 @@ export async function runKrakenPass(input: KrakenPassInput): Promise<KrakenPassO
       await createPendingPosition({
         userId, tempId: worker.tempId, proposalId: row.id, strategyId: strategy.id, venue: "kraken", mode: "live",
         pair: market.pairId, symbol: market.spec.base, stop: levels.stop, target: levels.target, breakoutHigh: null,
-        params: ruleExitParams(rule),
+        params: ruleExitParams(rule), features: featuresFor(sized.limitPrice), strategyParams: rule,
       });
     }
 
     // Counted against the caps for the rest of this run.
+    runWorstUsd += worstCaseUsd({
+      qty: sized.volume,
+      entry: sized.limitPrice * quote.usdRate,
+      stop: rule.stop_loss_pct !== null ? sized.limitPrice * quote.usdRate * (1 - rule.stop_loss_pct / 100) : null,
+      feeRate: DEFAULT_TAKER_RATE,
+    });
     commitToBudget(budget, rule.asset, bucket, costCents);
     committedThisRunCents += Math.round(costCents);
 

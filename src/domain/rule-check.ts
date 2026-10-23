@@ -1,6 +1,7 @@
 import { spotFloorFor } from "./desk";
 import { bucketCapUsd, effectiveDailyCapUsd, symbolCapUsd } from "./desk-run";
 import { takeProfitShortfall } from "./fees";
+import { riskBudgetCheck, worstCaseUsd } from "./risk-budget";
 import { entryLogicOf, maxSpreadBpsOf, rsiBuyBelowOf, slippageBps, spotEntryOf, type SpotEntry, type StrategyRule } from "./strategy";
 
 /**
@@ -63,6 +64,16 @@ export interface SpotFacts {
   readonly rsi?: number | null;
   /** Free cash at the venue, USD, after what this run already committed. null/absent = not read (paper): no clamp. */
   readonly availableUsd?: number | null;
+  /** Live only: the account facts for the risk budget. Absent = paper (n/a). */
+  readonly risk?: undefined | {
+    readonly equityUsd: number | null;
+    readonly freeCashUsd: number | null;
+    /** Worst cases of everything open or resting, plus what this run already took. */
+    readonly openWorstUsd: number;
+    /** Protective stop price of this buy; null = no stop (whole cost at risk). */
+    readonly stopPrice: number | null;
+    readonly feeRate: number;
+  };
 }
 
 const usd = (n: number) => `$${n.toLocaleString("en-US", { maximumFractionDigits: 2 })}`;
@@ -160,8 +171,19 @@ export function evaluateSpotRule(rule: StrategyRule, f: SpotFacts): SpotEvaluati
     `daily ${usd(f.spentTodayCents / 100)}+${usd(f.costUsd)}/${usd(day.usd)}${day.limitedByBalance ? ` (effective, limited by balance; cap ${usd(rule.daily_cap_usd)})` : ""} ${mark(dayOk)}`,
   );
 
-  const openOk = f.openPositions < rule.max_open_positions;
-  add("max_open_positions", openOk, `open ${f.openPositions}/${rule.max_open_positions} ${mark(openOk)}`);
+  const openOk = rule.max_open_positions === null || f.openPositions < rule.max_open_positions;
+  add("max_open_positions", openOk, rule.max_open_positions === null ? `open ${f.openPositions}, no fixed limit (risk budget decides) ✓` : `open ${f.openPositions}/${rule.max_open_positions} ${mark(openOk)}`);
+
+  if (f.risk) {
+    const worst = worstCaseUsd({ qty: f.volume, entry: f.volume > 0 ? f.costUsd / f.volume : 0, stop: f.risk.stopPrice, feeRate: f.risk.feeRate });
+    const rb = riskBudgetCheck(
+      { equityUsd: f.risk.equityUsd, freeCashUsd: f.risk.freeCashUsd, floorSettingUsd: rule.min_account_balance_usd ?? null, openWorstUsd: f.risk.openWorstUsd },
+      { costUsd: f.costUsd, worstUsd: worst },
+    );
+    add("risk_budget", rb.ok, rb.text);
+  } else {
+    add("risk_budget", null, "risk budget: n/a (paper has no account balance)");
+  }
 
   const tol = maxSpreadBpsOf(rule);
   const spreadOk = f.spreadBps !== null && f.spreadBps <= tol;
@@ -231,6 +253,23 @@ export function commitToBudget(b: SpotBudget, asset: string, bucket: string, cen
   const a = assetOf(asset);
   b.symbolExposure.set(a, (b.symbolExposure.get(a) ?? 0) + cents);
   b.bucketExposure.set(bucket, (b.bucketExposure.get(bucket) ?? 0) + cents);
+}
+
+/**
+ * A stake the venue would refuse as too small. Never skipped silently: the
+ * desk writes this line to the rule checks and the strategy card shows it.
+ * null = the stake clears the minimum, or the minimum is unknown.
+ */
+export function venueMinimumShortfall(args: {
+  readonly venueName: string;
+  readonly pair: string;
+  readonly stakeUsd: number;
+  readonly minOrderUsd: number | null;
+}): string | null {
+  if (args.minOrderUsd === null || !Number.isFinite(args.minOrderUsd) || !(args.minOrderUsd > 0)) return null;
+  const needed = Math.ceil(args.minOrderUsd * 100) / 100;
+  if (args.stakeUsd >= needed) return null;
+  return `stake below ${args.venueName} minimum for ${args.pair}: $${needed.toFixed(2)} needed`;
 }
 
 /** Spread in bp of mid; null when the book is not two-sided. */

@@ -50,6 +50,8 @@ export const OPTIONAL_HEADERS = [
   "entry_logic",
   "max_spread_bps",
   "exit_candle_minutes",
+  "min_profit_pct",
+  "min_account_balance_usd",
 ] as const;
 
 export type SpotEntry = "dip" | "breakout" | "both";
@@ -95,7 +97,8 @@ export const strategyRuleSchema = z
     max_stake_usd: z.number().finite().positive(),
     max_shares: z.number().int().positive(),
     outcome: z.enum(["yes", "no", "auto"]),
-    max_open_positions: z.number().int().positive(),
+    /** Optional extra limit on open positions; null = no fixed limit (the account's risk budget decides). */
+    max_open_positions: z.number().int().positive().nullable(),
     daily_cap_usd: z.number().finite().positive(),
     /** The widest book the rule will trade through, in cents. */
     slippage_points: z.number().finite().min(0).max(25),
@@ -150,6 +153,12 @@ export const strategyRuleSchema = z
     max_spread_bps: z.number().finite().min(0).max(2000).nullish(),
     /** Candles the exit check reads (stop, target, trailing), minutes. Absent = 5. */
     exit_candle_minutes: z.union([z.literal(1), z.literal(5), z.literal(15)]).nullish(),
+    /** Net profit an RSI sell or max-hold sale must make after both fees and slippage, %. Absent = 0.3. */
+    min_profit_pct: z.number().finite().min(0).max(20).nullish(),
+    /** Minimum account balance the risk budget protects, USD. Absent = $10 or 30% of equity, whichever is higher. */
+    min_account_balance_usd: z.number().finite().min(0).max(10_000_000).nullish(),
+    /** Sell at max hold even at a loss. Absent = off: it keeps holding until the take-profit or a stop. */
+    force_exit_at_max_hold: z.boolean().nullish(),
   })
   .refine((r) => r.min_days <= r.max_days, {
     message: "min_days is greater than max_days",
@@ -317,6 +326,8 @@ function coerceRow(record: Record<string, unknown>): Record<string, unknown> {
     entry_logic: t("entry_logic") === "" ? null : t("entry_logic").toLowerCase(),
     max_spread_bps: num(t("max_spread_bps")),
     exit_candle_minutes: num(t("exit_candle_minutes")),
+    min_profit_pct: num(t("min_profit_pct")),
+    min_account_balance_usd: num(t("min_account_balance_usd")),
   };
 }
 

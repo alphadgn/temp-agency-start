@@ -16,6 +16,7 @@ import { PULLBACK_DEFAULTS, type PullbackParams } from "./pullback";
 import { SHORT_DEFAULTS, type ShortParams } from "./short";
 import { RESISTANCE_SOURCES } from "./indicators";
 import { KRAKEN_STARTER_TAKER_RATE } from "./fees";
+import { DEFAULT_MIN_PROFIT_PCT } from "./exits";
 
 /**
  * Every setting each strategy kind's evaluator reads, in one list per kind:
@@ -62,7 +63,8 @@ export const REENTRY_PARAMS: readonly ParamSpec[] = [
   { key: "entry_logic", label: "Entry logic", group: "entry", section: "signal", use: "Or: the mean distance OR RSI oversold opens a buy. And: both are needed.", unit: "", kind: "select", options: [{ value: "or", label: "Distance OR RSI" }, { value: "and", label: "Distance AND RSI" }], defaultValue: "or" },
   { key: "max_stake_usd", label: "Stake per trade", group: "entry", section: "caps", use: "The most one buy costs.", unit: "$", kind: "number", min: 0.01, max: 10_000, step: 0.01, defaultValue: 6 },
   { key: "max_shares", label: "Max size per order", group: "entry", section: "caps", use: "The most units of the coin one order may buy.", unit: "units", kind: "number", min: 1, max: 1_000_000_000, step: 1, integer: true, defaultValue: 200 },
-  { key: "max_open_positions", label: "Max open positions", group: "entry", section: "caps", use: "No new buy while this many positions are open.", unit: "", kind: "number", min: 1, max: 50, step: 1, integer: true, defaultValue: 3 },
+  { key: "max_open_positions", label: "Max open positions", group: "entry", section: "caps", use: "Optional extra limit. The account risk budget already decides how many positions fit.", unit: "", kind: "number", min: 1, max: 50, step: 1, integer: true, blank: "blank = no fixed limit (the risk budget decides)", defaultValue: null },
+  { key: "min_account_balance_usd", label: "Minimum account balance", group: "entry", section: "caps", use: "A new buy is allowed only if equity minus the worst-case loss of every open position and this one stays at or above this.", unit: "$", kind: "number", min: 0, max: 10_000_000, step: 0.01, blank: "blank = $10 or 30% of equity, whichever is higher", defaultValue: null },
   { key: "daily_cap_usd", label: "Daily cap", group: "entry", section: "caps", use: "The most bought in one UTC day. Live, it is never more than today's spend plus the free cash.", unit: "$", kind: "number", min: 0.01, max: 100_000, step: 0.01, defaultValue: 150 },
   { key: "max_symbol_exposure_usd", label: "Per-coin cap", group: "entry", section: "caps", use: "The most held in one coin across positions.", unit: "$", kind: "number", min: 0.01, max: 100_000, step: 0.01, blank: "blank = one trade's stake (one position per coin)", defaultValue: null },
   { key: "max_bucket_exposure_usd", label: "Per-pair cap", group: "entry", section: "caps", use: "The most held in one trading pair at one venue.", unit: "$", kind: "number", min: 0.01, max: 100_000, step: 0.01, blank: "blank = half the daily cap", defaultValue: null },
@@ -76,6 +78,8 @@ export const REENTRY_PARAMS: readonly ParamSpec[] = [
   { key: "max_hold_hours", label: "Max hold", group: "exit", section: "exit", use: "Sell at market after this long.", unit: "h", kind: "number", min: 0, max: 8760, step: 0.25, off: { value: 0, label: "0 = off" }, defaultValue: null },
   { key: "rsi_sell_above", label: "RSI sell at or above", group: "exit", section: "exit", use: "RSI at or above this sells a position, only when it is in profit after fees.", unit: "RSI", kind: "number", min: 0, max: 100, step: 1, off: { value: 100, label: "100 = off" }, defaultValue: DEFAULT_RSI_SELL_ABOVE },
   { key: "exit_candle_minutes", label: "Exit candles", group: "exit", section: "exit", use: "Candles the per-minute exit check reads for the stop, target and trail.", unit: "min", kind: "select", options: [{ value: 1, label: "1 min" }, { value: 5, label: "5 min" }, { value: 15, label: "15 min" }], defaultValue: DEFAULT_EXIT_CANDLE_MINUTES },
+  { key: "min_profit_pct", label: "Minimum profit to exit", group: "exit", section: "exit", use: "An RSI sell or a max-hold sale happens only if it nets at least this after both fees and slippage. The stop-loss and take-profit ignore it.", unit: "%", kind: "number", min: 0, max: 20, step: 0.01, defaultValue: DEFAULT_MIN_PROFIT_PCT },
+  { key: "force_exit_at_max_hold", label: "Force exit at max hold even at a loss", group: "exit", section: "exit", use: "Off: at max hold it sells only in profit, otherwise keeps holding until the take-profit or a stop. On: sells at max hold whatever the price.", unit: "", kind: "toggle", defaultValue: false },
 ];
 
 /** Prediction-market fields: shown on spot pages as "n/a on spot" with their value, never edited there. */
@@ -94,6 +98,7 @@ export function reentryValues(rule: StrategyRule): Record<string, ParamValue> {
     max_stake_usd: rule.max_stake_usd,
     max_shares: rule.max_shares,
     max_open_positions: rule.max_open_positions,
+    min_account_balance_usd: rule.min_account_balance_usd ?? null,
     daily_cap_usd: rule.daily_cap_usd,
     max_symbol_exposure_usd: rule.max_symbol_exposure_usd,
     max_bucket_exposure_usd: rule.max_bucket_exposure_usd,
@@ -107,6 +112,8 @@ export function reentryValues(rule: StrategyRule): Record<string, ParamValue> {
     max_hold_hours: rule.max_hold_hours ?? 0,
     rsi_sell_above: rule.rsi_sell_above ?? DEFAULT_RSI_SELL_ABOVE,
     exit_candle_minutes: rule.exit_candle_minutes ?? DEFAULT_EXIT_CANDLE_MINUTES,
+    min_profit_pct: rule.min_profit_pct ?? DEFAULT_MIN_PROFIT_PCT,
+    force_exit_at_max_hold: rule.force_exit_at_max_hold ?? false,
   };
 }
 
@@ -174,13 +181,16 @@ export const PULLBACK_PARAMS: readonly ParamSpec[] = [
   { key: "topping_tail_wick_ratio", label: "Topping-tail wick", group: "exit", section: "exit", use: "Sell all on an upper wick at least this many times the body, on above-average volume.", unit: "x", kind: "number", min: 0.5, max: 20, step: 0.1, defaultValue: PULLBACK_DEFAULTS.topping_tail_wick_ratio },
   { key: "avg_volume_period", label: "Average volume period", group: "exit", section: "exit", use: "Candles averaged for \"above-average volume\" on a topping tail.", unit: "candles", kind: "number", min: 5, max: 100, step: 1, integer: true, defaultValue: PULLBACK_DEFAULTS.avg_volume_period },
   { key: "exit_at_target", label: "Sell at the target", group: "exit", section: "exit", use: "Sell everything when the planned resistance is reached.", unit: "", kind: "toggle", defaultValue: PULLBACK_DEFAULTS.exit_at_target },
-  { key: "max_hold_hours", label: "Max hold", group: "exit", section: "exit", use: "Sell at market after this long.", unit: "h", kind: "number", min: 0.25, max: 336, step: 0.25, defaultValue: PULLBACK_DEFAULTS.max_hold_hours },
+  { key: "max_hold_hours", label: "Max hold", group: "exit", section: "exit", use: "After this long, sell if it nets the minimum profit (or always, with force exit on).", unit: "h", kind: "number", min: 0.25, max: 336, step: 0.25, defaultValue: PULLBACK_DEFAULTS.max_hold_hours },
+  { key: "min_profit_pct", label: "Minimum profit to exit", group: "exit", section: "exit", use: "A topping-tail sale, a trim or a max-hold sale happens only if it nets at least this after both fees. The stop and the target ignore it.", unit: "%", kind: "number", min: 0, max: 20, step: 0.01, defaultValue: PULLBACK_DEFAULTS.min_profit_pct },
+  { key: "force_exit_at_max_hold", label: "Force exit at max hold even at a loss", group: "exit", section: "exit", use: "Off: at max hold it sells only in profit. On: sells whatever the price.", unit: "", kind: "toggle", defaultValue: PULLBACK_DEFAULTS.force_exit_at_max_hold },
 ];
 
 /** Caps on a Pullback strategy: stored as its rules, checked by the shared spot rule checker. */
 export const PULLBACK_CAP_PARAMS: readonly ParamSpec[] = [
   { key: "max_stake_usd", label: "Stake per trade", group: "entry", section: "caps", use: "The most one buy costs.", unit: "$", kind: "number", min: 0.01, max: 10_000, step: 0.01, defaultValue: 50 },
-  { key: "max_open_positions", label: "Max open positions", group: "entry", section: "caps", use: "No new buy while this many positions are open.", unit: "", kind: "number", min: 1, max: 20, step: 1, integer: true, defaultValue: 2 },
+  { key: "max_open_positions", label: "Max open positions", group: "entry", section: "caps", use: "Optional extra limit. The account risk budget already decides how many positions fit.", unit: "", kind: "number", min: 1, max: 20, step: 1, integer: true, blank: "blank = no fixed limit (the risk budget decides)", defaultValue: null },
+  { key: "min_account_balance_usd", label: "Minimum account balance", group: "entry", section: "caps", use: "A new buy is allowed only if equity minus every open worst case and this one stays at or above this.", unit: "$", kind: "number", min: 0, max: 10_000_000, step: 0.01, blank: "blank = $10 or 30% of equity, whichever is higher", defaultValue: null },
   { key: "daily_cap_usd", label: "Daily cap", group: "entry", section: "caps", use: "The most bought in one UTC day. Live, never more than today's spend plus the free cash.", unit: "$", kind: "number", min: 0.01, max: 100_000, step: 0.01, defaultValue: 150 },
   { key: "max_symbol_exposure_usd", label: "Per-coin cap", group: "entry", section: "caps", use: "The most held in one coin.", unit: "$", kind: "number", min: 0.01, max: 100_000, step: 0.01, blank: "blank = one trade's stake (one position per coin)", defaultValue: null },
   { key: "max_bucket_exposure_usd", label: "Per-pair cap", group: "entry", section: "caps", use: "The most held in one pair.", unit: "$", kind: "number", min: 0.01, max: 100_000, step: 0.01, blank: "blank = half the daily cap", defaultValue: null },
@@ -195,6 +205,7 @@ export function pullbackValues(p: PullbackParams, rule: StrategyRule | undefined
   if (rule) {
     out["max_stake_usd"] = rule.max_stake_usd;
     out["max_open_positions"] = rule.max_open_positions;
+    out["min_account_balance_usd"] = rule.min_account_balance_usd ?? null;
     out["daily_cap_usd"] = rule.daily_cap_usd;
     out["max_symbol_exposure_usd"] = rule.max_symbol_exposure_usd;
     out["max_bucket_exposure_usd"] = rule.max_bucket_exposure_usd;
@@ -211,7 +222,7 @@ export function pullbackPatch(values: Record<string, unknown>, base: PullbackPar
   const params: Record<string, unknown> = { assets: base.assets, quote: base.quote };
   for (const s of PULLBACK_PARAMS) {
     const v = values[s.key];
-    params[s.key] = s.kind === "number" ? num(v, false) : s.key === "timeframe_minutes" ? Number(v) : v;
+    params[s.key] = s.kind === "number" ? num(v, false) : s.kind === "toggle" ? v === true || v === "true" : s.key === "timeframe_minutes" ? Number(v) : v;
   }
   const caps: Record<string, unknown> = {};
   for (const s of PULLBACK_CAP_PARAMS) caps[s.key] = num(values[s.key], !!s.blank);
@@ -236,6 +247,8 @@ export const SHORT_PARAMS: readonly ParamSpec[] = [
   { key: "trailing_stop_pct", label: "Trailing stop", group: "exit", section: "exit", use: "The stop follows the low this far above it and never moves up.", unit: "%", kind: "number", min: 0, max: 50, step: 0.01, off: { value: 0, label: "0 = off" }, defaultValue: 0 },
   { key: "max_hold_hours", label: "Max hold", group: "exit", section: "exit", use: "Buy back at market after this long.", unit: "h", kind: "number", min: 0, max: 720, step: 0.25, off: { value: 0, label: "0 = off" }, defaultValue: 0 },
   { key: "exit_candle_minutes", label: "Exit candles", group: "exit", section: "exit", use: "Candles the per-minute exit check reads.", unit: "min", kind: "select", options: [{ value: 1, label: "1 min" }, { value: 5, label: "5 min" }, { value: 15, label: "15 min" }], defaultValue: SHORT_DEFAULTS.exit_candle_minutes },
+  { key: "min_profit_pct", label: "Minimum profit to exit", group: "exit", section: "exit", use: "A max-hold cover happens only if it nets at least this after both fees and slippage. The stop and take-profit ignore it.", unit: "%", kind: "number", min: 0, max: 20, step: 0.01, defaultValue: SHORT_DEFAULTS.min_profit_pct },
+  { key: "force_exit_at_max_hold", label: "Force cover at max hold even at a loss", group: "exit", section: "exit", use: "Off: at max hold it covers only in profit. On: covers whatever the price.", unit: "", kind: "toggle", defaultValue: SHORT_DEFAULTS.force_exit_at_max_hold },
 ];
 
 export function shortValues(p: ShortParams): Record<string, ParamValue> {
@@ -251,6 +264,7 @@ export function shortPatch(values: Record<string, unknown>, base: ShortParams): 
   for (const s of SHORT_PARAMS) {
     const v = values[s.key];
     if (s.kind === "select") out[s.key] = typeof s.defaultValue === "number" ? Number(v) : v;
+    else if (s.kind === "toggle") out[s.key] = v === true || v === "true";
     else {
       const n = v === null || v === "" || v === undefined ? Number.NaN : Number(v);
       out[s.key] = (s.key === "trailing_stop_pct" || s.key === "max_hold_hours") && (n === 0 || Number.isNaN(n)) ? null : n;
@@ -264,7 +278,7 @@ export const FIXED_NOTES: Record<"reentry" | "pullback" | "short", readonly stri
   reentry: [
     "A gap of more than 10% from the mean is treated as a bad price read, not a signal (data-fault guard).",
     `Take-profit is checked against Kraken's ${(KRAKEN_STARTER_TAKER_RATE * 100).toFixed(2)}% starter taker fee on each side plus the slippage tolerance.`,
-    "An RSI sell only fires when the close is above the entry after fees.",
+    "An RSI sell, a max-hold sale (unless forced) or a topping-tail sale or trim happens only when it nets the minimum profit after both fees and slippage; the stop-loss and take-profit ignore it.",
   ],
   pullback: [
     "Stop: under the trigger candle's low by the stop buffer; raised to each breakout candle's low; never lowered.",

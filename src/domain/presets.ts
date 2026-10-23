@@ -133,6 +133,37 @@ export function limitsProblem(l: PresetLimits): string | null {
   return null;
 }
 
+/**
+ * Which money limits are in force. The armed strategy's rules are the only
+ * limits the desk enforces; the Hire page's per-preset numbers are a draft
+ * kept in this browser that becomes a strategy only when the holder hires
+ * with that preset (and it then replaces the armed one). So the effective
+ * numbers are the armed rules' (the strictest rule when rules differ), never
+ * a draft the desk does not read, and the sentence says which one wins.
+ */
+export function limitsInForce(
+  armed: { readonly name: string; readonly rules: readonly { readonly max_stake_usd: number; readonly daily_cap_usd: number }[] } | null,
+  draft: PresetLimits | null,
+  presetName: string,
+): { readonly stakeUsd: number | null; readonly dailyCapUsd: number | null; readonly sentence: string } {
+  const stake = armed && armed.rules.length > 0 ? Math.min(...armed.rules.map((r) => r.max_stake_usd)) : null;
+  const daily = armed && armed.rules.length > 0 ? Math.min(...armed.rules.map((r) => r.daily_cap_usd)) : null;
+  if (stake === null || daily === null) {
+    return draft
+      ? { stakeUsd: draft.stakeUsd, dailyCapUsd: draft.dailyCapUsd, sentence: `Nothing is armed: these limits apply once you hire with ${presetName}.` }
+      : { stakeUsd: null, dailyCapUsd: null, sentence: "Nothing is armed, so no limit is in force yet." };
+  }
+  if (!draft) return { stakeUsd: stake, dailyCapUsd: daily, sentence: `${armed!.name} is armed and its rules are the limits in force.` };
+  const same = draft.stakeUsd === stake && draft.dailyCapUsd === daily;
+  return {
+    stakeUsd: stake,
+    dailyCapUsd: daily,
+    sentence: same
+      ? `${armed!.name} is armed with the same limits.`
+      : `In force today: ${armed!.name}'s rules ($${stake} a trade, $${daily} a day). The limits below apply only if you hire with ${presetName}, which replaces the armed strategy; until then the armed rules win.`,
+  };
+}
+
 const ASSETS = ["BTC", "ETH", "SOL"] as const;
 
 export function presetRules(id: PresetId, limits?: PresetLimits): StrategyRule[] {

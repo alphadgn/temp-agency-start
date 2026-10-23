@@ -34,6 +34,7 @@ import { VenueChip, VenueSurface } from "@/components/VenueSurface";
 import type { StoredStrategy } from "@/lib/strategy.functions";
 import { PriceHistory } from "@/components/PriceHistory";
 import { ReentrySettings, SavedPullbackSettings } from "@/components/StrategySettings";
+import { StakeMinimumNotice } from "@/components/StakeMinimumNotice";
 import { SavedShortCard, ShortStrategyCard } from "@/components/ShortStrategyCard";
 import type { StrategySource } from "@/domain/strategy-sources";
 
@@ -571,7 +572,8 @@ function StrategyCard({
             <span>Entry: spot {spotEdgeFloorPoints(r)}% {s.kind === "pullback" ? "" : spotEntryOf(r) === "both" ? "below or above the average" : spotEntryOf(r) === "dip" ? "below the average" : "above the average"} / prediction {r.edge_floor_points}pt</span>
             <span>Trade: ≤${r.max_stake_usd}</span>
             <span>Day: ≤${r.daily_cap_usd}</span>
-            <span>Open: {r.max_open_positions}</span>
+            <span>Open: {r.max_open_positions ?? "no fixed limit"}</span>
+            <span>Min balance: {r.min_account_balance_usd != null ? `$${r.min_account_balance_usd}` : "$10 or 30% of equity"}</span>
             <span>Size: ≤{r.max_shares} shares/units</span>
             <span>Slippage: {r.slippage_points}pt prediction / {slippageBps(r)}bp spot</span>
             <span>Horizon: {r.min_days}–{r.max_days} days (prediction)</span>
@@ -588,6 +590,7 @@ function StrategyCard({
             )}
             <span>Markets: {s.rules.map((rule) => rule.asset).join(", ")}</span>
           </div>
+          {tradesOn === "kraken" && <StakeMinimumNotice rules={s.rules} />}
         </>
       )}
       {r && s.kind === "reentry" && <ReentrySettings s={s} rule={r} />}

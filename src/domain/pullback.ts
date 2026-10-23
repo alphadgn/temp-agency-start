@@ -52,6 +52,10 @@ export const pullbackParamsSchema = z.object({
   volume_return_ratio: z.number().finite().min(0.5).max(10).default(1),
   /** Candles averaged for "above-average volume" on a topping tail. */
   avg_volume_period: z.number().int().min(5).max(100).default(20),
+  /** Net profit a topping tail, max hold or trim sale must make after both fees, %. */
+  min_profit_pct: z.number().finite().min(0).max(20).default(0.3),
+  /** Sell at max hold even at a loss. */
+  force_exit_at_max_hold: z.boolean().default(false),
 }).refine((p) => p.ema_fast < p.ema_slow, { message: "ema_fast must be shorter than ema_slow" })
   .refine((p) => p.min_candles >= p.ema_slow && p.min_candles >= p.volume_lookback * 2 + 1, {
     message: "min_candles must cover the slow EMA and both volume windows",

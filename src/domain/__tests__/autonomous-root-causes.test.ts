@@ -136,8 +136,8 @@ describe("rule exits", () => {
     const a = decideRuleExit({ position: pos, candles: candle(99, 109), params, now: 1000 });
     expect(a.kind === "sell_all" && a.reason).toBe("target");
   });
-  it("sells at max hold", () => {
-    const a = decideRuleExit({ position: pos, candles: candle(99, 101), params, now: 48 * 3_600_000 });
+  it("sells at max hold when forced (profit-first otherwise)", () => {
+    const a = decideRuleExit({ position: pos, candles: candle(99, 101), params: { ...params, force_exit_at_max_hold: true }, now: 48 * 3_600_000 });
     expect(a.kind === "sell_all" && a.reason).toBe("max_hold");
   });
 });

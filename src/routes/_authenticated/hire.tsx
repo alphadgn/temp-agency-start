@@ -30,6 +30,7 @@ import {
   PRESET_FAMILY,
   PRESET_THEME,
   defaultLimits,
+  limitsInForce,
   limitsProblem,
   type PresetId,
   type PresetLimits,
@@ -595,7 +596,8 @@ function HirePage() {
                   {(limitInputs[id].stake !== String(defaultLimits(id).stakeUsd) ||
                     limitInputs[id].daily !== String(defaultLimits(id).dailyCapUsd)) && (
                     <p className="mt-1 font-mono text-[11px] font-bold">
-                      Your limits: ${limitInputs[id].stake} a trade, ${limitInputs[id].daily} a day.
+                      Draft limits: ${limitInputs[id].stake} a trade, ${limitInputs[id].daily} a day
+                      {armedOwn ? " (apply only if you hire with this; the armed strategy's rules are in force)" : ""}.
                     </p>
                   )}
                 </button>
@@ -666,6 +668,16 @@ function HirePage() {
                     House default
                   </button>
                 </div>
+                {(() => {
+                  const inForce = limitsInForce(armedOwn, chosenLimits, PRESETS[strategyChoice].name);
+                  return (
+                    <p className="mt-2 border-2 border-line bg-background p-2 font-mono text-[11px]">
+                      <span className="stencil">Effective</span>:{" "}
+                      {inForce.stakeUsd === null ? "no limit in force" : `$${inForce.stakeUsd} a trade, $${inForce.dailyCapUsd} a day.`}{" "}
+                      {inForce.sentence}
+                    </p>
+                  );
+                })()}
                 {limitsIssue ? (
                   <p className="mt-2 font-mono text-xs text-tie">{limitsIssue}</p>
                 ) : (

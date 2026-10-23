@@ -52,6 +52,9 @@ export async function reviewFor(
   const { slippageBps, maxSpreadBpsOf, spotIndicatorsOf, strategyRuleSchema } = await import("@/domain/strategy");
 
   const evs = events.data ?? [];
+  const { closedTradesFor } = await import("@/lib/trade-features.read.server");
+  const { whatsWorking, historySuggestion } = await import("@/domain/trade-features");
+  const history = whatsWorking(await closedTradesFor(supabase, userId));
   // Venue and paper fills: one stored shape (FillPayload), written only by recordFills.
   const fills = evs.filter((e) => e.type === "fill").map((e) => ({ at: e.at, temp: e.temp_id, ...(e.payload as object) }));
   let realised = 0;
@@ -168,6 +171,10 @@ export async function reviewFor(
       proposals: props.slice(0, 60),
       openProposals: props.filter((p) => ["pending", "approved", "placing", "placed", "resting"].includes(p.state)).length,
     },
+    tradeHistory: {
+      note: "Closed trades with the indicator values stored at entry, grouped by bucket (paper and live). Fewer than 20 closed trades is too few to judge a bucket.",
+      ...history,
+    },
     productRules: PRODUCT_RULES,
     feeSchedule: FEE_SCHEDULE,
     unitsGlossary: UNITS_GLOSSARY,
@@ -235,5 +242,15 @@ export async function reviewFor(
     { rules: rawRules.filter((r): r is Record<string, unknown> => typeof r === "object" && r !== null), automatic: account.automatic, liveEnabled: account.liveEnabled, spot: strategy.data?.kind !== "prediction" },
     filterSuggestions,
   );
+  // One deterministic suggestion from the stored trade history (20+ closed trades,
+  // a bucket that clearly underperforms). A holder choice: never applied by the app.
+  const firstRule = rawRules.find((r): r is Record<string, unknown> => typeof r === "object" && r !== null) ?? {};
+  const fromHistory = historySuggestion(history, {
+    spot_edge_floor_points: typeof firstRule["spot_edge_floor_points"] === "number" ? (firstRule["spot_edge_floor_points"] as number) : null,
+    rsi_buy_below: typeof firstRule["rsi_buy_below"] === "number" ? (firstRule["rsi_buy_below"] as number) : 30,
+  });
+  if (fromHistory && !parsed.adjustments.some((a) => a.setting.includes(fromHistory.setting))) {
+    parsed = { ...parsed, adjustments: [...parsed.adjustments, { ...fromHistory, why: `From your trade history (deterministic, not the AI): ${fromHistory.why}`, label: "holder choice" }] };
+  }
   return { ok: true, scrubbed, review: parsed };
 }

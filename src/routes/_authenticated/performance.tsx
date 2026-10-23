@@ -18,6 +18,7 @@ import { HouseReplay } from "@/components/HouseReplay";
 import { TempPortrait } from "@/components/TempPortrait";
 import { TradesBook } from "@/components/TradesBook";
 import { OpenPositionsPanel } from "@/components/OpenPositionsPanel";
+import { WhatsWorkingPanel } from "@/components/WhatsWorkingPanel";
 import { PnlChart, PnlSparkline } from "@/components/PnlChart";
 
 export const Route = createFileRoute("/_authenticated/performance")({
@@ -394,6 +395,7 @@ function PerformancePage() {
 
       <TradesBook closed={rows.filter((t) => !total.open.includes(t))} />
       <OpenPositionsPanel id="app-positions" />
+      <WhatsWorkingPanel />
 
       <p className="mt-6 max-w-3xl text-sm text-ink-muted">
         Money only: nothing here moves XP or rank. Each trade is counted once, at its latest mark,

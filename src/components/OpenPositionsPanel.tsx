@@ -3,10 +3,11 @@ import { VenueSurface } from "@/components/VenueSurface";
 import { useServerFn } from "@tanstack/react-start";
 
 import { listOpenPositions } from "@/lib/positions.functions";
+import { formatPrice } from "@/domain/exits";
 import { useAuth } from "@/lib/auth";
 
 const usd = (n: number | null) => (n === null ? "unknown" : `${n < 0 ? "-" : ""}$${Math.abs(n).toLocaleString("en-US", { maximumFractionDigits: 2 })}`);
-const px = (n: number | null) => (n === null ? "unknown" : n.toLocaleString("en-US", { maximumFractionDigits: n >= 100 ? 2 : 6 }));
+const px = (n: number | null) => (n === null ? "unknown" : formatPrice(n));
 
 /** Open positions the app opened, with their exits. Shown on My Desk and the Employment Record. */
 export function OpenPositionsPanel({ id = "open-positions" }: { id?: string }) {
@@ -17,7 +18,7 @@ export function OpenPositionsPanel({ id = "open-positions" }: { id?: string }) {
     <section id={id} className="mt-8 scroll-mt-20" aria-labelledby={`${id}-h`}>
       <h2 id={`${id}-h`} className="text-xl">Open positions</h2>
       <p className="mt-1 max-w-2xl text-sm text-ink-muted">
-        Positions this app opened. Stops, trims and take-profits are sold automatically, checked every minute, and never blocked by Pause or Stop. A sell can never exceed what the app bought.
+        Positions this app opened, checked every minute and never blocked by Pause or Stop. The stop-loss sells to protect you, even at a loss; the take-profit sells at its target. Every other exit (RSI, topping tail, trim, max hold) sells only when it nets the strategy's minimum profit after fees, otherwise it keeps holding. Exits only sell coins this app bought.
       </p>
       {q.isLoading && <p className="mt-2 font-mono text-xs text-ink-muted">Reading positions.</p>}
       {q.error && <p className="mt-2 font-mono text-xs text-tie">{q.error instanceof Error ? q.error.message : "the read failed"}</p>}

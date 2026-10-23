@@ -34,6 +34,10 @@ export const shortParamsSchema = z
     /** Trailing stop distance above the low, %; null = off. */
     trailing_stop_pct: z.number().finite().positive().max(50).nullable().default(null),
     max_hold_hours: z.number().finite().positive().max(24 * 30).nullable().default(null),
+    /** Net profit a max-hold cover must make after both fees and slippage, %. */
+    min_profit_pct: z.number().finite().min(0).max(20).default(0.3),
+    /** Cover at max hold even at a loss. */
+    force_exit_at_max_hold: z.boolean().default(false),
     stake_usd: z.number().finite().positive().max(10_000).default(6),
     max_open_positions: z.number().int().positive().max(20).default(3),
     daily_cap_usd: z.number().finite().positive().max(100_000).default(150),

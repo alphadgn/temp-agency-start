@@ -154,8 +154,16 @@ describe("Re-entry: every exit setting changes the exit decision", () => {
     expect(exitFor(rule({ trailing_stop_pct: 2 }), candle(102, 100, 101))).toBe("raise_stop");
   });
   it("max hold", () => {
-    expect(exitFor(rule({ max_hold_hours: 2 }), candle(101, 99, 100))).toBe("hold");
-    expect(exitFor(rule({ max_hold_hours: 1 }), candle(101, 99, 100))).toBe("sell_all");
+    expect(exitFor(rule({ max_hold_hours: 2, force_exit_at_max_hold: true }), candle(101, 99, 100))).toBe("hold");
+    expect(exitFor(rule({ max_hold_hours: 1, force_exit_at_max_hold: true }), candle(101, 99, 100))).toBe("sell_all");
+  });
+  it("minimum profit to exit and force exit", () => {
+    // flat at max hold: holds unless forced
+    expect(exitFor(rule({ max_hold_hours: 1 }), candle(101, 99, 100))).toBe("hold");
+    expect(exitFor(rule({ max_hold_hours: 1, force_exit_at_max_hold: true }), candle(101, 99, 100))).toBe("sell_all");
+    // +2% at max hold: sells at a 0.3% minimum, holds at a 2% minimum
+    expect(exitFor(rule({ max_hold_hours: 1, min_profit_pct: 0.3 }), candle(102.5, 101, 102))).toBe("sell_all");
+    expect(exitFor(rule({ max_hold_hours: 1, min_profit_pct: 2 }), candle(102.5, 101, 102))).toBe("hold");
   });
   it("RSI sell level", () => {
     expect(exitFor(rule({ rsi_sell_above: 80 }), candle(102, 100, 102), 3_600_000, 75)).toBe("hold");
@@ -237,7 +245,8 @@ describe("Perfect Pullback: every setting changes the result", () => {
     expect(pullbackSize({ entry: 100, stop: 95, maxStakeUsd: 1000, riskUsd: 5 })).toBe(1);
   });
   it("exit settings: trim, topping tail wick, average volume period, target and max hold", () => {
-    const base = { trim_pct: 33, topping_tail_wick_ratio: 2, exit_at_target: true, max_hold_hours: 24 };
+    // min_profit_pct 0: these cases test the wick, volume and trim settings, not the profit gate.
+    const base = { trim_pct: 33, topping_tail_wick_ratio: 2, exit_at_target: true, max_hold_hours: 24, min_profit_pct: 0 };
     const p = pos({ stop: 90, target: 120, lastBreakoutHigh: 101 });
     const breakout = [candle(103, 101, 102, 0, 1, 101.5)];
     const trim = (over: object) => decideExit({ position: p, candles: breakout, params: { ...base, ...over }, orderMin: 0.0001, now: 0 });
@@ -254,8 +263,9 @@ describe("Perfect Pullback: every setting changes the result", () => {
     expect(volFor(6)).toBe("sell_all");
     expect(decideExit({ position: pos({ stop: 90, target: 102 }), candles: [candle(103, 100, 101)], params: { ...base, exit_at_target: true }, orderMin: 0, now: 0 }).kind).toBe("sell_all");
     expect(decideExit({ position: pos({ stop: 90, target: 102 }), candles: [candle(103, 100, 101)], params: { ...base, exit_at_target: false }, orderMin: 0, now: 0 }).kind).not.toBe("sell_all");
-    expect(decideExit({ position: pos({ stop: 90 }), candles: [candle(101, 99, 100)], params: { ...base, max_hold_hours: 1 }, orderMin: 0, now: 3_600_000 }).kind).toBe("sell_all");
-    expect(decideExit({ position: pos({ stop: 90 }), candles: [candle(101, 99, 100)], params: { ...base, max_hold_hours: 2 }, orderMin: 0, now: 3_600_000 }).kind).toBe("hold");
+    expect(decideExit({ position: pos({ stop: 90 }), candles: [candle(101, 99, 100)], params: { ...base, max_hold_hours: 1, force_exit_at_max_hold: true }, orderMin: 0, now: 3_600_000 }).kind).toBe("sell_all");
+    expect(decideExit({ position: pos({ stop: 90 }), candles: [candle(101, 99, 100)], params: { ...base, max_hold_hours: 1 }, orderMin: 0, now: 3_600_000 }).kind).toBe("hold");
+    expect(decideExit({ position: pos({ stop: 90 }), candles: [candle(101, 99, 100)], params: { ...base, max_hold_hours: 2, force_exit_at_max_hold: true }, orderMin: 0, now: 3_600_000 }).kind).toBe("hold");
   });
 });
 
@@ -287,7 +297,7 @@ describe("Short (paper): every setting changes the result", () => {
     expect(sp({ candle_interval_minutes: 15, mean_lookback_hours: 20, rsi_period: 7 }).rsi_period).toBe(7);
   });
   it("short exits: stop above, target below, trailing, max hold", () => {
-    const params = (over: Partial<{ stop_loss_pct: number; take_profit_pct: number; trailing_stop_pct: number | null; max_hold_hours: number | null }>) =>
+    const params = (over: Partial<{ stop_loss_pct: number; take_profit_pct: number; trailing_stop_pct: number | null; max_hold_hours: number | null; force_exit_at_max_hold: boolean }>) =>
       ruleExitParamsOf({ stop_loss_pct: 5, take_profit_pct: 3, trailing_stop_pct: null, max_hold_hours: null, ...over }, null);
     const at = (p: ReturnType<typeof params>, c: Candle, now = 0) =>
       decideShortExit({ position: pos({ stop: 100 * (1 + (p.stop_loss_pct ?? 0) / 100), target: 100 * (1 - (p.take_profit_pct ?? 0) / 100) }), candles: [c], params: p, now }).kind;
@@ -296,6 +306,7 @@ describe("Short (paper): every setting changes the result", () => {
     expect(at(params({ take_profit_pct: 3 }), candle(101, 98, 99))).toBe("hold");
     expect(at(params({ take_profit_pct: 1 }), candle(101, 98, 99))).toBe("sell_all");
     expect(at(params({ trailing_stop_pct: 2 }), candle(100, 98.5, 99))).toBe("raise_stop");
-    expect(at(params({ max_hold_hours: 1 }), candle(101, 99, 100), 3_600_000)).toBe("sell_all");
+    expect(at(params({ max_hold_hours: 1 }), candle(101, 99, 100), 3_600_000)).toBe("hold");
+    expect(at(params({ max_hold_hours: 1, force_exit_at_max_hold: true }), candle(101, 99, 100), 3_600_000)).toBe("sell_all");
   });
 });

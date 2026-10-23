@@ -82,8 +82,8 @@ describe("exits", () => {
     const a = decideExit({ position: base, candles: [c(1, 110, 121, 109, 115)], params, orderMin: 0, now });
     expect(a).toMatchObject({ kind: "sell_all", reason: "target" });
   });
-  it("exits at market after the maximum hold", () => {
-    const a = decideExit({ position: base, candles: [c(1, 101, 102, 100, 101)], params, orderMin: 0, now: 25 * 3_600_000 });
+  it("exits at market after the maximum hold when forced", () => {
+    const a = decideExit({ position: base, candles: [c(1, 101, 102, 100, 101)], params: { ...params, force_exit_at_max_hold: true }, orderMin: 0, now: 25 * 3_600_000 });
     expect(a).toMatchObject({ kind: "sell_all", reason: "max_hold" });
   });
   it("no sell can exceed the app-opened remaining quantity", () => {
