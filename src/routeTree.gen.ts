@@ -44,8 +44,9 @@ import { Route as ApproveTokenRouteImport } from './routes/approve/$token'
 import { Route as RejectTokenRouteImport } from './routes/reject/$token'
 import { Route as DotlovableOauthConsentRouteImport } from './routes/[.]lovable.oauth.consent'
 import { Route as AuthenticatedStrategyIndexRouteImport } from './routes/_authenticated/strategy.index'
-import { Route as AuthenticatedStrategySourceRouteImport } from './routes/_authenticated/strategy.$source'
 import { Route as AuthenticatedTempsIdRouteImport } from './routes/_authenticated/temps.$id'
+import { Route as AuthenticatedStrategyVenueIndexRouteImport } from './routes/_authenticated/strategy.$venue.index'
+import { Route as AuthenticatedStrategyVenueCategoryRouteImport } from './routes/_authenticated/strategy.$venue.$category'
 import { Route as ApiPublicCronReconcileOrdersRouteImport } from './routes/api/public/cron/reconcile-orders'
 import { Route as ApiPublicCronRunDesksRouteImport } from './routes/api/public/cron/run-desks'
 import { Route as ApiPublicTempImageIdRouteImport } from './routes/api/public/temp-image/$id'
@@ -231,17 +232,23 @@ const AuthenticatedStrategyIndexRoute =
     path: '/strategy/',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
-const AuthenticatedStrategySourceRoute =
-  AuthenticatedStrategySourceRouteImport.update({
-    id: '/strategy/$source',
-    path: '/strategy/$source',
-    getParentRoute: () => AuthenticatedRouteRoute,
-  } as any)
 const AuthenticatedTempsIdRoute = AuthenticatedTempsIdRouteImport.update({
   id: '/temps/$id',
   path: '/temps/$id',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const AuthenticatedStrategyVenueIndexRoute =
+  AuthenticatedStrategyVenueIndexRouteImport.update({
+    id: '/strategy/$venue/',
+    path: '/strategy/$venue/',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
+const AuthenticatedStrategyVenueCategoryRoute =
+  AuthenticatedStrategyVenueCategoryRouteImport.update({
+    id: '/strategy/$venue/$category',
+    path: '/strategy/$venue/$category',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
 const ApiPublicCronReconcileOrdersRoute =
   ApiPublicCronReconcileOrdersRouteImport.update({
     id: '/api/public/cron/reconcile-orders',
@@ -298,13 +305,14 @@ export interface FileRoutesByFullPath {
   '/approve/$token': typeof ApproveTokenRoute
   '/reject/$token': typeof RejectTokenRoute
   '/.lovable/oauth/consent': typeof DotlovableOauthConsentRoute
-  '/strategy/$source': typeof AuthenticatedStrategySourceRoute
   '/temps/$id': typeof AuthenticatedTempsIdRoute
   '/strategy/': typeof AuthenticatedStrategyIndexRoute
+  '/strategy/$venue/$category': typeof AuthenticatedStrategyVenueCategoryRoute
   '/api/public/cron/reconcile-orders': typeof ApiPublicCronReconcileOrdersRoute
   '/api/public/cron/run-desks': typeof ApiPublicCronRunDesksRoute
   '/api/public/temp-image/$id': typeof ApiPublicTempImageIdRoute
   '/api/public/temp-meta/$id': typeof ApiPublicTempMetaIdRoute
+  '/strategy/$venue/': typeof AuthenticatedStrategyVenueIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -340,13 +348,14 @@ export interface FileRoutesByTo {
   '/approve/$token': typeof ApproveTokenRoute
   '/reject/$token': typeof RejectTokenRoute
   '/.lovable/oauth/consent': typeof DotlovableOauthConsentRoute
-  '/strategy/$source': typeof AuthenticatedStrategySourceRoute
   '/temps/$id': typeof AuthenticatedTempsIdRoute
   '/strategy': typeof AuthenticatedStrategyIndexRoute
+  '/strategy/$venue/$category': typeof AuthenticatedStrategyVenueCategoryRoute
   '/api/public/cron/reconcile-orders': typeof ApiPublicCronReconcileOrdersRoute
   '/api/public/cron/run-desks': typeof ApiPublicCronRunDesksRoute
   '/api/public/temp-image/$id': typeof ApiPublicTempImageIdRoute
   '/api/public/temp-meta/$id': typeof ApiPublicTempMetaIdRoute
+  '/strategy/$venue': typeof AuthenticatedStrategyVenueIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -384,13 +393,14 @@ export interface FileRoutesById {
   '/approve/$token': typeof ApproveTokenRoute
   '/reject/$token': typeof RejectTokenRoute
   '/.lovable/oauth/consent': typeof DotlovableOauthConsentRoute
-  '/_authenticated/strategy/$source': typeof AuthenticatedStrategySourceRoute
   '/_authenticated/temps/$id': typeof AuthenticatedTempsIdRoute
   '/_authenticated/strategy/': typeof AuthenticatedStrategyIndexRoute
+  '/_authenticated/strategy/$venue/$category': typeof AuthenticatedStrategyVenueCategoryRoute
   '/api/public/cron/reconcile-orders': typeof ApiPublicCronReconcileOrdersRoute
   '/api/public/cron/run-desks': typeof ApiPublicCronRunDesksRoute
   '/api/public/temp-image/$id': typeof ApiPublicTempImageIdRoute
   '/api/public/temp-meta/$id': typeof ApiPublicTempMetaIdRoute
+  '/_authenticated/strategy/$venue/': typeof AuthenticatedStrategyVenueIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -428,13 +438,14 @@ export interface FileRouteTypes {
     | '/approve/$token'
     | '/reject/$token'
     | '/.lovable/oauth/consent'
-    | '/strategy/$source'
     | '/temps/$id'
     | '/strategy/'
+    | '/strategy/$venue/$category'
     | '/api/public/cron/reconcile-orders'
     | '/api/public/cron/run-desks'
     | '/api/public/temp-image/$id'
     | '/api/public/temp-meta/$id'
+    | '/strategy/$venue/'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -470,13 +481,14 @@ export interface FileRouteTypes {
     | '/approve/$token'
     | '/reject/$token'
     | '/.lovable/oauth/consent'
-    | '/strategy/$source'
     | '/temps/$id'
     | '/strategy'
+    | '/strategy/$venue/$category'
     | '/api/public/cron/reconcile-orders'
     | '/api/public/cron/run-desks'
     | '/api/public/temp-image/$id'
     | '/api/public/temp-meta/$id'
+    | '/strategy/$venue'
   id:
     | '__root__'
     | '/'
@@ -513,13 +525,14 @@ export interface FileRouteTypes {
     | '/approve/$token'
     | '/reject/$token'
     | '/.lovable/oauth/consent'
-    | '/_authenticated/strategy/$source'
     | '/_authenticated/temps/$id'
     | '/_authenticated/strategy/'
+    | '/_authenticated/strategy/$venue/$category'
     | '/api/public/cron/reconcile-orders'
     | '/api/public/cron/run-desks'
     | '/api/public/temp-image/$id'
     | '/api/public/temp-meta/$id'
+    | '/_authenticated/strategy/$venue/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -789,18 +802,25 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedStrategyIndexRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
-    '/_authenticated/strategy/$source': {
-      id: '/_authenticated/strategy/$source'
-      path: '/strategy/$source'
-      fullPath: '/strategy/$source'
-      preLoaderRoute: typeof AuthenticatedStrategySourceRouteImport
-      parentRoute: typeof AuthenticatedRouteRoute
-    }
     '/_authenticated/temps/$id': {
       id: '/_authenticated/temps/$id'
       path: '/temps/$id'
       fullPath: '/temps/$id'
       preLoaderRoute: typeof AuthenticatedTempsIdRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/strategy/$venue/': {
+      id: '/_authenticated/strategy/$venue/'
+      path: '/strategy/$venue'
+      fullPath: '/strategy/$venue/'
+      preLoaderRoute: typeof AuthenticatedStrategyVenueIndexRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/strategy/$venue/$category': {
+      id: '/_authenticated/strategy/$venue/$category'
+      path: '/strategy/$venue/$category'
+      fullPath: '/strategy/$venue/$category'
+      preLoaderRoute: typeof AuthenticatedStrategyVenueCategoryRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
     '/api/public/cron/reconcile-orders': {
@@ -856,9 +876,10 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedTradesRoute: typeof AuthenticatedTradesRoute
   AuthenticatedTrainingRoute: typeof AuthenticatedTrainingRoute
   AuthenticatedWalletRoute: typeof AuthenticatedWalletRoute
-  AuthenticatedStrategySourceRoute: typeof AuthenticatedStrategySourceRoute
   AuthenticatedTempsIdRoute: typeof AuthenticatedTempsIdRoute
   AuthenticatedStrategyIndexRoute: typeof AuthenticatedStrategyIndexRoute
+  AuthenticatedStrategyVenueCategoryRoute: typeof AuthenticatedStrategyVenueCategoryRoute
+  AuthenticatedStrategyVenueIndexRoute: typeof AuthenticatedStrategyVenueIndexRoute
 }
 
 const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
@@ -883,9 +904,11 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedTradesRoute: AuthenticatedTradesRoute,
   AuthenticatedTrainingRoute: AuthenticatedTrainingRoute,
   AuthenticatedWalletRoute: AuthenticatedWalletRoute,
-  AuthenticatedStrategySourceRoute: AuthenticatedStrategySourceRoute,
   AuthenticatedTempsIdRoute: AuthenticatedTempsIdRoute,
   AuthenticatedStrategyIndexRoute: AuthenticatedStrategyIndexRoute,
+  AuthenticatedStrategyVenueCategoryRoute:
+    AuthenticatedStrategyVenueCategoryRoute,
+  AuthenticatedStrategyVenueIndexRoute: AuthenticatedStrategyVenueIndexRoute,
 }
 
 const AuthenticatedRouteRouteWithChildren =
