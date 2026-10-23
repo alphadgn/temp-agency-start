@@ -263,6 +263,13 @@
   --venue-robinhood: #ccff00;
   --venue-kraken-fg: #fff;
   --venue-robinhood-fg: #111;
+  /* Kalshi brand kit (kalshi.com/brandkit): Darkmode Green on Dark Green text. */
+  --venue-kalshi: #00dd94;
+  --venue-kalshi-fg: #014737;
+}
+.venue-selected-kalshi {
+  background-color: var(--venue-kalshi);
+  color: var(--venue-kalshi-fg);
 }
 .venue-selected-kraken {
   background-color: var(--venue-kraken);
@@ -443,6 +450,28 @@
 .venue-surface-robinhood :is(.bg-tie, .venue-selected-kraken) {
   --fg: #ffffff;
   color: #ffffff;
+}
+.venue-surface-kalshi {
+  --background: #00dd94;
+  --bg-raised: #00dd94;
+  --bg-sunk: #00c584;
+  --fg: #014737;
+  --fg-muted: #02382c;
+  --fg-faint: #034a3a;
+  --line: #014737;
+  --line-soft: #0a8a63;
+  --tie: #8a1208;
+  --status-on: #014737;
+  background-color: var(--venue-kalshi);
+  color: var(--fg);
+}
+.venue-surface-kalshi a {
+  color: var(--fg);
+  text-decoration: underline;
+}
+.venue-chip-kalshi {
+  background-color: var(--venue-kalshi);
+  color: var(--venue-kalshi-fg);
 }
 .venue-chip-kraken {
   background-color: var(--venue-kraken);
