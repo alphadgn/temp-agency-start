@@ -21,11 +21,13 @@
  *   handler, https://github.com/rainbow-me/rainbow/blob/develop/src/handlers/deeplinks.ts
  * - Phantom: `https://phantom.com/ul/browse/<encoded url>?ref=<encoded origin>`.
  *   Source: https://docs.phantom.com/phantom-deeplinks/other-methods/browse
- * - Rabby: no documented link opens a page in Rabby Mobile's browser, and its
- *   WalletConnect mobile link is not in the public registry, so nothing is
- *   invented. Rabby's own instructions are to open its Dapps tab and enter the
- *   address. Source: https://support.rabby.io/hc/en-us/articles/11319249637135-How-to-connect-Dapps
- *   The dialog says exactly that and offers a Copy link button.
+ * - Rabby: no documented link opens a page in Rabby Mobile's browser. Reown's
+ *   Explorer lists Rabby (id 18388be9...) with mobile.native "rabby://" and no
+ *   universal link, so "Open in Rabby" pairs over WalletConnect: the pairing
+ *   URI is handed to `rabby://wc?uri=<encoded uri>` (`walletConnectLinkFor`),
+ *   which opens the installed app. When the Reown project id is not set, the
+ *   dialog keeps Rabby's own instructions (open its Dapps tab and enter the
+ *   address. Source: https://support.rabby.io/hc/en-us/articles/11319249637135-How-to-connect-Dapps).
  */
 
 export type WalletOpen =
@@ -59,4 +61,22 @@ export function openLinkFor(walletId: string, dappUrl: string): WalletOpen | nul
     default:
       return null;
   }
+}
+
+/** Wallets that pair over WalletConnect because they have no documented dapp-browser link. */
+export const WALLETCONNECT_PAIRED = ["io.rabby"] as const;
+
+/**
+ * The WalletConnect deep link for a registry entry: the universal link when
+ * there is one (`<universal>/wc?uri=`), else the native scheme
+ * (`<native>wc?uri=`). Null when the registry gives neither.
+ */
+export function walletConnectLinkFor(links: { readonly native: string | null; readonly universal: string | null }, wcUri: string): string | null {
+  const enc = encodeURIComponent(wcUri);
+  if (links.universal) return `${links.universal.replace(/\/+$/, "")}/wc?uri=${enc}`;
+  if (links.native) {
+    const base = links.native.includes("://") ? links.native.replace(/\/+$/, "") + (links.native.endsWith("://") ? "" : "/") : `${links.native.replace(/:+$/, "")}://`;
+    return `${base}wc?uri=${enc}`;
+  }
+  return null;
 }
