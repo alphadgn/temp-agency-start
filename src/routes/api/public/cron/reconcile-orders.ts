@@ -36,6 +36,10 @@ export const Route = createFileRoute("/api/public/cron/reconcile-orders")({
           const extended = await extendCandlesFromTrades(2);
           if (Math.floor(now / 60_000) % 60 === 7) await pruneCandles(now);
           candleNote = `candles: ${synced.written} synced, ${extended.candles} built from trades${synced.failed.length > 0 ? `, failed ${synced.failed.join("; ")}` : ""}`;
+          // Backtest history (Coinbase hourly since Oct 2024, own keys, never read by live indicators).
+          const { extendBacktestHistory } = await import("@/lib/backtests.server");
+          const bt = await extendBacktestHistory(2, now);
+          candleNote += `, backtest history +${bt.written}${bt.done ? "" : " (still filling)"}`;
         } catch (e) {
           candleNote = `candles: failed (${e instanceof Error ? e.message.slice(0, 120) : "error"})`;
         }
