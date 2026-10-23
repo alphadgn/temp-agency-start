@@ -5,6 +5,7 @@ import { SigningKeyPanel } from "@/components/SigningKeyPanel";
 import { KrakenPanel } from "@/components/KrakenPanel";
 import { RobinhoodPanel } from "@/components/RobinhoodPanel";
 import { LiveOptIn } from "@/components/LiveOptIn";
+import { KalshiPanel } from "@/components/KalshiPanel";
 
 export const Route = createFileRoute("/_authenticated/live-trading")({
   head: () => ({
@@ -13,7 +14,7 @@ export const Route = createFileRoute("/_authenticated/live-trading")({
       {
         name: "description",
         content:
-          "Real money: the Polymarket signing key, the Kraken spot connection and the Robinhood connection your TEMPs trade through.",
+          "Real money: the Polymarket signing key, the Kraken spot connection, the Robinhood connection and the Kalshi key your TEMPs trade through.",
       },
       { property: "og:title", content: "Live Trading Settings: TEMP Agency" },
       { property: "og:type", content: "website" },
@@ -38,6 +39,9 @@ function LiveTradingPage() {
         <KrakenPanel />
         <div id="robinhood" className="scroll-mt-24">
           <RobinhoodPanel />
+        </div>
+        <div className="scroll-mt-24">
+          <KalshiPanel />
         </div>
       </div>
       <LiveOptIn />

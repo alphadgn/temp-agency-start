@@ -289,3 +289,24 @@ export const FIXED_NOTES: Record<"reentry" | "pullback" | "short", readonly stri
     "Profit and loss: entry proceeds minus the cost to buy back, fees on both legs.",
   ],
 };
+
+/* ---------------------------------------------------------- Kalshi Perps */
+
+export const PERPS_PARAMS: readonly ParamSpec[] = [
+  { key: "candle_interval_minutes", label: "Candle interval", group: "entry", section: "signal", use: "Candles the EMAs, RSI and ATR are read from.", unit: "min", kind: "select", options: [{ value: 60, label: "1 hour" }, { value: 240, label: "4 hours" }, { value: 1440, label: "1 day" }], defaultValue: 60 },
+  { key: "ema_fast", label: "EMA fast", group: "entry", section: "signal", use: "Fast EMA crossing above the slow one opens a long; crossing below opens a short.", unit: "candles", kind: "number", min: 2, max: 200, step: 1, integer: true, defaultValue: 9 },
+  { key: "ema_slow", label: "EMA slow", group: "entry", section: "signal", use: "The slow EMA of the crossover.", unit: "candles", kind: "number", min: 3, max: 400, step: 1, integer: true, defaultValue: 21 },
+  { key: "rsi_period", label: "RSI period", group: "entry", section: "signal", use: "Candles in the RSI average.", unit: "candles", kind: "number", min: 2, max: 50, step: 1, integer: true, defaultValue: 14 },
+  { key: "rsi_overbought", label: "RSI overbought", group: "entry", section: "signal", use: "No new long at or above this RSI; no new short at or below 100 minus it.", unit: "", kind: "number", min: 50, max: 100, step: 1, defaultValue: 70 },
+  { key: "allow_short", label: "Allow shorts", group: "entry", section: "signal", use: "A downward cross opens a short when on.", unit: "", kind: "toggle", defaultValue: true },
+  { key: "leverage", label: "Leverage", group: "entry", section: "caps", use: "Exposure per dollar of margin. The app's hard maximum is 3x.", unit: "x", kind: "number", min: 1, max: 3, step: 0.1, defaultValue: 1 },
+  { key: "margin_usd", label: "Margin per position", group: "entry", section: "caps", use: "Isolated margin posted on each entry. Exposure = margin x leverage.", unit: "$", kind: "number", min: 0.01, max: 10_000, step: 0.01, defaultValue: 10 },
+  { key: "max_funding_pct", label: "Max expected funding", group: "entry", section: "caps", use: "Skip an entry when expected funding over the planned hold is above this % of exposure.", unit: "%", kind: "number", min: 0, max: 10, step: 0.01, defaultValue: 0.1 },
+  { key: "maintenance_margin_rate", label: "Maintenance margin", group: "entry", section: "caps", use: "Used for the liquidation estimate. Entries with liquidation within 2x the stop distance are refused.", unit: "of exposure", kind: "number", min: 0, max: 0.5, step: 0.005, defaultValue: 0.05 },
+  { key: "fee_rate", label: "Fee per side", group: "entry", section: "caps", use: "Charged on entry and exit in the risk budget and backtest.", unit: "fraction", kind: "number", min: 0, max: 0.02, step: 0.0001, defaultValue: 0.001 },
+  { key: "assumed_funding_pct_8h", label: "Assumed funding (backtest)", group: "entry", section: "caps", use: "Used only when Kalshi's funding estimate cannot be read, and in backtests.", unit: "% / 8h", kind: "number", min: -1, max: 1, step: 0.001, defaultValue: 0.01 },
+  { key: "atr_period", label: "ATR period", group: "exit", section: "exit", use: "Candles in the Average True Range.", unit: "candles", kind: "number", min: 2, max: 100, step: 1, integer: true, defaultValue: 14 },
+  { key: "atr_stop_mult", label: "Stop (ATR multiple)", group: "exit", section: "exit", use: "Stop distance = ATR x this, placed at Kalshi on every entry.", unit: "x ATR", kind: "number", min: 0.1, max: 20, step: 0.1, defaultValue: 2 },
+  { key: "atr_target_mult", label: "Target (ATR multiple)", group: "exit", section: "exit", use: "Take-profit distance = ATR x this. 0 = no target.", unit: "x ATR", kind: "number", min: 0, max: 40, step: 0.1, defaultValue: 3 },
+  { key: "max_hold_hours", label: "Planned hold / max hold", group: "exit", section: "exit", use: "Closes the position after this long; also the hold used for the funding check.", unit: "h", kind: "number", min: 1, max: 720, step: 1, defaultValue: 48 },
+];

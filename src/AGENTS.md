@@ -24,7 +24,7 @@
 ## Strategies and exits
 - Strategies have a `kind` (`reentry` | `pullback` | `short`); the desk runs only the armed kind's evaluator (Kraken/Robinhood pass, `runPullbackPass`, `runShortPass`). Pure parts: `indicators.ts`, `pullback.ts`, `short.ts`. Rule exits reach a position only via `ruleExitParamsOf`/`positionExitPlan` (levels recomputed from the real fill): one copy, so no exit column is dropped.
 - `short` is PAPER ONLY: `short-desk.server.ts` opens shorts only through `paper.server.ts` (guarded by `short-guard.test.ts`), Go live is refused by `goLiveBlockers` (`paperOnly`), and a DB check refuses a live short position. Short fills carry `position: "short"` so FIFO never mixes them with long lots.
-- Sells exist only to close or trim positions the app opened: `src/lib/positions.server.ts` is the only sell path, it takes a position row, caps every sell at `remaining_qty` (`capSellQty`, plus a DB trigger), and exit decisions come only from the pure `decideExit` in `src/domain/exits.ts`. Never short live, never sell holdings the app did not buy, never leverage.
+- Sells exist only to close or trim positions the app opened: `src/lib/positions.server.ts` is the only sell path, it takes a position row, caps every sell at `remaining_qty` (`capSellQty`, plus a DB trigger), and exit decisions come only from the pure `decideExit` in `src/domain/exits.ts`. Never short live on a spot venue, never sell holdings the app did not buy, never leverage spot.
 - Exits never read the trading state: Pause/Stop and the kill switch block entries only, never protective exits. Arming a pullback strategy requires `auto_exit_agreed_at`, checked server-side in `setStrategyArmed`.
 - Every venue implements `VenueExitAdapter` (`src/domain/venue.ts`); an unconfigured venue (Robinhood today, see `ROBINHOOD-CONFIG:` markers) returns `configured: false` and trades nothing.
 
@@ -41,3 +41,9 @@
 - The AI risk review is built only by `reviewFor` in `src/lib/risk-review.server.ts` (explicit owner filter on every read) from the facts in `src/domain/risk-review.ts`, and every suggestion passes `filterSuggestions` before display; only "holder choice" gets Apply.
 - Phone wallet links live only in `src/domain/wallet-links.ts`, each with its documented source; the dialog never shows "Install" as the main action and never invents a link (Rabby is a manual step).
 - Chart value labels go through `layoutEndLabels` (`src/domain/chart-labels.ts`): identical labels at one height draw once, and every y is a whole pixel.
+
+## Kalshi, asset groups and backtests
+- Leverage is allowed only on Kalshi perps after the holder's Go-live acknowledgment (`perpsAcknowledgments`), capped at 3x by `cappedLeverage`; spot venues stay unleveraged. Live perps orders stay blocked by `perpsGoLiveBlockers` until isolated margin per position exists without the app moving funds.
+- Kalshi calls go only through `src/lib/kalshi-api.server.ts` (read-only today) signed by `src/lib/kalshi-sign.ts`; the key lives encrypted in `kalshi_credentials` (service role only) via `kalshi-credentials.server.ts` and is never returned or logged.
+- Asset groups live only in `src/domain/asset-groups.ts`; every strategy source names its `group`, and the Strategy menu sections come from `strategyMenuSections`: add a group or source there, never in the menu.
+- Backtests are simulations stored in `backtests` and shown with a BACKTEST label; their history uses `CB:*` candle keys that no live indicator reads. They never mix with real or paper records.

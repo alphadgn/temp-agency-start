@@ -35,6 +35,7 @@ import type { StoredStrategy } from "@/lib/strategy.functions";
 import { PriceHistory } from "@/components/PriceHistory";
 import { ReentrySettings, SavedPullbackSettings } from "@/components/StrategySettings";
 import { StakeMinimumNotice } from "@/components/StakeMinimumNotice";
+import { BacktestPanel } from "@/components/BacktestPanel";
 import { SavedShortCard, ShortStrategyCard } from "@/components/ShortStrategyCard";
 import type { StrategySource } from "@/domain/strategy-sources";
 
@@ -318,10 +319,11 @@ export function StrategySourcePage({ source }: { source: StrategySource }) {
                 ))}
             </div>
           </section>
+          {source.kinds.includes("short") && <BacktestPanel kind="short" title="Backtest: Short (paper) on BTC, ETH and SOL since Oct 2024" />}
         </div>
       )}
 
-      {!builder && source.venue && (
+      {!builder && source.venue && source.venue !== "kalshi" && (
         <div>
           <VenueSurface venue={source.venue} className="panel mt-6 p-4">
             <h2 className="text-xl">{source.label}</h2>
@@ -343,7 +345,7 @@ export function StrategySourcePage({ source }: { source: StrategySource }) {
               {house
                 .filter((s) => source.kinds.includes(s.kind))
                 .map((s) => (
-                  <StrategyCard key={s.id} s={s} venue={source.venue} busy={busy !== null} onDisarm={onDisarm} />
+                  <StrategyCard key={s.id} s={s} venue={source.venue === "kalshi" ? null : source.venue} busy={busy !== null} onDisarm={onDisarm} />
                 ))}
             </div>
           </section>
