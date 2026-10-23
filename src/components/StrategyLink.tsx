@@ -28,7 +28,7 @@ export function StrategyLink({
     <Link
       to="/strategy/$venue/$category"
       params={{ venue: target.venue, category: target.category }}
-      hash={target.hash}
+      {...(target.hash ? { hash: target.hash } : {})}
       className={className}
       onClick={onClick}
     >
