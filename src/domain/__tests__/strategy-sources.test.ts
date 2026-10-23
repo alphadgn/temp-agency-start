@@ -9,12 +9,17 @@ import {
 import { toLedgerEvent } from "@/domain/ledger-rows";
 
 describe("strategy source registry", () => {
-  it("lists Kraken CLI, Robinhood CLI, User data and Short (paper), each with its own page", () => {
-    expect(STRATEGY_SOURCES.map((s) => [s.id, s.label, s.venue])).toEqual([
-      ["kraken", "Kraken CLI", "kraken"],
-      ["robinhood", "Robinhood CLI", "robinhood"],
-      ["user-data", "User data", null],
-      ["short", "Short (paper)", null],
+  it("lists every source with its group and venue colour, each with its own page", () => {
+    expect(STRATEGY_SOURCES.map((s) => [s.id, s.label, s.venue, s.group])).toEqual([
+      ["kraken", "Kraken CLI", "kraken", "crypto"],
+      ["robinhood", "Robinhood CLI", "robinhood", "crypto"],
+      ["user-data", "User data", null, "crypto"],
+      ["short", "Short (paper)", null, "crypto"],
+      ["kalshi-perps", "Kalshi Perps", "kalshi", "crypto"],
+      ["metals", "Metals", "kalshi", "metals"],
+      ["energy", "Energy", "kalshi", "energy"],
+      ["indices", "Indices", "kalshi", "indices"],
+      ["prediction", "Probability edge", null, "prediction"],
     ]);
     expect(new Set(STRATEGY_SOURCES.map((s) => s.id)).size).toBe(STRATEGY_SOURCES.length);
   });
