@@ -17,7 +17,7 @@ import { PERPS_ISOLATION_BLOCKER, perpsAcknowledgments, perpsGoLiveBlockers } fr
 import { simulatePerps, simulateShort, summarize, type Bar } from "@/domain/strategy-backtest";
 import { SHORT_DEFAULTS } from "@/domain/short";
 import { ASSET_GROUPS } from "@/domain/asset-groups";
-import { STRATEGY_SOURCES, strategyMenuSections } from "@/domain/strategy-sources";
+import { STRATEGY_SOURCES, strategyMenu } from "@/domain/strategy-sources";
 
 describe("Kalshi request signing", () => {
   it("signs timestamp + method + path without the query", () => {
@@ -146,11 +146,13 @@ describe("backtests", () => {
 });
 
 describe("asset groups in the Strategy menu", () => {
-  it("every source belongs to a group and every group section is generated from the registry", () => {
+  it("every strategy belongs to a group and every venue lists every group from the registry", () => {
     const ids = new Set(ASSET_GROUPS.map((g) => g.id));
     for (const s of STRATEGY_SOURCES) expect(ids.has(s.group)).toBe(true);
-    const sections = strategyMenuSections(ASSET_GROUPS);
-    expect(sections.map((s) => s.label)).toEqual(["Crypto", "Metals", "Energy", "Indices", "Prediction markets"]);
-    expect(sections[0]!.sources.map((s) => s.id)).toContain("kalshi-perps");
+    for (const v of strategyMenu()) {
+      expect(v.categories.map((c) => c.label)).toEqual(["Crypto", "Metals", "Energy", "Indices", "Prediction markets"]);
+    }
+    const kalshi = strategyMenu().find((v) => v.id === "kalshi")!;
+    expect(kalshi.categories.every((c) => c.available)).toBe(true);
   });
 });

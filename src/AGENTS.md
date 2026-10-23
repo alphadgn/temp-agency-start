@@ -30,7 +30,7 @@
 
 ## Pages and routing
 - The browser reads the employment record only through `LedgerProvider` (paged, then incremental by `at`), and every row passes `toLedgerEvents` in `src/domain/ledger-rows.ts`: rows that are not payload-shaped events (venue fills) never reach a page.
-- Strategy pages come from `STRATEGY_SOURCES` in `src/domain/strategy-sources.ts`: the Strategy tab menu, `/strategy/$source` and the `/strategy` redirect all read it. Add a source there, never a new route or tab; link with `StrategyLink`.
+- Strategy pages come from the registry in `src/domain/strategy-sources.ts` (`STRATEGY_VENUES` x `STRATEGY_CATEGORIES` x `STRATEGY_SOURCES`; a pair is available only when a strategy names it): both Strategy menu levels (`strategyMenu`), `/strategy/$venue/$category`, the `/strategy` and old one-segment redirects (`legacyStrategyPage`) and Help Desk paths all read it. Add a venue, category or strategy there, never a new route or menu item; link with `StrategyLink`. An unavailable pair renders no arm controls.
 - Every route uses the router's default pending and error components (`src/components/RouteStates.tsx`): a broken page shows its error and Retry inside the shell, never a blank app.
 - Candle reads go through `ohlcCandles` (store first via `readStoredCandles`, live fallback written back); the per-minute cron runs `syncCandles` and `extendCandlesFromTrades`: indicators are warm after a deploy and every reader sees the same candles.
 - Phone pushes are sent only from `recordFills` after a fill insert wins (`notifyFillPush`, live Kraken only) and never throw; endpoints are limited to known push services (`isPushEndpoint`): one push per trade, no SSRF.
@@ -45,5 +45,5 @@
 ## Kalshi, asset groups and backtests
 - Leverage is allowed only on Kalshi perps after the holder's Go-live acknowledgment (`perpsAcknowledgments`), capped at 3x by `cappedLeverage`; spot venues stay unleveraged. Live perps orders stay blocked by `perpsGoLiveBlockers` until isolated margin per position exists without the app moving funds.
 - Kalshi calls go only through `src/lib/kalshi-api.server.ts` (read-only today) signed by `src/lib/kalshi-sign.ts`; the key lives encrypted in `kalshi_credentials` (service role only) via `kalshi-credentials.server.ts` and is never returned or logged.
-- Asset groups live only in `src/domain/asset-groups.ts`; every strategy source names its `group`, and the Strategy menu sections come from `strategyMenuSections`: add a group or source there, never in the menu.
+- Asset groups live only in `src/domain/asset-groups.ts`; they are the Strategy categories (`STRATEGY_CATEGORIES`), and every strategy names its `group`: add a group there, never in the menu.
 - Backtests are simulations stored in `backtests` and shown with a BACKTEST label; their history uses `CB:*` candle keys that no live indicator reads. They never mix with real or paper records.

@@ -76,3 +76,10 @@
 - [x] 7 Reown AppKit: REOWN_PROJECT_ID secret, Explorer API links, Rabby via WalletConnect if listed
 - [x] 7a Re-enter REOWN_PROJECT_ID (the first one was wrong) and re-check Rabby in the Reown registry
 - [x] 7b Add the Reown AppKit skill (reown-com/skills, appkit)
+
+## 2026-10-23 (pm): Strategy menu as venue → category
+- [x] Registry of venues × categories × strategies with availability per pair
+- [x] Two-level menu (flyout on desktop, drill-down with Back on mobile), dots, 44px, 320px
+- [x] /strategy/$venue/$category pages; "not on <exchange> yet" pages with link, nothing armable
+- [x] Redirects from /strategy, /strategy/<old source>; in-app links, Help Desk guide, AGENTS
+- [x] Tests (menu generation, every route renders, redirects, unavailable pages refuse to arm); build, tests, security scan

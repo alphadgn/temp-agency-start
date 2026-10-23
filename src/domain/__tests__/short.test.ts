@@ -4,7 +4,7 @@ import { decideShortExit, ruleExitParamsOf, shortExitLevels, shortUnrealisedUsd,
 import { evaluateShortEntry, SHORT_DEFAULTS, SHORT_PAPER_ONLY_REASON, shortRealisedUsd, shortVolume } from "@/domain/short";
 import { valueBook } from "@/domain/performance";
 import { goLiveBlockers, type GoLiveFacts } from "@/domain/go-live";
-import { strategySourceById, sourceIdForStrategy } from "@/domain/strategy-sources";
+import { STRATEGY_SOURCES, pageForStrategy } from "@/domain/strategy-sources";
 
 const params = ruleExitParamsOf({ stop_loss_pct: 5, take_profit_pct: 3, trailing_stop_pct: null, max_hold_hours: null }, null);
 const pos = (over: Partial<PositionState> = {}): PositionState => ({
@@ -106,8 +106,8 @@ describe("shorts are paper only", () => {
   it("Go live is refused with the reason, even when everything else is ready", () => {
     expect(goLiveBlockers(facts)).toEqual([SHORT_PAPER_ONLY_REASON]);
   });
-  it("has its own page in the strategy menu", () => {
-    expect(strategySourceById("short")?.label).toBe("Short (paper)");
-    expect(sourceIdForStrategy({ source: "house", kind: "short" })).toBe("short");
+  it("has its own section on Kraken CLI · Crypto", () => {
+    expect(STRATEGY_SOURCES.find((s) => s.id === "short")?.label).toBe("Short (paper)");
+    expect(pageForStrategy({ source: "house", kind: "short" })).toEqual({ venue: "kraken", category: "crypto", hash: "short" });
   });
 });
