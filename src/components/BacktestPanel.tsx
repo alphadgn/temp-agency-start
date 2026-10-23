@@ -44,8 +44,8 @@ export function BacktestPanel({ kind, title }: { kind: "short" | "kalshi_perps";
           </p>
           {pts.length > 1 && (
             <svg viewBox={`0 0 ${w} ${h}`} className="mt-3 h-36 w-full border-2 border-line bg-raised" role="img" aria-label={`Backtest equity curve ending at ${usd(s.netPnlUsd)}`} preserveAspectRatio="none">
-              <line x1={0} x2={w} y1={y(0)} y2={y(0)} className="stroke-line-soft" strokeWidth={1} />
-              <path d={path} fill="none" className="stroke-fg" strokeWidth={2} vectorEffect="non-scaling-stroke" />
+              <line x1={0} x2={w} y1={y(0)} y2={y(0)} stroke="var(--line-soft)" strokeWidth={1} />
+              <path d={path} fill="none" stroke="var(--fg)" strokeWidth={2} vectorEffect="non-scaling-stroke" />
             </svg>
           )}
           <ul className="mt-2 list-disc pl-5 text-[11px] text-ink-muted">
