@@ -5,9 +5,10 @@ import { listStrategies, type StoredStrategy } from "@/lib/strategy.functions";
 import { STRATEGIES_KEY, armedStrategy } from "@/lib/strategies";
 
 /**
- * /strategy is a menu, not a page: old links and deep links land on a source
- * page. An old ?tab= wins; otherwise the armed strategy's source; otherwise
- * the first source. A slow or failed read never holds the holder here.
+ * /strategy is a menu, not a page: old links and deep links land on a
+ * venue/category page. An old ?tab= wins; otherwise the armed strategy's
+ * page; otherwise Kraken CLI · Crypto. A slow or failed read never holds the
+ * holder here.
  */
 export const Route = createFileRoute("/_authenticated/strategy/")({
   beforeLoad: async ({ context, location }) => {
@@ -28,10 +29,12 @@ export const Route = createFileRoute("/_authenticated/strategy/")({
         armed = null;
       }
     }
+    const page = strategyRedirectTarget(tab, armed);
+    const hash = page.hash ?? (location.hash || undefined);
     throw redirect({
-      to: "/strategy/$source",
-      params: { source: strategyRedirectTarget(tab, armed) },
-      ...(location.hash ? { hash: location.hash } : {}),
+      to: "/strategy/$venue/$category",
+      params: { venue: page.venue, category: page.category },
+      ...(hash ? { hash } : {}),
       replace: true,
     });
   },
