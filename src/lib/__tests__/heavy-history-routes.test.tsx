@@ -124,11 +124,87 @@ describe("pages linked from the tabs render with a 2,000-row history", { timeout
     expect(html).toContain("showing the newest 200");
   });
 
-  it.each(["kraken", "robinhood", "user-data"])("Strategy source page %s", async (id) => {
-    const { StrategySourcePage } = await import("@/components/StrategySourcePage");
-    const { strategySourceById } = await import("@/domain/strategy-sources");
-    const source = strategySourceById(id)!;
-    const html = await renderAt(`/strategy/${id}`, () => <StrategySourcePage source={source} />, "/strategy/$source");
-    expect(html).toContain(`Strategy: ${source.label}`);
+});
+
+describe("every Strategy venue/category page renders for a signed-in holder", { timeout: 60_000 }, () => {
+  const PAGES = [
+    ["kraken", "Kraken CLI"],
+    ["robinhood", "Robinhood CLI"],
+    ["kalshi", "Kalshi CLI"],
+    ["user-data", "User data"],
+  ].flatMap(([v, vl]) =>
+    [
+      ["crypto", "Crypto"],
+      ["metals", "Metals"],
+      ["energy", "Energy"],
+      ["indices", "Indices"],
+      ["prediction", "Prediction markets"],
+    ].map(([c, cl]) => [v!, c!, `Strategy: ${vl} · ${cl}`] as const),
+  );
+
+  it.each(PAGES)("/strategy/%s/%s", async (venue, category, heading) => {
+    const { StrategyPairPage } = await import("@/components/StrategyPairPage");
+    const { pairAvailable } = await import("@/domain/strategy-sources");
+    const html = (
+      await renderAt(`/strategy/${venue}/${category}`, () => <StrategyPairPage venueId={venue} categoryId={category} />, "/strategy/$venue/$category")
+    ).replaceAll("<!-- -->", "");
+    expect(html).toContain(heading);
+    if (!pairAvailable(venue, category)) {
+      // A "not on this exchange" page explains, links to the venue that has it, and has nothing to arm.
+      expect(html).toMatch(/not on (Kraken|Robinhood) yet/);
+      expect(html).toContain(`href="/strategy/kalshi/${category}"`);
+      expect(html).not.toMatch(/Go live|Go paper|Save strategy|Arm/);
+    }
+  });
+
+  it("Kraken · Crypto has Re-entry, Perfect Pullback and the #short section", async () => {
+    const { StrategyPairPage } = await import("@/components/StrategyPairPage");
+    const html = await renderAt("/strategy/kraken/crypto", () => <StrategyPairPage venueId="kraken" categoryId="crypto" />, "/strategy/$venue/$category");
+    expect(html).toContain('id="short"');
+    expect(html).toContain("Perfect Pullback");
+  });
+});
+
+describe("old strategy routes redirect to the new pages", () => {
+  async function redirectOf(run: () => unknown): Promise<{ to?: string; params?: unknown; hash?: string }> {
+    try {
+      await run();
+    } catch (e) {
+      return (e as { options: { to?: string; params?: unknown; hash?: string } }).options;
+    }
+    throw new Error("no redirect");
+  }
+
+  it.each([
+    ["kraken", { venue: "kraken", category: "crypto" }, undefined],
+    ["user-data", { venue: "user-data", category: "crypto" }, undefined],
+    ["short", { venue: "kraken", category: "crypto" }, "short"],
+    ["metals", { venue: "kalshi", category: "metals" }, undefined],
+    ["energy", { venue: "kalshi", category: "energy" }, undefined],
+    ["indices", { venue: "kalshi", category: "indices" }, undefined],
+  ])("/strategy/%s", async (old, params, hash) => {
+    const { Route } = await import("@/routes/_authenticated/strategy.$venue.index");
+    const beforeLoad = Route.options.beforeLoad as unknown as (a: unknown) => unknown;
+    const r = await redirectOf(() => beforeLoad({ params: { venue: old }, location: { hash: "" } }));
+    expect(r.to).toBe("/strategy/$venue/$category");
+    expect(r.params).toEqual(params);
+    expect(r.hash).toBe(hash);
+  });
+
+  it("/strategy with nothing armed opens Kraken CLI · Crypto", async () => {
+    const { Route } = await import("@/routes/_authenticated/strategy.index");
+    const beforeLoad = Route.options.beforeLoad as unknown as (a: unknown) => unknown;
+    const queryClient = { fetchQuery: async () => [] };
+    const r = await redirectOf(() => beforeLoad({ context: { queryClient }, location: { search: {}, hash: "" } }));
+    expect(r.params).toEqual({ venue: "kraken", category: "crypto" });
+  });
+
+  it("/strategy with a Short armed opens Kraken CLI · Crypto at #short", async () => {
+    const { Route } = await import("@/routes/_authenticated/strategy.index");
+    const beforeLoad = Route.options.beforeLoad as unknown as (a: unknown) => unknown;
+    const queryClient = { fetchQuery: async () => [{ armed: true, source: "house", kind: "short" }] };
+    const r = await redirectOf(() => beforeLoad({ context: { queryClient }, location: { search: {}, hash: "" } }));
+    expect(r.params).toEqual({ venue: "kraken", category: "crypto" });
+    expect(r.hash).toBe("short");
   });
 });
