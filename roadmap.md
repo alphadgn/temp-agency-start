@@ -78,8 +78,8 @@
 - [x] 7b Add the Reown AppKit skill (reown-com/skills, appkit)
 
 ## 2026-10-23 (pm): Strategy menu as venue → category
-- [ ] Registry of venues × categories × strategies with availability per pair
-- [ ] Two-level menu (flyout on desktop, drill-down with Back on mobile), dots, 44px, 320px
-- [ ] /strategy/$venue/$category pages; "not on <exchange> yet" pages with link, nothing armable
-- [ ] Redirects from /strategy, /strategy/<old source>; in-app links, Help Desk guide, AGENTS
-- [ ] Tests (menu generation, every route renders, redirects, unavailable pages refuse to arm); build, tests, security scan
+- [x] Registry of venues × categories × strategies with availability per pair
+- [x] Two-level menu (flyout on desktop, drill-down with Back on mobile), dots, 44px, 320px
+- [x] /strategy/$venue/$category pages; "not on <exchange> yet" pages with link, nothing armable
+- [x] Redirects from /strategy, /strategy/<old source>; in-app links, Help Desk guide, AGENTS
+- [x] Tests (menu generation, every route renders, redirects, unavailable pages refuse to arm); build, tests, security scan
