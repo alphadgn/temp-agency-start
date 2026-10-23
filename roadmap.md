@@ -71,6 +71,8 @@
 - [x] 2 Remove "A sell can never exceed..." wording; profit-first exits with min_profit_pct (0.3%), force-exit-at-max-hold option (off); tick-precision prices; tests
 - [x] 3 trade_features table; "What's working" panel; history fed to risk review with deterministic suggestion (>=20 closed trades)
 - [x] 4 Capacity-based open-position limit: minimum account balance, risk budget, optional max_open; remove hidden 4% ceiling; tests
-- [ ] 5 Asset groups (Crypto, Metals, Energy, Indices, Prediction markets) in the registry, venues per group, Kalshi green surface
-- [ ] 6 Kalshi venue: encrypted key panel, RSA-PSS signing, event contracts; perps if public API has them; Kalshi Perps strategy (1x default, 3x cap, liquidation buffer, funding check); Go-live acknowledgments; AGENTS rule; backtests for Short and Kalshi Perps; tests
+- [x] 5 Asset groups (Crypto, Metals, Energy, Indices, Prediction markets) in the registry, venues per group, Kalshi green surface
+- [x] 6 Kalshi venue: encrypted key panel, RSA-PSS signing, event contracts; perps if public API has them; Kalshi Perps strategy (1x default, 3x cap, liquidation buffer, funding check); Go-live acknowledgments; AGENTS rule; backtests for Short and Kalshi Perps; tests
 - [ ] 7 Reown AppKit: REOWN_PROJECT_ID secret, Explorer API links, Rabby via WalletConnect if listed
+- [ ] 7a Re-enter REOWN_PROJECT_ID (the first one was wrong) and re-check Rabby in the Reown registry
+- [ ] 7b Add the Reown AppKit skill (reown-com/skills, appkit)
