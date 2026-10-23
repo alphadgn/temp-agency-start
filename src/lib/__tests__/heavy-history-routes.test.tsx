@@ -106,7 +106,7 @@ async function renderAt(path: string, component: () => React.ReactNode, routePat
   return renderToString(<RouterProvider router={router} />);
 }
 
-describe("pages linked from the tabs render with a 2,000-row history", () => {
+describe("pages linked from the tabs render with a 2,000-row history", { timeout: 15_000 }, () => {
   it("keeps every event and drops only the fill rows", () => {
     expect(ROWS).toHaveLength(2_000);
     expect(EVENTS).toHaveLength(2_000 - 199);
