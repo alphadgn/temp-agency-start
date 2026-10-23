@@ -2,6 +2,7 @@ import { createFileRoute, Link, notFound } from "@tanstack/react-router";
 
 import { SectionTabs } from "@/components/SectionTabs";
 import { StrategySourcePage } from "@/components/StrategySourcePage";
+import { GroupStrategyPage } from "@/components/GroupStrategyPage";
 import { RouteError } from "@/components/RouteStates";
 import { STRATEGY_SOURCES, strategySourceById } from "@/domain/strategy-sources";
 
@@ -38,6 +39,7 @@ export const Route = createFileRoute("/_authenticated/strategy/$source")({
 
 function StrategySourceRoute() {
   const { strategySource } = Route.useRouteContext();
+  if (strategySource.template === "perps" || strategySource.template === "prediction") return <GroupStrategyPage source={strategySource} />;
   return <StrategySourcePage source={strategySource} />;
 }
 

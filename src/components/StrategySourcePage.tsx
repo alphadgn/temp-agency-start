@@ -343,7 +343,7 @@ export function StrategySourcePage({ source }: { source: StrategySource }) {
               {house
                 .filter((s) => source.kinds.includes(s.kind))
                 .map((s) => (
-                  <StrategyCard key={s.id} s={s} venue={source.venue} busy={busy !== null} onDisarm={onDisarm} />
+                  <StrategyCard key={s.id} s={s} venue={source.venue === "kalshi" ? null : source.venue} busy={busy !== null} onDisarm={onDisarm} />
                 ))}
             </div>
           </section>
