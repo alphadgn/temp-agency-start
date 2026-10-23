@@ -15,6 +15,20 @@
       "when": 1792664274534,
       "tag": "0001_short_paper_candles_push",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1792743390818,
+      "tag": "0002_trade_features",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1792744163353,
+      "tag": "0003_kalshi_perps_backtests",
+      "breakpoints": true
     }
   ]
 }

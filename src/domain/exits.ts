@@ -1,3 +1,4 @@
+import { DEFAULT_TAKER_RATE } from "./fees";
 import { averageVolume, isToppingTail, type Candle } from "./indicators";
 
 /**
@@ -28,6 +29,12 @@ export interface ExitParams {
   readonly max_hold_hours: number;
   /** Candles averaged for "above-average volume" on a topping tail; absent = 20. */
   readonly avg_volume_period?: number;
+  /** Net profit a topping tail, max hold or trim sale must make, %; absent = 0.3. */
+  readonly min_profit_pct?: number;
+  /** Sell at max hold even at a loss; absent = false. */
+  readonly force_exit_at_max_hold?: boolean;
+  /** Slippage counted in the profit gate, bp; absent = 0. */
+  readonly slippage_bps?: number;
 }
 
 export type ExitAction =
@@ -35,6 +42,60 @@ export type ExitAction =
   | { readonly kind: "trim"; readonly qty: number; readonly newStop: number; readonly newBreakoutHigh: number; readonly detail: string }
   | { readonly kind: "raise_stop"; readonly newStop: number; readonly newBreakoutHigh: number; readonly detail: string }
   | { readonly kind: "hold"; readonly detail: string };
+
+/** Every exit other than the stop and the take-profit needs at least this net profit, %. */
+export const DEFAULT_MIN_PROFIT_PCT = 0.3;
+
+/**
+ * Prices in notes and on cards at the venue's tick precision with thousands
+ * separators: "2,389.78", never "2389.7819999999997". Without a tick, the
+ * decimals follow the size of the price (Kraken's USD/USDC majors tick at 0.01).
+ */
+export function formatPrice(n: number, tickSize: number | null = null): string {
+  if (!Number.isFinite(n)) return String(n);
+  const decimals =
+    tickSize !== null && tickSize > 0
+      ? Math.max(0, Math.min(10, Math.round(-Math.log10(tickSize))))
+      : Math.abs(n) >= 100 ? 2 : Math.abs(n) >= 1 ? 4 : 6;
+  return n.toLocaleString("en-US", { minimumFractionDigits: decimals, maximumFractionDigits: decimals });
+}
+
+const fp = (n: number) => formatPrice(n);
+
+/**
+ * Net result of selling (long) or buying back (short) now, in % of what the
+ * position cost, after the fee on both sides and the slippage allowed.
+ */
+export function netExitPct(args: { readonly side: "long" | "short"; readonly entry: number; readonly price: number; readonly feeRate: number; readonly slippageBps: number }): number {
+  const { entry, price, feeRate } = args;
+  const slip = Math.max(0, args.slippageBps) / 10_000;
+  if (!(entry > 0) || !(price > 0)) return Number.NEGATIVE_INFINITY;
+  if (args.side === "long") {
+    const cost = entry * (1 + feeRate);
+    return ((price * (1 - feeRate - slip) - cost) / cost) * 100;
+  }
+  return ((entry * (1 - feeRate) - price * (1 + feeRate + slip)) / entry) * 100;
+}
+
+/**
+ * The profit-first gate. The stop-loss may always sell at a loss and the
+ * take-profit is profit by construction; every other exit (RSI sell, topping
+ * tail, max hold, trim) passes only if the sale nets at least `minProfitPct`
+ * after both fees and slippage. Otherwise the position keeps holding until the
+ * take-profit, the trailing stop or the stop-loss.
+ */
+export function profitGate(args: {
+  readonly side: "long" | "short";
+  readonly entry: number;
+  readonly price: number;
+  readonly feeRate: number;
+  readonly slippageBps: number;
+  readonly minProfitPct: number;
+}): { readonly ok: boolean; readonly netPct: number; readonly text: string } {
+  const netPct = netExitPct(args);
+  const ok = Number.isFinite(netPct) && netPct >= args.minProfitPct;
+  return { ok, netPct, text: `net ${Number.isFinite(netPct) ? netPct.toFixed(2) : "unknown"}% after fees and slippage ${ok ? "≥" : "<"} ${args.minProfitPct}% minimum profit` };
+}
 
 /** The stop only ratchets up. */
 export function ratchetStop(current: number, proposed: number): number {
@@ -62,6 +123,8 @@ export function decideExit(args: {
   readonly params: ExitParams;
   readonly orderMin: number;
   readonly now: number;
+  /** Fee per side for the profit gate; absent = the default estimate. */
+  readonly feeRate?: number;
 }): ExitAction {
   const { position: p, candles, params, orderMin, now } = args;
   const last = candles.at(-1);
@@ -72,19 +135,37 @@ export function decideExit(args: {
     qty: capSellQty(p.remainingQty, p.remainingQty),
     detail,
   });
-
-  if (now - p.openedAt >= params.max_hold_hours * 3_600_000) {
-    return all("max_hold", `held ${params.max_hold_hours}h, the maximum: exit at market`);
+  const gate = (price: number) =>
+    profitGate({
+      side: "long",
+      entry: p.entry,
+      price,
+      feeRate: args.feeRate ?? DEFAULT_TAKER_RATE,
+      slippageBps: params.slippage_bps ?? 0,
+      minProfitPct: params.min_profit_pct ?? DEFAULT_MIN_PROFIT_PCT,
+    });
+  const atMaxHold = now - p.openedAt >= params.max_hold_hours * 3_600_000;
+  if (atMaxHold && params.force_exit_at_max_hold === true) {
+    return all("max_hold", `held ${params.max_hold_hours}h, the maximum: forced exit at market (set to exit even at a loss)`);
   }
   if (!last) return { kind: "hold", detail: "no candle to read" };
 
-  if (last.l <= p.stop) return all("stop", `low ${last.l} touched the stop ${p.stop}`);
+  // The stop is the protective case: it may always sell at a loss.
+  if (last.l <= p.stop) return all("stop", `low ${fp(last.l)} touched the stop ${fp(p.stop)}`);
   if (params.exit_at_target && p.target !== null && last.h >= p.target) {
-    return all("target", `high ${last.h} reached the planned target ${p.target}`);
+    return all("target", `high ${fp(last.h)} reached the planned target ${fp(p.target)}`);
+  }
+  const notes: string[] = [];
+  if (atMaxHold) {
+    const g = gate(last.c);
+    if (g.ok) return all("max_hold", `held ${params.max_hold_hours}h, the maximum, and the close ${fp(last.c)} is in profit (${g.text}): exit`);
+    notes.push(`max hold ${params.max_hold_hours}h reached but ${g.text}, so it keeps holding`);
   }
   const avgVol = averageVolume(candles.slice(0, -1), params.avg_volume_period ?? 20);
   if (isToppingTail(last, avgVol, params.topping_tail_wick_ratio)) {
-    return all("topping_tail", `topping tail on above-average volume (upper wick ≥ ${params.topping_tail_wick_ratio}x body)`);
+    const g = gate(last.c);
+    if (g.ok) return all("topping_tail", `topping tail on above-average volume (upper wick ≥ ${params.topping_tail_wick_ratio}x body), ${g.text}: sell`);
+    notes.push(`topping tail seen but ${g.text}, so it keeps holding`);
   }
 
   if (p.lastBreakoutHigh !== null && last.c > p.lastBreakoutHigh) {
@@ -93,18 +174,20 @@ export function decideExit(args: {
     const raw = (p.remainingQty * params.trim_pct) / 100;
     const qty = capSellQty(raw, p.remainingQty);
     const leftover = p.remainingQty - qty;
-    // Skip the trim when it, or what would be left, is below the venue minimum.
-    if (qty > 0 && qty >= orderMin && (leftover === 0 || leftover >= orderMin)) {
-      return { kind: "trim", qty, newStop, newBreakoutHigh: newHigh, detail: `breakout over ${p.lastBreakoutHigh}: trim ${params.trim_pct}% and raise stop to ${newStop}` };
+    const g = gate(last.c);
+    // Skip the trim when it, or what would be left, is below the venue minimum, or when it would not net the minimum profit.
+    if (qty > 0 && qty >= orderMin && (leftover === 0 || leftover >= orderMin) && g.ok) {
+      return { kind: "trim", qty, newStop, newBreakoutHigh: newHigh, detail: `breakout over ${fp(p.lastBreakoutHigh)}: trim ${params.trim_pct}% (${g.text}) and raise stop to ${fp(newStop)}` };
     }
+    const why = !g.ok ? g.text : `venue minimum ${orderMin}`;
     return {
       kind: "raise_stop",
       newStop,
       newBreakoutHigh: newHigh,
-      detail: `breakout over ${p.lastBreakoutHigh}: trim of ${qty} skipped (venue minimum ${orderMin}); stop raised to ${newStop}`,
+      detail: `breakout over ${fp(p.lastBreakoutHigh)}: trim of ${qty} skipped (${why}); stop raised to ${fp(newStop)}`,
     };
   }
-  return { kind: "hold", detail: `holding; stop ${p.stop}${p.target === null ? "" : `, target ${p.target}`}` };
+  return { kind: "hold", detail: `holding; stop ${fp(p.stop)}${p.target === null ? "" : `, target ${fp(p.target)}`}${notes.length ? `; ${notes.join("; ")}` : ""}` };
 }
 
 /** Unrealised P&L in USD after the exit fee; null when there is no price (never guessed). */
@@ -132,6 +215,12 @@ export interface RuleExitParams {
   /** RSI period and candles for the RSI sell; absent = 14 on hourly candles (rows saved before these existed). */
   readonly rsi_period?: number | null;
   readonly rsi_interval_minutes?: number | null;
+  /** Net profit an RSI sell or a max-hold sale must make, %; absent = 0.3. */
+  readonly min_profit_pct?: number | null;
+  /** Sell at max hold even at a loss; absent = false. */
+  readonly force_exit_at_max_hold?: boolean | null;
+  /** Slippage counted in the profit gate, bp; absent = 0. */
+  readonly slippage_bps?: number | null;
 }
 
 export function isRuleExitParams(v: unknown): v is RuleExitParams {
@@ -150,9 +239,9 @@ export function decideRuleExit(args: {
   readonly candles: readonly Candle[];
   readonly params: RuleExitParams;
   readonly now: number;
-  /** RSI(14) of the hourly closes; null or absent = not read, so it never sells. */
+  /** RSI of the rule's candles; null or absent = not read, so it never sells. */
   readonly rsi?: number | null;
-  /** Fee per side; the RSI sell needs the close above the entry plus both fees. */
+  /** Fee per side for the profit gate; absent = the default estimate. */
   readonly feeRate?: number;
 }): ExitAction {
   const { position: p, candles, params, now } = args;
@@ -163,33 +252,47 @@ export function decideRuleExit(args: {
     qty: capSellQty(p.remainingQty, p.remainingQty),
     detail,
   });
-  if (params.max_hold_hours !== null && now - p.openedAt >= params.max_hold_hours * 3_600_000) {
-    return all("max_hold", `held ${params.max_hold_hours}h, the maximum: exit at market`);
+  const gate = (price: number) =>
+    profitGate({
+      side: "long",
+      entry: p.entry,
+      price,
+      feeRate: args.feeRate ?? DEFAULT_TAKER_RATE,
+      slippageBps: params.slippage_bps ?? 0,
+      minProfitPct: params.min_profit_pct ?? DEFAULT_MIN_PROFIT_PCT,
+    });
+  const atMaxHold = params.max_hold_hours !== null && now - p.openedAt >= params.max_hold_hours * 3_600_000;
+  if (atMaxHold && params.force_exit_at_max_hold === true) {
+    return all("max_hold", `held ${params.max_hold_hours}h, the maximum: forced exit at market (set to exit even at a loss)`);
   }
   const last = candles.at(-1);
   if (!last) return { kind: "hold", detail: "no candle to read" };
-  if (p.stop > 0 && last.l <= p.stop) return all("stop", `low ${last.l} touched the stop ${p.stop}`);
-  if (p.target !== null && last.h >= p.target) return all("target", `high ${last.h} reached the take-profit ${p.target}`);
+  // The stop (fixed or trailing) is the protective case: it may always sell at a loss.
+  if (p.stop > 0 && last.l <= p.stop) return all("stop", `low ${fp(last.l)} touched the stop ${fp(p.stop)}`);
+  if (p.target !== null && last.h >= p.target) return all("target", `high ${fp(last.h)} reached the take-profit ${fp(p.target)}`);
+  const notes: string[] = [];
+  if (atMaxHold) {
+    const g = gate(last.c);
+    if (g.ok) return all("max_hold", `held ${params.max_hold_hours}h, the maximum, and the close ${fp(last.c)} is in profit (${g.text}): exit`);
+    notes.push(`max hold ${params.max_hold_hours}h reached but ${g.text}, so it keeps holding`);
+  }
   const rsiLevel = params.rsi_sell_above ?? null;
   const rsiNow = args.rsi ?? null;
-  let rsiNote = "";
   if (rsiLevel !== null && rsiNow !== null && rsiNow >= rsiLevel) {
     // Overbought only takes a profit: a breakout buy can open with RSI already
     // high, and selling it at a loss on the next minute would be churn.
-    const fee = args.feeRate ?? 0;
-    const breakeven = p.entry * (1 + fee) / (1 - fee);
-    if (p.entry > 0 && last.c > breakeven) {
-      return all("rsi_overbought", `RSI ${rsiNow.toFixed(1)} ≥ ${rsiLevel} (overbought) and the close ${last.c} is above the entry ${p.entry} after fees: sell`);
-    }
-    rsiNote = `; RSI ${rsiNow.toFixed(1)} is overbought but the close ${last.c} is not above the entry after fees, so it holds`;
+    const g = gate(last.c);
+    if (g.ok) return all("rsi_overbought", `RSI ${rsiNow.toFixed(1)} ≥ ${rsiLevel} (overbought) and the close ${fp(last.c)} is in profit (${g.text}): sell`);
+    notes.push(`RSI ${rsiNow.toFixed(1)} is overbought but ${g.text}, so it holds`);
   }
   if (params.trailing_stop_pct !== null) {
     const trail = ratchetStop(p.stop, last.h * (1 - params.trailing_stop_pct / 100));
     if (trail > p.stop) {
-      return { kind: "raise_stop", newStop: trail, newBreakoutHigh: last.h, detail: `trailing stop raised to ${trail} (${params.trailing_stop_pct}% under the high ${last.h})` };
+      return { kind: "raise_stop", newStop: trail, newBreakoutHigh: last.h, detail: `trailing stop raised to ${fp(trail)} (${params.trailing_stop_pct}% under the high ${fp(last.h)})` };
     }
   }
-  return { kind: "hold", detail: `holding; ${p.stop > 0 ? `stop ${p.stop}` : "no stop"}${p.target === null ? "" : `, take-profit ${p.target}`}${rsiLevel === null ? "" : rsiNow === null ? `, RSI sell at ${rsiLevel} (RSI not read)` : rsiNote || `, RSI ${rsiNow.toFixed(1)} vs sell at ${rsiLevel}`}` };
+  const rsiTail = rsiLevel === null ? "" : rsiNow === null ? `, RSI sell at ${rsiLevel} (RSI not read)` : rsiNow >= rsiLevel ? "" : `, RSI ${rsiNow.toFixed(1)} vs sell at ${rsiLevel}`;
+  return { kind: "hold", detail: `holding; ${p.stop > 0 ? `stop ${fp(p.stop)}` : "no stop"}${p.target === null ? "" : `, take-profit ${fp(p.target)}`}${rsiTail}${notes.length ? `; ${notes.join("; ")}` : ""}` };
 }
 
 /** The exit columns of a strategy rule, exactly as the positions engine stores them: every one carries over. */
@@ -199,6 +302,9 @@ export function ruleExitParamsOf(
     readonly exit_candle_minutes?: number | null | undefined;
     readonly rsi_period?: number | null | undefined;
     readonly candle_interval_minutes?: number | null | undefined;
+    readonly min_profit_pct?: number | null | undefined;
+    readonly force_exit_at_max_hold?: boolean | null | undefined;
+    readonly slippage_bps?: number | null | undefined;
   },
   rsiSellAbove: number | null,
   timeframeMinutes?: number,
@@ -213,6 +319,9 @@ export function ruleExitParamsOf(
     timeframe_minutes: timeframeMinutes ?? rule.exit_candle_minutes ?? 5,
     rsi_period: rule.rsi_period ?? null,
     rsi_interval_minutes: rule.candle_interval_minutes ?? null,
+    min_profit_pct: rule.min_profit_pct ?? DEFAULT_MIN_PROFIT_PCT,
+    force_exit_at_max_hold: rule.force_exit_at_max_hold ?? false,
+    slippage_bps: rule.slippage_bps ?? null,
   };
 }
 
@@ -252,6 +361,7 @@ export function decideShortExit(args: {
   readonly candles: readonly Candle[];
   readonly params: RuleExitParams;
   readonly now: number;
+  readonly feeRate?: number;
 }): ExitAction {
   const { position: p, candles, params, now } = args;
   if (!(p.remainingQty > 0)) return { kind: "hold", detail: "nothing left to cover" };
@@ -261,20 +371,27 @@ export function decideShortExit(args: {
     qty: capSellQty(p.remainingQty, p.remainingQty),
     detail,
   });
-  if (params.max_hold_hours !== null && now - p.openedAt >= params.max_hold_hours * 3_600_000) {
-    return all("max_hold", `short held ${params.max_hold_hours}h, the maximum: cover at market`);
+  const atMaxHold = params.max_hold_hours !== null && now - p.openedAt >= params.max_hold_hours * 3_600_000;
+  if (atMaxHold && params.force_exit_at_max_hold === true) {
+    return all("max_hold", `short held ${params.max_hold_hours}h, the maximum: forced cover at market (set to exit even at a loss)`);
   }
   const last = candles.at(-1);
   if (!last) return { kind: "hold", detail: "no candle to read" };
-  if (p.stop > 0 && last.h >= p.stop) return all("stop", `high ${last.h} touched the short stop ${p.stop}: cover`);
-  if (p.target !== null && last.l <= p.target) return all("target", `low ${last.l} reached the short take-profit ${p.target}: cover`);
+  if (p.stop > 0 && last.h >= p.stop) return all("stop", `high ${fp(last.h)} touched the short stop ${fp(p.stop)}: cover`);
+  if (p.target !== null && last.l <= p.target) return all("target", `low ${fp(last.l)} reached the short take-profit ${fp(p.target)}: cover`);
+  const notes: string[] = [];
+  if (atMaxHold) {
+    const g = profitGate({ side: "short", entry: p.entry, price: last.c, feeRate: args.feeRate ?? DEFAULT_TAKER_RATE, slippageBps: params.slippage_bps ?? 0, minProfitPct: params.min_profit_pct ?? DEFAULT_MIN_PROFIT_PCT });
+    if (g.ok) return all("max_hold", `short held ${params.max_hold_hours}h, the maximum, and in profit (${g.text}): cover`);
+    notes.push(`max hold ${params.max_hold_hours}h reached but ${g.text}, so it keeps holding`);
+  }
   if (params.trailing_stop_pct !== null) {
     const trail = ratchetShortStop(p.stop, last.l * (1 + params.trailing_stop_pct / 100));
     if (p.stop > 0 && trail < p.stop) {
-      return { kind: "raise_stop", newStop: trail, newBreakoutHigh: last.l, detail: `short trailing stop lowered to ${trail} (${params.trailing_stop_pct}% over the low ${last.l})` };
+      return { kind: "raise_stop", newStop: trail, newBreakoutHigh: last.l, detail: `short trailing stop lowered to ${fp(trail)} (${params.trailing_stop_pct}% over the low ${fp(last.l)})` };
     }
   }
-  return { kind: "hold", detail: `holding the short; ${p.stop > 0 ? `stop ${p.stop}` : "no stop"}${p.target === null ? "" : `, take-profit ${p.target}`}` };
+  return { kind: "hold", detail: `holding the short; ${p.stop > 0 ? `stop ${fp(p.stop)}` : "no stop"}${p.target === null ? "" : `, take-profit ${fp(p.target)}`}${notes.length ? `; ${notes.join("; ")}` : ""}` };
 }
 
 /** Unrealised USD of a short after the cover fee; null when there is no price (never guessed). */

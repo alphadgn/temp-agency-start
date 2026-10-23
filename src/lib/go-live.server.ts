@@ -1,6 +1,5 @@
 import type { EmploymentEvent } from "@/domain/events";
 import {
-  fitStakeUsd,
   goLiveAcknowledgments,
   goLiveBlockers,
   type GoLiveCaps,
@@ -65,6 +64,7 @@ export async function readGoLive(userId: string, strategyId: string, venue: GoLi
   let venueCanTrade = false;
   let canCancel: boolean | null = null;
   let freeCashUsd: number | null = null;
+  let equityUsd: number | null = null;
   const sizes: SizeFact[] = [];
 
   if (venue === "kraken") {
@@ -80,24 +80,24 @@ export async function readGoLive(userId: string, strategyId: string, venue: GoLi
       try {
         const { readKrakenBook } = await import("@/lib/kraken-book.server");
         const book = await readKrakenBook(stored.key);
-        if (book.ok) freeCashUsd = book.freeCashUsd;
+        if (book.ok) {
+          freeCashUsd = book.freeCashUsd;
+          equityUsd = book.totalUsd;
+        }
       } catch {
         freeCashUsd = null;
       }
     }
-    // Minimum order and the stake the drawdown ceiling lets through, per coin.
-    const firstTemp = posted.data?.[0]?.temp_id;
-    let ceiling: { ceilingBps: number; usedBps: number } | null = null;
-    if (firstTemp !== undefined) {
-      const { fetchAllPages } = await import("@/lib/paged");
-      const { contextFor } = await import("@/domain/desk");
-      const evRows = await fetchAllPages((from, to) =>
-        db.from("employment_events").select("payload").eq("user_id", userId).eq("temp_id", firstTemp)
-          .order("at", { ascending: true }).order("id", { ascending: true }).range(from, to),
-      );
-      const ctx = contextFor(firstTemp, evRows.map((r) => r.payload as unknown as EmploymentEvent), "research_ii", Date.now());
-      ceiling = { ceilingBps: ctx.mandate.drawdownBps, usedBps: ctx.usedDrawdownBps };
+    // Minimum order and the stake the account risk budget lets through, per coin:
+    // equity minus the minimum account balance minus what is already at risk.
+    let leftUsd: number | null = null;
+    if (equityUsd !== null) {
+      const { floorUsdOf } = await import("@/domain/risk-budget");
+      const { openWorstCaseUsd } = await import("@/lib/risk-budget.server");
+      const openWorst = await openWorstCaseUsd(userId, "kraken", "live", DEFAULT_TAKER_RATE);
+      leftUsd = Math.max(0, equityUsd - floorUsdOf(first?.min_account_balance_usd ?? null, equityUsd) - openWorst);
     }
+    const { stakeThatFitsBudgetUsd } = await import("@/domain/risk-budget");
     try {
       const { assetPairs, ticker } = await import("@/lib/kraken.server");
       const { pairForAsset } = await import("@/lib/kraken-board.server");
@@ -116,9 +116,9 @@ export async function readGoLive(userId: string, strategyId: string, venue: GoLi
           asset: r.asset,
           minOrderUsd,
           fitStakeUsd:
-            kind === "pullback" || ceiling === null
+            kind === "pullback" || leftUsd === null
               ? null
-              : fitStakeUsd({ ...ceiling, bookUsd: r.daily_cap_usd, stopPct: r.stop_loss_pct, feeRate: DEFAULT_TAKER_RATE }),
+              : stakeThatFitsBudgetUsd({ leftUsd, stopPct: r.stop_loss_pct, feeRate: DEFAULT_TAKER_RATE }),
         });
       }
     } catch {

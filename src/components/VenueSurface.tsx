@@ -29,7 +29,7 @@ export function VenueSurface({
   );
 }
 
-const LABEL: Record<string, string> = { kraken: "Kraken", robinhood: "Robinhood", polymarket: "Polymarket", paper: "Paper", both: "Kraken + Robinhood" };
+const LABEL: Record<string, string> = { kraken: "Kraken", robinhood: "Robinhood", kalshi: "Kalshi", polymarket: "Polymarket", paper: "Paper", both: "Kraken + Robinhood" };
 
 /** A small venue chip for rows inside mixed or neutral containers. */
 export function VenueChip({ venue, className }: { venue: string | null | undefined; className?: string }) {

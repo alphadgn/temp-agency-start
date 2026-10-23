@@ -40,7 +40,7 @@ export function capBreach(input: CapInputs): CapBreach | null {
       detail: `$${(costCents / 100).toFixed(2)} is over the $${rule.max_stake_usd.toFixed(2)} stake cap for one trade`,
     };
   }
-  if (openPositions >= rule.max_open_positions) {
+  if (rule.max_open_positions !== null && openPositions >= rule.max_open_positions) {
     return {
       cap: "max_open_positions",
       detail: `${openPositions} positions are already open against a cap of ${rule.max_open_positions}`,

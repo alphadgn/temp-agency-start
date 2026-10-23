@@ -38,6 +38,7 @@ const TYPE_LABEL: Record<EmploymentEvent["type"], string> = {
   cancelled: "cancelled",
   unknown: "outcome unknown",
   position_updated: "position updated",
+  strategy_updated: "strategy updated",
 };
 
 const PAGE = 200;
@@ -184,6 +185,8 @@ function describe(event: EmploymentEvent): { what: string; reason: string | null
         what: `${event.pair} position (${event.mode === "paper" ? "PAPER" : "LIVE"}): ${event.detail}`,
         reason: null,
       };
+    case "strategy_updated":
+      return { what: `${event.strategyName}: ${event.detail}`, reason: null };
   }
 
 }

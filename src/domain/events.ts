@@ -351,6 +351,18 @@ export interface PositionUpdatedEvent extends EventBase {
   readonly detail: string;
 }
 
+/**
+ * A change to a strategy's settings, written by the server save path. One
+ * event per save, listing every field that changed on every rule.
+ */
+export interface StrategyUpdatedEvent extends EventBase {
+  readonly type: "strategy_updated";
+  readonly strategyId: string;
+  readonly strategyName: string;
+  readonly changes: Readonly<Record<string, { readonly from: readonly (number | string | null)[]; readonly to: readonly (number | string | null)[] }>>;
+  readonly detail: string;
+}
+
 /** BUY for every long; SHORT (PAPER) for a paper short's proposal events. */
 export function proposalVerb(e: { readonly market: string }): string {
   return / short \(PAPER/.test(e.market) ? "SHORT (PAPER)" : "BUY";
@@ -374,7 +386,8 @@ export type EmploymentEvent =
   | IntelCitedEvent
   | ProposalLifecycleEvent
   | FinancialResultEvent
-  | PositionUpdatedEvent;
+  | PositionUpdatedEvent
+  | StrategyUpdatedEvent;
 
 
 /** A per-TEMP ledger. Append with appendEvent; never splice, never patch. */

@@ -421,6 +421,27 @@ async function decisionTimeRuleFailure(
     const [liq, rsiNow] = await Promise.all([spotLiquidityFor(pairId), spotRsiFor(pairId, spotIndicatorsOf(rule))]);
     const model = p.model_cents ?? null;
     const edge = model !== null && liveCents > 0 ? ((model - liveCents) / liveCents) * 100 : -Infinity;
+    // Live Kraken: the account risk budget is re-read at decision time, this order excluded from "open".
+    let risk: { equityUsd: number | null; freeCashUsd: number | null; openWorstUsd: number; stopPrice: number | null; feeRate: number } | undefined;
+    if (venue === "kraken" && p.mode === "live") {
+      const { DEFAULT_TAKER_RATE } = await import("@/domain/fees");
+      const { loadKraken } = await import("@/lib/kraken-credentials.server");
+      const { readKrakenBook } = await import("@/lib/kraken-book.server");
+      const { openWorstCaseUsd } = await import("@/lib/risk-budget.server");
+      const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+      const stored = await loadKraken(p.user_id);
+      const book = stored?.key ? await readKrakenBook(stored.key).catch(() => null) : null;
+      const { data: pos } = await supabaseAdmin.from("positions").select("stop_price").eq("user_id", p.user_id).eq("proposal_id", p.id).maybeSingle();
+      const entry = p.limit_cents / 100;
+      const stopPrice = pos && Number(pos.stop_price) > 0 ? Number(pos.stop_price) : rule.stop_loss_pct !== null ? entry * (1 - rule.stop_loss_pct / 100) : null;
+      risk = {
+        equityUsd: book?.ok ? book.totalUsd : null,
+        freeCashUsd: book?.ok ? book.freeCashUsd : null,
+        openWorstUsd: await openWorstCaseUsd(p.user_id, "kraken", "live", DEFAULT_TAKER_RATE, p.id),
+        stopPrice,
+        feeRate: DEFAULT_TAKER_RATE,
+      };
+    }
     const ev = evaluateSpotRule(rule, {
       asset: sym,
       edgePoints: edge,
@@ -435,6 +456,7 @@ async function decisionTimeRuleFailure(
       symbolExposureCents: caps.symbolExposureCents,
       bucketExposureCents: caps.bucketExposureCents,
       rsi: rsiNow,
+      risk,
     });
     return ev.pass ? null : `${ev.firstFail?.field}: ${formatChecklist(p.rule_index ?? 0, ev.checks)}`;
   }

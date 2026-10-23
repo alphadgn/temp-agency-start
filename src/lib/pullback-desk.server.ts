@@ -8,6 +8,9 @@ import { assetOf, commitToBudget, evaluateSpotRule, formatChecklist, governingSp
 import { evaluatePullback, pullbackSize, type PullbackParams } from "@/domain/pullback";
 import { allowlistPermits, sizeSpotOrder } from "@/domain/kraken";
 import { DEFAULT_TAKER_RATE } from "@/domain/fees";
+import { genericEntryFeatures } from "@/domain/trade-features";
+import { worstCaseUsd } from "@/domain/risk-budget";
+import { ema, rsi, sessionVwap } from "@/domain/indicators";
 import { checkVenueFunds, readVenueFunds } from "@/lib/funds.server";
 
 /**
@@ -73,6 +76,19 @@ export async function runPullbackPass(input: PullbackPassInput): Promise<Pullbac
       return out;
     }
   }
+  // The account risk budget (live only): equity, free cash and what is already at risk.
+  let equityUsd: number | null = null;
+  let freeUsd: number | null = null;
+  let openWorstUsd = 0;
+  if (!paper && account?.key) {
+    const { readKrakenBook } = await import("@/lib/kraken-book.server");
+    const book = await readKrakenBook(account.key).catch(() => null);
+    if (book?.ok) {
+      equityUsd = book.totalUsd;
+      freeUsd = book.freeCashUsd;
+    }
+    openWorstUsd = await (await import("@/lib/risk-budget.server")).openWorstCaseUsd(userId, "kraken", "live", DEFAULT_TAKER_RATE);
+  }
   const specs = await assetPairs();
   const { data: openRows } = await supabase.from("positions").select("pair,status").eq("user_id", userId).eq("mode", input.execution).in("status", ["pending_entry", "open"]);
   const busy = new Set((openRows ?? []).map((r) => r.pair));
@@ -103,6 +119,25 @@ export async function runPullbackPass(input: PullbackPassInput): Promise<Pullbac
       out.stoodAside += 1;
       continue;
     }
+    const closes = closed.map((c) => c.c);
+    const features = genericEntryFeatures({
+      price: setup.entry,
+      entry_side: "pullback",
+      trigger: setup.line,
+      ema_fast: ema(closes, params.ema_fast),
+      ema_slow: ema(closes, params.ema_slow),
+      vwap: sessionVwap(closed, params.vwap_session),
+      rsi: rsi(closes, 14),
+      rsi_period: 14,
+      spread_bps: top.bid !== null && top.ask !== null && top.ask > top.bid ? ((top.ask - top.bid) / ((top.ask + top.bid) / 2)) * 10_000 : null,
+      volume24h_usd: top.volume24h !== null && top.vwap24h !== null ? top.volume24h * top.vwap24h : null,
+      depth_usd: depth,
+      fee_rate: DEFAULT_TAKER_RATE,
+      stop: setup.stop,
+      target: setup.target,
+      candle_interval_minutes: params.timeframe_minutes,
+      thresholds: { min_reward_risk: params.min_reward_risk, reward_risk: setup.rewardRisk, stop_buffer_pct: params.stop_buffer_pct, trim_pct: params.trim_pct, min_profit_pct: params.min_profit_pct },
+    });
     const permitted = allowlistPermits(paper ? null : account!.allowlist, pairId);
     if (!permitted.allowed) {
       out.refused += 1;
@@ -139,6 +174,7 @@ export async function runPullbackPass(input: PullbackPassInput): Promise<Pullbac
       spentTodayCents: input.budget.spentTodayCents,
       symbolExposureCents: input.budget.symbolExposure.get(assetOf(asset)) ?? 0,
       bucketExposureCents: input.budget.bucketExposure.get(bucket) ?? 0,
+      risk: paper ? undefined : { equityUsd, freeCashUsd: freeUsd, openWorstUsd, stopPrice: setup.stop, feeRate: DEFAULT_TAKER_RATE },
     });
     const full = `${line}; caps ${formatChecklist(index, ev.checks.filter((c) => c.pass !== null))}`;
     input.checklist.push(full);
@@ -207,6 +243,7 @@ export async function runPullbackPass(input: PullbackPassInput): Promise<Pullbac
         userId, tempId: worker.tempId, proposalId: fill.proposalId, strategyId: strategy.id, venue: "kraken", mode: "paper", pair: pairId,
         symbol: spec.base, stop: setup.stop, target: setup.target, breakoutHigh: closed.at(-2)?.h ?? null, params,
         openNow: { qty: sized.volume, entry: fill.priceCents / 100 },
+        features: { ...features, stake_usd: costCents / 100 }, strategyParams: params,
       });
       commitToBudget(input.budget, asset, bucket, fill.costCents + fill.feeCents);
       busy.add(pairId);
@@ -237,8 +274,11 @@ export async function runPullbackPass(input: PullbackPassInput): Promise<Pullbac
     await createPendingPosition({
       userId, tempId: worker.tempId, proposalId: row.id, strategyId: strategy.id, venue: "kraken", mode: "live", pair: pairId,
       symbol: spec.base, stop: setup.stop, target: setup.target, breakoutHigh: closed.at(-2)?.h ?? null, params,
+      features: { ...features, stake_usd: costCents / 100 }, strategyParams: params,
     });
     commitToBudget(input.budget, asset, bucket, costCents);
+    openWorstUsd += worstCaseUsd({ qty: sized.volume, entry: sized.limitPrice, stop: setup.stop, feeRate: DEFAULT_TAKER_RATE });
+    if (freeUsd !== null) freeUsd = Math.max(0, freeUsd - costCents / 100);
     busy.add(pairId);
     out.proposed += 1;
     if (input.emailing && input.approvalEmail) {

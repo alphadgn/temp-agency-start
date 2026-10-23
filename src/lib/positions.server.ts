@@ -37,6 +37,7 @@ type Row = {
   protective_order_id: string | null;
   exit_seq: number;
   realised_usd: number;
+  strategy_id: string | null;
   opened_at: string | null;
   side: string;
 };
@@ -184,6 +185,7 @@ export async function managePositionsFor(userId: string, now = Date.now()): Prom
       };
       const orderMin = p.venue === "kraken" ? await (await import("@/lib/kraken-exits.server")).krakenOrderMin(p.pair) : 0;
       const isShort = p.side === "short";
+      let exitRsi: number | null = null;
       if (isShort && p.mode !== "paper") {
         // Never reached: a database check refuses a live short. Refuse here too.
         await note(p.id, "a short can only be paper; this position is left alone");
@@ -192,10 +194,10 @@ export async function managePositionsFor(userId: string, now = Date.now()): Prom
       // A user strategy's own exit columns, the Pullback exits, or the mirrored
       // paper-short exits: one engine either way.
       const action = isShort
-        ? decideShortExit({ position: state, candles: closed, params: ruleExits ?? ruleExitParamsOf({ stop_loss_pct: null, take_profit_pct: null, trailing_stop_pct: null, max_hold_hours: null }, null), now })
+        ? decideShortExit({ position: state, candles: closed, params: ruleExits ?? ruleExitParamsOf({ stop_loss_pct: null, take_profit_pct: null, trailing_stop_pct: null, max_hold_hours: null }, null), now, feeRate: DEFAULT_TAKER_RATE })
         : ruleExits
-          ? decideRuleExit({ position: state, candles: closed, params: ruleExits, now, rsi: await hourlyRsi(p.pair, ruleExits, now), feeRate: DEFAULT_TAKER_RATE })
-          : decideExit({ position: state, candles: closed, params, orderMin, now });
+          ? decideRuleExit({ position: state, candles: closed, params: ruleExits, now, rsi: (exitRsi = await hourlyRsi(p.pair, ruleExits, now)), feeRate: DEFAULT_TAKER_RATE })
+          : decideExit({ position: state, candles: closed, params, orderMin, now, feeRate: DEFAULT_TAKER_RATE });
       if (action.kind === "hold") {
         await note(p.id, action.detail);
         continue;
@@ -236,6 +238,28 @@ export async function managePositionsFor(userId: string, now = Date.now()): Prom
         : isShort
           ? qty * state.entry - sold.notionalUsd - (sold.feeUsd ?? 0)
           : sold.notionalUsd - qty * state.entry - (sold.feeUsd ?? 0);
+      {
+        // The exit snapshot: price, reason, RSI if read, and the outcome when it closes.
+        const reason = action.kind === "trim" ? "trim" : action.reason;
+        const totalRealised = Number(p.realised_usd) + realised;
+        const cost = state.openedQty * state.entry;
+        const { recordExitFeatures } = await import("@/lib/trade-features.server");
+        await recordExitFeatures({
+          userId, positionId: p.id, strategyId: p.strategy_id, tempId: p.temp_id, venue: p.venue, mode: p.mode, pair: p.pair,
+          side: isShort ? "short" : "long", seq: step,
+          features: {
+            price, reason, qty, remaining_qty: remaining, entry: state.entry, stop: state.stop, target: state.target,
+            rsi: exitRsi, fee_rate: DEFAULT_TAKER_RATE, timeframe_minutes: timeframe, detail: action.detail,
+          },
+          outcome: {
+            pnl_usd: sold.notionalUsd === null ? null : Math.round(totalRealised * 100) / 100,
+            pnl_pct: sold.notionalUsd === null || !(cost > 0) ? null : Math.round((totalRealised / cost) * 10_000) / 100,
+            hold_hours: Math.round(((now - state.openedAt) / 3_600_000) * 100) / 100,
+            exit_reason: reason,
+            closed: remaining <= 0 && action.kind !== "trim",
+          },
+        });
+      }
       if (action.kind === "trim") {
         await d
           .from("positions")
@@ -330,10 +354,14 @@ export async function createPendingPosition(args: {
   openNow?: { qty: number; entry: number };
   /** "short" only for PAPER shorts; the database refuses a live short. */
   side?: "long" | "short";
+  /** Every indicator and threshold used for this entry, stored to trade_features. */
+  features?: import("@/domain/trade-features").EntryFeatures;
+  /** The strategy parameters in force, stored with the snapshot. */
+  strategyParams?: unknown;
 }): Promise<void> {
   if (args.side === "short" && args.mode !== "paper") throw new Error("a short can only be paper");
   const d = await db();
-  const { error } = await d.from("positions").insert({
+  const { data: inserted, error } = await d.from("positions").insert({
     user_id: args.userId,
     temp_id: args.tempId,
     proposal_id: args.proposalId,
@@ -353,6 +381,13 @@ export async function createPendingPosition(args: {
     last_breakout_high: args.breakoutHigh,
     params: args.params as never,
     side: args.side ?? "long",
-  });
+  }).select("id").single();
   if (error) throw new Error(error.message);
+  if (args.features && inserted) {
+    const { recordEntryFeatures } = await import("@/lib/trade-features.server");
+    await recordEntryFeatures({
+      userId: args.userId, positionId: inserted.id, strategyId: args.strategyId, tempId: args.tempId, venue: args.venue,
+      mode: args.mode, pair: args.pair, side: args.side ?? "long", features: args.features, params: args.strategyParams ?? args.params,
+    });
+  }
 }

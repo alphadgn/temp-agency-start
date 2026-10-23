@@ -42,6 +42,7 @@ export const LEDGER_EVENT_TYPES: readonly EmploymentEvent["type"][] = [
   "cancelled",
   "unknown",
   "position_updated",
+  "strategy_updated",
 ];
 
 const KNOWN = new Set<string>(LEDGER_EVENT_TYPES);

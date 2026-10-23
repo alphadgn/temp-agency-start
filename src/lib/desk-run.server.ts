@@ -595,7 +595,7 @@ export async function runDeskFor(input: RunDeskInput): Promise<DeskRunOutcome> {
           `${market.question.text}: rule ${match.index + 1}: asset ${rule.asset} ✓, direction ${rule.direction} ✓, days ${rule.min_days}-${rule.max_days} ✓, ` +
             `liquidity/volume/spread ✓, outcome ${assessment.outcome} ✓, edge ${assessment.edgePoints}pt ≥ ${floor.points}pt ✓, ` +
             `shares ${shares} ≤ ${rule.max_shares} ✓, stake $${(costCents / 100).toFixed(2)} ≤ $${rule.max_stake_usd} ✓, ` +
-            `daily $${(spentTodayCents / 100).toFixed(2)}/${rule.daily_cap_usd} ✓, open ${openPositions}/${rule.max_open_positions} ✓, exposure ✓`,
+            `daily $${(spentTodayCents / 100).toFixed(2)}/${rule.daily_cap_usd} ✓, open ${openPositions}/${rule.max_open_positions ?? "no limit"} ✓, exposure ✓`,
         );
         const funds = await readVenueFunds(supabase, userId, "polymarket");
         const short = checkVenueFunds(funds, Math.round(costCents));

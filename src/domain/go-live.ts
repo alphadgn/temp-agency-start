@@ -9,7 +9,8 @@ export type GoLiveVenue = "kraken" | "robinhood";
 export interface GoLiveCaps {
   readonly maxStakeUsd: number;
   readonly dailyCapUsd: number;
-  readonly maxOpenPositions: number;
+  /** null = no fixed limit: the account risk budget decides. */
+  readonly maxOpenPositions: number | null;
   readonly slippageBps: number;
   readonly symbolCapUsd: number;
   readonly bucketCapUsd: number;
@@ -19,7 +20,7 @@ export interface SizeFact {
   readonly asset: string;
   /** Venue minimum order in USD; null = unknown. */
   readonly minOrderUsd: number | null;
-  /** Largest stake the drawdown ceiling lets through; null = decided per trade (stop set at entry). */
+  /** Largest stake the account risk budget lets through; null = decided per trade (stop set at entry) or equity unknown. */
   readonly fitStakeUsd: number | null;
 }
 
@@ -87,7 +88,7 @@ export function goLiveBlockers(f: GoLiveFacts): string[] {
     const detail = sized
       .map((s) => `${s.asset}: $${s.fitStakeUsd!.toFixed(2)} fits, minimum $${s.minOrderUsd!.toFixed(2)}`)
       .join("; ");
-    out.push(`The account is too small for this strategy under the TEMP's drawdown ceiling (${detail}). Add a stop to the strategy or lower its daily cap only if you mean to; the ceiling itself is not changed.`);
+    out.push(`The account is too small for this strategy under your risk budget (equity minus your minimum account balance, minus what is already at risk): ${detail}. Add a stop, lower the minimum account balance, or add funds, only if you mean to.`);
   }
   return out;
 }
@@ -106,7 +107,7 @@ export function goLiveAcknowledgments(f: Pick<GoLiveFacts, "venue" | "hasExits">
       : "Robinhood terms: orders are placed under your own Robinhood Crypto account and its terms, with your stored API key. There is no withdrawal or transfer path.",
   );
   list.push(
-    `Caps that apply: $${caps.maxStakeUsd} a trade, $${caps.dailyCapUsd} a day, ${caps.maxOpenPositions} open positions, ${caps.slippageBps}bp slippage, $${caps.symbolCapUsd} per coin, $${caps.bucketCapUsd} per pair.`,
+    `Caps that apply: $${caps.maxStakeUsd} a trade, $${caps.dailyCapUsd} a day, ${caps.maxOpenPositions === null ? "no fixed open-position limit (the risk budget decides)" : `${caps.maxOpenPositions} open positions`}, ${caps.slippageBps}bp slippage, $${caps.symbolCapUsd} per coin, $${caps.bucketCapUsd} per pair.`,
   );
   return list;
 }

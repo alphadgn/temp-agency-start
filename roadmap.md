@@ -65,3 +65,12 @@
 - [x] 3 Chart end-label collision (home collection chart + P&L + history)
 - [x] 4A Risk review: real product rules, data-gap feeds, null symbol cap = stake, daily cap clamped to balance, TP vs fees, suggestion validator
 - [x] 4 Paper/dry risk review for founder; Help Desk guide; build, tests, security scan
+
+## 2026-10-23: founder batch (in priority order)
+- [x] 1 Apply approved risk-review values to affa77c3 ($4 stake, $12 day, 2.5% mean distance, 25bp) via server save path + one audit event; Kraken-minimum warning on card and rule checks; 0.40% fee estimate; holder-limit box shows effective value
+- [x] 2 Remove "A sell can never exceed..." wording; profit-first exits with min_profit_pct (0.3%), force-exit-at-max-hold option (off); tick-precision prices; tests
+- [x] 3 trade_features table; "What's working" panel; history fed to risk review with deterministic suggestion (>=20 closed trades)
+- [x] 4 Capacity-based open-position limit: minimum account balance, risk budget, optional max_open; remove hidden 4% ceiling; tests
+- [ ] 5 Asset groups (Crypto, Metals, Energy, Indices, Prediction markets) in the registry, venues per group, Kalshi green surface
+- [ ] 6 Kalshi venue: encrypted key panel, RSA-PSS signing, event contracts; perps if public API has them; Kalshi Perps strategy (1x default, 3x cap, liquidation buffer, funding check); Go-live acknowledgments; AGENTS rule; backtests for Short and Kalshi Perps; tests
+- [ ] 7 Reown AppKit: REOWN_PROJECT_ID secret, Explorer API links, Rabby via WalletConnect if listed

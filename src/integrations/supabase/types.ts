@@ -176,6 +176,42 @@ export type Database = {
         }
         Relationships: []
       }
+      backtests: {
+        Row: {
+          candles_from: string | null
+          candles_to: string | null
+          computed_at: string
+          id: string
+          kind: string
+          params: Json
+          params_hash: string
+          result: Json
+          scope: string
+        }
+        Insert: {
+          candles_from?: string | null
+          candles_to?: string | null
+          computed_at?: string
+          id?: string
+          kind: string
+          params: Json
+          params_hash: string
+          result: Json
+          scope: string
+        }
+        Update: {
+          candles_from?: string | null
+          candles_to?: string | null
+          computed_at?: string
+          id?: string
+          kind?: string
+          params?: Json
+          params_hash?: string
+          result?: Json
+          scope?: string
+        }
+        Relationships: []
+      }
       candle_backfill: {
         Row: {
           c: number | null
@@ -320,6 +356,36 @@ export type Database = {
         }
         Relationships: []
       }
+      kalshi_credentials: {
+        Row: {
+          account_label: string
+          created_at: string
+          key_id: string
+          key_type: string
+          perps_enabled: boolean | null
+          private_key_enc: string
+          user_id: string
+        }
+        Insert: {
+          account_label?: string
+          created_at?: string
+          key_id: string
+          key_type: string
+          perps_enabled?: boolean | null
+          private_key_enc: string
+          user_id: string
+        }
+        Update: {
+          account_label?: string
+          created_at?: string
+          key_id?: string
+          key_type?: string
+          perps_enabled?: boolean | null
+          private_key_enc?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       kraken_book_cache: {
         Row: {
           book: Json | null
@@ -446,6 +512,27 @@ export type Database = {
           token_id?: string | null
           user_id?: string
           venue_yes_cents?: number | null
+        }
+        Relationships: []
+      }
+      perps_strategies: {
+        Row: {
+          group_id: string
+          params: Json
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          group_id: string
+          params?: Json
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          group_id?: string
+          params?: Json
+          updated_at?: string
+          user_id?: string
         }
         Relationships: []
       }
@@ -952,6 +1039,60 @@ export type Database = {
           id?: string
           ok?: boolean
           source?: string
+        }
+        Relationships: []
+      }
+      trade_features: {
+        Row: {
+          at: string
+          features: Json
+          id: string
+          mode: string
+          outcome: Json | null
+          pair: string
+          params: Json | null
+          phase: string
+          position_id: string
+          seq: number
+          side: string
+          strategy_id: string | null
+          temp_id: number | null
+          user_id: string
+          venue: string
+        }
+        Insert: {
+          at?: string
+          features?: Json
+          id?: string
+          mode: string
+          outcome?: Json | null
+          pair: string
+          params?: Json | null
+          phase: string
+          position_id: string
+          seq?: number
+          side?: string
+          strategy_id?: string | null
+          temp_id?: number | null
+          user_id: string
+          venue: string
+        }
+        Update: {
+          at?: string
+          features?: Json
+          id?: string
+          mode?: string
+          outcome?: Json | null
+          pair?: string
+          params?: Json | null
+          phase?: string
+          position_id?: string
+          seq?: number
+          side?: string
+          strategy_id?: string | null
+          temp_id?: number | null
+          user_id?: string
+          venue?: string
         }
         Relationships: []
       }

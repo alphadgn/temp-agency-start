@@ -165,7 +165,10 @@ export function ownerMandateContext(
   const rank = args.ownerCleared && !rankReaches(base.rank, args.desk) ? DESK_RANK_FLOOR[args.desk] : base.rank;
   return {
     ...base, rank, desk: args.desk, edgeFloorPoints: args.edgeFloorPoints, bookSizeUsd: args.dailyCapUsd,
-    mandate: { drawdownBps: base.mandate.drawdownBps, turnoverTurns: 1 }, usedDrawdownBps: base.usedDrawdownBps, usedTurnoverTurns: 0,
+    // No hidden fixed drawdown ceiling on the holder's own trades: the account
+    // risk budget (equity minus the holder's minimum balance, in evaluateSpotRule)
+    // replaces it. Career drawdown is still folded from the record for XP only.
+    mandate: { drawdownBps: Number.POSITIVE_INFINITY, turnoverTurns: 1 }, usedDrawdownBps: 0, usedTurnoverTurns: 0,
   };
 }
 
