@@ -59,7 +59,7 @@ export function KalshiPanel() {
           <p className="text-[11px]">
             Create a key on Kalshi under Account, API Keys. It is checked with a read-only balance call before it is stored, encrypted, and it is never shown again.
           </p>
-          <button type="submit" disabled={c.isPending || !keyId || !pem} className={`min-h-11 w-fit border-2 border-line px-3 py-1 font-mono text-xs disabled:opacity-50 ${venueSelectedClass("kraken")}`}>
+          <button type="submit" disabled={c.isPending || !keyId || !pem} className={`min-h-11 w-fit border-2 border-line px-3 py-1 font-mono text-xs disabled:opacity-50 ${venueSelectedClass("kalshi")}`}>
             {c.isPending ? "Checking with Kalshi..." : "Connect"}
           </button>
           {c.data && !c.data.ok && <p className="font-mono text-[11px] text-tie">{c.data.detail}</p>}

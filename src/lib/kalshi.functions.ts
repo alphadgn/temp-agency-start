@@ -140,7 +140,8 @@ export const readBacktest = createServerFn({ method: "GET" })
       perps = readPerpsParams(row?.params);
     }
     try {
-      return await backtestFor(data.kind, perps);
+      const r = await backtestFor(data.kind, perps);
+      return r ? { summary: r.summary, computedAt: r.computedAt, candles: r.candles } : null;
     } catch {
       return null;
     }
