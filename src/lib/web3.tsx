@@ -23,7 +23,8 @@ import {
   useWalletSlots,
 } from "@/lib/wallet-slots";
 import { cn } from "@/lib/utils";
-import { openLinkFor } from "@/domain/wallet-links";
+import { openLinkFor, walletConnectLinkFor } from "@/domain/wallet-links";
+import { reownPairing } from "@/lib/reown.functions";
 import { useConfirm } from "@/components/ConfirmDialog";
 import { readOpenTradeCounts } from "@/lib/open-trades.functions";
 import { signOutLines, type OpenTradeCounts } from "@/domain/open-trades";
@@ -101,7 +102,22 @@ function walletBrowserLink(rdns: string, here: string): string | null {
  * cannot tell whether an app is installed, so it never guesses "Install";
  * the download page is a small link underneath.
  */
-function RecommendedRow({ entry, here, handheld }: { entry: (typeof RECOMMENDED)[number]; here: string; handheld: boolean }) {
+type PairingLinks = Record<string, { native: string | null; universal: string | null }>;
+
+function RecommendedRow({
+  entry,
+  here,
+  handheld,
+  paired,
+  onPair,
+}: {
+  entry: (typeof RECOMMENDED)[number];
+  here: string;
+  handheld: boolean;
+  /** WalletConnect pairing is available for this wallet (Reown registry link + project id). */
+  paired: boolean;
+  onPair: (rdns: string, label: string) => void;
+}) {
   const [shown, setShown] = useState(false);
   const [copied, setCopied] = useState<"idle" | "ok" | "err">("idle");
   const open = here !== "" ? openLinkFor(entry.rdns, here) : null;
@@ -119,6 +135,11 @@ function RecommendedRow({ entry, here, handheld }: { entry: (typeof RECOMMENDED)
           {label}
           <span className="stencil shrink-0 text-ink-faint">Get it ↗</span>
         </a>
+      ) : paired ? (
+        <button type="button" onClick={() => onPair(entry.rdns, entry.name)} className={rowCls}>
+          {label}
+          <span className="stencil shrink-0 text-ink-faint">Open in {entry.name.replace(/ Wallet$/, "")} ↗</span>
+        </button>
       ) : open?.kind === "deeplink" ? (
         <a href={open.href} className={rowCls}>
           {label}
@@ -668,6 +689,62 @@ export function Web3Root() {
     [confirmSignOut],
   );
 
+  /* WalletConnect pairing for wallets with no documented dapp-browser link (Rabby). */
+  const pairingFn = useServerFn(reownPairing);
+  const [pairingCfg, setPairingCfg] = useState<{ projectId: string | null; links: PairingLinks } | null>(null);
+  useEffect(() => {
+    if (!open || !handheld || pairingCfg) return;
+    void pairingFn().then(setPairingCfg).catch(() => setPairingCfg({ projectId: null, links: {} }));
+  }, [open, handheld, pairingCfg, pairingFn]);
+  const pairing = pairingCfg?.projectId ? pairingCfg.links : null;
+
+  const pairWith = useCallback(
+    async (rdns: string, label: string) => {
+      const links = pairing?.[rdns];
+      const projectId = pairingCfg?.projectId;
+      if (!links || !projectId) return;
+      setError(null);
+      try {
+        const { EthereumProvider } = await import("@walletconnect/ethereum-provider");
+        const wc = await EthereumProvider.init({
+          projectId,
+          chains: [1],
+          optionalChains: [4663],
+          showQrModal: false,
+          metadata: {
+            name: "TEMP Agency",
+            description: "Sign in with your wallet. No transaction is ever sent.",
+            url: window.location.origin,
+            icons: [`${window.location.origin}/icon-192.png`],
+          },
+        });
+        wc.on("display_uri", (uri: string) => {
+          const href = walletConnectLinkFor(links, uri);
+          if (href) window.location.href = href;
+        });
+        // Signature requests travel over the relay; bring the wallet forward for them.
+        const bridged: Eip1193 = {
+          request: (args) => {
+            const p = wc.request(args as never) as Promise<unknown>;
+            if (args.method === "personal_sign" && links.native) {
+              window.setTimeout(() => {
+                window.location.href = links.native!;
+              }, 400);
+            }
+            return p;
+          },
+          on: (event, handler) => wc.on(event as never, handler as never),
+          removeListener: (event, handler) => wc.removeListener(event as never, handler as never),
+        };
+        if (!wc.session) await wc.connect();
+        await connectWith(bridged, label, rdns);
+      } catch (thrown) {
+        report(thrown, label);
+      }
+    },
+    [pairing, pairingCfg, connectWith, report],
+  );
+
   const mismatch = signedInAs !== null && connected !== null && connected !== signedInAs;
 
   const button = (
@@ -703,6 +780,8 @@ export function Web3Root() {
             legacy={legacy}
             onClose={() => setOpen(false)}
             onConnect={(provider, label, rdns) => void connectWith(provider, label, rdns)}
+            pairing={pairing}
+            onPair={(rdns, label) => void pairWith(rdns, label)}
             onSign={() => job && void sign(job)}
             onStartOver={() => {
               setJob(null);
@@ -965,7 +1044,11 @@ function Dialog({
   onConnect,
   onSign,
   onStartOver,
+  pairing,
+  onPair,
 }: {
+  pairing: PairingLinks | null;
+  onPair: (rdns: string, label: string) => void;
   phase: Phase;
   error: string | null;
   busyWith: string | null;
@@ -1174,7 +1257,7 @@ function Dialog({
             <p className="stencil text-ink-muted">{handheld ? "Open in your wallet app" : "Recommended"}</p>
             <ul className="mt-2.5 space-y-1.5">
               {missing.map((entry) => (
-                <RecommendedRow key={entry.rdns} entry={entry} here={here} handheld={handheld} />
+                <RecommendedRow key={entry.rdns} entry={entry} here={here} handheld={handheld} paired={pairing !== null && pairing[entry.rdns] !== undefined} onPair={onPair} />
               ))}
             </ul>
           </section>
