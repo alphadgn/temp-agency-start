@@ -1,4 +1,4 @@
-import { generateKeyPairSync, createPublicKey, verify, constants } from "node:crypto";
+import { generateKeyPairSync, verify, constants } from "node:crypto";
 import { describe, expect, it } from "vitest";
 
 import { importKalshiKey, kalshiHeaders, kalshiSigningMessage, parsePrivatePem } from "@/lib/kalshi-sign";
@@ -50,7 +50,7 @@ describe("Kalshi request signing", () => {
     const signer = await importKalshiKey(privateKey.export({ type: "pkcs8", format: "pem" }).toString());
     expect(signer?.type).toBe("ed25519");
     const sig = await signer!.sign("hello");
-    expect(verify(null, Buffer.from("hello"), createPublicKey(publicKey), Buffer.from(sig, "base64"))).toBe(true);
+    expect(verify(null, Buffer.from("hello"), publicKey, Buffer.from(sig, "base64"))).toBe(true);
   });
 
   it("refuses an encrypted or malformed key", async () => {
