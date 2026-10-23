@@ -1,30 +1,37 @@
 import { Link } from "@tanstack/react-router";
 import type { ReactNode } from "react";
 
-import { DEFAULT_STRATEGY_SOURCE, sourceIdForStrategy } from "@/domain/strategy-sources";
+import { DEFAULT_STRATEGY_PAGE, pageForStrategy, type StrategyPage } from "@/domain/strategy-sources";
 import { armedStrategy, useStrategies } from "@/lib/strategies";
 
 /**
- * A link to the Strategy page that goes straight to the right source: the
- * page of the armed strategy, or the first source when nothing is armed.
+ * A link to the Strategy page that goes straight to the right venue and
+ * category: the page of the armed strategy, or Kraken CLI · Crypto when
+ * nothing is armed.
  */
 export function StrategyLink({
   children,
   className,
-  source,
+  page,
   onClick,
 }: {
   children: ReactNode;
   className?: string;
-  /** Force a source page (e.g. the builder) instead of the armed strategy's. */
-  source?: string;
+  /** Force a page (e.g. the builder) instead of the armed strategy's. */
+  page?: StrategyPage;
   onClick?: () => void;
 }) {
   const strategies = useStrategies();
   const armed = armedStrategy(strategies.data);
-  const id = source ?? (armed ? sourceIdForStrategy(armed) : DEFAULT_STRATEGY_SOURCE);
+  const target = page ?? (armed ? pageForStrategy(armed) : DEFAULT_STRATEGY_PAGE);
   return (
-    <Link to="/strategy/$source" params={{ source: id }} className={className} onClick={onClick}>
+    <Link
+      to="/strategy/$venue/$category"
+      params={{ venue: target.venue, category: target.category }}
+      hash={target.hash}
+      className={className}
+      onClick={onClick}
+    >
       {children}
     </Link>
   );

@@ -92,7 +92,7 @@ function ReviewView({ rec, baseText }: { rec: ReviewRecord; baseText: string | n
                   } catch {
                     // storage unavailable
                   }
-                  void navigate({ to: "/strategy/$source", params: { source: "user-data" } });
+                  void navigate({ to: "/strategy/$venue/$category", params: { venue: "user-data", category: "crypto" } });
                 }}
               >
                 Apply

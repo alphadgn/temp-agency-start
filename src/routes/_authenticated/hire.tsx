@@ -690,7 +690,7 @@ function HirePage() {
             )}
             <p className="mt-1 font-mono text-xs text-ink-muted">
               A house strategy is armed for you when you hire. To write your own, upload it on the{" "}
-              <StrategyLink source="user-data" className="underline">
+              <StrategyLink page={{ venue: "user-data", category: "crypto" }} className="underline">
                 Strategy: User data page
               </StrategyLink>{" "}
               and arm it there.
