@@ -1,0 +1,82 @@
+import { Link } from "@tanstack/react-router";
+
+import { SectionTabs } from "@/components/SectionTabs";
+import { StrategySourcePage } from "@/components/StrategySourcePage";
+import { GroupStrategyPage } from "@/components/GroupStrategyPage";
+import { VenueSurface } from "@/components/VenueSurface";
+import {
+  strategiesFor,
+  strategyCategoryById,
+  strategyVenueById,
+  venuesOffering,
+} from "@/domain/strategy-sources";
+
+/**
+ * One Strategy page: a venue and a category from the registry. Shows only
+ * that pair's strategies, or, when the venue does not offer the category,
+ * which venue does. Nothing can be armed on a "not on this venue" page.
+ */
+export function StrategyPairPage({ venueId, categoryId }: { venueId: string; categoryId: string }) {
+  const venue = strategyVenueById(venueId);
+  const category = strategyCategoryById(categoryId);
+  if (!venue || !category) return null;
+  const sources = strategiesFor(venue.id, category.id);
+  return (
+    <main className="mx-auto max-w-6xl px-4 py-6">
+      <SectionTabs section="agency" />
+      <h1 className="text-2xl">
+        Strategy: {venue.label} · {category.label}
+      </h1>
+      {sources.length === 0 ? (
+        <NotOffered venueId={venue.id} categoryId={category.id} />
+      ) : (
+        <>
+          <p className="mt-2 max-w-2xl text-sm text-ink-muted">
+            A strategy places nothing until you press Go live or Go paper on it. Other venues and categories are in the
+            Strategy menu above.
+          </p>
+          {sources.map((s) =>
+            s.template === "perps" || s.template === "prediction" ? (
+              <GroupStrategyPage key={s.id} source={s} />
+            ) : (
+              <StrategySourcePage key={s.id} source={s} />
+            ),
+          )}
+        </>
+      )}
+    </main>
+  );
+}
+
+function NotOffered({ venueId, categoryId }: { venueId: string; categoryId: string }) {
+  const venue = strategyVenueById(venueId)!;
+  const category = strategyCategoryById(categoryId)!;
+  const offering = venuesOffering(category.id);
+  return (
+    <VenueSurface venue={venue.colour} className="panel mt-6 p-4" id="not-offered">
+      <h2 className="text-xl">
+        {category.label}: not on {venue.name} yet
+      </h2>
+      <p className="mt-2 text-sm">
+        {venue.name} does not offer {category.label} in this app, so there is no strategy here and nothing can be armed
+        on this page.
+      </p>
+      {offering.length > 0 ? (
+        <p className="mt-2 text-sm">
+          {category.label} is offered on{" "}
+          {offering.map((v, i) => (
+            <span key={v.id}>
+              {i > 0 && (i === offering.length - 1 ? " and " : ", ")}
+              <Link to="/strategy/$venue/$category" params={{ venue: v.id, category: category.id }} className="underline">
+                {v.label} · {category.label}
+              </Link>
+            </span>
+          ))}
+          .
+        </p>
+      ) : (
+        <p className="mt-2 text-sm">No venue in this app offers {category.label} yet.</p>
+      )}
+    </VenueSurface>
+  );
+}
