@@ -24,14 +24,17 @@ export function StrategyLink({
   const strategies = useStrategies();
   const armed = armedStrategy(strategies.data);
   const target = page ?? (armed ? pageForStrategy(armed) : DEFAULT_STRATEGY_PAGE);
+  const params = { venue: target.venue, category: target.category };
+  const rest = { ...(className ? { className } : {}), ...(onClick ? { onClick } : {}) };
+  if (target.hash) {
+    return (
+      <Link to="/strategy/$venue/$category" params={params} hash={target.hash} {...rest}>
+        {children}
+      </Link>
+    );
+  }
   return (
-    <Link
-      to="/strategy/$venue/$category"
-      params={{ venue: target.venue, category: target.category }}
-      {...(target.hash ? { hash: target.hash } : {})}
-      className={className}
-      onClick={onClick}
-    >
+    <Link to="/strategy/$venue/$category" params={params} {...rest}>
       {children}
     </Link>
   );
