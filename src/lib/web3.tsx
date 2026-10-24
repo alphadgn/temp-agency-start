@@ -23,7 +23,7 @@ import {
   useWalletSlots,
 } from "@/lib/wallet-slots";
 import { cn } from "@/lib/utils";
-import { injectedWalletIdentity, openLinkFor, walletConnectLinkFor } from "@/domain/wallet-links";
+import { injectedHandoffUrl, injectedWalletIdentity, openLinkFor, walletConnectLinkFor } from "@/domain/wallet-links";
 import { reownPairing } from "@/lib/reown.functions";
 import { useConfirm } from "@/components/ConfirmDialog";
 import { readOpenTradeCounts } from "@/lib/open-trades.functions";
@@ -110,6 +110,7 @@ function RecommendedRow({
   handheld,
   paired,
   onPair,
+  onHandoff,
 }: {
   entry: (typeof RECOMMENDED)[number];
   here: string;
@@ -117,6 +118,8 @@ function RecommendedRow({
   /** WalletConnect pairing is available for this wallet (Reown registry link + project id). */
   paired: boolean;
   onPair: (rdns: string, label: string) => void;
+  /** The holder tapped "Open in <wallet>": this tab now waits honestly. */
+  onHandoff: (rdns: string, label: string, href: string) => void;
 }) {
   const [shown, setShown] = useState(false);
   const [copied, setCopied] = useState<"idle" | "ok" | "err">("idle");
@@ -135,16 +138,16 @@ function RecommendedRow({
           {label}
           <span className="stencil shrink-0 text-ink-faint">Get it ↗</span>
         </a>
+      ) : open?.kind === "deeplink" ? (
+        <a href={open.href} onClick={() => onHandoff(entry.rdns, entry.name, open.href)} className={rowCls}>
+          {label}
+          <span className="stencil shrink-0 text-ink-faint">Open in {entry.name.replace(/ Wallet$/, "")} ↗</span>
+        </a>
       ) : paired ? (
         <button type="button" onClick={() => onPair(entry.rdns, entry.name)} className={rowCls}>
           {label}
           <span className="stencil shrink-0 text-ink-faint">Open in {entry.name.replace(/ Wallet$/, "")} ↗</span>
         </button>
-      ) : open?.kind === "deeplink" ? (
-        <a href={open.href} className={rowCls}>
-          {label}
-          <span className="stencil shrink-0 text-ink-faint">Open in {entry.name.replace(/ Wallet$/, "")} ↗</span>
-        </a>
       ) : (
         <button type="button" onClick={() => setShown((v) => !v)} aria-expanded={shown} className={rowCls}>
           {label}
@@ -348,7 +351,16 @@ function useDiscovery(): { wallets: Discovered[]; legacy: Eip1193 | null } {
     window.addEventListener("ethereum#initialized", readInjected);
     window.dispatchEvent(new Event("eip6963:requestProvider"));
     readInjected();
+    // A wallet browser can inject after the page script has run; look again for a few seconds.
+    let tries = 0;
+    const poll = window.setInterval(() => {
+      tries += 1;
+      readInjected();
+      window.dispatchEvent(new Event("eip6963:requestProvider"));
+      if (tries >= 15) window.clearInterval(poll);
+    }, 200);
     return () => {
+      window.clearInterval(poll);
       window.removeEventListener("eip6963:announceProvider", onAnnounce);
       window.removeEventListener("ethereum#initialized", readInjected);
     };
@@ -415,8 +427,18 @@ export function Web3Root() {
 
   const [here, setHere] = useState("");
   const [handheld, setHandheld] = useState(false);
+  /** Opened by a wallet app with `?connect=injected`: sign in with the injected wallet without a tap. */
+  const [viaMarker, setViaMarker] = useState(false);
+  const [autoPending, setAutoPending] = useState(false);
+  const [autoTried, setAutoTried] = useState(false);
+  const [autoMissing, setAutoMissing] = useState(false);
+  /** Safari after "Open in <wallet>": the wallet's own browser finishes the sign-in. */
+  const [handoff, setHandoff] = useState<Handoff | null>(null);
+  /** Each connect attempt has a number; a stale attempt's answer is ignored. */
+  const attempt = useRef(0);
   useEffect(() => {
-    setHere(window.location.href);
+    // The wallet app is asked to open the front page with a marker, then come back to where the holder was.
+    setHere(injectedHandoffUrl(window.location.origin, next.current ?? `${window.location.pathname}${window.location.search}`));
     const ua = navigator.userAgent;
     setHandheld(
       /android|iphone|ipod/i.test(ua) ||
@@ -440,13 +462,23 @@ export function Web3Root() {
     openDialog(request.next, { intent: request.intent, profile: request.profile });
   }, [request, openDialog]);
 
-  /* Sent here by a page that needs a wallet: `/?connect=1&next=/hire`. */
+  /*
+   * Sent here by a page that needs a wallet: `/?connect=1&next=/hire`.
+   * Or opened inside a wallet app by "Open in <wallet>": `/?connect=injected&return=/hire`.
+   */
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
-    if (params.get("connect") !== "1") return;
-    const target = safeNext(params.get("next"));
+    const mode = params.get("connect");
+    if (mode !== "1" && mode !== "injected") return;
+    const raw = safeNext(params.get(mode === "injected" ? "return" : "next"));
+    const target = raw === "/" ? null : raw;
     params.delete("connect");
     params.delete("next");
+    params.delete("return");
+    if (mode === "injected") {
+      setViaMarker(true);
+      setAutoPending(true);
+    }
     const rest = params.toString();
     window.history.replaceState(
       window.history.state,
@@ -528,13 +560,7 @@ export function Web3Root() {
       const err = thrown as { code?: number; message?: string };
       const raw = thrown instanceof WalletSilent ? `${label} never answered.` : err.message || "";
       setWalletFlow({ status: "error", code: flowCodeOf(raw, err.code), message: flowText(raw) || `Could not complete sign-in with ${label}.` });
-      setError(
-        thrown instanceof WalletSilent
-          ? `${label} never answered. Open it, check for a pending request, and try again.`
-          : err.code === 4001
-            ? "Cancelled. Nothing was signed and nothing changed."
-            : (err.message && flowText(err.message)) || `Could not complete sign-in with ${label}.`,
-      );
+      setError(walletErrorText(thrown, label));
       reset();
     },
     [reset],
@@ -543,6 +569,8 @@ export function Web3Root() {
   /** The signature, checked by the server, exchanged for a session. */
   const sign = useCallback(
     async (current: Job) => {
+      const mine = attempt.current;
+      const stale = () => mine !== attempt.current;
       setError(null);
       setBusyWith(current.label);
       setPhase("signing");
@@ -552,6 +580,7 @@ export function Web3Root() {
           hexMessage(current.message),
           current.address,
         ]);
+        if (stale()) return;
         setWalletFlow({ status: "verifying", code: null, message: null });
         const { tokenHash } = await signInFn({
           data: {
@@ -582,6 +611,7 @@ export function Web3Root() {
         if (target) window.location.assign(target);
         else if (window.location.pathname === "/") void navigate({ to: "/hire" });
       } catch (thrown) {
+        if (stale()) return;
         if (thrown instanceof WalletSilent || (thrown as { code?: number }).code === 4001) {
           // Keep the message: the retry is one tap, inside a real gesture.
           report(thrown, current.label);
@@ -597,6 +627,9 @@ export function Web3Root() {
 
   const connectWith = useCallback(
     async (provider: Eip1193, label: string, rdns?: string) => {
+      const mine = ++attempt.current;
+      const stale = () => mine !== attempt.current;
+      setHandoff(null);
       setError(null);
       setBusyWith(label);
       setBusyRdns(rdns ?? null);
@@ -605,6 +638,7 @@ export function Web3Root() {
       setActive(provider);
       try {
         const address = await chooseAccount(provider, chooseAgain);
+        if (stale()) return;
         if (!address) {
           setError(`${label} returned no account. It may be locked. Unlock it and try again.`);
           reset();
@@ -615,6 +649,7 @@ export function Web3Root() {
         writeLastWallet(rdns ?? null);
 
         const [nonce, chainId] = await Promise.all([nonceFn(), signInChain(provider)]);
+        if (stale()) return;
         const message = createSiweMessage({
           domain: window.location.host,
           uri: window.location.origin,
@@ -632,6 +667,7 @@ export function Web3Root() {
         // outside a tap (some phones do), "Sign in" is the one-tap retry.
         await sign(current);
       } catch (thrown) {
+        if (stale()) return;
         report(thrown, label);
       }
     },
@@ -724,8 +760,16 @@ export function Web3Root() {
     async (rdns: string, label: string) => {
       const links = pairing?.[rdns];
       const projectId = pairingCfg?.projectId;
-      if (!links || !projectId) return;
+      if (!links || !projectId) {
+        setError(`WalletConnect pairing for ${label} is not available on this site right now.`);
+        return;
+      }
+      setHandoff(null);
       setError(null);
+      setBusyWith(label);
+      setBusyRdns(rdns);
+      setPhase("connecting");
+      setWalletFlow({ status: "connecting", code: null, message: null });
       try {
         const { EthereumProvider } = await import("@walletconnect/ethereum-provider");
         const SITE_URL = "https://tempagency.wtf";
@@ -760,7 +804,21 @@ export function Web3Root() {
           on: (event, handler) => wc.on(event as never, handler as never),
           removeListener: (event, handler) => wc.removeListener(event as never, handler as never),
         };
-        if (!wc.session) await wc.connect();
+        if (!wc.session) {
+          await new Promise<void>((resolve, reject) => {
+            const timer = window.setTimeout(() => reject(new WalletSilent("The WalletConnect pairing")), WALLET_TIMEOUT_MS);
+            wc.connect().then(
+              () => {
+                window.clearTimeout(timer);
+                resolve();
+              },
+              (e: unknown) => {
+                window.clearTimeout(timer);
+                reject(e);
+              },
+            );
+          });
+        }
         await connectWith(bridged, label, rdns);
       } catch (thrown) {
         report(thrown, label);
