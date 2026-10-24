@@ -56,6 +56,15 @@ export const Route = createFileRoute("/api/public/cron/reconcile-orders")({
           flowNote = `flow: failed (${e instanceof Error ? e.message.slice(0, 120) : "error"})`;
         }
         candleNote += `; ${flowNote}`;
+        // Hedge Point backtest months over the stored history, a couple at a time.
+        if (Math.floor(now / 60_000) % 5 === 2) {
+          try {
+            const { advanceHedgeBacktests } = await import("@/lib/hedge-point-backtest.server");
+            candleNote += `; hedge backtest months ready ${await advanceHedgeBacktests(Date.now())}`;
+          } catch (e) {
+            candleNote += `; hedge backtest: failed (${e instanceof Error ? e.message.slice(0, 80) : "error"})`;
+          }
+        }
 
         const { data: open } = await supabaseAdmin
           .from("proposals")
