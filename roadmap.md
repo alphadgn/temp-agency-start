@@ -83,3 +83,6 @@
 - [x] /strategy/$venue/$category pages; "not on <exchange> yet" pages with link, nothing armable
 - [x] Redirects from /strategy, /strategy/<old source>; in-app links, Help Desk guide, AGENTS
 - [x] Tests (menu generation, every route renders, redirects, unavailable pages refuse to arm); build, tests, security scan
+
+## 2026-10-24: build install failure
+- [x] Package server returned 429 (rate limit) during install; retried, packages install and typecheck passes
