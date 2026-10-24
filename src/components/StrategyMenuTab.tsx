@@ -6,7 +6,7 @@ import { useEffect, useRef, useState } from "react";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { strategyMenu, strategyPageOf, strategyTabLabel, type MenuCategory, type MenuVenue } from "@/domain/strategy-sources";
-import { venueSelectedClass } from "@/lib/venue-style";
+import { venueTabClass } from "@/lib/venue-style";
 import { cn } from "@/lib/utils";
 
 const ITEM =
@@ -17,7 +17,7 @@ const PANEL =
 
 /** Venue colour for an exchange; neutral ink for User data. */
 function venueClass(colour: MenuVenue["colour"]): string {
-  return colour ? venueSelectedClass(colour) : "bg-paper text-ink";
+  return venueTabClass(colour);
 }
 
 function categoryClass(v: MenuVenue, c: MenuCategory): string {
@@ -53,12 +53,14 @@ function CategoryLink({ v, c, here }: { v: MenuVenue; c: MenuCategory; here: boo
  * Both levels come from the registry in `strategy-sources.ts`. Tap or
  * keyboard; closes on outside tap or Escape.
  */
-export function StrategyMenuTab({ className }: { className: string }) {
+export function StrategyMenuTab({ className, idleClassName }: { className: string; idleClassName: string }) {
   const path = useRouterState({ select: (s) => s.location.pathname });
   const active = path === "/strategy" || path.startsWith("/strategy/");
   const here = strategyPageOf(path);
   const isMobile = useIsMobile();
   const menu = strategyMenu();
+  const selectedVenue = menu.find((v) => v.id === here?.venue) ?? null;
+  const tone = active ? cn("border-line", venueTabClass(selectedVenue?.colour ?? null)) : idleClassName;
   const [open, setOpen] = useState(false);
   const [drill, setDrill] = useState<string | null>(null);
   const contentRef = useRef<HTMLDivElement>(null);
@@ -83,7 +85,8 @@ export function StrategyMenuTab({ className }: { className: string }) {
     >
       <DropdownMenuTrigger
         aria-current={active ? "page" : undefined}
-        className={cn(className, "max-w-full gap-1.5 whitespace-normal text-left outline-none focus-visible:ring-2 focus-visible:ring-ring sm:whitespace-nowrap")}
+        data-venue={active ? (selectedVenue?.id ?? undefined) : undefined}
+        className={cn(className, tone, "max-w-full gap-1.5 whitespace-normal text-left outline-none focus-visible:ring-2 focus-visible:ring-ring sm:whitespace-nowrap")}
       >
         {strategyTabLabel(path)}
         <ChevronDown aria-hidden className="h-3.5 w-3.5" />

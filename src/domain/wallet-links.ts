@@ -81,3 +81,16 @@ export function walletConnectLinkFor(links: { readonly native: string | null; re
   }
   return null;
 }
+
+/**
+ * Names a legacy injected provider (`window.ethereum`) that did not announce
+ * itself over EIP-6963. Rabby's in-app browser sets `isRabby`; it is checked
+ * first because Rabby also sets `isMetaMask` for compatibility. Null when the
+ * provider gives no name: the dialog then shows a plain "Browser wallet".
+ */
+export function injectedWalletIdentity(eth: unknown): { readonly rdns: string; readonly name: string } | null {
+  if (!eth || typeof eth !== "object") return null;
+  const flags = eth as Record<string, unknown>;
+  if (flags["isRabby"] === true) return { rdns: "io.rabby", name: "Rabby Wallet" };
+  return null;
+}

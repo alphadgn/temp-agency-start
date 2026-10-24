@@ -55,3 +55,15 @@ describe("WalletConnect pairing links from the Reown registry", () => {
     expect(walletConnectLinkFor({ native: null, universal: null }, wc)).toBeNull();
   });
 });
+
+describe("injectedWalletIdentity", () => {
+  it("names Rabby's injected provider even though it also claims MetaMask", async () => {
+    const { injectedWalletIdentity } = await import("@/domain/wallet-links");
+    expect(injectedWalletIdentity({ isRabby: true, isMetaMask: true })).toEqual({ rdns: "io.rabby", name: "Rabby Wallet" });
+  });
+  it("gives no name to an unflagged provider or to nothing", async () => {
+    const { injectedWalletIdentity } = await import("@/domain/wallet-links");
+    expect(injectedWalletIdentity({ isMetaMask: true })).toBeNull();
+    expect(injectedWalletIdentity(undefined)).toBeNull();
+  });
+});

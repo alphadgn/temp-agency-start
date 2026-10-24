@@ -32,3 +32,19 @@ describe("strategy picker and venue variants", () => {
     expect(venueSelectedClass("polymarket")).toContain("bg-lime");
   });
 });
+describe("venueTabClass: the Strategy tab follows the selected venue", async () => {
+  const { venueTabClass, surfaceVenueOf } = await import("../venue-style");
+  it("Kraken purple, Robinhood yellow, Kalshi green", () => {
+    expect(venueTabClass("kraken")).toBe("venue-selected-kraken");
+    expect(venueTabClass("robinhood")).toBe("venue-selected-robinhood");
+    expect(venueTabClass("kalshi")).toBe("venue-selected-kalshi");
+  });
+  it("User data (no venue) is neutral, never the generic lime", () => {
+    expect(venueTabClass(null)).toBe("bg-paper text-ink");
+    expect(venueTabClass(null)).not.toContain("lime");
+  });
+  it("Kalshi containers keep their colour", () => {
+    expect(surfaceVenueOf("kalshi")).toBe("kalshi");
+    expect(surfaceVenueOf("polymarket")).toBeNull();
+  });
+});
