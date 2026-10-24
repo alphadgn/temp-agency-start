@@ -43,10 +43,11 @@ describe("Strategy menu generated from the registry", () => {
   });
 
   it("each page shows only its own strategies", () => {
-    expect(strategiesFor("kraken", "crypto").map((s) => s.label)).toEqual(["Re-entry and Perfect Pullback", "Short (paper)"]);
-    expect(strategiesFor("kraken", "crypto").flatMap((s) => s.kinds)).toEqual(["reentry", "pullback", "short"]);
+    expect(strategiesFor("kraken", "crypto").map((s) => s.label)).toEqual(["Re-entry and Perfect Pullback", "Short (paper)", "The Hedge Point", "The Hedge Point — Order Flow Only"]);
+    expect(strategiesFor("kraken", "crypto").flatMap((s) => s.kinds)).toEqual(["reentry", "pullback", "short", "hedge_point", "hedge_point"]);
     expect(strategiesFor("robinhood", "crypto").map((s) => s.template)).toEqual(["venue"]);
-    for (const g of ["crypto", "metals", "energy", "indices"]) {
+    expect(strategiesFor("kalshi", "crypto").map((s) => s.template)).toEqual(["perps", "hedge", "hedge"]);
+    for (const g of ["metals", "energy", "indices"]) {
       expect(strategiesFor("kalshi", g).map((s) => s.template)).toEqual(["perps"]);
     }
     expect(strategiesFor("kalshi", "prediction").map((s) => s.template)).toEqual(["prediction"]);
