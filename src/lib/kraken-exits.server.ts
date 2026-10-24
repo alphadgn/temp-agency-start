@@ -92,7 +92,7 @@ export const krakenExits: VenueExitAdapter = {
     const ids = closed
       .filter((o) => o.type === "sell" && o.volumeExecuted > 0 && o.userref !== null && refGroupOf(o.userref) === refGroup)
       .filter((o) => canonicalPair(o.pair)?.id === spec.canonicalId)
-      .map((o) => o.txid);
+      .map((o) => ({ orderId: o.txid, volumeExecuted: o.volumeExecuted, ordertype: o.ordertype }));
     return { ok: true, value: ids };
   },
 };

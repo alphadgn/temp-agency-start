@@ -98,7 +98,7 @@ export interface VenueExitAdapter {
   /** Record every execution of one exit order as fills. */
   captureExitFills?(userId: string, tempId: number, orderId: string, reason: import("./push-message").ExitReason): Promise<VenueResult<{ written: number; tradeIds: readonly string[] }>>;
   /** Executed sells this app sent for one position (same reference group) since a time. */
-  appSellsSince?(userId: string, symbol: string, sinceMs: number, refGroup: number): Promise<VenueResult<readonly string[]>>;
+  appSellsSince?(userId: string, symbol: string, sinceMs: number, refGroup: number): Promise<VenueResult<readonly { orderId: string; volumeExecuted: number; ordertype: string }[]>>;
 }
 
 export interface VenueSellable {
