@@ -101,3 +101,15 @@ describe("saved Home Screen app helpers", () => {
     expect(parsePendingPairing("not json", now)).toBeNull();
   });
 });
+
+describe("injected wallet identity", () => {
+  it("names Rabby even though Rabby also sets isMetaMask", async () => {
+    const { injectedWalletIdentity } = await import("@/domain/wallet-links");
+    expect(injectedWalletIdentity({ isRabby: true, isMetaMask: true })?.rdns).toBe("io.rabby");
+  });
+  it("names MetaMask only when no other wallet's flag is set", async () => {
+    const { injectedWalletIdentity } = await import("@/domain/wallet-links");
+    expect(injectedWalletIdentity({ isMetaMask: true })?.rdns).toBe("io.metamask");
+    expect(injectedWalletIdentity({ isMetaMask: true, isCoinbaseWallet: true })).toBeNull();
+  });
+});
