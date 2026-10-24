@@ -374,14 +374,16 @@ async function chooseAccount(provider: Eip1193, chooser: boolean): Promise<strin
   return accounts?.[0] ?? null;
 }
 
-/** The chain the message names: the wallet's own when the server accepts it. */
-const SIGN_IN_CHAINS = new Set([4663, 1]);
-
+/**
+ * The chain the message names: the wallet's own (over WalletConnect, the
+ * chain the session approved and the signature is sent on). The server
+ * accepts a plain account's signature on any chain.
+ */
 async function signInChain(provider: Eip1193): Promise<number> {
   try {
-    const raw = await ask<string>(provider, "eth_chainId");
-    const id = Number.parseInt(raw, 16);
-    return SIGN_IN_CHAINS.has(id) ? id : 1;
+    const raw = await ask<string | number>(provider, "eth_chainId");
+    const id = typeof raw === "number" ? raw : Number.parseInt(raw, raw.startsWith("0x") ? 16 : 10);
+    return Number.isInteger(id) && id > 0 ? id : 1;
   } catch {
     return 1;
   }
