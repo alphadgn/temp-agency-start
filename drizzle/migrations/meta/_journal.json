@@ -29,6 +29,13 @@
       "when": 1792744163353,
       "tag": "0003_kalshi_perps_backtests",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1792817515434,
+      "tag": "0004_hedge_point",
+      "breakpoints": true
     }
   ]
 }
