@@ -2,7 +2,7 @@ import { useId, useState, type ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
 
 import glossaryMd from "@/content/trading-glossary.md?raw";
-import { findTerm, parseGlossary, tooltipText } from "@/domain/glossary";
+import { findTerm, parseGlossary, termIn, tooltipText } from "@/domain/glossary";
 
 const GLOSSARY = parseGlossary(glossaryMd);
 
@@ -41,4 +41,10 @@ export function Term({ name, children }: { name: string; children?: ReactNode })
       )}
     </span>
   );
+}
+
+/** App copy with a "?" for the first glossary term it mentions, or plain text when it mentions none. */
+export function Glossed({ text }: { text: string }) {
+  const t = termIn(GLOSSARY, text);
+  return t ? <Term name={t.term}>{text}</Term> : <>{text}</>;
 }

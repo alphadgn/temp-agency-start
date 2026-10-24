@@ -30,3 +30,13 @@ export const setSignalFilters = createServerFn({ method: "POST" })
     const { saveSignalFilters } = await import("@/lib/strategy-store.server");
     return saveSignalFilters(context.userId, data.id, data.filters);
   });
+
+/** Live value of every optional signal for one pair (public market data), shown beside each filter. */
+export const readSignalBoard = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) => z.object({ pair: z.enum(["XBT/USDC", "ETH/USDC", "SOL/USDC"]) }).parse(d))
+  .handler(async ({ data }) => {
+    const { readAllSignals } = await import("@/lib/signals.server");
+    const now = Date.now();
+    return { at: now, readings: await readAllSignals(data.pair, { stop_loss_pct: 5, take_profit_pct: 3, max_hold_hours: 72 }, now) };
+  });

@@ -101,6 +101,7 @@
 ## 2026-10-24 (pm): founder batch (in order)
 - [x] 1 TEMP card live values: same marks/unrealised as Open Positions (1 min refresh), sub-dollar precision, lot-precision sizes, Open P&L, no placeholder row; check other trade cards
 - [x] 2 Longest history backtests (Kraken OHLCVT, trades backfill to inception into 1m flow bars, progress), probability engine (walk-forward, Monte Carlo 5,000, kNN analogues, regimes), optional P(TP before SL) filter off by default
-- [ ] 3 Kalshi Event Edge strategy (lognormal p_model, fee, 1/4 Kelly, calibration), live path, native vs app-managed stops, settled-market backtest, comparison panel
-- [ ] 4 Trading glossary (exact file), Glossary page, "?" tooltips, Help Desk; shared signals module (optional, off by default, unavailable when missing); integrity guards as blockers only
-- [ ] 5 Reown metadata URL and icons on https://tempagency.wtf; report domains
+- [x] 3 Kalshi Event Edge: model, fee, slippage, spread cap, capped Kelly, calibration, stop note, settled backtest, scanner, comparison
+- [ ] 3b Event Edge live orders: needs confirmCore integration + Kalshi order reconciliation and a holder-approved first live order
+- [x] 4 Trading glossary (exact file), Glossary page, "?" tooltips, Help Desk; shared signals module (optional, off by default, unavailable when missing); integrity guards as blockers only
+- [x] 5 Reown metadata URL and icons on https://tempagency.wtf; report domains

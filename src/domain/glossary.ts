@@ -94,3 +94,53 @@ export function findTerm(g: Glossary, name: string): GlossaryTerm | undefined {
 export function tooltipText(t: GlossaryTerm): string {
   return t.def ?? t.body.replace(/\s*Src: .*$/, "").trim();
 }
+
+/** Words in app copy mapped to the glossary entry that explains them (first match wins). */
+const ALIASES: readonly (readonly [RegExp, string])[] = [
+  [/\brsi\b/i, "RSI"],
+  [/\bvwap\b/i, "VWAP"],
+  [/\bema\d*\b|\bsma\d*\b|moving average/i, "SMA / EMA"],
+  [/\batr\b/i, "ATR"],
+  [/bollinger/i, "Bollinger Bands"],
+  [/\bmacd\b/i, "MACD"],
+  [/\brvol\b|relative volume/i, "Relative volume (RVOL)"],
+  [/trailing/i, "Trailing stop"],
+  [/stop[- ]loss|take[- ]profit/i, "Take-profit / stop-loss"],
+  [/slippage/i, "Slippage"],
+  [/spread/i, "Bid-ask spread"],
+  [/liquidity|volume floor/i, "Liquidity"],
+  [/kelly/i, "Kelly criterion"],
+  [/drawdown/i, "Drawdown"],
+  [/funding/i, "Funding rate"],
+  [/leverage/i, "Leverage"],
+  [/liquidation/i, "Liquidation price"],
+  [/open interest/i, "Open interest"],
+  [/\bbasis\b/i, "Basis"],
+  [/gamma|\bgex\b/i, "Gamma exposure (GEX) / gamma regime / gamma flip"],
+  [/max pain/i, "Max pain"],
+  [/put\/call/i, "Put/call ratio"],
+  [/implied vol/i, "Implied volatility"],
+  [/breakout/i, "Breakout"],
+  [/retest/i, "Retest (role reversal)"],
+  [/pullback|\bdip\b/i, "Pullback"],
+  [/swing/i, "Swing high / swing low (pivot)"],
+  [/higher high|higher low/i, "Higher highs / higher lows"],
+  [/\bmean\b/i, "Mean reversion"],
+  [/volume profile|\bpoc\b/i, "Volume profile / POC"],
+  [/order flow|imbalance/i, "Buy/sell imbalance"],
+  [/\bcvd\b/i, "CVD"],
+  [/\bedge\b/i, "Edge / EV"],
+  [/calibration|brier/i, "Calibration"],
+  [/expectancy|win rate/i, "Expectancy / win rate"],
+  [/profit factor/i, "Profit factor"],
+  [/walk-forward|out-of-sample/i, "Out-of-sample / walk-forward"],
+  [/risk\/reward|\br multiple\b/i, "Risk/reward and R multiple"],
+  [/position siz|stake/i, "Position sizing"],
+  [/maker|taker|\bfees?\b/i, "Maker/taker fees"],
+];
+
+/** The glossary entry a piece of copy mentions, if any. */
+export function termIn(g: Glossary, text: string): GlossaryTerm | undefined {
+  for (const [re, name] of ALIASES) if (re.test(text)) return findTerm(g, name);
+  return undefined;
+}

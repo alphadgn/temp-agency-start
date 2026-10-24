@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { Glossed } from "@/components/Term";
 
 import type { ParamSpec, ParamValue } from "@/domain/strategy-params";
 
@@ -96,7 +97,7 @@ export function StrategyParamsEditor({
       <div key={s.key} className="flex flex-col gap-1 border-b border-line-soft pb-2">
         <label htmlFor={id} className="flex flex-wrap items-baseline justify-between gap-x-2">
           <span className="font-semibold">
-            {s.label}
+            <Glossed text={s.label} />
             {s.unit && s.kind === "number" ? `, ${s.unit}` : ""}
           </span>
           <span className="text-ink-muted">default {fmtDefault(s)}</span>

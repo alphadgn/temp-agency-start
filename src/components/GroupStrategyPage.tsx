@@ -7,6 +7,7 @@ import { VenueChip, VenueSurface } from "@/components/VenueSurface";
 import { StrategyParamsEditor } from "@/components/StrategyParamsEditor";
 import { BacktestPanel } from "@/components/BacktestPanel";
 import { ProbabilityPanel } from "@/components/ProbabilityPanel";
+import { EventEdgePanel } from "@/components/EventEdgePanel";
 import { assetGroupById } from "@/domain/asset-groups";
 import { PERPS_PARAMS, type ParamValue } from "@/domain/strategy-params";
 import type { StrategySource } from "@/domain/strategy-sources";
@@ -58,6 +59,7 @@ export function GroupStrategyPage({ source }: { source: StrategySource }) {
           </p>
         </section>
       )}
+      {source.template === "prediction" && source.venue === "kalshi" && <EventEdgePanel />}
     </section>
   );
 }

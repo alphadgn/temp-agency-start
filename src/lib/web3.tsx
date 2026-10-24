@@ -706,6 +706,7 @@ export function Web3Root() {
       setError(null);
       try {
         const { EthereumProvider } = await import("@walletconnect/ethereum-provider");
+        const SITE_URL = "https://tempagency.wtf";
         const wc = await EthereumProvider.init({
           projectId,
           chains: [1],
@@ -714,8 +715,9 @@ export function Web3Root() {
           metadata: {
             name: "TEMP Agency",
             description: "Sign in with your wallet. No transaction is ever sent.",
-            url: window.location.origin,
-            icons: [`${window.location.origin}/icon-192.png`],
+            // The site's canonical address, whichever host is open (the sign-in message itself stays bound to the open host).
+            url: SITE_URL,
+            icons: [`${SITE_URL}/icon-192.png`, `${SITE_URL}/icon-512.png`],
           },
         });
         wc.on("display_uri", (uri: string) => {

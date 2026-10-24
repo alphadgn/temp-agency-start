@@ -25,7 +25,7 @@ function StatsRow({ label, s }: { label: string; s: TradeStats }) {
   );
 }
 
-function StatsTable({ rows }: { rows: readonly [string, TradeStats][] }) {
+export function StatsTable({ rows }: { rows: readonly [string, TradeStats][] }) {
   return (
     <div className="overflow-x-auto">
       <table className="mt-2 w-full min-w-[28rem] font-mono text-[11px]">
