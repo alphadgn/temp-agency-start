@@ -4,6 +4,7 @@ import { useServerFn } from "@tanstack/react-start";
 import type { TradeStats } from "@/domain/probability";
 import { readProbability } from "@/lib/probability.functions";
 import { Term } from "@/components/Term";
+import { useAuth } from "@/lib/auth";
 
 type Kind = "reentry" | "pullback" | "short" | "kalshi_perps" | "hedge_point_flow";
 
@@ -54,7 +55,8 @@ export function StatsTable({ rows }: { rows: readonly [string, TradeStats][] }) 
  */
 export function ProbabilityPanel({ kind, title }: { kind: Kind; title: string }) {
   const read = useServerFn(readProbability);
-  const q = useQuery({ queryKey: ["probability", kind], queryFn: () => read({ data: { kind } }), staleTime: 15 * 60_000, retry: 1 });
+  const { user, ready } = useAuth();
+  const q = useQuery({ queryKey: ["probability", kind], queryFn: () => read({ data: { kind } }), enabled: ready && !!user, staleTime: 15 * 60_000, retry: 1 });
   const r = q.data;
   const mc = r?.monteCarlo;
   const w = 600, h = 140;
