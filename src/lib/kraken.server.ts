@@ -189,6 +189,9 @@ interface RawAssetPair {
   costmin?: string;
   tick_size?: string;
   status?: string;
+  fees?: [number, number][];
+  fees_maker?: [number, number][];
+  leverage_buy?: number[];
 }
 
 /** Every tradeable spot pair, keyed by the canonical id (`XBT/USD`). */
@@ -210,6 +213,9 @@ export async function assetPairs(): Promise<Map<string, PairSpec>> {
       orderMin: entry.ordermin ? Number(entry.ordermin) : 0,
       tickSize: Number.isFinite(tick) && tick > 0 ? tick : null,
       costMin: entry.costmin && Number(entry.costmin) > 0 ? Number(entry.costmin) : null,
+      takerFeePct: entry.fees?.[0]?.[1] ?? null,
+      makerFeePct: entry.fees_maker?.[0]?.[1] ?? null,
+      leverageBuyMax: entry.leverage_buy && entry.leverage_buy.length ? Math.max(...entry.leverage_buy) : null,
       base: canon.base,
       quote: canon.quote,
     });

@@ -150,6 +150,12 @@ export interface PairSpec {
   readonly tickSize: number | null;
   /** Smallest order value in quote units (Kraken `costmin`), when stated. */
   readonly costMin?: number | null;
+  /** First-tier taker fee, percent per side (AssetPairs `fees`), when stated. */
+  readonly takerFeePct?: number | null;
+  /** First-tier maker fee, percent per side (AssetPairs `fees_maker`), when stated. */
+  readonly makerFeePct?: number | null;
+  /** Most margin leverage Kraken offers on buys (AssetPairs `leverage_buy`); the app never uses it. */
+  readonly leverageBuyMax?: number | null;
   readonly quote: string;
   readonly base: string;
 }

@@ -147,7 +147,7 @@ export function kalshiEventRules(args: { series: string; feeType: string | null;
     takerFeePct: null,
     feeFormula:
       args.feeType === "quadratic" || args.feeType === null
-        ? `taker fee = ⌈${m === null || m === 1 ? "" : `${m} x `}0.07 x C x P x (1 - P)⌉ (Kalshi fee schedule${args.feeType ? `, series fee_type ${args.feeType}` : ""})`
+        ? `taker fee = ⌈${m === null || m === 1 ? "" : `${m} x `}0.07 x C x P x (1 - P)⌉, rounded up (the app rounds to $0.0001); Kalshi fee schedule${args.feeType ? `, series fee_type ${args.feeType}` : ""}`
         : `series fee_type ${args.feeType}: not the quadratic schedule; checks refuse to estimate it`,
     feeMultiplier: m,
     leverageCap: 1,
