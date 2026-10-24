@@ -11,7 +11,6 @@ import {
   chooseSpotVenue,
   robinhoodGate,
   robinhoodSymbolForAsset,
-  sizeRobinhoodOrder,
   spotEdgeAt,
   type RhTradingPair,
 } from "@/domain/robinhood";

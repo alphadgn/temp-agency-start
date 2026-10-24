@@ -11,7 +11,7 @@ import {
   type StrategyRule,
   slippageBps,
 } from "@/domain/strategy";
-import { allowlistPermits, sizeSpotOrder } from "@/domain/kraken";
+import { allowlistPermits } from "@/domain/kraken";
 import { DEFAULT_TAKER_RATE } from "@/domain/fees";
 import { buildSpotBoard, pairForAsset } from "@/lib/kraken-board.server";
 import { preflightOrder, type KrakenKey } from "@/lib/kraken.server";
