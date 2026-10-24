@@ -12,6 +12,7 @@ import io, os, sys, zipfile, csv, subprocess, tempfile, time, urllib.request
 
 BASE = "https://assets.kraken.com/marketing/institutions/"
 FULL = [BASE + f"Kraken_OHLCVT_Full.zip.part0{i}" for i in range(5)]
+UA = {"User-Agent": "Mozilla/5.0 (temp-agency history loader)"}
 QUARTERS = [BASE + "Kraken_OHLCVT_2026Q3.zip"]
 
 class RangeFile(io.RawIOBase):
@@ -19,7 +20,7 @@ class RangeFile(io.RawIOBase):
         self.parts = []
         off = 0
         for u in urls:
-            req = urllib.request.Request(u, method="HEAD")
+            req = urllib.request.Request(u, method="HEAD", headers=UA)
             n = int(urllib.request.urlopen(req, timeout=60).headers["Content-Length"])
             self.parts.append((off, n, u))
             off += n
@@ -39,7 +40,7 @@ class RangeFile(io.RawIOBase):
             if s >= e: continue
             for attempt in range(5):
                 try:
-                    req = urllib.request.Request(u, headers={"Range": f"bytes={s-o}-{e-o-1}"})
+                    req = urllib.request.Request(u, headers={**UA, "Range": f"bytes={s-o}-{e-o-1}"})
                     out += urllib.request.urlopen(req, timeout=120).read()
                     break
                 except Exception:
