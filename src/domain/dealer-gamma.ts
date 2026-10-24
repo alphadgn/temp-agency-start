@@ -4,8 +4,7 @@
  *
  * Method, stated so the UI can show it:
  * - Who holds the options is not public. We ASSUME the standard convention
- *   that dealers are short calls and long puts (customers buy calls and
- *   puts... and dealers sell calls, buy puts). The sign convention is a
+ *   that dealers are short calls and long puts. The sign convention is a
  *   setting so the assumption is explicit, never hidden.
  * - Gamma per option is Black-76 with r = 0, from Deribit's mark IV and the
  *   option's own underlying (futures) price, or taken from Deribit's ticker
@@ -96,9 +95,9 @@ function signOf(type: "call" | "put", conv: SignConvention): number {
   return type === "call" ? 1 : -1;
 }
 
-function legGex(leg: Leg, spot: number, conv: SignConvention, shift = 1): number {
-  // A shifted spot re-prices gamma at the moved forward (zero-gamma sweep); otherwise use the read gamma.
-  const g = shift === 1 && leg.gamma !== null ? leg.gamma : leg.sigma === null ? null : black76Gamma(leg.F * shift, leg.strike, leg.T, leg.sigma);
+function legGex(leg: Leg, spot: number, conv: SignConvention, shift = 1, reprice = false): number {
+  // The zero-gamma sweep re-prices gamma at the moved forward; otherwise the read gamma is used when there is one.
+  const g = !reprice && leg.gamma !== null ? leg.gamma : leg.sigma === null ? null : black76Gamma(leg.F * shift, leg.strike, leg.T, leg.sigma);
   if (g === null) return 0;
   const s = spot * shift;
   return signOf(leg.type, conv) * g * leg.oi * CONTRACT_SIZE * s * s * 0.01;
@@ -151,7 +150,7 @@ export function computeGex(args: {
     const pts: { s: number; g: number }[] = [];
     for (let k = -30; k <= 30; k++) {
       const shift = 1 + k * 0.005;
-      pts.push({ s: spot * shift, g: legs.reduce((acc, l) => acc + legGex(l, spot, args.convention, shift === 1 ? 1.0000001 : shift), 0) });
+      pts.push({ s: spot * shift, g: legs.reduce((acc, l) => acc + legGex(l, spot, args.convention, shift, true), 0) });
     }
     let best: number | null = null;
     for (let i = 1; i < pts.length; i++) {
