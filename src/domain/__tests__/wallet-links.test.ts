@@ -78,3 +78,26 @@ describe("injectedHandoffUrl", () => {
     expect(injectedHandoffUrl("https://tempagency.wtf", "/")).toBe("https://tempagency.wtf/?connect=injected");
   });
 });
+
+describe("saved Home Screen app helpers", () => {
+  it("detects standalone display from matchMedia or navigator.standalone", async () => {
+    const { isStandaloneDisplay } = await import("@/domain/wallet-links");
+    expect(isStandaloneDisplay({ matchMedia: (q) => ({ matches: q === "(display-mode: standalone)" }) })).toBe(true);
+    expect(isStandaloneDisplay({ matchMedia: () => ({ matches: false }), navigator: { standalone: true } })).toBe(true);
+    expect(isStandaloneDisplay({ matchMedia: () => ({ matches: false }), navigator: {} })).toBe(false);
+  });
+  it("brings Rabby forward for a pending request with rabby://wc (no new pairing)", async () => {
+    const { walletForegroundLink, RABBY_WC_LINKS } = await import("@/domain/wallet-links");
+    expect(walletForegroundLink(RABBY_WC_LINKS)).toBe("rabby://wc");
+    expect(walletForegroundLink({ native: null, universal: "https://w.example/app/" })).toBe("https://w.example/app/wc");
+  });
+  it("keeps a pending pairing for 10 minutes and drops unsafe return paths", async () => {
+    const { parsePendingPairing } = await import("@/domain/wallet-links");
+    const now = 1_800_000_000_000;
+    const raw = (o: object) => JSON.stringify({ rdns: "io.rabby", label: "Rabby Wallet", next: "/hire", at: now, ...o });
+    expect(parsePendingPairing(raw({}), now + 9 * 60_000)).toEqual({ rdns: "io.rabby", label: "Rabby Wallet", next: "/hire", at: now });
+    expect(parsePendingPairing(raw({}), now + 11 * 60_000)).toBeNull();
+    expect(parsePendingPairing(raw({ next: "//evil.example" }), now)?.next).toBeNull();
+    expect(parsePendingPairing("not json", now)).toBeNull();
+  });
+});
