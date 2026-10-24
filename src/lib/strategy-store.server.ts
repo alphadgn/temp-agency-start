@@ -93,6 +93,40 @@ export async function saveReentryValues(
   return { ok: true, changed };
 }
 
+/**
+ * The one save for a strategy's optional signal filters, on every rule of any
+ * kind that has rules. Each rule is re-validated (unknown signals and
+ * out-of-range thresholds are refused) and the change is one
+ * `strategy_updated` event. An empty object switches every filter off.
+ */
+export async function saveSignalFilters(
+  userId: string,
+  id: string,
+  filters: Record<string, { op: "gte" | "lte"; value: number }>,
+): Promise<{ ok: true; changed: string[] } | { ok: false; reason: string }> {
+  const db = (await import("@/integrations/supabase/client.server")).supabaseAdmin;
+  const { data: row, error } = await db.from("strategies").select("params,name").eq("id", id).eq("user_id", userId).maybeSingle();
+  if (error) throw new Error(error.message);
+  if (!row) return { ok: false, reason: "That strategy is not yours or no longer exists." };
+  const rules = readRules(row.params);
+  if (rules.length === 0) return { ok: false, reason: "This strategy has no rule checks to filter." };
+  const value = Object.keys(filters).length === 0 ? null : filters;
+  const next: StrategyRule[] = [];
+  for (const r of rules) {
+    const parsed = strategyRuleSchema.safeParse({ ...r, signal_filters: value });
+    if (!parsed.success) return { ok: false, reason: parsed.error.issues[0]?.message ?? "not valid" };
+    next.push(parsed.data);
+  }
+  const before = JSON.stringify(rules[0]?.signal_filters ?? null);
+  const after = JSON.stringify(value);
+  if (before === after) return { ok: true, changed: [] };
+  const params = (row.params ?? {}) as Record<string, unknown>;
+  const { error: upd } = await db.from("strategies").update({ params: { ...params, rules: next } as never }).eq("id", id).eq("user_id", userId);
+  if (upd) throw new Error(upd.message);
+  await appendStrategyUpdated(userId, id, row.name, { signal_filters: { from: [before], to: [after] } }, "holder changed signal filters");
+  return { ok: true, changed: ["signal_filters"] };
+}
+
 function readRules(params: unknown): StrategyRule[] {
   const rows = (params as { rules?: unknown } | null)?.rules;
   if (!Array.isArray(rows)) return [];
