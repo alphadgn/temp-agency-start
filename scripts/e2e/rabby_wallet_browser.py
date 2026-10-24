@@ -1,0 +1,137 @@
+"""
+End-to-end check of wallet sign-in on an emulated iPhone (Playwright WebKit).
+
+  python3 scripts/e2e/rabby_wallet_browser.py [base_url]
+
+1. Inside a wallet's browser: a stub provider (isRabby: true, EIP-6963
+   announce as io.rabby) is present and the page loads with
+   /?connect=injected&return=/how-it-works. The account request must be
+   made without any tap, and the SIWE signature must be accepted by the
+   server, landing on the return path signed in.
+2. Same, but the wallet ignores a request made without a tap: the large
+   "Tap to sign in with Rabby" button must appear, and tapping it completes.
+3. Safari, no provider: Open in Rabby shows the honest hand-off text and,
+   after 60 seconds, the timeout line and a retry.
+
+The signature comes from a fixed throwaway test key (no funds), so every run
+signs in the same single test account.
+"""
+import asyncio, hashlib, json, subprocess, sys
+from pathlib import Path
+from playwright.async_api import async_playwright
+
+BASE = sys.argv[1] if len(sys.argv) > 1 else "http://localhost:8080"
+ROOT = Path(__file__).resolve().parents[2]
+SHOTS = Path("/tmp/browser/rabby/screens"); SHOTS.mkdir(parents=True, exist_ok=True)
+KEY = "0x" + hashlib.sha256(b"temp-agency-e2e-wallet-browser-v1").hexdigest()
+
+def signer(*args: str) -> str:
+    out = subprocess.run(["bun", str(ROOT / "scripts/e2e/sign-message.ts"), KEY, *args], cwd=ROOT, capture_output=True, text=True, timeout=30)
+    if out.returncode != 0: raise RuntimeError(out.stderr)
+    return out.stdout.strip()
+
+ADDRESS = signer("address")
+
+STUB = """
+(() => {
+  const address = %(address)s;
+  const ignoreUntapped = %(ignore)s;
+  const calls = (window.__walletCalls = []);
+  let asked = 0;
+  const provider = {
+    isRabby: true, isMetaMask: true,
+    on() {}, removeListener() {},
+    async request({ method, params }) {
+      calls.push(method);
+      if (method === "eth_requestAccounts") {
+        asked += 1;
+        if (ignoreUntapped && asked === 1) return new Promise(() => {});
+        return [address];
+      }
+      if (method === "eth_accounts") return asked ? [address] : [];
+      if (method === "eth_chainId") return "0x1";
+      if (method === "personal_sign") return window.__sign(params[0]);
+      if (method === "wallet_revokePermissions") return null;
+      throw Object.assign(new Error("Unsupported " + method), { code: 4200 });
+    },
+  };
+  window.ethereum = provider;
+  const info = { uuid: "5f1e3c2a-8b4d-4e6f-9a1b-2c3d4e5f6a7b", name: "Rabby Wallet", rdns: "io.rabby", icon: "data:image/svg+xml,%%3Csvg xmlns='http://www.w3.org/2000/svg'/%%3E" };
+  const announce = () => window.dispatchEvent(new CustomEvent("eip6963:announceProvider", { detail: Object.freeze({ info, provider }) }));
+  window.addEventListener("eip6963:requestProvider", announce);
+  announce();
+  window.dispatchEvent(new Event("ethereum#initialized"));
+})();
+"""
+
+async def wallet_browser(pw, device, ignore: bool, tag: str):
+    browser = await pw.webkit.launch(headless=True)
+    ctx = await browser.new_context(**device)
+    page = await ctx.new_page()
+    errors = []
+    page.on("console", lambda m: m.type == "error" and errors.append(m.text))
+    page.on("pageerror", lambda e: errors.append(str(e)))
+    await page.expose_function("__sign", lambda msg_hex: signer(msg_hex))
+    await page.add_init_script(STUB % {"address": json.dumps(ADDRESS), "ignore": "true" if ignore else "false"})
+    await page.goto(f"{BASE}/?connect=injected&return=/how-it-works", wait_until="domcontentloaded")
+    if ignore:
+        tap = page.get_by_role("button", name="Tap to sign in with Rabby")
+        await tap.first.wait_for(timeout=20000)
+        await page.screenshot(path=str(SHOTS / f"{tag}_tap.png"))
+        calls_before = await page.evaluate("window.__walletCalls.slice()")
+        assert "eth_requestAccounts" in calls_before, calls_before
+        await tap.first.click()
+    await page.wait_for_url("**/how-it-works", timeout=60000)
+    await page.wait_for_load_state("networkidle")
+    calls = await page.evaluate("window.__walletCalls.slice()")
+    chip = page.get_by_role("button", name=f"{ADDRESS[:6]}…{ADDRESS[-4:]}".lower()).first
+    await chip.wait_for(timeout=20000)
+    await page.screenshot(path=str(SHOTS / f"{tag}_signed_in.png"))
+    print(f"[{tag}] calls: {calls}")
+    print(f"[{tag}] landed on {page.url}, signed in as {ADDRESS.lower()}")
+    assert calls[0:1] == ["eth_requestAccounts"] or "eth_requestAccounts" in calls
+    assert "personal_sign" in calls
+    bad = [e for e in errors if "EventEmitter" in e or "Unhandled" in e]
+    assert not bad, bad
+    await browser.close()
+
+async def safari(pw, device):
+    browser = await pw.webkit.launch(headless=True)
+    ctx = await browser.new_context(**device)
+    page = await ctx.new_page()
+    await page.clock.install()
+    await page.goto(f"{BASE}/?connect=1&next=/how-it-works", wait_until="domcontentloaded")
+    # Keep the tab here: record where "Open in Rabby" would go instead of leaving.
+    await page.evaluate("""() => document.addEventListener('click', (e) => {
+      const a = e.target.closest && e.target.closest('a[href^="https://go.rabby.io"]');
+      if (a) { e.preventDefault(); window.__opened = a.href; }
+    }, true)""")
+    open_rabby = page.get_by_role("link", name="Open in Rabby")
+    await open_rabby.first.wait_for(timeout=20000)
+    await open_rabby.first.click()
+    href = await page.evaluate("window.__opened")
+    print("[safari] Open in Rabby goes to:", href)
+    assert href.startswith("https://go.rabby.io/mobile/?_cmd=open-dapp&dapp="), href
+    assert "connect%3Dinjected" in href and "return%3D%252Fhow-it-works" in href, href
+    text = page.get_by_text("Rabby opened TEMP Agency in its own browser. Finish signing in there. You can close this tab.")
+    await text.wait_for(timeout=5000)
+    assert await page.get_by_text("Waiting for Rabby").count() == 0
+    wc = await page.get_by_role("button", name="Use WalletConnect instead").count()
+    print("[safari] Use WalletConnect instead offered:", wc > 0)
+    await page.screenshot(path=str(SHOTS / "safari_handoff.png"))
+    await page.clock.fast_forward(61_000)
+    await page.get_by_text("60 seconds and no sign-in reached this tab").wait_for(timeout=5000)
+    await page.get_by_role("link", name="Try again: open in Rabby").wait_for(timeout=5000)
+    await page.screenshot(path=str(SHOTS / "safari_timeout.png"))
+    print("[safari] timeout line and retry shown after 60s")
+    await browser.close()
+
+async def main():
+    async with async_playwright() as pw:
+        device = pw.devices["iPhone 13"]
+        await wallet_browser(pw, device, ignore=False, tag="auto")
+        await wallet_browser(pw, device, ignore=True, tag="tap")
+        await safari(pw, device)
+    print("ALL PASSED")
+
+asyncio.run(main())
