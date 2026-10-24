@@ -92,6 +92,13 @@
       "when": 1792880746135,
       "tag": "0012_server_only_market_data",
       "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1792880861028,
+      "tag": "0013_has_role_invoker",
+      "breakpoints": true
     }
   ]
 }
