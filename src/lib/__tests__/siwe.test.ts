@@ -42,14 +42,14 @@ beforeAll(() => {
   process.env["SIWE_NONCE_SECRET"] = "test-secret";
 });
 
-async function signed(overrides: { domain?: string; nonce?: string } = {}) {
+async function signed(overrides: { domain?: string; nonce?: string; chainId?: number } = {}) {
   const { issueNonce } = await import("@/lib/siwe.server");
   const account = privateKeyToAccount(generatePrivateKey());
   const message = createSiweMessage({
     domain: overrides.domain ?? "temp.example",
     uri: "https://temp.example",
     address: account.address,
-    chainId: 4663,
+    chainId: overrides.chainId ?? 4663,
     nonce: overrides.nonce ?? issueNonce(),
     version: "1",
     issuedAt: new Date(),
@@ -95,5 +95,31 @@ describe("wallet sign-in", () => {
     const { message, signature } = await signed();
     await signInWithSiwe(message, signature, ["temp.example"]);
     await expect(signInWithSiwe(message, signature, ["temp.example"])).rejects.toThrow(/already used/);
+  });
+
+  // WalletConnect wallets sign on a chain they approved, which may not be mainnet.
+  it("accepts a plain account's signature on mainnet", async () => {
+    const { signInWithSiwe } = await import("@/lib/siwe.server");
+    const { account, message, signature } = await signed({ chainId: 1 });
+    await expect(signInWithSiwe(message, signature, ["temp.example"])).resolves.toMatchObject({ address: account.address.toLowerCase() });
+  });
+
+  it("accepts a plain account's signature on a non-mainnet chain (Arbitrum 42161)", async () => {
+    const { signInWithSiwe } = await import("@/lib/siwe.server");
+    const { account, message, signature } = await signed({ chainId: 42161 });
+    await expect(signInWithSiwe(message, signature, ["temp.example"])).resolves.toMatchObject({ address: account.address.toLowerCase() });
+  });
+
+  it("accepts a plain account's signature on a chain with no contract-wallet support", async () => {
+    const { signInWithSiwe } = await import("@/lib/siwe.server");
+    const { account, message, signature } = await signed({ chainId: 999_999 });
+    await expect(signInWithSiwe(message, signature, ["temp.example"])).resolves.toMatchObject({ address: account.address.toLowerCase() });
+  });
+
+  it("refuses another key's signature on such a chain, naming the chain", async () => {
+    const { signInWithSiwe } = await import("@/lib/siwe.server");
+    const a = await signed({ chainId: 999_999 });
+    const b = await signed({ chainId: 999_999 });
+    await expect(signInWithSiwe(a.message, b.signature, ["temp.example"])).rejects.toThrow(/chain 999999/);
   });
 });
