@@ -71,6 +71,13 @@
       "when": 1792838097659,
       "tag": "0009_candle_series_faster",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1792838349656,
+      "tag": "0010_kalshi_event_edge",
+      "breakpoints": true
     }
   ]
 }

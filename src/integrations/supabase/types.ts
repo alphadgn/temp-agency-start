@@ -383,6 +383,24 @@ export type Database = {
         }
         Relationships: []
       }
+      event_edge_settings: {
+        Row: {
+          params: Json
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          params?: Json
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          params?: Json
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       flow_bars: {
         Row: {
           buy_notional: number
@@ -563,6 +581,81 @@ export type Database = {
           perps_enabled?: boolean | null
           private_key_enc?: string
           user_id?: string
+        }
+        Relationships: []
+      }
+      kalshi_history_cursors: {
+        Row: {
+          done: boolean
+          misses: number
+          newest_tried: string | null
+          oldest_tried: string | null
+          series: string
+          updated_at: string
+        }
+        Insert: {
+          done?: boolean
+          misses?: number
+          newest_tried?: string | null
+          oldest_tried?: string | null
+          series: string
+          updated_at?: string
+        }
+        Update: {
+          done?: boolean
+          misses?: number
+          newest_tried?: string | null
+          oldest_tried?: string | null
+          series?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      kalshi_settled_markets: {
+        Row: {
+          asset: string
+          cap_strike: number | null
+          close_time: string
+          event_ticker: string
+          expiration_value: number | null
+          fee_multiplier: number
+          fetched_at: string
+          floor_strike: number | null
+          quotes: Json
+          result: string
+          series: string
+          strike_type: string
+          ticker: string
+        }
+        Insert: {
+          asset: string
+          cap_strike?: number | null
+          close_time: string
+          event_ticker: string
+          expiration_value?: number | null
+          fee_multiplier?: number
+          fetched_at?: string
+          floor_strike?: number | null
+          quotes?: Json
+          result: string
+          series: string
+          strike_type: string
+          ticker: string
+        }
+        Update: {
+          asset?: string
+          cap_strike?: number | null
+          close_time?: string
+          event_ticker?: string
+          expiration_value?: number | null
+          fee_multiplier?: number
+          fetched_at?: string
+          floor_strike?: number | null
+          quotes?: Json
+          result?: string
+          series?: string
+          strike_type?: string
+          ticker?: string
         }
         Relationships: []
       }
