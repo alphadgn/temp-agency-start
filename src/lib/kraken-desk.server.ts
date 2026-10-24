@@ -11,7 +11,7 @@ import {
   type StrategyRule,
   slippageBps,
 } from "@/domain/strategy";
-import { allowlistPermits, sizeSpotOrder } from "@/domain/kraken";
+import { allowlistPermits } from "@/domain/kraken";
 import { DEFAULT_TAKER_RATE } from "@/domain/fees";
 import { buildSpotBoard, pairForAsset } from "@/lib/kraken-board.server";
 import { preflightOrder, type KrakenKey } from "@/lib/kraken.server";
@@ -20,6 +20,7 @@ import { loadKraken } from "@/lib/kraken-credentials.server";
 import { ruleHasExits, rsiSellAboveOf, spotIndicatorsOf } from "@/domain/strategy";
 import { ruleExitLevels, ruleExitParamsOf, type RuleExitParams } from "@/domain/exits";
 import { createPendingPosition } from "@/lib/positions.server";
+import { krakenSpotRules, sizeVenueOrder } from "@/domain/venue-rules";
 import { spotEntryFeatures } from "@/domain/trade-features";
 import { worstCaseUsd } from "@/domain/risk-budget";
 
@@ -254,12 +255,15 @@ export async function runKrakenPass(input: KrakenPassInput): Promise<KrakenPassO
     }
     const affordable =
       quote.free === null ? ruleStake : Math.max(0, (quote.free - committedThisRunCents / 100 / quote.usdRate) / (1 + DEFAULT_TAKER_RATE));
-    const sized = sizeSpotOrder({
-      stakeQuote: Math.min(ruleStake, affordable),
+    // Sized through the venue-rules module: Kraken's lot, tick, ordermin and costmin.
+    const vs = sizeVenueOrder(krakenSpotRules(market.spec, Date.now()), {
+      stakeUsd: Math.min(ruleStake, affordable),
       price: market.assessment.costPrice,
       side: "buy",
       spec: market.spec,
+      feeRateEstimate: DEFAULT_TAKER_RATE,
     });
+    const sized = vs.ok ? { ok: true as const, volume: vs.qty, limitPrice: vs.limitPrice, costUsd: vs.costUsd } : vs;
     if (!sized.ok) {
       tooSmall += 1;
       input.checklist.push(`${market.pairId} Kraken skipped: ${sized.reason}`);

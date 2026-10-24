@@ -189,6 +189,9 @@ interface RawAssetPair {
   costmin?: string;
   tick_size?: string;
   status?: string;
+  fees?: [number, number][];
+  fees_maker?: [number, number][];
+  leverage_buy?: number[];
 }
 
 /** Every tradeable spot pair, keyed by the canonical id (`XBT/USD`). */
@@ -210,6 +213,9 @@ export async function assetPairs(): Promise<Map<string, PairSpec>> {
       orderMin: entry.ordermin ? Number(entry.ordermin) : 0,
       tickSize: Number.isFinite(tick) && tick > 0 ? tick : null,
       costMin: entry.costmin && Number(entry.costmin) > 0 ? Number(entry.costmin) : null,
+      takerFeePct: entry.fees?.[0]?.[1] ?? null,
+      makerFeePct: entry.fees_maker?.[0]?.[1] ?? null,
+      leverageBuyMax: entry.leverage_buy && entry.leverage_buy.length ? Math.max(...entry.leverage_buy) : null,
       base: canon.base,
       quote: canon.quote,
     });
@@ -569,9 +575,11 @@ export interface ExitOrderRequest {
   readonly spec: PairSpec;
   /** Already capped by the caller at the position's remaining app-opened quantity. */
   readonly volume: number;
-  readonly ordertype: "limit" | "market" | "stop-loss";
-  /** Limit price for "limit", trigger price for "stop-loss"; ignored for "market". */
+  readonly ordertype: "limit" | "market" | "stop-loss" | "trailing-stop";
+  /** Limit price for "limit", trigger price for "stop-loss"; ignored for "market" and "trailing-stop". */
   readonly price: number | null;
+  /** "trailing-stop" only: the trailing offset in percent (Kraken: price "+<pct>%", direction set by the sell). */
+  readonly trailingPct?: number;
   readonly userref: number;
 }
 
@@ -590,7 +598,11 @@ export async function placeExitOrder(req: ExitOrderRequest, key: KrakenKey): Pro
     volume: req.volume.toFixed(req.spec.lotDecimals),
     userref: String(req.userref),
   };
-  if (req.ordertype !== "market") {
+  if (req.ordertype === "trailing-stop") {
+    // Kraken AddOrder: a trailing stop's price is the relative offset, "+" prefix, "%" suffix for percent.
+    if (!(req.trailingPct && req.trailingPct > 0)) throw new Error("trailing offset missing");
+    fields["price"] = `+${Number(req.trailingPct.toFixed(2))}%`;
+  } else if (req.ordertype !== "market") {
     if (req.price === null || !(req.price > 0)) throw new Error("exit price missing");
     fields["price"] = req.price.toFixed(req.spec.pairDecimals);
   }

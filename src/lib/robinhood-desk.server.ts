@@ -1,4 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { robinhoodSpotRules, sizeVenueOrder } from "@/domain/venue-rules";
 import type { Database } from "@/integrations/supabase/types";
 import type { Desk, EmploymentEvent } from "@/domain/events";
 import { ceilingFitLine, contextFor, ownerMandateContext, spotFloorFor } from "@/domain/desk";
@@ -10,7 +11,6 @@ import {
   chooseSpotVenue,
   robinhoodGate,
   robinhoodSymbolForAsset,
-  sizeRobinhoodOrder,
   spotEdgeAt,
   type RhTradingPair,
 } from "@/domain/robinhood";
@@ -305,7 +305,9 @@ export async function runRobinhoodPass(input: RobinhoodPassInput): Promise<Robin
       continue;
     }
 
-    const sized = sizeRobinhoodOrder({ stakeUsd: rule.max_stake_usd, ask, pair });
+    // Sized through the venue-rules module: Robinhood's asset and quote increments and its minimum.
+    const vs = sizeVenueOrder(robinhoodSpotRules(pair, Date.now()), { stakeUsd: rule.max_stake_usd, price: ask, side: "buy", pair });
+    const sized = vs.ok ? { ok: true as const, quantity: vs.qty, limitPrice: vs.limitPrice, costUsd: vs.costUsd } : vs;
     if (!sized.ok) {
       tooSmall += 1;
       record(asset, "cap_refused", sized.reason, null, 0, 0, facts);
@@ -422,10 +424,24 @@ export async function runRobinhoodPass(input: RobinhoodPassInput): Promise<Robin
         now,
         ledgerInserts: input.ledgerInserts,
       });
+      // An app-managed stop is recorded on every Robinhood paper position (no venue order exists for paper).
+      {
+        const { createPendingPosition } = await import("@/lib/positions.server");
+        const { ruleExitLevels, ruleExitParamsOf } = await import("@/domain/exits");
+        const { rsiSellAboveOf, slippageBps: slip } = await import("@/domain/strategy");
+        const entryPx = fill.priceCents / 100;
+        const levels = ruleExitLevels(entryPx, rule);
+        await createPendingPosition({
+          userId, tempId: worker.tempId, proposalId: fill.proposalId, strategyId: strategy.id, venue: "robinhood", mode: "paper",
+          pair: symbol, symbol, stop: levels.stop, target: levels.target, breakoutHigh: null,
+          params: ruleExitParamsOf({ ...rule, slippage_bps: slip(rule) }, rsiSellAboveOf(rule)), openNow: { qty: sized.quantity, entry: entryPx },
+          strategyParams: rule,
+        });
+      }
       commitToBudget(budget, asset, bucket, fill.costCents + fill.feeCents);
       pending.add(symbol);
       proposed += 1;
-      record(asset, "placed", `PAPER fill on Robinhood at ${priceLabel} plus ${rule.slippage_points ?? 0} points slippage; no real account was touched`, fill.proposalId, fill.priceCents, sized.quantity, facts);
+      record(asset, "placed", `PAPER fill on Robinhood at ${priceLabel} plus ${rule.slippage_points ?? 0} points slippage; app-managed stop recorded; no real account was touched`, fill.proposalId, fill.priceCents, sized.quantity, facts);
       continue;
     }
 

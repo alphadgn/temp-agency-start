@@ -1,6 +1,6 @@
 import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
-import { createPublicClient, http, type Address, type Hex } from "viem";
-import { mainnet, robinhood } from "viem/chains";
+import { createPublicClient, http, verifyMessage, type Address, type Hex } from "viem";
+import { arbitrum, base, mainnet, optimism, polygon, robinhood } from "viem/chains";
 import { parseSiweMessage, validateSiweMessage } from "viem/siwe";
 
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
@@ -14,12 +14,25 @@ import { walletEmail } from "@/domain/wallet-auth";
  *
  * Nonces are stateless: random bytes, an expiry, and an HMAC over both, so a
  * nonce this server did not issue, or one that has expired, is refused.
+ *
+ * The message may name any EVM chain: a WalletConnect wallet signs on a chain
+ * it approved, which may not be mainnet. A plain account's signature is
+ * checked by recovering its address (the same on every chain). A contract
+ * wallet (ERC-1271/6492) is checked on its chain, for the chains listed here.
  */
 
 const NONCE_TTL_MS = 10 * 60 * 1000;
 
-const CHAINS = { [robinhood.id]: robinhood, [mainnet.id]: mainnet } as const;
-export const SIWE_CHAIN_IDS: readonly number[] = Object.keys(CHAINS).map(Number);
+const CHAINS = {
+  [robinhood.id]: robinhood,
+  [mainnet.id]: mainnet,
+  [arbitrum.id]: arbitrum,
+  [base.id]: base,
+  [optimism.id]: optimism,
+  [polygon.id]: polygon,
+} as const;
+/** Chains a contract wallet can sign in on. A plain account can sign in on any chain. */
+export const SIWE_CONTRACT_CHAIN_IDS: readonly number[] = Object.keys(CHAINS).map(Number);
 
 function nonceKey(): Buffer {
   const secret = process.env["SIWE_NONCE_SECRET"] ?? process.env["SUPABASE_SERVICE_ROLE_KEY"];
@@ -77,16 +90,28 @@ export async function signInWithSiwe(
   if (!validateSiweMessage({ message: parsed, domain: parsed.domain, time: new Date() })) {
     throw new Error("The sign-in message is not valid right now.");
   }
-  const chain = CHAINS[parsed.chainId as keyof typeof CHAINS];
-  if (!chain) throw new Error(`Chain ${parsed.chainId} is not supported for sign-in.`);
+  if (!Number.isInteger(parsed.chainId) || parsed.chainId <= 0) {
+    throw new Error(`The message names chain ${parsed.chainId}, which is not an EVM chain id.`);
+  }
 
-  // verifyMessage covers plain accounts and contract wallets (ERC-1271/6492).
-  const client = createPublicClient({ chain, transport: http(undefined, { timeout: 15_000 }) });
-  const ok = await client.verifyMessage({
-    address: parsed.address as Address,
-    message,
-    signature,
-  });
+  // A plain account: recover the signer locally; the chain does not matter.
+  let ok = false;
+  try {
+    ok = await verifyMessage({ address: parsed.address as Address, message, signature });
+  } catch {
+    ok = false;
+  }
+  if (!ok) {
+    // A contract wallet (ERC-1271/6492) answers on its own chain.
+    const chain = CHAINS[parsed.chainId as keyof typeof CHAINS];
+    if (!chain) {
+      throw new Error(
+        `The signature does not match that address. (The message names chain ${parsed.chainId}; contract wallets can only sign in on Ethereum, Robinhood Chain, Arbitrum, Base, Optimism or Polygon.)`,
+      );
+    }
+    const client = createPublicClient({ chain, transport: http(undefined, { timeout: 15_000 }) });
+    ok = await client.verifyMessage({ address: parsed.address as Address, message, signature });
+  }
   if (!ok) throw new Error("The signature does not match that address.");
 
   // Single use: a nonce that has already opened a session is refused.

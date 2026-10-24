@@ -10,6 +10,7 @@ const rule = (over: Partial<StrategyRule> = {}): StrategyRule =>
     min_volume24h_usd: 2_500, edge_floor_points: 6, max_stake_usd: 50, max_shares: 200,
     outcome: "auto", max_open_positions: 3, daily_cap_usd: 150, slippage_points: 3, slippage_bps: 50,
     notes: "", max_symbol_exposure_usd: 100, max_bucket_exposure_usd: 75, spot_edge_floor_points: 1.5,
+    stop_loss_pct: 5,
     ...over,
   });
 
@@ -26,6 +27,7 @@ describe("spot: every field gates the trade", () => {
     expect(evaluateSpotRule(rule(), spot()).pass).toBe(true);
   });
   it("asset", () => expect(blockedBy(rule({ asset: "ETH" }), spot())).toBe("asset"));
+  it("stop_loss: no stop-loss and no trailing stop", () => expect(blockedBy(rule({ stop_loss_pct: null, trailing_stop_pct: null }), spot())).toBe("stop_loss"));
   it("spot_edge_floor_points", () => expect(blockedBy(rule(), spot({ edgePoints: 0.8 }))).toBe("spot_edge_floor_points"));
   it("edge_floor_points scales the spot floor when no spot floor is set", () =>
     expect(blockedBy(rule({ spot_edge_floor_points: null, edge_floor_points: 12 }), spot({ edgePoints: 2.5 }))).toBe("spot_edge_floor_points"));

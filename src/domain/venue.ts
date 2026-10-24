@@ -88,7 +88,8 @@ export interface VenueExitOrder {
 export interface VenueExitAdapter {
   ohlc(symbol: string, intervalMinutes: number): Promise<VenueResult<readonly import("./indicators").Candle[]>>;
   placeSell(userId: string, req: VenueExitOrder): Promise<VenueResult<{ orderId: string }>>;
-  placeStop(userId: string, req: { symbol: string; volume: number; stopPrice: number; clientRef: number }): Promise<VenueResult<{ orderId: string }>>;
+  /** A native stop-loss at `stopPrice`, or a native trailing stop `trailingPct` below the high when set. */
+  placeStop(userId: string, req: { symbol: string; volume: number; stopPrice: number; trailingPct?: number | null; clientRef: number }): Promise<VenueResult<{ orderId: string }>>;
   cancelOrder(userId: string, orderId: string): Promise<VenueResult<true>>;
   openOrders(userId: string): Promise<VenueResult<readonly string[]>>;
   /** Free base balance and venue minimums, for sizing a sell to what the venue really holds. */

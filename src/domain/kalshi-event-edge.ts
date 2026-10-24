@@ -46,8 +46,12 @@ export const eventEdgeParamsSchema = z
     max_spread_cents: z.number().int().min(1).max(50).default(5),
     /** Slippage allowance subtracted from the edge, cents per contract. */
     slippage_cents: z.number().min(0).max(10).default(1),
-    /** Sell if the bid falls this % below the entry price. 0 holds to settlement. */
-    stop_loss_pct: z.number().min(0).max(90).default(0),
+    /**
+     * App-managed stop: sell YES if its bid falls this % below the entry price.
+     * Required (above 0) on save: every trade has a stop. The most a contract
+     * can lose is its cost. Default 50% until the holder sets their own.
+     */
+    stop_loss_pct: z.number().min(0).max(90).default(50),
     /** Backtest only: hours before the close the replay enters. */
     backtest_lead_hours: z.number().int().min(1).max(24).default(2),
   })

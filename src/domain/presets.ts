@@ -37,6 +37,9 @@ interface Knobs {
   readonly spotFloor: number;
 }
 
+/** The stop-loss every house rule carries, % below the fill. */
+export const HOUSE_STOP_LOSS_PCT = 5;
+
 const KNOBS: Record<PresetId, Knobs> = {
   cautious: {
     minDays: 2,
@@ -188,7 +191,8 @@ export function presetRules(id: PresetId, limits?: PresetLimits): StrategyRule[]
     notes: `${PRESETS[id].name}: ${asset}`,
     max_symbol_exposure_usd: null,
     take_profit_pct: null,
-    stop_loss_pct: null,
+    // Every rule needs a stop. 5% below the fill, the founder's chosen stop.
+    stop_loss_pct: HOUSE_STOP_LOSS_PCT,
     trailing_stop_pct: null,
     max_hold_hours: null,
     venue: null,

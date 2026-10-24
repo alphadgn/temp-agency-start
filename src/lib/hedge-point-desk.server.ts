@@ -388,6 +388,7 @@ export async function runHedgePointPass(input: HedgePassInput): Promise<HedgePas
       spreadBps: plan.spreadBps, volume24hUsd: top?.volume24h != null && top?.vwap24h != null ? top.volume24h * top.vwap24h : null, depthUsd: null,
       openPositions: input.budget.openPositions, spentTodayCents: input.budget.spentTodayCents,
       symbolExposureCents: input.budget.symbolExposure.get(assetOf(asset)) ?? 0, bucketExposureCents: input.budget.bucketExposure.get(`kraken:${pair}`) ?? 0,
+      stopPrice: plan.stop,
       risk: { equityUsd, freeCashUsd: freeUsd, openWorstUsd, stopPrice: plan.stop, feeRate: DEFAULT_TAKER_RATE },
     });
     if (!ev.pass) { await refuse(`caps ${formatChecklist(ruleIndex, ev.checks.filter((c) => c.pass !== null))}`, "capRefused"); continue; }

@@ -10,6 +10,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { getStaffStatus } from "@/lib/admin.functions";
+import { readArtworkSettings } from "@/lib/site.functions";
 
 const DEFAULT_ARTWORK = { enabled: true, visibility: 10, size: 100 };
 
@@ -25,6 +26,7 @@ export function TopNav() {
   const menuButtonRef = useRef<HTMLButtonElement | null>(null);
   // The server decides staff status; the browser only reads the boolean.
   const staffFn = useServerFn(getStaffStatus);
+  const artworkFn = useServerFn(readArtworkSettings);
   const { data: staff } = useQuery({
     queryKey: ["staff-status", user?.id ?? null],
     queryFn: () => staffFn(),
@@ -35,12 +37,12 @@ export function TopNav() {
   useEffect(() => {
     let active = true;
     const load = async () => {
-      const { data } = await supabase.from("artwork_settings").select("enabled, visibility, size").eq("key", "page").maybeSingle();
+      const data = await artworkFn().catch(() => null);
       if (active && data) setArtwork({ enabled: data.enabled, visibility: data.visibility, size: data.size });
     };
     void load();
     return () => { active = false; };
-  }, []);
+  }, [artworkFn]);
 
   useEffect(() => {
     let active = true;
@@ -74,7 +76,7 @@ export function TopNav() {
         .select("enabled, visibility, size").maybeSingle();
       if (error || !data) {
         setArtworkError("Could not save artwork settings.");
-        const { data: saved } = await supabase.from("artwork_settings").select("enabled, visibility, size").eq("key", "page").maybeSingle();
+        const saved = await artworkFn().catch(() => null);
         if (saved) setArtwork({ enabled: saved.enabled, visibility: saved.visibility, size: saved.size });
       }
     }, 250);

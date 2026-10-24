@@ -20,6 +20,9 @@ export type UserStrategyInput = z.input<typeof userStrategyInput>;
 
 export async function insertUserStrategy(userId: string, input: UserStrategyInput): Promise<{ id: string; rules: StrategyRule[] }> {
   const data = userStrategyInput.parse(input);
+  const { rulesStopProblem } = await import("@/domain/stop-required");
+  const noStop = rulesStopProblem(data.rules);
+  if (noStop) throw new Error(noStop);
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
   const { data: row, error } = await supabaseAdmin
     .from("strategies")
@@ -76,6 +79,8 @@ export async function saveReentryValues(
     if (rule.max_stake_usd > rule.daily_cap_usd) return { ok: false, reason: `$${rule.max_stake_usd} a trade is more than the $${rule.daily_cap_usd} daily cap.` };
     const tp = takeProfitShortfall(rule.take_profit_pct, slippageBps(rule));
     if (tp) return { ok: false, reason: `Not saved: the ${tp}. Raise the take-profit or lower the slippage tolerance.` };
+    const { ruleHasStop, NO_STOP_TEXT } = await import("@/domain/stop-required");
+    if (!ruleHasStop(rule)) return { ok: false, reason: `Not saved: ${NO_STOP_TEXT}.` };
     next.push(rule);
   }
   const changes: Record<string, { from: (number | string | null)[]; to: (number | string | null)[] }> = {};

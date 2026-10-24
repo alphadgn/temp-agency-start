@@ -61,7 +61,8 @@ export const planVsResult = createServerFn({ method: "GET" })
       let minutes: number | null = null;
       let candles: { t: number; h: number; l: number }[] = [];
       for (const iv of [1, 5]) {
-        const { data: cs } = await context.supabase
+        // Candles are server-only market data: read with the service role; the pair and window come from the holder's own position.
+        const { data: cs } = await (await import("@/integrations/supabase/client.server")).supabaseAdmin
           .from("candles")
           .select("open_time,high,low")
           .eq("pair", p.pair)
