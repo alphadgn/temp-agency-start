@@ -20,6 +20,7 @@ export const SECTIONS: Record<
     title: "How it works",
     tabs: [
       { label: "How it works", to: "/how-it-works" },
+      { label: "Glossary", to: "/glossary" },
       { label: "Risk", to: "/risk" },
     ],
   },
