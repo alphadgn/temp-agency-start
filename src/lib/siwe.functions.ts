@@ -32,18 +32,9 @@ export const siweSignIn = createServerFn({ method: "POST" })
     const { getRequest } = await import("@tanstack/react-start/server");
     const { signInWithSiwe } = await import("@/lib/siwe.server");
     const request = getRequest();
-    const domains = new Set<string>();
-    const configured = process.env["SIWE_DOMAINS"];
-    if (configured) {
-      for (const d of configured.split(",")) if (d.trim()) domains.add(d.trim());
-    } else {
-      domains.add(new URL(request.url).host);
-      for (const h of ["host", "x-forwarded-host"]) {
-        const v = request.headers.get(h);
-        if (v) domains.add(v.split(",")[0]!.trim());
-      }
-    }
-    return signInWithSiwe(data.message, data.signature as `0x${string}`, [...domains], {
+    const { siweAllowedDomains } = await import("@/domain/wallet-auth");
+    const domains = siweAllowedDomains({ configured: process.env["SIWE_DOMAINS"], requestUrl: request.url, headers: request.headers });
+    return signInWithSiwe(data.message, data.signature as `0x${string}`, domains, {
       intent: data.intent ?? null,
       profile: data.profile ?? null,
     });
