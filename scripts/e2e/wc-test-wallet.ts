@@ -1,0 +1,62 @@
+// Test-only WalletConnect wallet for the saved-app end-to-end check. Pairs
+// with the wc: URI written to argv[2], approves with a throwaway test key, and
+// answers personal_sign. With --ignore-first-sign it leaves the first
+// signature request unanswered (as if iOS closed the app mid-way).
+import { readFileSync, existsSync, appendFileSync } from "node:fs";
+import { SignClient } from "@walletconnect/sign-client";
+import { privateKeyToAccount } from "viem/accounts";
+
+const [uriFile, key, logFile] = process.argv.slice(2) as [string, `0x${string}`, string];
+const ignoreFirst = process.argv.includes("--ignore-first-sign");
+const account = privateKeyToAccount(key);
+const log = (line: string) => appendFileSync(logFile, `${line}\n`);
+
+const client = await SignClient.init({
+  projectId: process.env["REOWN_PROJECT_ID"]!,
+  metadata: { name: "E2E test wallet", description: "test", url: "https://example.invalid", icons: [] },
+});
+
+client.on("session_proposal", async ({ id, params }) => {
+  const req = { ...params.optionalNamespaces, ...params.requiredNamespaces } as Record<string, { methods?: string[]; events?: string[]; chains?: string[] }>;
+  const eip = req["eip155"] ?? {};
+  const methods = Array.from(new Set([...(params.requiredNamespaces["eip155"]?.methods ?? []), ...(eip.methods ?? []), "personal_sign"]));
+  const events = Array.from(new Set([...(eip.events ?? []), "chainChanged", "accountsChanged"]));
+  const { acknowledged } = await client.approve({
+    id,
+    namespaces: { eip155: { accounts: [`eip155:1:${account.address}`], chains: ["eip155:1"], methods, events } },
+  });
+  await acknowledged();
+  log("approved");
+});
+
+let signs = 0;
+client.on("session_request", async ({ id, topic, params }) => {
+  const { method, params: p } = params.request as { method: string; params: unknown[] };
+  log(`request ${method}`);
+  if (method !== "personal_sign") {
+    await client.respond({ topic, response: { id, jsonrpc: "2.0", error: { code: 4200, message: `unsupported ${method}` } } });
+    return;
+  }
+  signs += 1;
+  if (ignoreFirst && signs === 1) {
+    log("ignored first personal_sign");
+    return;
+  }
+  const signature = await account.signMessage({ message: { raw: p[0] as `0x${string}` } });
+  await client.respond({ topic, response: { id, jsonrpc: "2.0", result: signature } });
+  log("signed");
+});
+
+log(`ready ${account.address}`);
+for (let i = 0; i < 600; i++) {
+  if (existsSync(uriFile)) {
+    const uri = readFileSync(uriFile, "utf8").trim();
+    if (uri.startsWith("wc:")) {
+      await client.core.pairing.pair({ uri });
+      log("paired");
+      break;
+    }
+  }
+  await new Promise((r) => setTimeout(r, 200));
+}
+setTimeout(() => process.exit(0), 150_000);
