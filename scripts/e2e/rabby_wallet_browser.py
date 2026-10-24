@@ -37,6 +37,7 @@ STUB = """
 (() => {
   const address = %(address)s;
   const ignoreUntapped = %(ignore)s;
+  const rejectSign = %(reject)s;
   const calls = (window.__walletCalls = JSON.parse(sessionStorage.getItem("__walletCalls") || "[]"));
   const log = (m) => { calls.push(m); sessionStorage.setItem("__walletCalls", JSON.stringify(calls)); };
   let asked = 0;
@@ -52,7 +53,10 @@ STUB = """
       }
       if (method === "eth_accounts") return asked ? [address] : [];
       if (method === "eth_chainId") return "0x1";
-      if (method === "personal_sign") return window.__sign(params[0]);
+      if (method === "personal_sign") {
+        if (rejectSign) throw Object.assign(new Error("User rejected the request."), { code: 4001 });
+        return window.__sign(params[0]);
+      }
       if (method === "wallet_revokePermissions") return null;
       throw Object.assign(new Error("Unsupported " + method), { code: 4200 });
     },
@@ -74,7 +78,7 @@ async def wallet_browser(pw, device, ignore: bool, tag: str):
     page.on("console", lambda m: m.type == "error" and errors.append(m.text))
     page.on("pageerror", lambda e: errors.append(str(e)))
     await page.expose_function("__sign", lambda msg_hex: signer(msg_hex))
-    await page.add_init_script(STUB % {"address": json.dumps(ADDRESS), "ignore": "true" if ignore else "false"})
+    await page.add_init_script(STUB % {"address": json.dumps(ADDRESS), "ignore": "true" if ignore else "false", "reject": "false"})
     await page.goto(f"{BASE}/?connect=injected&return=/how-it-works", wait_until="domcontentloaded")
     if ignore:
         tap = page.get_by_role("button", name="Tap to sign in with Rabby")
@@ -95,6 +99,18 @@ async def wallet_browser(pw, device, ignore: bool, tag: str):
     assert "personal_sign" in calls
     bad = [e for e in errors if "EventEmitter" in e or "Unhandled" in e]
     assert not bad, bad
+    await browser.close()
+
+async def rejected(pw, device):
+    browser = await pw.webkit.launch(headless=True)
+    ctx = await browser.new_context(**device)
+    page = await ctx.new_page()
+    await page.add_init_script(STUB % {"address": json.dumps(ADDRESS), "ignore": "false", "reject": "true"})
+    await page.goto(f"{BASE}/?connect=injected", wait_until="domcontentloaded")
+    line = page.get_by_role("alert").filter(has_text="You cancelled in Rabby Wallet")
+    await line.first.wait_for(timeout=20000)
+    print("[reject] red line:", (await line.first.inner_text()).strip())
+    await page.screenshot(path=str(SHOTS / "reject.png"))
     await browser.close()
 
 async def safari(pw, device):
@@ -133,6 +149,7 @@ async def main():
         device = pw.devices["iPhone 13"]
         await wallet_browser(pw, device, ignore=False, tag="auto")
         await wallet_browser(pw, device, ignore=True, tag="tap")
+        await rejected(pw, device)
         await safari(pw, device)
     print("ALL PASSED")
 
