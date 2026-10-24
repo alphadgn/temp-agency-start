@@ -22,6 +22,7 @@ import { listProposals } from "@/lib/desk-run.functions";
 import { listAssignments } from "@/lib/assignments.functions";
 import { listStrategies } from "@/lib/strategy.functions";
 import { readFunds } from "@/lib/funds.functions";
+import { listOpenPositions } from "@/lib/positions.functions";
 import { myTemps } from "@/lib/chain.functions";
 import { pnlBook } from "@/domain/pnl";
 import { PnlChart } from "@/components/PnlChart";
@@ -127,6 +128,13 @@ function Dashboard() {
     queryFn: () => fundsFn({ data: undefined }),
     refetchInterval: 30_000,
   });
+  // The same live marks as Open Positions (shared query), refreshed every minute.
+  const positionsFn = useServerFn(listOpenPositions);
+  const positions = useQuery({
+    queryKey: ["open-positions"],
+    queryFn: () => positionsFn(),
+    refetchInterval: 60_000,
+  });
   const held = useQuery({
     queryKey: ["held-temps"],
     queryFn: () => holdingsFn({ data: { refresh: false } }),
@@ -149,9 +157,10 @@ function Dashboard() {
         proposals: rows,
         caps,
         dayStartMs: startOfUtcDay(nowMs),
+        liveMarks: positions.data ?? [],
       });
     return foldRoster(events).map((r) => make(r.tempId));
-  }, [events, postings.data, strategies.data, proposals.data, nowMs]);
+  }, [events, postings.data, strategies.data, proposals.data, nowMs, positions.data]);
 
   // Nothing hired yet: the wallet's TEMPs, at zero, so the desk shows how
   // each card will look.

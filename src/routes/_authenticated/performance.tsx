@@ -9,7 +9,7 @@ import { padTokenId } from "@/domain/token";
 import { money, signedMoney } from "@/domain/agent-card";
 import { startOfUtcDay } from "@/domain/desk-run";
 import { curveSince, pnlBook, winRatePct, type PnlBook, type PnlTrade } from "@/domain/pnl";
-import { formatQty, liveMarkIndex, overlayPnlBook, type LiveMark } from "@/domain/live-marks";
+import { formatQty, liveMarkIndex, overlayPnlBook } from "@/domain/live-marks";
 import { listOpenPositions } from "@/lib/positions.functions";
 import { SESSION_NOTICE, useLedger } from "@/lib/ledger";
 import { EmploymentRecordTable } from "@/components/EmploymentRecordTable";
@@ -241,7 +241,7 @@ function PerformancePage() {
   const model = useMemo(() => {
     const dayStart = startOfUtcDay(nowMs ?? 0);
     const ids = foldRoster(events).map((r) => r.tempId);
-    const index = liveMarkIndex((positions.data ?? []) as readonly LiveMark[]);
+    const index = liveMarkIndex(positions.data ?? []);
     const total = overlayPnlBook(pnlBook(events, ids, dayStart), index);
     const temps = ids
       .map((id) => ({
