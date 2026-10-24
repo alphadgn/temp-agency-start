@@ -112,3 +112,11 @@
 - [x] 3 Rabby iPhone `new Fe.EventEmitter`: events polyfill, injected Rabby detection, WebKit emulation tests
 - [x] 4 Strategy button and venue-labelled controls use the selected venue colour
 - [x] Full build, all tests, security scan
+
+## 2026-10-24 (night): founder batch (in order, verify each)
+- [ ] 1a Revert Connect a Wallet dialog to the original "Open in your wallet app" list; injected Rabby/MetaMask row connects directly; no "this browser" panel, no saved-app layout
+- [ ] 1b WalletConnect "Missing or invalid. request() chainId: eip155:1": sign on a chain the session approved; SIWE chain = that chain; server accepts it; stub-wallet tests (mainnet-only, non-mainnet-only)
+- [ ] 2 Security: zero findings; revoke public/authenticated reads on flagged tables; serve via server functions
+- [ ] 3 Mandatory stop-loss on every strategy and trade (validation, native Kraken stop + QueryOrders confirm, alerts, Kalshi, Robinhood paper, paper backfill)
+- [ ] 4 Venue rules module + admin table (Kraken AssetPairs live, Kalshi market data, Robinhood when connected); strategies size through it
+- [ ] 5 Employment Record: section per venue (balance, open positions, trade history) + TEMP Agent total, read times, venue colours, phone width
