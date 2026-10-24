@@ -35,6 +35,7 @@ import { PriceHistory } from "@/components/PriceHistory";
 import { ReentrySettings, SavedPullbackSettings } from "@/components/StrategySettings";
 import { StakeMinimumNotice } from "@/components/StakeMinimumNotice";
 import { BacktestPanel } from "@/components/BacktestPanel";
+import { ProbabilityPanel } from "@/components/ProbabilityPanel";
 import { SavedShortCard, ShortStrategyCard } from "@/components/ShortStrategyCard";
 import { scopeBuilderRules, strategyCategoryById, type StrategySource } from "@/domain/strategy-sources";
 
@@ -332,6 +333,7 @@ export function StrategySourcePage({ source }: { source: StrategySource }) {
             </div>
           </section>
           {source.kinds.includes("short") && <BacktestPanel kind="short" title="Backtest: Short (paper) on BTC, ETH and SOL, full stored history" />}
+          {source.kinds.includes("short") && <ProbabilityPanel kind="short" title="Probability model: Short (paper)" />}
         </div>
       )}
 
@@ -361,6 +363,8 @@ export function StrategySourcePage({ source }: { source: StrategySource }) {
                 ))}
             </div>
           </section>
+          {source.kinds.includes("reentry") && <ProbabilityPanel kind="reentry" title="Probability model: Re-entry (default settings)" />}
+          {source.kinds.includes("pullback") && <ProbabilityPanel kind="pullback" title="Probability model: Perfect Pullback (simplified hourly replay)" />}
         </div>
       )}
 

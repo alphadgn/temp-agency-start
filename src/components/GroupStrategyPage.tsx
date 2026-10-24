@@ -6,6 +6,7 @@ import { useState } from "react";
 import { VenueChip, VenueSurface } from "@/components/VenueSurface";
 import { StrategyParamsEditor } from "@/components/StrategyParamsEditor";
 import { BacktestPanel } from "@/components/BacktestPanel";
+import { ProbabilityPanel } from "@/components/ProbabilityPanel";
 import { assetGroupById } from "@/domain/asset-groups";
 import { PERPS_PARAMS, type ParamValue } from "@/domain/strategy-params";
 import type { StrategySource } from "@/domain/strategy-sources";
@@ -128,7 +129,10 @@ function PerpsSection({ group }: { group: "crypto" | "metals" | "energy" | "indi
         )}
       </VenueSurface>
       {group === "crypto" ? (
-        <BacktestPanel kind="kalshi_perps" title="Backtest: Kalshi Perps on BTC, ETH and SOL, full stored history" />
+        <>
+          <BacktestPanel kind="kalshi_perps" title="Backtest: Kalshi Perps on BTC, ETH and SOL, full stored history" />
+          <ProbabilityPanel kind="kalshi_perps" title="Probability model: Kalshi Perps" />
+        </>
       ) : (
         <p className="mt-4 font-mono text-xs text-ink-muted">Backtest: no stored price history for this group yet, so none is shown.</p>
       )}

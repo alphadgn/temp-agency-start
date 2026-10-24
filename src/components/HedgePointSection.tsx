@@ -4,6 +4,7 @@ import { useServerFn } from "@tanstack/react-start";
 
 import { VenueSurface } from "@/components/VenueSurface";
 import { StrategyParamsEditor } from "@/components/StrategyParamsEditor";
+import { ProbabilityPanel } from "@/components/ProbabilityPanel";
 import { GoLiveActions } from "@/components/GoLiveActions";
 import type { StrategySource } from "@/domain/strategy-sources";
 import { hedgeDefaults, type HedgeParams } from "@/domain/hedge-point";
@@ -82,6 +83,7 @@ export function HedgePointSection({ source }: { source: StrategySource }) {
         <SavedHedge key={s.id} s={s} status={st.data} />
       ))}
       <HedgeBacktestPanel variant={hv.variant} />
+      {hv.variant === "flow" && <ProbabilityPanel kind="hedge_point_flow" title="Probability model: The Hedge Point, Order Flow Only" />}
     </section>
   );
 }
@@ -209,7 +211,7 @@ function HedgeBacktestPanel({ variant }: { variant: "full" | "flow" }) {
   return (
     <section className="panel mt-4 p-4" aria-label="Backtest">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <h3 className="text-base">Backtest: {variant === "full" ? "Full mode" : "Order Flow Only"}, last 30 days of stored data</h3>
+        <h3 className="text-base">Backtest: {variant === "full" ? "Full mode" : "Order Flow Only"}, all stored data</h3>
         <span className="stencil border-2 border-line bg-sunk px-2 py-0.5 text-[10px]">BACKTEST · simulation, not a trading record</span>
       </div>
       {q.isLoading && <p className="mt-2 font-mono text-xs text-ink-muted">Running the backtest over stored trade-flow bars.</p>}
