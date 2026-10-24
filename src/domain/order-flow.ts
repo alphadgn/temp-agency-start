@@ -11,6 +11,8 @@ export interface SidedTrade {
   readonly volume: number;
   readonly timeMs: number;
   readonly side: "b" | "s";
+  /** Kraken's per-pair trade id: increasing, so a re-read page never counts a trade twice. */
+  readonly tradeId: number;
 }
 
 export interface FlowBar {
@@ -26,6 +28,8 @@ export interface FlowBar {
   readonly buyVolume?: number;
   readonly sellVolume?: number;
   readonly trades?: number;
+  /** Highest trade id folded into this bar. */
+  readonly lastTradeId?: number;
 }
 
 export const MINUTE_MS = 60_000;
@@ -40,16 +44,18 @@ export function parseSidedTrades(rows: unknown): SidedTrade[] {
     const volume = Number(r[1]);
     const timeMs = Math.round(Number(r[2]) * 1000);
     const side = r[3];
+    const tradeId = Number(r[6]);
     if (!(price > 0) || !(volume > 0) || !Number.isFinite(timeMs)) continue;
     if (side !== "b" && side !== "s") continue;
-    out.push({ price, volume, timeMs, side });
+    if (!Number.isFinite(tradeId) || tradeId <= 0) continue;
+    out.push({ price, volume, timeMs, side, tradeId });
   }
   return out;
 }
 
 /** Bucket trades into 1-minute bars, oldest first. */
 export function aggregateFlowBars(trades: readonly SidedTrade[]): FlowBar[] {
-  const by = new Map<number, { t: number; o: number; h: number; l: number; c: number; bn: number; sn: number; bv: number; sv: number; n: number; firstMs: number; lastMs: number }>();
+  const by = new Map<number, { t: number; o: number; h: number; l: number; c: number; bn: number; sn: number; bv: number; sv: number; n: number; firstMs: number; lastMs: number; id: number }>();
   for (const tr of [...trades].sort((a, b) => a.timeMs - b.timeMs)) {
     const t = Math.floor(tr.timeMs / MINUTE_MS) * MINUTE_MS;
     const notional = tr.price * tr.volume;
@@ -59,7 +65,7 @@ export function aggregateFlowBars(trades: readonly SidedTrade[]): FlowBar[] {
         t, o: tr.price, h: tr.price, l: tr.price, c: tr.price,
         bn: tr.side === "b" ? notional : 0, sn: tr.side === "s" ? notional : 0,
         bv: tr.side === "b" ? tr.volume : 0, sv: tr.side === "s" ? tr.volume : 0,
-        n: 1, firstMs: tr.timeMs, lastMs: tr.timeMs,
+        n: 1, firstMs: tr.timeMs, lastMs: tr.timeMs, id: tr.tradeId,
       });
       continue;
     }
@@ -69,9 +75,10 @@ export function aggregateFlowBars(trades: readonly SidedTrade[]): FlowBar[] {
     b.lastMs = tr.timeMs;
     if (tr.side === "b") { b.bn += notional; b.bv += tr.volume; } else { b.sn += notional; b.sv += tr.volume; }
     b.n += 1;
+    b.id = Math.max(b.id, tr.tradeId);
   }
   return [...by.values()].sort((a, b) => a.t - b.t).map((b) => ({
-    t: b.t, o: b.o, h: b.h, l: b.l, c: b.c, buyNotional: b.bn, sellNotional: b.sn, buyVolume: b.bv, sellVolume: b.sv, trades: b.n,
+    t: b.t, o: b.o, h: b.h, l: b.l, c: b.c, buyNotional: b.bn, sellNotional: b.sn, buyVolume: b.bv, sellVolume: b.sv, trades: b.n, lastTradeId: b.id,
   }));
 }
 
@@ -85,7 +92,24 @@ export function mergeFlowBar(a: FlowBar, b: FlowBar): FlowBar {
     buyVolume: (a.buyVolume ?? 0) + (b.buyVolume ?? 0),
     sellVolume: (a.sellVolume ?? 0) + (b.sellVolume ?? 0),
     trades: (a.trades ?? 0) + (b.trades ?? 0),
+    lastTradeId: Math.max(a.lastTradeId ?? 0, b.lastTradeId ?? 0),
   };
+}
+
+/**
+ * Fold a page of trades into stored bars. Only trades with an id above the
+ * bar's stored lastTradeId count, so re-reading a page (a retry, or two
+ * workers) never counts a trade twice. Returns the bars that changed.
+ */
+export function foldTradesIntoBars(stored: ReadonlyMap<number, FlowBar>, trades: readonly SidedTrade[]): FlowBar[] {
+  const fresh = trades.filter((t) => {
+    const b = stored.get(Math.floor(t.timeMs / MINUTE_MS) * MINUTE_MS);
+    return !b || t.tradeId > (b.lastTradeId ?? 0);
+  });
+  return aggregateFlowBars(fresh).map((nb) => {
+    const old = stored.get(nb.t);
+    return old ? mergeFlowBar(old, nb) : nb;
+  });
 }
 
 /**
