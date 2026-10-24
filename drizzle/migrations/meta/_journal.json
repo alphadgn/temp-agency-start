@@ -43,6 +43,13 @@
       "when": 1792818036743,
       "tag": "0005_flow_bars_last_trade_id",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1792822219794,
+      "tag": "0006_market_data_server_only",
+      "breakpoints": true
     }
   ]
 }
