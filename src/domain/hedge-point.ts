@@ -649,3 +649,44 @@ export function breakevenPrice(entry: number, plan: Pick<HedgeExitPlan, "fee_rat
 export function partialFillStep(args: { filledQty: number; protectedQty: number }): { protect: boolean; qty: number } {
   return args.filledQty > args.protectedQty + 1e-12 ? { protect: true, qty: args.filledQty } : { protect: false, qty: args.protectedQty };
 }
+
+// ---------------------------------------------------------------- caps as rules
+
+/**
+ * One spot rule per asset carrying the strategy's caps, so the shared rule
+ * checker and the decision step (confirmCore) apply the same stake, daily
+ * cap, spread, slippage and account-floor checks as every other spot entry.
+ * The Hedge Point's own entry logic and exits are separate; RSI is off.
+ */
+export function hedgeRules(p: HedgeParams): import("./strategy").StrategyRule[] {
+  return p.assets.map((asset) => ({
+    asset,
+    direction: "any" as const,
+    min_days: 0,
+    max_days: 0,
+    min_liquidity_usd: 0,
+    min_volume24h_usd: 0,
+    edge_floor_points: 0,
+    max_stake_usd: p.max_stake_usd,
+    max_shares: 1_000_000,
+    outcome: "auto" as const,
+    max_open_positions: p.max_open_positions,
+    min_account_balance_usd: p.min_account_balance_usd,
+    daily_cap_usd: p.daily_cap_usd,
+    slippage_points: 0,
+    slippage_bps: p.slippage_bps,
+    max_spread_bps: p.max_spread_bps,
+    notes: `${hedgeLabel(p)}: ${asset}`,
+    max_symbol_exposure_usd: null,
+    max_bucket_exposure_usd: null,
+    take_profit_pct: null,
+    stop_loss_pct: null,
+    trailing_stop_pct: null,
+    max_hold_hours: null,
+    venue: p.venue === "kraken" ? ("kraken" as const) : ("paper" as const),
+    spot_entry: "dip" as const,
+    rsi_buy_below: 0,
+    rsi_sell_above: 100,
+    spot_edge_floor_points: 0,
+  }));
+}
