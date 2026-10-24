@@ -110,5 +110,5 @@
 - [x] 1 Stop-loss incident: reconcile filled native stops, sizing to free balance, backoff and alerts, tests
 - [x] 2 Plan vs result table on Collection Performance (My Agents) and Employment Record, phone width
 - [x] 3 Rabby iPhone `new Fe.EventEmitter`: events polyfill, injected Rabby detection, WebKit emulation tests
-- [ ] 4 Strategy button and venue-labelled controls use the selected venue colour
-- [ ] Full build, all tests, security scan
+- [x] 4 Strategy button and venue-labelled controls use the selected venue colour
+- [x] Full build, all tests, security scan

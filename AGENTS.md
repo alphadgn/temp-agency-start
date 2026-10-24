@@ -36,3 +36,4 @@
 - Backtests and the probability engine read the longest stored series through `candle_series` (`src/lib/probability.server.ts`) and only data closed before each decision: point-in-time or not at all.
 - Kalshi Event Edge (`src/domain/kalshi-event-edge.ts`, `src/lib/kalshi-event-edge.server.ts`) reads public Kalshi data only and has no order path; live orders must first go through confirmCore and Kalshi reconciliation like every venue.
 - WalletConnect metadata uses the canonical https://tempagency.wtf; SIWE messages stay bound to the open host: the signature must match the site the holder is on.
+- Browser builds resolve Node's `events` to the npm package through the `browserEvents` plugin in `vite.config.ts`: Vite otherwise ships an empty stub and WalletConnect pairing crashes on iPhone (`new EventEmitter`).
