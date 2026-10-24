@@ -480,18 +480,16 @@ describe("backtest", () => {
   });
   it("flow-only runs over aggressor bars and books stop-first ambiguous candles as stops", () => {
     const bars: FlowBar[] = [];
-    for (let i = 0; i < 60; i++) bars.push(bar(i, 100, 100.6, 99.6, 100 + (i % 2 ? 0.1 : -0.1), 50, 50));
+    for (let i = 0; i < 60; i++) bars.push(bar(i, 100, 101, 99.6, 100 + (i % 2 ? 0.1 : -0.1), 50, 50));
     // A reclaim of the prior 20-bar low with strong buying, then a wide candle through both stop and target.
     bars.push(bar(60, 99.8, 100.1, 99.3, 99.9, 50, 50));
     bars.push(bar(61, 99.9, 100.4, 99.2, 100.2, 400, 50));
     bars.push(bar(62, 100.25, 110, 90, 100, 50, 50));
     for (let i = 63; i < 80; i++) bars.push(bar(i, 100, 100.2, 99.8, 100, 50, 50));
-    const r = simulateHedge({ pair: "XBT/USDC", bars, params: { ...hedgeDefaults("flow", "kraken"), flow_setups: "reversal", min_rr: 0.1, target_r: 2 }, feeRate: 0.004 });
-    const t = r.trades[0];
-    if (t) {
-      expect(t.reason).toBe("stop");
-      expect(t.ambiguous).toBe(true);
-    }
-    expect(r.evaluatedBars).toBeGreaterThan(0);
+    const r = simulateHedge({ pair: "XBT/USDC", bars, params: { ...hedgeDefaults("flow", "kraken"), flow_setups: "reversal", min_rr: 0.5, target_r: 0.5 }, feeRate: 0.004 });
+    expect(r.trades).toHaveLength(1);
+    expect(r.trades[0]!.reason).toBe("stop");
+    expect(r.trades[0]!.ambiguous).toBe(true);
+    expect(r.trades[0]!.pnlUsd).toBeLessThan(0);
   });
 });
