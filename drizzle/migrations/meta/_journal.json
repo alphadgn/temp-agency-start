@@ -64,6 +64,13 @@
       "when": 1792837380176,
       "tag": "0008_probability_engine_series",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1792838097659,
+      "tag": "0009_candle_series_faster",
+      "breakpoints": true
     }
   ]
 }
