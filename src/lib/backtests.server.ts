@@ -4,10 +4,10 @@ import { simulatePerps, simulateShort, summarize, type Bar, type BacktestSummary
 import { DEFAULT_TAKER_RATE } from "@/domain/fees";
 
 /**
- * Backtests of Short (paper) and Kalshi Perps. History: Coinbase's public
- * hourly candles for BTC, ETH and SOL since 1 Oct 2024, kept in the candle
- * store under their own keys ("CB:BTC-USD") so no live indicator ever reads
- * them. Results are stored in `backtests`, apart from every real and paper
+ * Backtests of Short (paper) and Kalshi Perps over the longest hourly
+ * history stored for BTC, ETH and SOL: Kraken's published OHLCVT files back
+ * to each pair's first trade, then Kraken's live OHLC. Coinbase hourly
+ * candles ("CB:BTC-USD", from Oct 2024) are used only where Kraken has none. Results are stored in `backtests`, apart from every real and paper
  * record, and labelled as simulations.
  */
 
@@ -120,14 +120,16 @@ export interface StoredBacktest {
 export async function backtestFor(kind: "short" | "kalshi_perps", perps?: PerpsParams): Promise<StoredBacktest | null> {
   const d = await db();
   const params = kind === "short" ? SHORT_DEFAULTS : (perps ?? PERPS_DEFAULTS);
-  const scope = "crypto:BTC,ETH,SOL:1h";
+  const scope = "crypto:BTC,ETH,SOL:1h:full";
   const params_hash = hashParams(params);
   const { data: cached } = await d.from("backtests").select("*").eq("kind", kind).eq("scope", scope).eq("params_hash", params_hash).maybeSingle();
   if (cached && Date.now() - Date.parse(cached.computed_at) < STALE_MS) {
     const r = cached.result as unknown as { summary: BacktestSummary; candles: number };
     return { kind, scope, params: cached.params, summary: r.summary, computedAt: cached.computed_at, candles: r.candles };
   }
-  const histories = await Promise.all(BACKTEST_PRODUCTS.map(async (p) => ({ pair: p.pair, bars: await readHistory(p.product) })));
+  // The longest hourly series stored for each coin: Kraken's published history to inception, Coinbase only where Kraken has none.
+  const { hourlyHistory } = await import("@/lib/probability.server");
+  const histories = await Promise.all(BACKTEST_PRODUCTS.map(async (p) => ({ pair: p.pair, bars: (await hourlyHistory(p.pair)).bars as Bar[] })));
   const candles = histories.reduce((s, h) => s + h.bars.length, 0);
   if (candles < 200) return cached ? { kind, scope, params: cached.params, summary: (cached.result as unknown as { summary: BacktestSummary }).summary, computedAt: cached.computed_at, candles } : null;
   const trades: SimTrade[] = [];
@@ -139,12 +141,12 @@ export async function backtestFor(kind: "short" | "kalshi_perps", perps?: PerpsP
   const assumptions =
     kind === "short"
       ? [
-          "Simulation over Coinbase hourly candles, not a trading record.",
+          "Simulation over the longest stored hourly candles (Kraken's published history to each pair's first trade), not a trading record.",
           "Entry at the hourly close; stop and target filled at their level when the bar touches it, the stop first when both are touched.",
           `Fees ${(DEFAULT_TAKER_RATE * 100).toFixed(2)}% per side; $${SHORT_DEFAULTS.stake_usd} per short; one short per coin at a time; the current default settings.`,
         ]
       : [
-          "Simulation over Coinbase hourly candles, not a trading record. Kalshi perps did not exist for most of this period.",
+          "Simulation over the longest stored hourly candles (Kraken's published history), not a trading record. Kalshi perps did not exist for most of this period.",
           `Leverage ${readPerpsParams(params).leverage}x on $${readPerpsParams(params).margin_usd} margin per position; isolated margin, so a position loses at most its margin plus fees.`,
           `Funding assumed at ${readPerpsParams(params).assumed_funding_pct_8h}% per 8 hours (no history for this period); fees ${(readPerpsParams(params).fee_rate * 100).toFixed(2)}% per side assumed.`,
           "A bar that opens through the stop fills at the open (a gap), or at liquidation if that is worse.",

@@ -331,7 +331,7 @@ export function StrategySourcePage({ source }: { source: StrategySource }) {
                 ))}
             </div>
           </section>
-          {source.kinds.includes("short") && <BacktestPanel kind="short" title="Backtest: Short (paper) on BTC, ETH and SOL since Oct 2024" />}
+          {source.kinds.includes("short") && <BacktestPanel kind="short" title="Backtest: Short (paper) on BTC, ETH and SOL, full stored history" />}
         </div>
       )}
 

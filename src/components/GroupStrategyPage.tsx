@@ -128,7 +128,7 @@ function PerpsSection({ group }: { group: "crypto" | "metals" | "energy" | "indi
         )}
       </VenueSurface>
       {group === "crypto" ? (
-        <BacktestPanel kind="kalshi_perps" title="Backtest: Kalshi Perps on BTC, ETH and SOL since Oct 2024" />
+        <BacktestPanel kind="kalshi_perps" title="Backtest: Kalshi Perps on BTC, ETH and SOL, full stored history" />
       ) : (
         <p className="mt-4 font-mono text-xs text-ink-muted">Backtest: no stored price history for this group yet, so none is shown.</p>
       )}
