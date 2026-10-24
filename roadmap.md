@@ -86,3 +86,14 @@
 
 ## 2026-10-24: build install failure
 - [x] Package server returned 429 (rate limit) during install; retried, packages install and typecheck passes
+
+## 2026-10-24: The Hedge Point strategy (paper by default)
+- [ ] Verify feeds: Kraken public Trades (aggressor side), Deribit book summary + ticker + index
+- [ ] 1m trade-flow bars table (30 days) + cron collection + forward backfill
+- [ ] Deribit dealer-gamma snapshots (BTC, ETH) with method metadata, walls, flip, neutral band
+- [ ] Pure engine: ATR/F/RV/spread, levels (Full, Flow-only), setups A/B, cancel rules, sizing, targets, stop-first paper candles, lifecycle
+- [ ] Settings catalogue + server validation + immutable numbered versions
+- [ ] Registry: the-hedge-point + the-hedge-point-flow under Kraken CLI/Crypto (live long-only) and Kalshi CLI/Crypto (paper only)
+- [ ] Desk pass: per-bar idempotent evaluation, lifecycle state, trade_features, rule-check explanations
+- [ ] Card: capability indicators, settings, lifecycle, backtest (Flow-only over stored bars; Full only with stored snapshots)
+- [ ] Tests (spec list), Help Desk guide, AGENTS, build, tests, security scan

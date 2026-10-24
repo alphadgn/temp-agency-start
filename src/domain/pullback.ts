@@ -203,7 +203,7 @@ export function readPullbackParams(raw: unknown): PullbackParams {
   return parsed.success ? parsed.data : PULLBACK_DEFAULTS;
 }
 
-export type StrategyKind = "reentry" | "pullback" | "short";
+export type StrategyKind = "reentry" | "pullback" | "short" | "hedge_point";
 export function strategyKindOf(v: unknown): StrategyKind {
-  return v === "pullback" ? "pullback" : v === "short" ? "short" : "reentry";
+  return v === "pullback" ? "pullback" : v === "short" ? "short" : v === "hedge_point" ? "hedge_point" : "reentry";
 }

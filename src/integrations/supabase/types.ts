@@ -308,6 +308,54 @@ export type Database = {
         }
         Relationships: []
       }
+      dealer_gamma_snapshots: {
+        Row: {
+          call_wall: number | null
+          created_at: string
+          currency: string
+          gross_gex: number
+          id: string
+          index_price: number
+          instruments: number
+          levels: Json
+          method: Json
+          observed_at: string
+          put_wall: number | null
+          total_gex: number
+          zero_gamma: number | null
+        }
+        Insert: {
+          call_wall?: number | null
+          created_at?: string
+          currency: string
+          gross_gex: number
+          id?: string
+          index_price: number
+          instruments?: number
+          levels?: Json
+          method?: Json
+          observed_at: string
+          put_wall?: number | null
+          total_gex: number
+          zero_gamma?: number | null
+        }
+        Update: {
+          call_wall?: number | null
+          created_at?: string
+          currency?: string
+          gross_gex?: number
+          id?: string
+          index_price?: number
+          instruments?: number
+          levels?: Json
+          method?: Json
+          observed_at?: string
+          put_wall?: number | null
+          total_gex?: number
+          zero_gamma?: number | null
+        }
+        Relationships: []
+      }
       employment_events: {
         Row: {
           at: string
@@ -331,6 +379,132 @@ export type Database = {
           payload?: Json
           temp_id?: number
           type?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      flow_bars: {
+        Row: {
+          buy_notional: number
+          buy_volume: number
+          close: number
+          high: number
+          last_trade_id: number
+          low: number
+          open: number
+          open_time: string
+          pair: string
+          sell_notional: number
+          sell_volume: number
+          source: string
+          trades: number
+          updated_at: string
+        }
+        Insert: {
+          buy_notional?: number
+          buy_volume?: number
+          close: number
+          high: number
+          last_trade_id?: number
+          low: number
+          open: number
+          open_time: string
+          pair: string
+          sell_notional?: number
+          sell_volume?: number
+          source?: string
+          trades?: number
+          updated_at?: string
+        }
+        Update: {
+          buy_notional?: number
+          buy_volume?: number
+          close?: number
+          high?: number
+          last_trade_id?: number
+          low?: number
+          open?: number
+          open_time?: string
+          pair?: string
+          sell_notional?: number
+          sell_volume?: number
+          source?: string
+          trades?: number
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      flow_cursors: {
+        Row: {
+          cursor: string
+          done: boolean
+          lane: string
+          lease_until: string | null
+          pair: string
+          started_at: string
+          updated_at: string
+        }
+        Insert: {
+          cursor: string
+          done?: boolean
+          lane: string
+          lease_until?: string | null
+          pair: string
+          started_at?: string
+          updated_at?: string
+        }
+        Update: {
+          cursor?: string
+          done?: boolean
+          lane?: string
+          lease_until?: string | null
+          pair?: string
+          started_at?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      hedge_point_state: {
+        Row: {
+          cooldown_until: string | null
+          entry_key: string | null
+          last_bar_at: string | null
+          last_reason: string | null
+          mode: string
+          pair: string
+          position_id: string | null
+          setup: Json | null
+          state: string
+          strategy_id: string
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          cooldown_until?: string | null
+          entry_key?: string | null
+          last_bar_at?: string | null
+          last_reason?: string | null
+          mode: string
+          pair: string
+          position_id?: string | null
+          setup?: Json | null
+          state?: string
+          strategy_id: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          cooldown_until?: string | null
+          entry_key?: string | null
+          last_bar_at?: string | null
+          last_reason?: string | null
+          mode?: string
+          pair?: string
+          position_id?: string | null
+          setup?: Json | null
+          state?: string
+          strategy_id?: string
+          updated_at?: string
           user_id?: string
         }
         Relationships: []
@@ -1015,6 +1189,30 @@ export type Database = {
           raw_text?: string | null
           source?: string
           user_id?: string
+        }
+        Relationships: []
+      }
+      strategy_versions: {
+        Row: {
+          created_at: string
+          params: Json
+          strategy_id: string
+          user_id: string
+          version: number
+        }
+        Insert: {
+          created_at?: string
+          params: Json
+          strategy_id: string
+          user_id: string
+          version: number
+        }
+        Update: {
+          created_at?: string
+          params?: Json
+          strategy_id?: string
+          user_id?: string
+          version?: number
         }
         Relationships: []
       }

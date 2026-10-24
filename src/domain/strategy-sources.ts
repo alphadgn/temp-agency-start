@@ -55,6 +55,7 @@ export interface BuilderScope {
  * - template "paper": a kind that only ever trades paper (Short); Go live refused.
  * - template "perps": Kalshi Perps for the category's markets.
  * - template "prediction": the probability-edge strategy family.
+ * - template "hedge": The Hedge Point (Full or Order Flow Only); paper only off Kraken.
  */
 export interface StrategySource {
   readonly id: string;
@@ -65,13 +66,23 @@ export interface StrategySource {
   readonly group: AssetGroupId;
   /** Colours the section; null = neutral ink. */
   readonly venue: "kraken" | "robinhood" | "kalshi" | null;
-  readonly template: "venue" | "builder" | "paper" | "perps" | "prediction";
+  readonly template: "venue" | "builder" | "paper" | "perps" | "prediction" | "hedge";
   readonly kinds: readonly StrategyKind[];
   readonly intro: string;
   /** In-page anchor (e.g. #short). */
   readonly anchor?: string;
   readonly builder?: BuilderScope;
+  /** Shown as chips on the card. */
+  readonly tags?: readonly string[];
+  /** The Hedge Point listing: which variant and venue a strategy saved here carries. */
+  readonly hedge?: { readonly variant: "full" | "flow"; readonly venue: "kraken" | "kalshi" };
 }
+
+const HEDGE_TAGS = ["Order Flow", "Dealer Positioning", "Reversal", "Breakout"] as const;
+const HEDGE_INTRO = {
+  full: "Reversals at estimated dealer-gamma levels when dealer gamma is positive, breakout-then-retest when it is negative, confirmed by measured aggressor order flow on completed 1-minute bars. Dealer positioning is an estimate from Deribit options (BTC and ETH only).",
+  flow: "The same reversal and breakout-retest entries using the prior UTC-day high and low and the prior 20-bar high and low as levels, confirmed by measured aggressor order flow. Selected on its own: The Hedge Point never falls back to it.",
+} as const;
 
 const CRYPTO_ASSETS = ["BTC", "ETH", "SOL"] as const;
 
@@ -124,6 +135,32 @@ export const STRATEGY_SOURCES: readonly StrategySource[] = [
       "Sells short in simulation when the price runs above its hourly average or RSI is overbought, priced from Kraken's public quotes. Paper money only: Kraken spot cannot short, and live shorting needs margin or futures, which this app never uses. Go live is not available here.",
   },
   {
+    id: "the-hedge-point",
+    label: "The Hedge Point",
+    venueId: "kraken",
+    group: "crypto",
+    venue: "kraken",
+    template: "hedge",
+    kinds: ["hedge_point"],
+    anchor: "the-hedge-point",
+    tags: HEDGE_TAGS,
+    hedge: { variant: "full", venue: "kraken" },
+    intro: `${HEDGE_INTRO.full} Kraken spot: long only. Paper until you press Go live.`,
+  },
+  {
+    id: "the-hedge-point-flow",
+    label: "The Hedge Point — Order Flow Only",
+    venueId: "kraken",
+    group: "crypto",
+    venue: "kraken",
+    template: "hedge",
+    kinds: ["hedge_point"],
+    anchor: "the-hedge-point-flow",
+    tags: HEDGE_TAGS.filter((t) => t !== "Dealer Positioning"),
+    hedge: { variant: "flow", venue: "kraken" },
+    intro: `${HEDGE_INTRO.flow} Kraken spot: long only. Paper until you press Go live.`,
+  },
+  {
     id: "robinhood",
     label: "Re-entry",
     venueId: "robinhood",
@@ -144,6 +181,21 @@ export const STRATEGY_SOURCES: readonly StrategySource[] = [
       template: "perps",
       kinds: [],
       intro: PERPS_INTRO[g],
+    }),
+  ),
+  ...(["full", "flow"] as const).map(
+    (variant): StrategySource => ({
+      id: variant === "full" ? "the-hedge-point-kalshi" : "the-hedge-point-flow-kalshi",
+      label: variant === "full" ? "The Hedge Point (paper)" : "The Hedge Point — Order Flow Only (paper)",
+      venueId: "kalshi",
+      group: "crypto",
+      venue: "kalshi",
+      template: "hedge",
+      kinds: [],
+      anchor: variant === "full" ? "the-hedge-point" : "the-hedge-point-flow",
+      tags: variant === "full" ? HEDGE_TAGS : HEDGE_TAGS.filter((t) => t !== "Dealer Positioning"),
+      hedge: { variant, venue: "kalshi" },
+      intro: `${HEDGE_INTRO[variant]} Paper only, for future Kalshi perps, priced from Kraken public data. Shorts only after the Kalshi acknowledgments.`,
     }),
   ),
   {
@@ -242,7 +294,11 @@ export function strategyPagePath(p: StrategyPage): string {
 }
 
 /** The page a saved strategy lives on: house strategies on the first page offering their kind. */
-export function pageForStrategy(s: { readonly source: string; readonly kind: StrategyKind }): StrategyPage {
+export function pageForStrategy(s: { readonly source: string; readonly kind: StrategyKind; readonly hedge?: { readonly variant: string; readonly venue: string } | null }): StrategyPage {
+  if (s.kind === "hedge_point") {
+    const h = STRATEGY_SOURCES.find((x) => x.hedge && x.hedge.variant === (s.hedge?.variant ?? "full") && x.hedge.venue === (s.hedge?.venue ?? "kraken"));
+    if (h) return { venue: h.venueId, category: h.group, ...(h.anchor ? { hash: h.anchor } : {}) };
+  }
   const hit =
     s.source !== "house"
       ? STRATEGY_SOURCES.find((x) => x.template === "builder" && x.group === "crypto")

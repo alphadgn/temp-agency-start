@@ -3,6 +3,7 @@ import { readPullbackParams } from "@/domain/pullback";
 import type { Candle } from "@/domain/indicators";
 import type { VenueExitAdapter } from "@/domain/venue";
 import { DEFAULT_TAKER_RATE } from "@/domain/fees";
+import { decideHedgeExit, isHedgeExitParams, partialFillStep, revalidateFill } from "@/domain/hedge-point";
 
 /**
  * The exits engine. The ONLY path that sells, and it only sells to close or
@@ -84,17 +85,27 @@ export async function activateFilled(userId: string): Promise<string[]> {
     }
     const qty = Number(prop.filled_size ?? 0);
     if (!(qty > 0) || prop.avg_fill_cents === null) continue;
-    if (prop.state !== "filled") continue; // wait for the whole buy before protecting it
+    const hedge = isHedgeExitParams(p.params) ? p.params : null;
+    // Wait for the whole buy before protecting it; The Hedge Point protects a partial fill immediately.
+    if (prop.state !== "filled" && !(hedge && prop.state === "resting")) continue;
     const entry = Number(prop.avg_fill_cents) / 100;
     // A rule's stop and take-profit follow the real fill, not the limit price.
     const plan = isRuleExitParams(p.params) ? positionExitPlan(p.params, entry) : null;
     const stop = plan ? plan.stop : Number(p.stop_price);
-    const target = plan ? plan.target : p.target_price;
+    let target = plan ? plan.target : p.target_price;
+    // The Hedge Point: R, target and the opposing-level test are rechecked from the real fill.
+    let hedgeParams: Record<string, unknown> | null = null;
+    if (hedge) {
+      const re = revalidateFill({ side: hedge.side, fill: entry, stop, params: hedge.params, levels: hedge.levels.map((price) => ({ price, kind: "level" })), ownLevel: hedge.signal_level });
+      if (re.ok) target = re.target;
+      hedgeParams = re.ok ? { ...hedge, r: re.r, first_target: re.first, revalidation: "ok" } : { ...hedge, revalidation: "failed", revalidation_note: re.reason };
+    }
     const { data: claimed } = await d
       .from("positions")
       .update({
         status: "open", opened_qty: qty, remaining_qty: qty, entry_price: entry, opened_at: new Date().toISOString(),
         ...(plan ? { stop_price: stop, initial_stop: stop, target_price: target } : {}),
+        ...(hedgeParams ? { target_price: target, params: hedgeParams as never } : {}),
       })
       .eq("id", p.id)
       .eq("status", "pending_entry")
@@ -102,6 +113,31 @@ export async function activateFilled(userId: string): Promise<string[]> {
     if (!claimed || claimed.length === 0) continue;
     notes.push(`${p.pair}: position opened, ${qty} at ${entry}, stop ${stop}${target === null ? "" : `, take-profit ${target}`}`);
     if (p.mode === "live") await replaceProtectiveStop({ ...p, opened_qty: qty, remaining_qty: qty, entry_price: entry, stop_price: stop, target_price: target }, stop, qty);
+  }
+  notes.push(...(await topUpPartialFills(userId)));
+  return notes;
+}
+
+/**
+ * The Hedge Point opens on a partial fill; as more of the buy fills, the
+ * position grows and the native stop is replaced to cover all of it at once.
+ */
+async function topUpPartialFills(userId: string): Promise<string[]> {
+  const d = await db();
+  const notes: string[] = [];
+  const { data: open } = await d.from("positions").select("*").eq("user_id", userId).eq("status", "open").eq("mode", "live");
+  for (const p of (open ?? []) as unknown as Row[]) {
+    if (!isHedgeExitParams(p.params) || !p.proposal_id) continue;
+    const { data: prop } = await d.from("proposals").select("state,filled_size").eq("id", p.proposal_id).maybeSingle();
+    if (!prop) continue;
+    const step = partialFillStep({ filledQty: Number(prop.filled_size ?? 0), protectedQty: Number(p.opened_qty) });
+    if (!step.protect) continue;
+    const delta = step.qty - Number(p.opened_qty);
+    const remaining = Number(p.remaining_qty) + delta;
+    const { data: claimed } = await d.from("positions").update({ opened_qty: step.qty, remaining_qty: remaining }).eq("id", p.id).eq("opened_qty", p.opened_qty).select("id");
+    if (!claimed || claimed.length === 0) continue;
+    await replaceProtectiveStop({ ...p, opened_qty: step.qty, remaining_qty: remaining }, Number(p.stop_price), remaining);
+    notes.push(`${p.pair}: partial fill grew to ${step.qty}; stop now covers ${remaining}`);
   }
   return notes;
 }
@@ -167,9 +203,10 @@ export async function managePositionsFor(userId: string, now = Date.now()): Prom
   for (const p of (open ?? []) as unknown as Row[]) {
     evaluated += 1;
     try {
+      const hedgePlan = isHedgeExitParams(p.params) ? p.params : null;
       const ruleExits = isRuleExitParams(p.params) ? p.params : null;
       const params = readPullbackParams(p.params);
-      const timeframe = ruleExits ? ruleExits.timeframe_minutes : params.timeframe_minutes;
+      const timeframe = hedgePlan ? 1 : ruleExits ? ruleExits.timeframe_minutes : params.timeframe_minutes;
       const candles = await candlesFor(p.pair, timeframe);
       // Decide on closed candles only.
       const closed = candles.filter((c) => c.t + timeframe * 60_000 <= now);
@@ -193,7 +230,10 @@ export async function managePositionsFor(userId: string, now = Date.now()): Prom
       }
       // A user strategy's own exit columns, the Pullback exits, or the mirrored
       // paper-short exits: one engine either way.
-      const action = isShort
+      const action = hedgePlan
+        // The Hedge Point: only the plan stored at entry, never the options feed.
+        ? decideHedgeExit({ plan: hedgePlan, position: state, candles: closed, now, orderMin })
+        : isShort
         ? decideShortExit({ position: state, candles: closed, params: ruleExits ?? ruleExitParamsOf({ stop_loss_pct: null, take_profit_pct: null, trailing_stop_pct: null, max_hold_hours: null }, null), now, feeRate: DEFAULT_TAKER_RATE })
         : ruleExits
           ? decideRuleExit({ position: state, candles: closed, params: ruleExits, now, rsi: (exitRsi = await hourlyRsi(p.pair, ruleExits, now)), feeRate: DEFAULT_TAKER_RATE })
@@ -219,8 +259,10 @@ export async function managePositionsFor(userId: string, now = Date.now()): Prom
       const qty = capSellQty(action.qty, state.remainingQty);
       if (!(qty > 0)) continue;
       const last = closed.at(-1);
-      const price =
-        action.kind === "sell_all" && action.reason === "stop"
+      const actionPrice = (action as { price?: number }).price;
+      const price = actionPrice !== undefined
+        ? actionPrice
+        : action.kind === "sell_all" && action.reason === "stop"
           ? state.stop
           : action.kind === "sell_all" && action.reason === "target" && state.target !== null
             ? state.target

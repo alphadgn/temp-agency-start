@@ -13,6 +13,7 @@ import {
 import type { RejectedRow, StrategyMode, StrategyRule } from "@/domain/strategy";
 import { pullbackParamsSchema, readPullbackParams, strategyKindOf, PULLBACK_NAME, PULLBACK_THEME } from "@/domain/pullback";
 import { readShortParams } from "@/domain/short";
+import { readHedgeParams } from "@/domain/hedge-point";
 
 /**
  * The strategy read/write path. Three formats: a CSV, a spreadsheet, and
@@ -287,6 +288,8 @@ export interface StoredStrategy {
   readonly kind: import("@/domain/pullback").StrategyKind;
   readonly pullback: import("@/domain/pullback").PullbackParams | null;
   readonly short: import("@/domain/short").ShortParams | null;
+  /** The Hedge Point settings (current version), or null for other kinds or settings that no longer validate. */
+  readonly hedge: import("@/domain/hedge-point").HedgeParams | null;
   readonly autoExitAgreedAt: string | null;
 }
 
@@ -322,6 +325,7 @@ export const listStrategies = createServerFn({ method: "GET" })
       kind: strategyKindOf(r.kind),
       pullback: strategyKindOf(r.kind) === "pullback" ? readPullbackParams((r.params as { pullback?: unknown } | null)?.pullback) : null,
       short: strategyKindOf(r.kind) === "short" ? readShortParams((r.params as { short?: unknown } | null)?.short) : null,
+      hedge: strategyKindOf(r.kind) === "hedge_point" ? readHedgeParams((r.params as { hedge?: unknown } | null)?.hedge) : null,
       autoExitAgreedAt: r.auto_exit_agreed_at,
     }));
   });
