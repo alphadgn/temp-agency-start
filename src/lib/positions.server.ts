@@ -222,7 +222,7 @@ async function protectionFailure(p: Row, reason: string, now: number): Promise<v
   });
 }
 
-/** One failed exit attempt: back off, and alert (push, email, system event) at the third in a row. */
+/** One failed exit attempt: back off, and raise an alert by push, email and system event at the third in a row. */
 async function exitFailure(p: Row, reason: string, now: number): Promise<string> {
   const step = nextFailure({ failures: p.exit_failures ?? 0, alertedAtMs: ms(p.exit_alerted_at) }, now);
   let alertNote = "";
