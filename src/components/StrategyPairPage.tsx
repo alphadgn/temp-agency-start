@@ -3,6 +3,7 @@ import { Link } from "@tanstack/react-router";
 import { SectionTabs } from "@/components/SectionTabs";
 import { StrategySourcePage } from "@/components/StrategySourcePage";
 import { GroupStrategyPage } from "@/components/GroupStrategyPage";
+import { HedgePointSection } from "@/components/HedgePointSection";
 import { VenueSurface } from "@/components/VenueSurface";
 import {
   strategiesFor,
@@ -36,7 +37,9 @@ export function StrategyPairPage({ venueId, categoryId }: { venueId: string; cat
             Strategy menu above.
           </p>
           {sources.map((s) =>
-            s.template === "perps" || s.template === "prediction" ? (
+            s.template === "hedge" ? (
+              <HedgePointSection key={s.id} source={s} />
+            ) : s.template === "perps" || s.template === "prediction" ? (
               <GroupStrategyPage key={s.id} source={s} />
             ) : (
               <StrategySourcePage key={s.id} source={s} />
