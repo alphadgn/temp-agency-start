@@ -530,12 +530,7 @@ export function Web3Root() {
     setStandalone(isStandaloneDisplay({ matchMedia: window.matchMedia?.bind(window), navigator: navigator as { standalone?: boolean } }));
   }, []);
   /** Opened by a wallet app with `?connect=injected`: sign in with the injected wallet without a tap. */
-  const [viaMarker, setViaMarker] = useState(false);
   const [autoPending, setAutoPending] = useState(false);
-  const [autoTried, setAutoTried] = useState(false);
-  const [autoMissing, setAutoMissing] = useState(false);
-  /** Safari after "Open in <wallet>": the wallet's own browser finishes the sign-in. */
-  const [handoff, setHandoff] = useState<Handoff | null>(null);
   /** Each connect attempt has a number; a stale attempt's answer is ignored. */
   const attempt = useRef(0);
   useEffect(() => {
