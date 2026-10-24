@@ -112,7 +112,7 @@ export function planVerdict(r: PlanRowInput): PlanVerdict {
   if (firstHit === "stop" && reasonIsStop) {
     const delayed = s !== null && r.exitAtMs !== null && r.exitAtMs - s > LATE_MS;
     return {
-      verdict: delayed ? `Stop hit, ${sell} late` : `Stop hit, ${sell} at the stop`,
+      verdict: (delayed ? `Stop hit, ${sell} late` : `Stop hit, ${sell} at the stop`) + (late ? " (recorded late by the app)" : ""),
       followed: !delayed,
       reason: [delayed ? `${sell} ${Math.round((r.exitAtMs! - s!) / 60_000)} min after the stop was crossed` : null, lateNote].filter(Boolean).join("; ") || null,
       slippageUsdPerUnit: sl.usd,
@@ -122,7 +122,7 @@ export function planVerdict(r: PlanRowInput): PlanVerdict {
   if (firstHit === "target" && reasonIsTarget) {
     const delayed = t !== null && r.exitAtMs !== null && r.exitAtMs - t > LATE_MS;
     return {
-      verdict: delayed ? `Target hit, ${sell} late` : `Target hit, ${sell} at the target`,
+      verdict: (delayed ? `Target hit, ${sell} late` : `Target hit, ${sell} at the target`) + (late ? " (recorded late by the app)" : ""),
       followed: !delayed,
       reason: [delayed ? `${sell} ${Math.round((r.exitAtMs! - t!) / 60_000)} min after the target was reached` : null, lateNote].filter(Boolean).join("; ") || null,
       slippageUsdPerUnit: sl.usd,
