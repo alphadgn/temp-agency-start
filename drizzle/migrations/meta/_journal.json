@@ -78,6 +78,13 @@
       "when": 1792838349656,
       "tag": "0010_kalshi_event_edge",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1792868048826,
+      "tag": "0011_exit_failure_tracking",
+      "breakpoints": true
     }
   ]
 }

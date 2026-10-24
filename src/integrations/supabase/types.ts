@@ -815,6 +815,10 @@ export type Database = {
           closed_at: string | null
           created_at: string
           entry_price: number | null
+          exit_alerted_at: string | null
+          exit_failures: number
+          exit_last_error: string | null
+          exit_retry_at: string | null
           exit_seq: number
           id: string
           initial_stop: number
@@ -827,6 +831,10 @@ export type Database = {
           pair: string
           params: Json
           proposal_id: string | null
+          protection_alerted_at: string | null
+          protection_error: string | null
+          protection_failures: number
+          protection_retry_at: string | null
           protective_order_id: string | null
           protective_price: number | null
           protective_qty: number | null
@@ -849,6 +857,10 @@ export type Database = {
           closed_at?: string | null
           created_at?: string
           entry_price?: number | null
+          exit_alerted_at?: string | null
+          exit_failures?: number
+          exit_last_error?: string | null
+          exit_retry_at?: string | null
           exit_seq?: number
           id?: string
           initial_stop: number
@@ -861,6 +873,10 @@ export type Database = {
           pair: string
           params?: Json
           proposal_id?: string | null
+          protection_alerted_at?: string | null
+          protection_error?: string | null
+          protection_failures?: number
+          protection_retry_at?: string | null
           protective_order_id?: string | null
           protective_price?: number | null
           protective_qty?: number | null
@@ -883,6 +899,10 @@ export type Database = {
           closed_at?: string | null
           created_at?: string
           entry_price?: number | null
+          exit_alerted_at?: string | null
+          exit_failures?: number
+          exit_last_error?: string | null
+          exit_retry_at?: string | null
           exit_seq?: number
           id?: string
           initial_stop?: number
@@ -895,6 +915,10 @@ export type Database = {
           pair?: string
           params?: Json
           proposal_id?: string | null
+          protection_alerted_at?: string | null
+          protection_error?: string | null
+          protection_failures?: number
+          protection_retry_at?: string | null
           protective_order_id?: string | null
           protective_price?: number | null
           protective_qty?: number | null
