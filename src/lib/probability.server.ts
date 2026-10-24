@@ -79,15 +79,24 @@ export async function readSeries(pair: string, interval: number, fromMs?: number
     .filter((b) => [b.t, b.o, b.h, b.l, b.c].every(Number.isFinite) && b.c > 0);
 }
 
+const seriesCache = new Map<string, { at: number; n: number; bars: Candle[] }>();
+
 /** The longest hourly series stored for an asset. */
 export async function hourlyHistory(asset: "BTC" | "ETH" | "SOL"): Promise<{ pair: string; bars: Candle[] }> {
   const a = ASSETS.find((x) => x.asset === asset)!;
-  let best: { pair: string; bars: Candle[] } = { pair: a.series[0], bars: [] };
+  const d = await db();
+  // Count first (cheap), then read only the longest series once.
+  let pick: { pair: string; n: number } = { pair: a.series[0], n: 0 };
   for (const pair of a.series) {
-    const bars = await readSeries(pair, 60);
-    if (bars.length > best.bars.length) best = { pair, bars };
+    const { count } = await d.from("candles").select("pair", { count: "exact", head: true }).eq("pair", pair).eq("interval_minutes", 60);
+    if ((count ?? 0) > pick.n) pick = { pair, n: count ?? 0 };
   }
-  return best;
+  if (pick.n === 0) return { pair: pick.pair, bars: [] };
+  const cached = seriesCache.get(pick.pair);
+  if (cached && Date.now() - cached.at < 10 * 60_000 && cached.n === pick.n) return { pair: pick.pair, bars: cached.bars };
+  const bars = await readSeries(pick.pair, 60);
+  seriesCache.set(pick.pair, { at: Date.now(), n: pick.n, bars });
+  return { pair: pick.pair, bars };
 }
 
 function hashParams(v: unknown): string {
@@ -212,7 +221,8 @@ export async function probabilityFor(kind: ProbabilityKind, raw?: Record<string,
   const notes: string[] = [
     "A statistical model of past behaviour, not a forecast and not a guarantee. Every figure shows its sample size.",
   ];
-  const histories = await Promise.all((["BTC", "ETH", "SOL"] as const).map((a) => hourlyHistory(a)));
+  const histories: { pair: string; bars: Candle[] }[] = [];
+  for (const a of ["BTC", "ETH", "SOL"] as const) histories.push(await hourlyHistory(a));
   const history = histories.map((h) => ({
     pair: h.pair,
     source: h.pair.startsWith("CB:") ? "Coinbase hourly" : "Kraken hourly (published OHLCVT history + live OHLC)",

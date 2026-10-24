@@ -111,7 +111,8 @@ export async function backtestFor(kind: "short" | "kalshi_perps", perps?: PerpsP
   }
   // The longest hourly series stored for each coin: Kraken's published history to inception, Coinbase only where Kraken has none.
   const { hourlyHistory } = await import("@/lib/probability.server");
-  const histories = await Promise.all(BACKTEST_PRODUCTS.map(async (p) => ({ pair: p.pair, bars: (await hourlyHistory(p.pair)).bars as Bar[] })));
+  const histories: { pair: string; bars: Bar[] }[] = [];
+  for (const p of BACKTEST_PRODUCTS) histories.push({ pair: p.pair, bars: (await hourlyHistory(p.pair)).bars as Bar[] });
   const candles = histories.reduce((s, h) => s + h.bars.length, 0);
   if (candles < 200) return cached ? { kind, scope, params: cached.params, summary: (cached.result as unknown as { summary: BacktestSummary }).summary, computedAt: cached.computed_at, candles } : null;
   const trades: SimTrade[] = [];
