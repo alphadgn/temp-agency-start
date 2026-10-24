@@ -23,7 +23,17 @@ import {
   useWalletSlots,
 } from "@/lib/wallet-slots";
 import { cn } from "@/lib/utils";
-import { injectedHandoffUrl, injectedWalletIdentity, openLinkFor, walletConnectLinkFor } from "@/domain/wallet-links";
+import {
+  injectedHandoffUrl,
+  injectedWalletIdentity,
+  isStandaloneDisplay,
+  openLinkFor,
+  parsePendingPairing,
+  RABBY_WC_LINKS,
+  walletConnectLinkFor,
+  walletForegroundLink,
+  type PendingPairing,
+} from "@/domain/wallet-links";
 import { reownPairing } from "@/lib/reown.functions";
 import { useConfirm } from "@/components/ConfirmDialog";
 import { readOpenTradeCounts } from "@/lib/open-trades.functions";
@@ -49,6 +59,8 @@ import { signOutLines, type OpenTradeCounts } from "@/domain/open-trades";
 
 interface Eip1193 {
   request(args: { method: string; params?: unknown[] | undefined }): Promise<unknown>;
+  /** How long a request may wait for an answer: longer when the answer comes back from another app. */
+  readonly timeoutMs?: number;
   on?(event: string, handler: (...args: never[]) => void): void;
   removeListener?(event: string, handler: (...args: never[]) => void): void;
 }
@@ -230,12 +242,35 @@ const AUTO_TAP_MS = 3_000;
 
 /** Long enough for an app switch and a considered tap, and no longer. */
 const WALLET_TIMEOUT_MS = 60_000;
+/**
+ * A WalletConnect answer comes back after an app switch, and iOS pauses a
+ * backgrounded page, so its clock is wall time spent in the wallet.
+ */
+const PAIR_TIMEOUT_MS = 5 * 60_000;
+/** A WalletConnect sign-in waiting to be finished when the holder comes back. Device-local only. */
+const PENDING_KEY = "temp-agency.wc-pending";
+function readPending(): PendingPairing | null {
+  try {
+    return parsePendingPairing(window.localStorage.getItem(PENDING_KEY), Date.now());
+  } catch {
+    return null;
+  }
+}
+function writePending(p: PendingPairing | null): void {
+  try {
+    if (p) window.localStorage.setItem(PENDING_KEY, JSON.stringify(p));
+    else window.localStorage.removeItem(PENDING_KEY);
+  } catch {
+    /* private mode: resume after a reload is not possible, the in-memory flow still is */
+  }
+}
+
 /** When to stop looking like everything is fine and offer a way out. */
 const WALLET_SLOW_MS = 8_000;
 
 function ask<T>(provider: Eip1193, method: string, params?: unknown[]): Promise<T> {
   return new Promise<T>((resolve, reject) => {
-    const timer = setTimeout(() => reject(new WalletSilent(method)), WALLET_TIMEOUT_MS);
+    const timer = setTimeout(() => reject(new WalletSilent(method)), provider.timeoutMs ?? WALLET_TIMEOUT_MS);
     provider.request({ method, params }).then(
       (value) => {
         clearTimeout(timer);
@@ -452,6 +487,11 @@ export function Web3Root() {
 
   const [here, setHere] = useState("");
   const [handheld, setHandheld] = useState(false);
+  /** A saved Home Screen app: its own storage, so the session must be made here, not in a wallet's browser. */
+  const [standalone, setStandalone] = useState(false);
+  useEffect(() => {
+    setStandalone(isStandaloneDisplay({ matchMedia: window.matchMedia?.bind(window), navigator: navigator as { standalone?: boolean } }));
+  }, []);
   /** Opened by a wallet app with `?connect=injected`: sign in with the injected wallet without a tap. */
   const [viaMarker, setViaMarker] = useState(false);
   const [autoPending, setAutoPending] = useState(false);
@@ -620,6 +660,7 @@ export function Web3Root() {
           type: "magiclink",
         });
         if (otp) throw new Error(otp.message);
+        writePending(null);
         setWalletFlow({ status: "signed_in", code: null, message: null });
 
         setJob(null);
@@ -772,67 +813,98 @@ export function Web3Root() {
     [confirmSignOut],
   );
 
-  /* WalletConnect pairing for wallets with no documented dapp-browser link (Rabby). */
+  /*
+   * WalletConnect pairing: the wallet app approves and signs, and the answer
+   * comes back over the relay to this page. The saved Home Screen app uses it
+   * so the session lands in its own storage.
+   */
   const pairingFn = useServerFn(reownPairing);
   const [pairingCfg, setPairingCfg] = useState<{ projectId: string | null; links: PairingLinks } | null>(null);
+  const [hasPending, setHasPending] = useState(false);
+  useEffect(() => setHasPending(readPending() !== null), []);
   useEffect(() => {
-    if (!open || !handheld || pairingCfg) return;
-    void pairingFn().then(setPairingCfg).catch(() => setPairingCfg({ projectId: null, links: {} }));
-  }, [open, handheld, pairingCfg, pairingFn]);
+    if (pairingCfg) return;
+    if (!((open && (handheld || standalone)) || hasPending)) return;
+    void pairingFn()
+      .then((cfg) => setPairingCfg(cfg.projectId ? { projectId: cfg.projectId, links: { "io.rabby": RABBY_WC_LINKS, ...cfg.links } } : cfg))
+      .catch(() => setPairingCfg({ projectId: null, links: {} }));
+  }, [open, handheld, standalone, hasPending, pairingCfg, pairingFn]);
   const pairing = pairingCfg?.projectId ? pairingCfg.links : null;
 
-  const pairWith = useCallback(
+  type WcProvider = Awaited<ReturnType<(typeof import("@walletconnect/ethereum-provider"))["EthereumProvider"]["init"]>>;
+  const wcRef = useRef<{ wc: WcProvider; bridged: Eip1193; rdns: string; label: string; uri: string | null } | null>(null);
+  /** The pairing link last handed to the wallet, for "Open Rabby again". */
+  const [pairUri, setPairUri] = useState<string | null>(null);
+
+  /** One WalletConnect provider per page; it restores a stored session after iOS reloads the app. */
+  const ensureWc = useCallback(
     async (rdns: string, label: string) => {
       const links = pairing?.[rdns];
       const projectId = pairingCfg?.projectId;
-      if (!links || !projectId) {
-        setError(`WalletConnect pairing for ${label} is not available on this site right now.`);
-        return;
-      }
+      if (!links || !projectId) throw new Error(`WalletConnect pairing for ${label} is not available on this site right now.`);
+      if (wcRef.current && wcRef.current.rdns === rdns) return wcRef.current;
+      const { EthereumProvider } = await import("@walletconnect/ethereum-provider");
+      const SITE_URL = "https://tempagency.wtf";
+      const wc = await EthereumProvider.init({
+        projectId,
+        chains: [1],
+        optionalChains: [4663],
+        showQrModal: false,
+        // No redirect link: iOS has no address that reopens a saved Home Screen
+        // app, and an https link would land in Safari instead. The holder
+        // switches back, and the page finishes on its own.
+        metadata: {
+          name: "TEMP Agency",
+          description: "Sign in with your wallet. No transaction is ever sent.",
+          url: SITE_URL,
+          icons: [`${SITE_URL}/icon-192.png`, `${SITE_URL}/icon-512.png`],
+        },
+      });
+      const holder = { wc, rdns, label, uri: null as string | null, bridged: null as unknown as Eip1193 };
+      wc.on("display_uri", (uri: string) => {
+        const href = walletConnectLinkFor(links, uri);
+        holder.uri = href;
+        setPairUri(href);
+        if (href) window.location.href = href;
+      });
+      // Signature requests travel over the relay; bring the wallet forward for them.
+      holder.bridged = {
+        timeoutMs: PAIR_TIMEOUT_MS,
+        request: (args) => {
+          const p = wc.request(args as never) as Promise<unknown>;
+          const front = walletForegroundLink(links);
+          if (args.method === "personal_sign" && front) {
+            window.setTimeout(() => {
+              window.location.href = front;
+            }, 400);
+          }
+          return p;
+        },
+        on: (event, handler) => wc.on(event as never, handler as never),
+        removeListener: (event, handler) => wc.removeListener(event as never, handler as never),
+      };
+      wcRef.current = holder;
+      return holder;
+    },
+    [pairing, pairingCfg],
+  );
+
+  const pairWith = useCallback(
+    async (rdns: string, label: string) => {
       setHandoff(null);
       setError(null);
       setBusyWith(label);
       setBusyRdns(rdns);
       setPhase("connecting");
       setWalletFlow({ status: "connecting", code: null, message: null });
+      writePending({ rdns, label, next: next.current, at: Date.now() });
+      setHasPending(true);
       try {
-        const { EthereumProvider } = await import("@walletconnect/ethereum-provider");
-        const SITE_URL = "https://tempagency.wtf";
-        const wc = await EthereumProvider.init({
-          projectId,
-          chains: [1],
-          optionalChains: [4663],
-          showQrModal: false,
-          metadata: {
-            name: "TEMP Agency",
-            description: "Sign in with your wallet. No transaction is ever sent.",
-            // The site's canonical address, whichever host is open (the sign-in message itself stays bound to the open host).
-            url: SITE_URL,
-            icons: [`${SITE_URL}/icon-192.png`, `${SITE_URL}/icon-512.png`],
-          },
-        });
-        wc.on("display_uri", (uri: string) => {
-          const href = walletConnectLinkFor(links, uri);
-          if (href) window.location.href = href;
-        });
-        // Signature requests travel over the relay; bring the wallet forward for them.
-        const bridged: Eip1193 = {
-          request: (args) => {
-            const p = wc.request(args as never) as Promise<unknown>;
-            if (args.method === "personal_sign" && links.native) {
-              window.setTimeout(() => {
-                window.location.href = links.native!;
-              }, 400);
-            }
-            return p;
-          },
-          on: (event, handler) => wc.on(event as never, handler as never),
-          removeListener: (event, handler) => wc.removeListener(event as never, handler as never),
-        };
-        if (!wc.session) {
+        const holder = await ensureWc(rdns, label);
+        if (!holder.wc.session) {
           await new Promise<void>((resolve, reject) => {
-            const timer = window.setTimeout(() => reject(new WalletSilent("The WalletConnect pairing")), WALLET_TIMEOUT_MS);
-            wc.connect().then(
+            const timer = window.setTimeout(() => reject(new WalletSilent("The WalletConnect pairing")), PAIR_TIMEOUT_MS);
+            holder.wc.connect().then(
               () => {
                 window.clearTimeout(timer);
                 resolve();
@@ -844,13 +916,74 @@ export function Web3Root() {
             );
           });
         }
-        await connectWith(bridged, label, rdns);
+        await connectWith(holder.bridged, label, rdns);
       } catch (thrown) {
+        writePending(null);
+        setHasPending(false);
         report(thrown, label);
       }
     },
-    [pairing, pairingCfg, connectWith, report],
+    [ensureWc, connectWith, report],
   );
+
+  /*
+   * Back from the wallet app. If the page survived, its pending request is
+   * still waiting: reconnect the relay so the answer arrives now. If iOS
+   * reloaded the app, rebuild from the stored session and ask for the
+   * signature again.
+   */
+  const resuming = useRef(false);
+  const resumePairing = useCallback(async () => {
+    const pending = readPending();
+    if (!pending || signedInAs) return;
+    const holder = wcRef.current;
+    if (holder) {
+      try {
+        await holder.wc.signer.client.core.relayer.restartTransport();
+      } catch {
+        /* the SDK reconnects by itself as well */
+      }
+      return;
+    }
+    if (resuming.current || !pairing) return;
+    resuming.current = true;
+    try {
+      if (!open) openDialog(pending.next);
+      else next.current = pending.next;
+      setBusyWith(pending.label);
+      setBusyRdns(pending.rdns);
+      setPhase("connecting");
+      const rebuilt = await ensureWc(pending.rdns, pending.label);
+      if (!rebuilt.wc.session) {
+        writePending(null);
+        setHasPending(false);
+        reset();
+        setError(`The pairing with ${walletShort(pending.label)} did not finish before this app was closed. Tap "Approve in ${walletShort(pending.label)}, then come back here" to start again.`);
+        return;
+      }
+      await connectWith(rebuilt.bridged, pending.label, pending.rdns);
+    } catch (thrown) {
+      writePending(null);
+      setHasPending(false);
+      report(thrown, pending.label);
+    } finally {
+      resuming.current = false;
+    }
+  }, [signedInAs, pairing, open, openDialog, ensureWc, connectWith, reset, report]);
+
+  useEffect(() => {
+    if (!hasPending || !pairing) return;
+    void resumePairing();
+    const onVisible = () => {
+      if (document.visibilityState === "visible") void resumePairing();
+    };
+    document.addEventListener("visibilitychange", onVisible);
+    window.addEventListener("pageshow", onVisible);
+    return () => {
+      document.removeEventListener("visibilitychange", onVisible);
+      window.removeEventListener("pageshow", onVisible);
+    };
+  }, [hasPending, pairing, resumePairing]);
 
   /** The wallet in this browser that the one primary button uses. */
   const primaryInjected = useMemo<{ provider: Eip1193; label: string; rdns?: string } | null>(() => {
@@ -944,8 +1077,12 @@ export function Web3Root() {
               attempt.current += 1;
               setJob(null);
               setHandoff(null);
+              writePending(null);
+              setHasPending(false);
               reset();
             }}
+            standalone={standalone}
+            pairUri={pairUri}
             injectedMode={!(wallets.length === 0 && legacy === null) && (handheld || viaMarker)}
             primaryInjected={primaryInjected}
             autoTried={autoTried}
@@ -1231,7 +1368,12 @@ function Dialog({
   handoffExpired,
   onHandoff,
   onRetryHandoff,
+  standalone,
+  pairUri,
 }: {
+  /** Running as a saved Home Screen app: the session must be made here, so pairing comes first. */
+  standalone: boolean;
+  pairUri: string | null;
   pairing: PairingLinks | null;
   onPair: (rdns: string, label: string) => void;
   /** A wallet is injected in this browser (a wallet app's own browser): one primary button, no app links. */
