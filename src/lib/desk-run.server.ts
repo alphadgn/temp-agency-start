@@ -21,6 +21,7 @@ import {
 import type { Assessment } from "@/domain/pricing";
 import type { PriceableMarket } from "@/domain/board";
 import { readPullbackParams, strategyKindOf } from "@/domain/pullback";
+import { readHedgeParams } from "@/domain/hedge-point";
 import { readShortParams } from "@/domain/short";
 
 /**
@@ -125,6 +126,12 @@ export interface RunDeskInput {
   readonly venue?: VenueChoice;
   /** Operator verification only: run in PAPER whatever the profile says. It can only downgrade live to paper. */
   readonly forcePaper?: true;
+  /**
+   * The per-minute Hedge Point tick: the same run with every gate, limited to
+   * the Hedge Point pass. No research step, no needs-info notice, and a run
+   * record only when an entry was made or a confirmed signal was refused.
+   */
+  readonly tick?: "hedge";
 }
 
 /**
@@ -201,7 +208,16 @@ export async function runDeskFor(input: RunDeskInput): Promise<DeskRunOutcome> {
       kind: strategyKindOf(r.kind),
       pullback: readPullbackParams((r.params as { pullback?: unknown } | null)?.pullback),
       short: readShortParams((r.params as { short?: unknown } | null)?.short),
+      hedge: strategyKindOf(r.kind) === "hedge_point" ? readHedgeParams((r.params as { hedge?: unknown } | null)?.hedge) : null,
     }));
+    if (input.tick === "hedge" && strategies[0]?.kind !== "hedge_point") {
+      return {
+        proposed: 0, refused: 0, stoodAside: 0, suppressed: 0, capRefused: 0, tooSmall: 0,
+        concentrationSkipped: 0,
+        bookSizeSource: "no Hedge Point strategy armed",
+        notes: ["The per-minute tick only runs an armed Hedge Point strategy."],
+      };
+    }
     if (strategies.length === 0) {
       // Logged on the record of every posted TEMP: no fallback, no house default.
       const { data: posted } = await supabase
@@ -429,7 +445,7 @@ export async function runDeskFor(input: RunDeskInput): Promise<DeskRunOutcome> {
       now,
     }).action;
     notes.push(`TEMP #${worker.tempId}: ${INFO_ACTION_TEXT[infoAction]} (role ${workerRole}, ${authority}).`);
-    if (infoAction === "needs_info" && lastPlanAction !== "needs_info") {
+    if (input.tick !== "hedge" && infoAction === "needs_info" && lastPlanAction !== "needs_info") {
       await sendNeedsInfoNotice(userId, worker.tempId);
     }
 
@@ -442,6 +458,7 @@ export async function runDeskFor(input: RunDeskInput): Promise<DeskRunOutcome> {
     let proposed = 0, refused = 0, stoodAside = 0, suppressed = 0, capRefused = 0, tooSmall = 0;
     let concentrationSkipped = 0;
     let bookSizeSource = "the strategy's daily cap (no wallet is connected yet)";
+    let hedgeNotable = false;
 
     // The armed strategy's kind decides which evaluator runs; nothing else does.
     if (strategy.kind === "reentry") {
@@ -729,7 +746,12 @@ export async function runDeskFor(input: RunDeskInput): Promise<DeskRunOutcome> {
       let krakenAssets: ReadonlySet<string> | undefined;
       let robinhoodAssets: ReadonlySet<string> | undefined;
       let venueReason: ((a: string) => string | undefined) | undefined;
-      if (strategy.kind === "short") {
+      if (strategy.kind === "hedge_point") {
+        const { runHedgePointPass } = await import("@/lib/hedge-point-desk.server");
+        const r = await runHedgePointPass({ ...shared, worker: { tempId: worker.tempId }, strategy: { id: strategy.id, name: strategy.name, rules: strategy.rules, hedge: strategy.hedge } });
+        hedgeNotable = r.notable;
+        passes.push(r);
+      } else if (strategy.kind === "short") {
         // PAPER only, whatever the live setting: there is no live short path.
         const { runShortPass } = await import("@/lib/short-desk.server");
         passes.push(await runShortPass({ supabase, userId, now, worker: { tempId: worker.tempId }, strategy: { id: strategy.id, name: strategy.name, short: strategy.short }, checklist, ledgerInserts }));
@@ -770,8 +792,9 @@ export async function runDeskFor(input: RunDeskInput): Promise<DeskRunOutcome> {
     }
 
 
-    // One run record per run, carrying the plan in effect.
-    ledgerInserts.push(
+    // One run record per run, carrying the plan in effect. A per-minute Hedge
+    // Point tick records a run only when something happened.
+    if (input.tick !== "hedge" || proposed > 0 || hedgeNotable) ledgerInserts.push(
       ledgerRow({
         userId,
         event: {
