@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { Glossed } from "@/components/Term";
 import { VenueChip, VenueSurface } from "@/components/VenueSurface";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
@@ -101,7 +102,7 @@ export function DeskStatusPanel({ className }: { className?: string }) {
                   <ul className="mt-1 space-y-1 font-mono text-[11px] break-words">
                     {w.checklist.lines.map((l, i) => (
                       <li key={i} className={l.includes("✗") ? "text-tie" : undefined}>
-                        {l}
+                        <Glossed text={l} />
                       </li>
                     ))}
                   </ul>

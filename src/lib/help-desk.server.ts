@@ -4,6 +4,7 @@ import { createOpenAI } from "@ai-sdk/openai";
 import { convertToModelMessages, streamText, type UIMessage } from "ai";
 import { z } from "zod";
 import guide from "@/content/help-desk-guide.md?raw";
+import glossary from "@/content/trading-glossary.md?raw";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { createLovableAiGatewayRunIdFetch, getLovableAiGatewayRunId, withLovableAiGatewayRunIdHeader } from "./help-desk-run-id.server.ts";
 import { cleanMessages } from "./help-desk-scrub.server.ts";
@@ -67,7 +68,7 @@ export async function handleHelpDesk(request: Request): Promise<Response> {
   const runIdFetch = createLovableAiGatewayRunIdFetch(getLovableAiGatewayRunId(request));
   const provider = createOpenAI({ baseURL: "https://ai.gateway.lovable.dev/v1", apiKey: key, headers: { "Lovable-API-Key": key, "X-Lovable-AIG-SDK": "vercel-ai-sdk" }, fetch: runIdFetch.fetch });
   const path = /^\/[a-z0-9/_.$-]*$/i.test(parsed.path) ? parsed.path : "/";
-  const system = `You are the TEMP Agency Help Desk. Answer only questions about how TEMP Agency works, where to find things, what settings mean and troubleshooting. Be brief and use numbered steps where helpful. Only use the guide below. If unsure, say so and point to the closest app page. Never give financial, investment, tax or legal advice, recommend buying, selling or holding an asset or NFT, suggest a strategy or settings to make money, or predict prices. Politely decline and explain what the setting does instead. Never claim you took any account action. Never ask for or accept private keys, seed phrases, API secrets or passwords; warn users who offer them. Redirect off-topic questions. Do not invent features. Use only internal app links in markdown. Current path: ${path}; signed in: ${Boolean(userId)}. ${removed ? "Sensitive information was removed from this conversation; warn the user not to share secrets." : ""}\n\n${guide}`;
+  const system = `You are the TEMP Agency Help Desk. Answer only questions about how TEMP Agency works, where to find things, what settings mean and troubleshooting. Be brief and use numbered steps where helpful. Only use the guide below. If unsure, say so and point to the closest app page. Never give financial, investment, tax or legal advice, recommend buying, selling or holding an asset or NFT, suggest a strategy or settings to make money, or predict prices. Politely decline and explain what the setting does instead. Never claim you took any account action. Never ask for or accept private keys, seed phrases, API secrets or passwords; warn users who offer them. Redirect off-topic questions. Do not invent features. Use only internal app links in markdown. Current path: ${path}; signed in: ${Boolean(userId)}. ${removed ? "Sensitive information was removed from this conversation; warn the user not to share secrets." : ""}\n\n${guide}\n\n## Trading glossary (use it to explain terms; the full list is on the Glossary page, /glossary)\n\n${glossary}`;
   try {
     const result = streamText({ model: provider.responses("openai/gpt-6-astra"), system, messages: await convertToModelMessages(cleaned), abortSignal: request.signal, maxRetries: 0,
       providerOptions: { openai: { forceReasoning: true, reasoningEffort: "low", reasoningSummary: "auto", store: false, include: ["reasoning.encrypted_content"] } },
