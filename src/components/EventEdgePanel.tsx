@@ -3,6 +3,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 
 import { VenueSurface } from "@/components/VenueSurface";
+import { useAuth } from "@/lib/auth";
 import { StatsTable } from "@/components/ProbabilityPanel";
 import { Term } from "@/components/Term";
 import { EVENT_EDGE_DEFAULTS, type EventEdgeParams } from "@/domain/kalshi-event-edge";
@@ -44,7 +45,8 @@ export function EventEdgePanel() {
   const scan = useServerFn(scanEventEdgeNow);
   const bt = useServerFn(readEventEdgeBacktest);
   const cmp = useServerFn(compareStrategies);
-  const s = useQuery({ queryKey: ["event-edge-settings"], queryFn: () => readSettings() });
+  const { user, ready } = useAuth();
+  const s = useQuery({ queryKey: ["event-edge-settings"], queryFn: () => readSettings(), enabled: ready && !!user });
   const sc = useQuery({ queryKey: ["event-edge-scan", s.data?.updatedAt ?? null], queryFn: () => scan(), enabled: s.isSuccess, refetchInterval: 5 * 60_000, staleTime: 60_000 });
   const b = useQuery({ queryKey: ["event-edge-backtest", s.data?.updatedAt ?? null], queryFn: () => bt(), enabled: s.isSuccess, staleTime: 15 * 60_000 });
   const c = useQuery({ queryKey: ["strategy-compare", b.data ? 1 : 0], queryFn: () => cmp(), enabled: b.isSuccess, staleTime: 15 * 60_000 });
@@ -84,6 +86,7 @@ export function EventEdgePanel() {
       </p>
 
       <h3 className="mt-4 text-sm">Settings</h3>
+      {s.error && <p className="mt-1 font-mono text-xs text-tie">Your saved settings could not be read ({s.error instanceof Error ? s.error.message : "error"}); showing the defaults.</p>}
       <div className="mt-2 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
         {FIELDS.map((f) => (
           <label key={f.key} className="block font-mono text-xs">
