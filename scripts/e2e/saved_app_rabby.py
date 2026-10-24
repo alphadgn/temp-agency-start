@@ -65,6 +65,9 @@ async def new_page(pw, device):
     page = await ctx.new_page()
     errors = []
     page.on("pageerror", lambda e: errors.append(str(e)))
+    if os.environ.get("E2E_DEBUG"):
+        page.on("framenavigated", lambda f: print("    nav", f.url[:100]))
+        page.on("console", lambda m: m.type in ("error", "warning") and print("    console", m.text[:160]))
     await page.add_init_script(STANDALONE)
     return browser, page, errors
 
