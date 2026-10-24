@@ -5,6 +5,7 @@ import type { VenueExitAdapter } from "@/domain/venue";
 import { DEFAULT_TAKER_RATE } from "@/domain/fees";
 import { decideHedgeExit, isHedgeExitParams, partialFillStep, revalidateFill } from "@/domain/hedge-point";
 import { mayAttempt, nextFailure, protectiveStopOutcome, refGroupOf, sizeExitSell } from "@/domain/exit-guard";
+import { nativeTrailingPct, positionStopProblem } from "@/domain/stop-required";
 
 /**
  * The exits engine. The ONLY path that sells, and it only sells to close or
@@ -173,10 +174,11 @@ async function replaceProtectiveStop(p: Row, stop: number, qty: number, now = Da
     return;
   }
   if (!(stop > 0)) {
-    // A rule with a take-profit but no stop: nothing to protect at the venue.
-    await note(p.id, "no stop on this rule; exits are managed each minute", { protective_order_id: null, protective_qty: null, protective_price: null });
+    // Every trade needs a stop: a position without one is UNPROTECTED and alerted.
+    await protectionFailure(p, "this position has no stop price, so no native stop can be placed", now);
     return;
   }
+  const trailingPct = nativeTrailingPct(isRuleExitParams(p.params) ? p.params : null);
   let volume = capSellQty(qty, p.remaining_qty);
   if (venue.sellable) {
     const s = await venue.sellable(p.user_id, p.pair).catch(() => null);
@@ -190,16 +192,25 @@ async function replaceProtectiveStop(p: Row, stop: number, qty: number, now = Da
     }
   }
   const placed = await venue
-    .placeStop(p.user_id, { symbol: p.pair, volume, stopPrice: stop, clientRef: clientRef(p.id, 900 + (p.exit_seq % 100)) })
+    .placeStop(p.user_id, { symbol: p.pair, volume, stopPrice: stop, trailingPct, clientRef: clientRef(p.id, 900 + (p.exit_seq % 100)) })
     .catch((e) => ({ ok: false as const, configured: true, reason: errText(e) }));
-  if (placed.ok) {
-    await note(p.id, `protective stop at ${stop} for ${volume} placed at ${venueName(p.venue)}`, {
-      protective_order_id: placed.value.orderId, protective_qty: volume, protective_price: stop,
-      protection_failures: 0, protection_error: null, protection_retry_at: null, protection_alerted_at: null,
-    });
-  } else {
+  if (!placed.ok) {
     await protectionFailure(p, `native stop not placed: ${placed.reason}`, now);
+    return;
   }
+  const what = trailingPct !== null ? `native trailing stop ${trailingPct}% below the high (starts near ${stop})` : `protective stop at ${stop}`;
+  // Confirm the order is really resting at the venue (Kraken: QueryOrders).
+  const check = venue.orderOutcome ? await venue.orderOutcome(p.user_id, placed.value.orderId).catch((e) => ({ ok: false as const, configured: true, reason: errText(e) })) : null;
+  const outcome = check?.ok ? protectiveStopOutcome(check.value) : "unknown";
+  if (outcome === "cancelled" || outcome === "partly_filled_then_closed") {
+    await protectionFailure(p, `${what} was placed but ${venueName(p.venue)} shows it as ${check?.ok ? check.value?.status : "closed"}`, now);
+    return;
+  }
+  const confirmed = outcome === "open" || outcome === "filled";
+  await note(p.id, `${what} for ${volume} placed at ${venueName(p.venue)}; ${confirmed ? `confirmed by order query (${check?.ok ? check.value?.status : ""})` : `confirmation pending: the order query ${check && !check.ok ? `failed (${check.reason})` : "did not answer"}; checked again each minute`}`, {
+    protective_order_id: placed.value.orderId, protective_qty: volume, protective_price: stop,
+    protection_failures: 0, protection_error: null, protection_retry_at: null, protection_alerted_at: null,
+  });
 }
 
 /** A failed native stop: UNPROTECTED, alert once per streak, retry with back-off. */
@@ -464,7 +475,9 @@ export async function managePositionsFor(userId: string, now = Date.now()): Prom
 
       if (action.kind === "raise_stop") {
         await d.from("positions").update({ stop_price: action.newStop, last_breakout_high: action.newBreakoutHigh }).eq("id", p.id);
-        if (p.mode === "live" && action.newStop !== state.stop) await replaceProtectiveStop(row, action.newStop, state.remainingQty);
+        // A native trailing stop moves up at the venue by itself; a plain stop is replaced at the new level.
+        const venueTrails = nativeTrailingPct(isRuleExitParams(p.params) ? p.params : null) !== null && !!p.protective_order_id;
+        if (p.mode === "live" && action.newStop !== state.stop && !venueTrails) await replaceProtectiveStop(row, action.newStop, state.remainingQty);
         await note(p.id, action.detail);
         notes.push(`${p.pair}: ${action.detail}`);
         continue;
@@ -660,6 +673,9 @@ export async function createPendingPosition(args: {
   strategyParams?: unknown;
 }): Promise<void> {
   if (args.side === "short" && args.mode !== "paper") throw new Error("a short can only be paper");
+  // Every position, paper or live, on every venue, is opened with a stop (app-managed for paper).
+  const noStop = positionStopProblem(args.stop);
+  if (noStop) throw new Error(noStop);
   const d = await db();
   const { data: inserted, error } = await d.from("positions").insert({
     user_id: args.userId,
