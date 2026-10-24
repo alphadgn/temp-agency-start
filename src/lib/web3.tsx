@@ -247,6 +247,17 @@ const WALLET_TIMEOUT_MS = 60_000;
  * backgrounded page, so its clock is wall time spent in the wallet.
  */
 const PAIR_TIMEOUT_MS = 5 * 60_000;
+/**
+ * Hands a link to the wallet app. The end-to-end test, which has no wallet
+ * app to switch to, records the link through `__openWalletApp` instead;
+ * any page script could navigate anyway, so this grants nothing.
+ */
+function openWalletApp(href: string): void {
+  const seam = (window as { __openWalletApp?: (href: string) => void }).__openWalletApp;
+  if (typeof seam === "function") seam(href);
+  else window.location.href = href;
+}
+
 /** A WalletConnect sign-in waiting to be finished when the holder comes back. Device-local only. */
 const PENDING_KEY = "temp-agency.wc-pending";
 function readPending(): PendingPairing | null {
@@ -870,7 +881,7 @@ export function Web3Root() {
         const href = walletConnectLinkFor(links, uri);
         holder.uri = href;
         setPairUri(href);
-        if (href) window.location.href = href;
+        if (href) openWalletApp(href);
       });
       // Signature requests travel over the relay; bring the wallet forward for them.
       holder.bridged = {
@@ -879,9 +890,7 @@ export function Web3Root() {
           const p = wc.request(args as never) as Promise<unknown>;
           const front = walletForegroundLink(links);
           if (args.method === "personal_sign" && front) {
-            window.setTimeout(() => {
-              window.location.href = front;
-            }, 400);
+            window.setTimeout(() => openWalletApp(front), 400);
           }
           return p;
         },

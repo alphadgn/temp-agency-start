@@ -30,6 +30,8 @@ STANDALONE = """
     ? { matches: true, media: q, onchange: null, addListener() {}, removeListener() {}, addEventListener() {}, removeEventListener() {}, dispatchEvent() { return false; } }
     : real(q);
   Object.defineProperty(navigator, "standalone", { get: () => true });
+  window.__walletLinks = [];
+  window.__openWalletApp = (href) => window.__walletLinks.push(href);
   window.__setVisible = (v) => {
     Object.defineProperty(document, "visibilityState", { configurable: true, get: () => (v ? "visible" : "hidden") });
     Object.defineProperty(document, "hidden", { configurable: true, get: () => !v });
@@ -105,6 +107,9 @@ async def round_trip(pw, device):
         await page.evaluate("window.__setVisible(true)")  # back in the saved app
         await page.wait_for_url(lambda u: urlparse(u).path == "/how-it-works", timeout=60000)
         await page.screenshot(path=str(WORK / "roundtrip_signed_in.png"))
+        links = await page.evaluate("window.__walletLinks")
+        print("[round trip] links handed to Rabby:", [l[:40] for l in links])
+        assert links[0].startswith("rabby://wc?uri=wc%3A") and "rabby://wc" in links[1:], links
         print("[round trip] wallet:", wallet_log(log_file).split())
         print("[round trip] saved app finished SIWE and landed on", page.url)
         assert not [e for e in errors if "EventEmitter" in e], errors
