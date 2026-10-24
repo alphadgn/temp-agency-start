@@ -1,6 +1,7 @@
 import { canonicalPair } from "@/domain/kraken";
 import type { VenueExitAdapter, VenueResult } from "@/domain/venue";
-import { assetPairs, cancelOrderById, ohlcCandles, openOrderIds, placeExitOrder } from "@/lib/kraken.server";
+import { assetPairs, cancelOrderById, closedOrdersSince, ohlcCandles, openOrderIds, placeExitOrder, queryOrder } from "@/lib/kraken.server";
+import { refGroupOf } from "@/domain/exit-guard";
 import { loadKraken } from "@/lib/kraken-credentials.server";
 
 /**
@@ -54,6 +55,45 @@ export const krakenExits: VenueExitAdapter = {
     const stored = await loadKraken(userId);
     if (!stored?.key) return fail("Kraken is not connected");
     return { ok: true, value: [...(await openOrderIds(stored.key))] };
+  },
+  async sellable(userId, symbol) {
+    const spec = await specFor(symbol);
+    if (!spec) return fail(`Kraken does not list ${symbol}`);
+    const stored = await loadKraken(userId);
+    if (!stored?.key) return fail("Kraken is not connected");
+    let free: number | null = null;
+    try {
+      const { readKrakenBook, freeBaseOf } = await import("@/lib/kraken-book.server");
+      free = freeBaseOf(await readKrakenBook(stored.key), spec.base);
+    } catch {
+      free = null;
+    }
+    return { ok: true, value: { free, lotDecimals: spec.lotDecimals, orderMin: spec.orderMin, costMin: spec.costMin ?? null, base: spec.base } };
+  },
+  async orderOutcome(userId, orderId) {
+    const stored = await loadKraken(userId);
+    if (!stored?.key) return fail("Kraken is not connected");
+    const o = await queryOrder(orderId, stored.key);
+    return { ok: true, value: o ? { status: o.status, volume: o.volume, volumeExecuted: o.volumeExecuted } : null };
+  },
+  async captureExitFills(userId, tempId, orderId, reason) {
+    const stored = await loadKraken(userId);
+    if (!stored?.key) return fail("Kraken is not connected");
+    const { captureKrakenFills } = await import("@/lib/kraken-fills.server");
+    const r = await captureKrakenFills({ userId, tempId, txid: orderId, key: stored.key, exitReason: reason });
+    return { ok: true, value: { written: r.written, tradeIds: r.tradeIds } };
+  },
+  async appSellsSince(userId, symbol, sinceMs, refGroup) {
+    const spec = await specFor(symbol);
+    if (!spec) return fail(`Kraken does not list ${symbol}`);
+    const stored = await loadKraken(userId);
+    if (!stored?.key) return fail("Kraken is not connected");
+    const closed = await closedOrdersSince(stored.key, Math.floor(sinceMs / 1000) - 60);
+    const ids = closed
+      .filter((o) => o.type === "sell" && o.volumeExecuted > 0 && o.userref !== null && refGroupOf(o.userref) === refGroup)
+      .filter((o) => canonicalPair(o.pair)?.id === spec.canonicalId)
+      .map((o) => o.txid);
+    return { ok: true, value: ids };
   },
 };
 

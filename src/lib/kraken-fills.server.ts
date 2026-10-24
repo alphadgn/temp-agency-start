@@ -21,7 +21,7 @@ export async function captureKrakenFills(args: {
   key: KrakenKey;
   /** Why the app sold, when this order was an exit: named in the phone notification. */
   exitReason?: import("@/domain/push-message").ExitReason;
-}): Promise<{ written: number; skipped: number }> {
+}): Promise<{ written: number; skipped: number; tradeIds: string[] }> {
   const { orderTrades } = await import("@/lib/kraken.server");
   const trades = await orderTrades(args.txid, args.key);
   const fills: NewFill[] = [];
@@ -46,5 +46,5 @@ export async function captureKrakenFills(args: {
     });
   }
   const written = await recordFills(args.userId, args.tempId, fills, { exitReason: args.exitReason ?? null });
-  return { written, skipped };
+  return { written, skipped, tradeIds: fills.map((f) => f.tradeId) };
 }

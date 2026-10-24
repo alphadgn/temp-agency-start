@@ -91,6 +91,23 @@ export interface VenueExitAdapter {
   placeStop(userId: string, req: { symbol: string; volume: number; stopPrice: number; clientRef: number }): Promise<VenueResult<{ orderId: string }>>;
   cancelOrder(userId: string, orderId: string): Promise<VenueResult<true>>;
   openOrders(userId: string): Promise<VenueResult<readonly string[]>>;
+  /** Free base balance and venue minimums, for sizing a sell to what the venue really holds. */
+  sellable?(userId: string, symbol: string): Promise<VenueResult<VenueSellable>>;
+  /** One order's status (e.g. a native stop), null when the venue does not know it. */
+  orderOutcome?(userId: string, orderId: string): Promise<VenueResult<{ status: string; volume: number; volumeExecuted: number } | null>>;
+  /** Record every execution of one exit order as fills. */
+  captureExitFills?(userId: string, tempId: number, orderId: string, reason: import("./push-message").ExitReason): Promise<VenueResult<{ written: number; tradeIds: readonly string[] }>>;
+  /** Executed sells this app sent for one position (same reference group) since a time. */
+  appSellsSince?(userId: string, symbol: string, sinceMs: number, refGroup: number): Promise<VenueResult<readonly string[]>>;
+}
+
+export interface VenueSellable {
+  /** null = the balance could not be read just now. */
+  readonly free: number | null;
+  readonly lotDecimals: number;
+  readonly orderMin: number;
+  readonly costMin: number | null;
+  readonly base: string;
 }
 
 export function notConfigured<T>(reason: string): VenueResult<T> {
