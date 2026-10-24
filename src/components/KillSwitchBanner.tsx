@@ -1,18 +1,14 @@
 import { useQuery } from "@tanstack/react-query";
-import { supabase } from "@/integrations/supabase/client";
+import { useServerFn } from "@tanstack/react-start";
+
+import { readKillSwitchBanner } from "@/lib/site.functions";
 
 /** Shown to everyone while the operator has paused live order placement app-wide. */
 export function KillSwitchBanner() {
+  const readFn = useServerFn(readKillSwitchBanner);
   const { data } = useQuery({
     queryKey: ["kill-switch"],
-    queryFn: async () => {
-      const { data } = await supabase
-        .from("app_controls" as never)
-        .select("active,reason")
-        .eq("key", "live_kill_switch")
-        .maybeSingle();
-      return (data as { active: boolean; reason: string } | null) ?? null;
-    },
+    queryFn: () => readFn(),
     refetchInterval: 60_000,
   });
   if (!data?.active) return null;
