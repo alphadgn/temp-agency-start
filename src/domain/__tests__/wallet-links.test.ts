@@ -61,7 +61,7 @@ describe("injectedWalletIdentity", () => {
   });
   it("gives no name to an unflagged provider or to nothing", async () => {
     const { injectedWalletIdentity } = await import("@/domain/wallet-links");
-    expect(injectedWalletIdentity({ isMetaMask: true })).toBeNull();
+    expect(injectedWalletIdentity({})).toBeNull();
     expect(injectedWalletIdentity(undefined)).toBeNull();
   });
 });

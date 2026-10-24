@@ -10,6 +10,10 @@ import { privateKeyToAccount } from "viem/accounts";
 
 const [uriFile, key, logFile] = process.argv.slice(2) as [string, `0x${string}`, string];
 const lateFirst = process.argv.includes("--late-first-sign");
+// --chain N: approve an account on that chain only (default 1, Ethereum mainnet),
+// as a wallet may approve any subset of the optional chains, or another chain.
+const chainArg = process.argv.indexOf("--chain");
+const CHAIN = chainArg > 0 ? Number(process.argv[chainArg + 1]) : 1;
 const account = privateKeyToAccount(key);
 const log = (line: string) => appendFileSync(logFile, `${line}\n`);
 
@@ -25,16 +29,16 @@ client.on("session_proposal", async ({ id, params }) => {
   const events = Array.from(new Set([...(eip.events ?? []), "chainChanged", "accountsChanged"]));
   const { acknowledged } = await client.approve({
     id,
-    namespaces: { eip155: { accounts: [`eip155:1:${account.address}`], chains: ["eip155:1"], methods, events } },
+    namespaces: { eip155: { accounts: [`eip155:${CHAIN}:${account.address}`], chains: [`eip155:${CHAIN}`], methods, events } },
   });
   await acknowledged();
-  log("approved");
+  log(`approved eip155:${CHAIN} (dapp asked for ${JSON.stringify(eip.chains ?? [])})`);
 });
 
 let signs = 0;
 client.on("session_request", async ({ id, topic, params }) => {
   const { method, params: p } = params.request as { method: string; params: unknown[] };
-  log(`request ${method}`);
+  log(`request ${method} on ${params.chainId}`);
   if (method !== "personal_sign") {
     await client.respond({ topic, response: { id, jsonrpc: "2.0", error: { code: 4200, message: `unsupported ${method}` } } });
     return;
