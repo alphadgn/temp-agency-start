@@ -21,16 +21,15 @@ export function SectionTabs({ section }: { section: SectionKey }) {
       <ul className="flex flex-wrap gap-1.5 sm:min-w-max sm:flex-nowrap sm:gap-1">
         {tabs.map((tab) => {
           const active = tab.menu ? path === tab.to || path.startsWith(`${tab.to}/`) : path === tab.to;
-          const className = cn(
-            "stencil flex min-h-11 items-center whitespace-nowrap border-2 px-3 py-2 text-[11px] sm:min-h-0 sm:-mb-[2px] sm:border-b-0 sm:text-xs",
-            active
-              ? "border-line bg-lime text-ink"
-              : "border-line-soft text-ink-muted hover:text-ink sm:border-transparent",
-          );
+          const shape =
+            "stencil flex min-h-11 items-center whitespace-nowrap border-2 px-3 py-2 text-[11px] sm:min-h-0 sm:-mb-[2px] sm:border-b-0 sm:text-xs";
+          const idle = "border-line-soft text-ink-muted hover:text-ink sm:border-transparent";
+          const className = cn(shape, active ? "border-line bg-lime text-ink" : idle);
           return (
             <li key={tab.to}>
               {tab.menu === "strategy-sources" ? (
-                <StrategyMenuTab className={className} />
+                // The Strategy tab's fill is the selected venue's colour, never the generic lime.
+                <StrategyMenuTab className={shape} idleClassName={idle} />
               ) : (
                 <Link to={tab.to} aria-current={active ? "page" : undefined} className={className}>
                   {tab.label}
