@@ -17,6 +17,7 @@ The signature comes from a fixed throwaway test key (no funds), so every run
 signs in the same single test account.
 """
 import asyncio, hashlib, json, subprocess, sys
+from urllib.parse import urlparse
 from pathlib import Path
 from playwright.async_api import async_playwright
 
@@ -36,13 +37,14 @@ STUB = """
 (() => {
   const address = %(address)s;
   const ignoreUntapped = %(ignore)s;
-  const calls = (window.__walletCalls = []);
+  const calls = (window.__walletCalls = JSON.parse(sessionStorage.getItem("__walletCalls") || "[]"));
+  const log = (m) => { calls.push(m); sessionStorage.setItem("__walletCalls", JSON.stringify(calls)); };
   let asked = 0;
   const provider = {
     isRabby: true, isMetaMask: true,
     on() {}, removeListener() {},
     async request({ method, params }) {
-      calls.push(method);
+      log(method);
       if (method === "eth_requestAccounts") {
         asked += 1;
         if (ignoreUntapped && asked === 1) return new Promise(() => {});
@@ -81,7 +83,7 @@ async def wallet_browser(pw, device, ignore: bool, tag: str):
         calls_before = await page.evaluate("window.__walletCalls.slice()")
         assert "eth_requestAccounts" in calls_before, calls_before
         await tap.first.click()
-    await page.wait_for_url("**/how-it-works", timeout=60000)
+    await page.wait_for_url(lambda u: urlparse(u).path == "/how-it-works", timeout=60000)
     await page.wait_for_load_state("networkidle")
     calls = await page.evaluate("window.__walletCalls.slice()")
     chip = page.get_by_role("button", name=f"{ADDRESS[:6]}…{ADDRESS[-4:]}".lower()).first
@@ -89,7 +91,7 @@ async def wallet_browser(pw, device, ignore: bool, tag: str):
     await page.screenshot(path=str(SHOTS / f"{tag}_signed_in.png"))
     print(f"[{tag}] calls: {calls}")
     print(f"[{tag}] landed on {page.url}, signed in as {ADDRESS.lower()}")
-    assert calls[0:1] == ["eth_requestAccounts"] or "eth_requestAccounts" in calls
+    assert calls and calls[0] == "eth_requestAccounts", calls
     assert "personal_sign" in calls
     bad = [e for e in errors if "EventEmitter" in e or "Unhandled" in e]
     assert not bad, bad
