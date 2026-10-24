@@ -89,7 +89,7 @@ export function ProbabilityPanel({ kind, title }: { kind: Kind; title: string })
               [`Full history (${day(r.backtest.fromMs)} to ${day(r.backtest.toMs)})`, r.backtest],
               ...(r.walkForward
                 ? ([
-                    [`In-sample (train ${r.walkForward.trainDays}d windows)`, r.walkForward.inSample],
+                    [`In-sample (train ${r.walkForward.trainDays}d windows; they overlap, so trades repeat)`, r.walkForward.inSample],
                     [`Out-of-sample (test ${r.walkForward.testDays}d, never seen in training)`, r.walkForward.outOfSample],
                   ] as [string, TradeStats][])
                 : []),
