@@ -332,14 +332,6 @@ export async function runHedgePointPass(input: HedgePassInput): Promise<HedgePas
     } as unknown as EntryFeatures;
     const exitPlan = buildExitPlan({ params: p, signal, plan, levels: signalLevels, feeRate: DEFAULT_TAKER_RATE, lotDecimals: spec.lotDecimals });
     const rationale = `${label}: ${signal.trigger}. Entry ${plan.entry}, stop ${fx(plan.stop, spec.pairDecimals)}, target ${fx(plan.target, spec.pairDecimals)} (${fx(plan.rr)}R). ${size.line}.`;
-    const recordEvent = (type: "placed" | "proposed" | "cap_refused", detail: string, proposalId: string | null) =>
-      void import("@/lib/proposals.server").then(({ proposalEvent, ledgerRow }) =>
-        input.ledgerInserts.push(ledgerRow({ userId, event: proposalEvent({
-          type, at: now, tempId: worker.tempId, proposalId, market: `${pair} spot (Kraken)`, conditionId: null, outcome: null,
-          limitCents: plan.entry * 100, shares: size.qty, modelCents: plan.target * 100, venueCents: plan.entry * 100, edgePoints: ((plan.target - plan.entry) / plan.entry) * 100,
-          edgeFloorPoints: 0, strategyId: strategy.id, ruleIndex, detail,
-        }) })),
-      );
     const { proposalEvent, ledgerRow } = await import("@/lib/proposals.server");
     const pushEvent = (type: "placed" | "proposed" | "cap_refused", detail: string, proposalId: string | null) =>
       input.ledgerInserts.push(ledgerRow({ userId, event: proposalEvent({
@@ -347,7 +339,6 @@ export async function runHedgePointPass(input: HedgePassInput): Promise<HedgePas
         limitCents: plan.entry * 100, shares: size.qty, modelCents: plan.target * 100, venueCents: plan.entry * 100, edgePoints: ((plan.target - plan.entry) / plan.entry) * 100,
         edgeFloorPoints: 0, strategyId: strategy.id, ruleIndex, detail,
       }) }));
-    void recordEvent;
 
     if (!(await isRunning(userId))) {
       await refuse("trading is paused or stopped");
