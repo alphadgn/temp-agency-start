@@ -24,7 +24,6 @@ function browserEvents(): Plugin {
     applyToEnvironment: (env) => env.config.consumer === "client",
     resolveId(id) {
       if (id !== "events" && id !== "node:events") return null;
-      if (process.env.DEBUG_BROWSER_EVENTS) console.warn("[browser-events]", id, "->", EVENTS_PACKAGE);
       return EVENTS_PACKAGE;
     },
   };
