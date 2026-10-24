@@ -109,10 +109,7 @@ create temp table _c (pair text, iv int, t bigint, o numeric, h numeric, l numer
 \\copy _c from '{path}' csv
 insert into public.candles (pair, interval_minutes, open_time, open, high, low, close, volume, trades, source)
 select pair, iv, to_timestamp(t), o, h, l, c, v, nullif(n,'')::int, 'kraken_ohlcvt' from _c
-on conflict (pair, interval_minutes, open_time) do update
-  set open = excluded.open, high = excluded.high, low = excluded.low, close = excluded.close,
-      volume = excluded.volume, trades = excluded.trades, source = excluded.source, updated_at = now()
-  where public.candles.source = 'trades';
+on conflict (pair, interval_minutes, open_time) do nothing;
 """
     p = subprocess.run(["psql", os.environ["SUPABASE_DB_URL"], "-v", "ON_ERROR_STOP=1", "-q"], input=sql, text=True, capture_output=True)
     os.unlink(path)
