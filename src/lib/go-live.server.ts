@@ -123,7 +123,7 @@ export async function readGoLive(userId: string, strategyId: string, venue: GoLi
           asset: r.asset,
           minOrderUsd,
           fitStakeUsd:
-            kind === "pullback" || leftUsd === null
+            kind === "pullback" || kind === "hedge_point" || leftUsd === null
               ? null
               : stakeThatFitsBudgetUsd({ leftUsd, stopPct: r.stop_loss_pct, feeRate: DEFAULT_TAKER_RATE }),
         });
