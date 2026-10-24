@@ -1032,7 +1032,7 @@ export function Web3Root() {
         writePending(null);
         setHasPending(false);
         reset();
-        setError(`The pairing with ${walletShort(pending.label)} did not finish before this app was closed. Tap "Approve in ${walletShort(pending.label)}, then come back here" to start again.`);
+        setError(`The pairing with ${walletShort(pending.label)} did not finish before this app was closed. Tap ${pending.label} in the list to start again.`);
         return;
       }
       await connectWith(rebuilt.bridged, pending.label, pending.rdns);
@@ -1059,51 +1059,28 @@ export function Web3Root() {
     };
   }, [hasPending, pairing, resumePairing]);
 
-  /** The wallet in this browser that the one primary button uses. */
-  const primaryInjected = useMemo<{ provider: Eip1193; label: string; rdns?: string } | null>(() => {
+  /** The wallet injected in this browser (a wallet app's own browser), for `?connect=injected`. */
+  const injectedWallet = useMemo<{ provider: Eip1193; label: string; rdns?: string } | null>(() => {
     const pick = wallets.find((entry) => legacy !== null && entry.provider === legacy) ?? wallets[0];
     if (pick) return { provider: pick.provider, label: pick.info.name, rdns: pick.info.rdns };
-    return legacy ? { provider: legacy, label: "this browser's wallet" } : null;
+    return legacy ? { provider: legacy, label: "your wallet" } : null;
   }, [wallets, legacy]);
 
-  /* Opened with `?connect=injected` inside a wallet app: ask for the account without waiting for a tap. */
+  /*
+   * Opened with `?connect=injected` inside a wallet app: ask for the account
+   * without waiting for a tap. If the wallet refuses a prompt not raised by a
+   * tap, the red line says so and the wallet's row in the list connects.
+   */
   useEffect(() => {
     if (!autoPending || !open || signedInAs || phase !== "picking") return;
-    if (primaryInjected) {
+    if (injectedWallet) {
       setAutoPending(false);
-      setAutoTried(true);
-      void connectWith(primaryInjected.provider, primaryInjected.label, primaryInjected.rdns);
+      void connectWith(injectedWallet.provider, injectedWallet.label, injectedWallet.rdns);
       return;
     }
-    const timer = window.setTimeout(() => {
-      setAutoPending(false);
-      setAutoMissing(true);
-    }, 3_200);
+    const timer = window.setTimeout(() => setAutoPending(false), 3_200);
     return () => window.clearTimeout(timer);
-  }, [autoPending, open, signedInAs, phase, primaryInjected, connectWith]);
-
-  /* A prompt raised without a tap may never show: after a moment, offer the large tap button too. */
-  const [tapPrompt, setTapPrompt] = useState(false);
-  useEffect(() => {
-    setTapPrompt(false);
-    if (!autoTried || phase !== "connecting") return;
-    const timer = window.setTimeout(() => setTapPrompt(true), AUTO_TAP_MS);
-    return () => window.clearTimeout(timer);
-  }, [autoTried, phase]);
-
-  /* Safari after "Open in <wallet>": stop claiming to wait after 60 seconds. */
-  const [handoffExpired, setHandoffExpired] = useState(false);
-  useEffect(() => {
-    setHandoffExpired(false);
-    if (!handoff) return;
-    const timer = window.setTimeout(() => setHandoffExpired(true), Math.max(0, handoff.at + WALLET_TIMEOUT_MS - Date.now()));
-    return () => window.clearTimeout(timer);
-  }, [handoff]);
-
-  const startHandoff = useCallback((rdns: string, label: string, href: string) => {
-    setError(null);
-    setHandoff({ rdns, label, href, at: Date.now() });
-  }, []);
+  }, [autoPending, open, signedInAs, phase, injectedWallet, connectWith]);
 
   const mismatch = signedInAs !== null && connected !== null && connected !== signedInAs;
 
@@ -1150,23 +1127,14 @@ export function Web3Root() {
             onStartOver={() => {
               attempt.current += 1;
               setJob(null);
-              setHandoff(null);
+              setWcApproved(null);
               writePending(null);
               setHasPending(false);
               reset();
             }}
             standalone={standalone}
             pairUri={pairUri}
-            injectedMode={!(wallets.length === 0 && legacy === null) && (handheld || viaMarker)}
-            primaryInjected={primaryInjected}
-            autoTried={autoTried}
-            autoMissing={autoMissing}
-            tapPrompt={tapPrompt}
-            onPrimary={() => primaryInjected && void connectWith(primaryInjected.provider, primaryInjected.label, primaryInjected.rdns)}
-            handoff={handoff}
-            handoffExpired={handoffExpired}
-            onHandoff={startHandoff}
-            onRetryHandoff={() => handoff && startHandoff(handoff.rdns, handoff.label, handoff.href)}
+            wcApproved={wcApproved}
           />
         </Overlay>
       )}
