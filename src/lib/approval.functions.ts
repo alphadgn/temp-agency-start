@@ -444,6 +444,7 @@ async function decisionTimeRuleFailure(
     }
     const ev = evaluateSpotRule(rule, {
       asset: sym,
+      signals: await (await import("@/lib/signals.server")).readSignalsFor(rule, sym), nowMs: Date.now(),
       edgePoints: edge,
       calibratedPmPoints: 6,
       costUsd: (p.limit_cents * p.size) / 100,

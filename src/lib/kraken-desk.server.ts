@@ -274,6 +274,7 @@ export async function runKrakenPass(input: KrakenPassInput): Promise<KrakenPassO
     // Every field of the governing rule, checked and written to the record.
     const evaluation = evaluateSpotRule(rule, {
       asset: market.pairId,
+      signals: await (await import("@/lib/signals.server")).readSignalsFor(rule, market.pairId), nowMs: Date.now(),
       edgePoints: market.assessment.edgePoints,
       calibratedPmPoints: input.calibratedPoints,
       costUsd: costCents / 100,

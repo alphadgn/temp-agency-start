@@ -163,6 +163,7 @@ export async function runPullbackPass(input: PullbackPassInput): Promise<Pullbac
     // The reward-to-target is passed as the edge, so it is only ever read one way.
     const ev = evaluateSpotRule({ ...rule, spot_entry: "dip", rsi_buy_below: 0 }, {
       asset: pairId,
+      signals: await (await import("@/lib/signals.server")).readSignalsFor(rule, pairId), nowMs: Date.now(),
       edgePoints: rewardPct,
       calibratedPmPoints: 0,
       costUsd: costCents / 100,
