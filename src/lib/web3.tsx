@@ -929,7 +929,6 @@ export function Web3Root() {
         }
         await connectWith(holder.bridged, label, rdns);
       } catch (thrown) {
-        console.warn("DBG pairWith failed", String(thrown), (thrown as Error)?.stack?.slice(0, 300));
         writePending(null);
         setHasPending(false);
         report(thrown, label);
@@ -951,7 +950,6 @@ export function Web3Root() {
     const pending = readPending();
     if (!pending || signedInAs) return;
     const holder = wcRef.current;
-    console.warn("DBG resume", pairingLive.current, !!holder, JSON.stringify(pending));
     if (pairingLive.current || holder) {
       try {
         await holder?.wc.signer.client.core.relayer.restartTransport();
@@ -1532,7 +1530,7 @@ function Dialog({
               <div className="mt-3 border-t-2 border-line-soft pt-3">
                 <p className="text-xs leading-relaxed text-ink-muted">
                   No answer from {busyWith} yet. Check it for a pending request, or ask again.
-                  {handheld && outsideLink !== null
+                  {handheld && !pairedBusy && outsideLink !== null
                     ? ` ${busyWith} is not in this browser, so it may need to open the agency itself.`
                     : ""}
                 </p>
@@ -1542,7 +1540,7 @@ function Dialog({
                       Ask again
                     </button>
                   )}
-                  {handheld && outsideLink !== null && (
+                  {handheld && !pairedBusy && outsideLink !== null && (
                     <a href={outsideLink} className={cn(SMALL, "bg-paper")}>
                       Open in {busyWith}
                     </a>
