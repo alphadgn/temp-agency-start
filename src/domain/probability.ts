@@ -177,19 +177,22 @@ export function monteCarlo(
   const byDay: number[][] = Array.from({ length: days + 1 }, () => []);
   let loss30 = 0, loss90 = 0, floorHits = 0;
   const dds: number[] = [];
+  const marks = Array.from({ length: days + 1 }, (_, d) => Math.round((d / days) * steps90));
   for (let r = 0; r < R; r++) {
     let eq = opts.startEquityUsd, peak = eq, dd = 0, hit = false, eq30 = eq;
     let k = 0;
+    let nextDay = 1;
+    byDay[0]!.push(eq);
     while (k < steps90) {
       const s = Math.floor(rand() * Math.max(1, n - block + 1));
-      for (let j = 0; j < block && k < steps90; j++, k++) {
-        eq += pnl[s + j]!;
+      for (let j = 0; j < block && k < steps90; j++) {
+        eq += pnl[Math.min(n - 1, s + j)]!;
+        k++;
         peak = Math.max(peak, eq);
         dd = Math.max(dd, peak - eq);
         if (eq < opts.floorUsd) hit = true;
-        if (k + 1 === steps30) eq30 = eq;
-        const day = Math.min(days, Math.floor(((k + 1) / steps90) * days));
-        if (((k + 1) / steps90) * days >= day && byDay[day]!.length <= r) byDay[day]!.push(eq);
+        if (k === steps30) eq30 = eq;
+        while (nextDay <= days && marks[nextDay]! <= k) { byDay[nextDay]!.push(eq); nextDay++; }
       }
     }
     if (steps30 >= steps90) eq30 = eq;
