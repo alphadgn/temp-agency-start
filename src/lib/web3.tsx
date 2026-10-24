@@ -929,6 +929,7 @@ export function Web3Root() {
         }
         await connectWith(holder.bridged, label, rdns);
       } catch (thrown) {
+        console.warn("DBG pairWith failed", String(thrown), (thrown as Error)?.stack?.slice(0, 300));
         writePending(null);
         setHasPending(false);
         report(thrown, label);
@@ -950,6 +951,7 @@ export function Web3Root() {
     const pending = readPending();
     if (!pending || signedInAs) return;
     const holder = wcRef.current;
+    console.warn("DBG resume", pairingLive.current, !!holder, JSON.stringify(pending));
     if (pairingLive.current || holder) {
       try {
         await holder?.wc.signer.client.core.relayer.restartTransport();
