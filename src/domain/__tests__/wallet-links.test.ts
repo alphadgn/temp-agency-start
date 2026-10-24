@@ -26,16 +26,14 @@ describe("openLinkFor", () => {
   it("Phantom uses phantom.com", () => {
     expect(openLinkFor("app.phantom", URL_)).toEqual({ kind: "deeplink", href: `https://phantom.com/ul/browse/${ENC}?ref=https%3A%2F%2Ftempagency.wtf` });
   });
-  it("Rabby has no documented link, so it explains the manual way instead of guessing", () => {
-    const r = openLinkFor("io.rabby", URL_);
-    expect(r?.kind).toBe("manual");
-    expect(r?.kind === "manual" && r.steps).toContain(URL_);
+  it("Rabby opens the page in its own browser through go.rabby.io's open-dapp universal link", () => {
+    expect(openLinkFor("io.rabby", URL_)).toEqual({ kind: "deeplink", href: `https://go.rabby.io/mobile/?_cmd=open-dapp&dapp=${ENC}` });
   });
   it("no wallet's main action is an install page", () => {
     for (const id of ["io.metamask", "io.rabby", "me.rainbow", "com.coinbase.wallet", "app.phantom", "com.trustwallet.app", "com.okex.wallet"]) {
       const r = openLinkFor(id, URL_);
       expect(r).not.toBeNull();
-      if (r?.kind === "deeplink") expect(r.href).not.toMatch(/rabby\.io|\/download\/?$|apps\.apple\.com/);
+      if (r?.kind === "deeplink") expect(r.href).not.toMatch(/^https:\/\/rabby\.io|\/download\/?$|apps\.apple\.com/);
     }
   });
 });
@@ -65,5 +63,18 @@ describe("injectedWalletIdentity", () => {
     const { injectedWalletIdentity } = await import("@/domain/wallet-links");
     expect(injectedWalletIdentity({ isMetaMask: true })).toBeNull();
     expect(injectedWalletIdentity(undefined)).toBeNull();
+  });
+});
+
+describe("injectedHandoffUrl", () => {
+  it("marks the page so the wallet browser starts sign-in, and carries the return path", async () => {
+    const { injectedHandoffUrl } = await import("@/domain/wallet-links");
+    expect(injectedHandoffUrl("https://tempagency.wtf", "/hire?x=1")).toBe("https://tempagency.wtf/?connect=injected&return=%2Fhire%3Fx%3D1");
+  });
+  it("drops a return that is not a same-site path", async () => {
+    const { injectedHandoffUrl } = await import("@/domain/wallet-links");
+    expect(injectedHandoffUrl("https://tempagency.wtf/", "//evil.example")).toBe("https://tempagency.wtf/?connect=injected");
+    expect(injectedHandoffUrl("https://tempagency.wtf", "https://evil.example/")).toBe("https://tempagency.wtf/?connect=injected");
+    expect(injectedHandoffUrl("https://tempagency.wtf", "/")).toBe("https://tempagency.wtf/?connect=injected");
   });
 });

@@ -21,13 +21,19 @@
  *   handler, https://github.com/rainbow-me/rainbow/blob/develop/src/handlers/deeplinks.ts
  * - Phantom: `https://phantom.com/ul/browse/<encoded url>?ref=<encoded origin>`.
  *   Source: https://docs.phantom.com/phantom-deeplinks/other-methods/browse
- * - Rabby: no documented link opens a page in Rabby Mobile's browser. Reown's
- *   Explorer lists Rabby (id 18388be9...) with mobile.native "rabby://" and no
- *   universal link, so "Open in Rabby" pairs over WalletConnect: the pairing
- *   URI is handed to `rabby://wc?uri=<encoded uri>` (`walletConnectLinkFor`),
- *   which opens the installed app. When the Reown project id is not set, the
- *   dialog keeps Rabby's own instructions (open its Dapps tab and enter the
- *   address. Source: https://support.rabby.io/hc/en-us/articles/11319249637135-How-to-connect-Dapps).
+ * - Rabby Mobile: `https://go.rabby.io/mobile/?_cmd=open-dapp&dapp=<encoded url>`.
+ *   Rabby's help centre documents only the manual way (Dapps tab, enter the
+ *   address: https://support.rabby.io/hc/en-us/articles/11319249637135-How-to-connect-Dapps).
+ *   The link is taken from Rabby Mobile's open source app, not guessed:
+ *   go.rabby.io/.well-known/apple-app-site-association routes `/mobile/*` to
+ *   com.debank.rabby-mobile, and `parseActionAndProcessLink` in
+ *   apps/mobile/src/hooks/universalLink.ts opens `dapp` in a new browser tab
+ *   for `_cmd=open-dapp` (https://github.com/RabbyHub/rabby-mobile).
+ *   The same file pairs over WalletConnect for `rabby://wc?uri=<wc: uri>`
+ *   (added June 2026, PR #1855): the "Use WalletConnect instead" path.
+ *   Inside its browser Rabby sets `window.ethereum` and `window.rabby`
+ *   (flags `isRabby`, `isMetaMask`), fires `ethereum#initialized`, and
+ *   announces EIP-6963 rdns `io.rabby` (packages/providers, inpage-bridge).
  */
 
 export type WalletOpen =
@@ -57,14 +63,24 @@ export function openLinkFor(walletId: string, dappUrl: string): WalletOpen | nul
     case "app.phantom":
       return { kind: "deeplink", href: `https://phantom.com/ul/browse/${enc}?ref=${encodeURIComponent(url.origin)}` };
     case "io.rabby":
-      return { kind: "manual", steps: `Rabby can't be opened from this page. Open Rabby, tap Dapps, and visit ${full}` };
+      return { kind: "deeplink", href: `https://go.rabby.io/mobile/?_cmd=open-dapp&dapp=${enc}` };
     default:
       return null;
   }
 }
 
-/** Wallets that pair over WalletConnect because they have no documented dapp-browser link. */
+/** Wallets whose app also pairs over a WalletConnect deep link: offered as "Use WalletConnect instead". */
 export const WALLETCONNECT_PAIRED = ["io.rabby"] as const;
+
+/**
+ * The page a wallet app is asked to open: the front page with a marker that
+ * starts the injected-provider sign-in by itself, then on to `returnPath`.
+ */
+export function injectedHandoffUrl(origin: string, returnPath: string | null): string {
+  const base = `${origin.replace(/\/+$/, "")}/?connect=injected`;
+  const ret = typeof returnPath === "string" && returnPath.startsWith("/") && !returnPath.startsWith("//") && returnPath !== "/" ? returnPath : null;
+  return ret ? `${base}&return=${encodeURIComponent(ret)}` : base;
+}
 
 /**
  * The WalletConnect deep link for a registry entry: the universal link when
