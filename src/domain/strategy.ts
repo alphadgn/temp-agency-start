@@ -1,3 +1,4 @@
+import { SIGNAL_IDS, signalSpec } from "./signals";
 import { z } from "zod";
 
 /**
@@ -159,6 +160,12 @@ export const strategyRuleSchema = z
     min_account_balance_usd: z.number().finite().min(0).max(10_000_000).nullish(),
     /** Sell at max hold even at a loss. Absent = off: it keeps holding until the take-profit or a stop. */
     force_exit_at_max_hold: z.boolean().nullish(),
+    /** Optional signal filters (see src/domain/signals.ts). Absent = none: the rule behaves as before. */
+    signal_filters: z
+      .record(z.string(), z.object({ op: z.enum(["gte", "lte"]), value: z.number().finite() }).strict())
+      .refine((o) => Object.keys(o).every((k) => SIGNAL_IDS.includes(k)), { message: "signal_filters: unknown signal" })
+      .refine((o) => Object.entries(o).every(([k, v]) => { const s = signalSpec(k); return !s || (v.value >= s.min && v.value <= s.max); }), { message: "signal_filters: threshold out of range" })
+      .nullish(),
   })
   .refine((r) => r.min_days <= r.max_days, {
     message: "min_days is greater than max_days",

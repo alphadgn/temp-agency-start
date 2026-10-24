@@ -1,3 +1,4 @@
+import { signalChecks, type SignalReadings } from "./signals";
 import { spotFloorFor } from "./desk";
 import { bucketCapUsd, effectiveDailyCapUsd, symbolCapUsd } from "./desk-run";
 import { takeProfitShortfall } from "./fees";
@@ -64,6 +65,10 @@ export interface SpotFacts {
   readonly rsi?: number | null;
   /** Free cash at the venue, USD, after what this run already committed. null/absent = not read (paper): no clamp. */
   readonly availableUsd?: number | null;
+  /** Readings for the rule's optional signal filters (only those switched on are read). */
+  readonly signals?: SignalReadings;
+  /** The clock for "as of" text on signal readings. */
+  readonly nowMs?: number;
   /** Live only: the account facts for the risk budget. Absent = paper (n/a). */
   readonly risk?: undefined | {
     readonly equityUsd: number | null;
@@ -212,6 +217,9 @@ export function evaluateSpotRule(rule: StrategyRule, f: SpotFacts): SpotEvaluati
   const bucketAfter = f.bucketExposureCents + costCents;
   const bucketOk = bucketAfter <= Math.round(bucketCapUsd(rule) * 100);
   add("max_bucket_exposure_usd", bucketOk, `pair exposure ${usd(bucketAfter / 100)}/${usd(bucketCapUsd(rule))} ${mark(bucketOk)}`);
+
+  // Optional signal filters: none unless the holder switched one on.
+  checks.push(...signalChecks(rule.signal_filters ?? null, f.signals, f.nowMs));
 
   const firstFail = checks.find((c) => c.pass === false) ?? null;
   return {

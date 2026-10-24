@@ -4,9 +4,14 @@ import { useServerFn } from "@tanstack/react-start";
 
 import { listOpenPositions } from "@/lib/positions.functions";
 import { formatPrice } from "@/domain/exits";
+import { formatQty } from "@/domain/live-marks";
 import { useAuth } from "@/lib/auth";
 
-const usd = (n: number | null) => (n === null ? "unknown" : `${n < 0 ? "-" : ""}$${Math.abs(n).toLocaleString("en-US", { maximumFractionDigits: 2 })}`);
+const usd = (n: number | null) => {
+  if (n === null) return "unknown";
+  const d = n !== 0 && Math.abs(n) < 0.01 ? 4 : 2;
+  return `${n < 0 ? "-" : ""}$${Math.abs(n).toLocaleString("en-US", { minimumFractionDigits: d, maximumFractionDigits: d })}`;
+};
 const px = (n: number | null) => (n === null ? "unknown" : formatPrice(n));
 
 /** Open positions the app opened, with their exits. Shown on My Desk and the Employment Record. */
@@ -38,7 +43,7 @@ export function OpenPositionsPanel({ id = "open-positions" }: { id?: string }) {
                 <dt className="text-ink-muted">Entry</dt><dd>{px(p.entry)}</dd>
                 <dt className="text-ink-muted">Current stop</dt><dd>{px(p.stop)}{p.mode === "live" && p.status === "open" ? (p.protectiveOrder ? " (stop order at the venue)" : " (checked every minute)") : ""}</dd>
                 <dt className="text-ink-muted">Target</dt><dd>{px(p.target)}</dd>
-                <dt className="text-ink-muted">Held</dt><dd>{p.remainingQty} of {p.openedQty}</dd>
+                <dt className="text-ink-muted">Held</dt><dd>{formatQty(p.remainingQty, p.lotDecimals)} of {formatQty(p.openedQty, p.lotDecimals)}</dd>
                 <dt className="text-ink-muted">Trims done</dt><dd>{p.trimsDone}</dd>
                 <dt className="text-ink-muted">Unrealised P&amp;L</dt><dd>{usd(p.unrealisedUsd)}</dd>
                 <dt className="text-ink-muted">Realised so far</dt><dd>{usd(p.realisedUsd)}</dd>

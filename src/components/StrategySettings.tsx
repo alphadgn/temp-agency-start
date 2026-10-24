@@ -29,6 +29,7 @@ import {
 } from "@/lib/strategy.functions";
 import { STRATEGIES_KEY } from "@/lib/strategies";
 import { StrategyParamsEditor } from "@/components/StrategyParamsEditor";
+import { SignalFiltersEditor } from "@/components/SignalFiltersEditor";
 
 /** Re-entry and User data strategies: every setting of the spot evaluator, applied to every rule. */
 export function ReentrySettings({ s, rule }: { s: StoredStrategy; rule: StrategyRule }) {
@@ -52,6 +53,7 @@ export function ReentrySettings({ s, rule }: { s: StoredStrategy; rule: Strategy
     { label: "days", value: `${rule.min_days}-${rule.max_days}` },
   ];
   return (
+    <>
     <StrategyParamsEditor
       key={JSON.stringify(rule)}
       title={`Every setting this strategy uses (applied to all ${s.rules.length} rules)`}
@@ -66,6 +68,8 @@ export function ReentrySettings({ s, rule }: { s: StoredStrategy; rule: Strategy
         return r;
       }}
     />
+    <SignalFiltersEditor key={`sf-${JSON.stringify(rule.signal_filters ?? null)}`} strategyId={s.id} current={rule.signal_filters ?? null} />
+    </>
   );
 }
 

@@ -321,6 +321,7 @@ export async function runRobinhoodPass(input: RobinhoodPassInput): Promise<Robin
     const top = rhAsk.get(symbol) !== undefined ? { bid: rhBid.get(symbol) ?? null, ask: rhAsk.get(symbol) ?? null } : { bid: market.liquidity.bid, ask: market.liquidity.ask };
     const evaluation = evaluateSpotRule(rule, {
       asset,
+      signals: await (await import("@/lib/signals.server")).readSignalsFor(rule, asset), nowMs: Date.now(),
       edgePoints: edge,
       calibratedPmPoints: input.calibratedPoints,
       costUsd: costCents / 100,

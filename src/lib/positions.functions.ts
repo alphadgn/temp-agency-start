@@ -3,6 +3,10 @@ import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 
 export interface OpenPositionView {
   readonly id: string;
+  /** The proposal that opened it: the record's positionId for the fill. */
+  readonly proposalId: string | null;
+  /** Venue lot precision for the base asset, when known. */
+  readonly lotDecimals: number | null;
   readonly tempId: number;
   readonly venue: string;
   readonly mode: string;
@@ -39,6 +43,15 @@ export const listOpenPositions = createServerFn({ method: "GET" })
     const { spotMarkCents } = await import("@/lib/kraken-board.server");
     const { unrealisedUsd, shortUnrealisedUsd } = await import("@/domain/exits");
     const { DEFAULT_TAKER_RATE } = await import("@/domain/fees");
+    const lots = new Map<string, number>();
+    if ((data ?? []).some((r) => r.venue === "kraken")) {
+      try {
+        const { assetPairs } = await import("@/lib/kraken.server");
+        for (const [id, spec] of await assetPairs()) lots.set(id, spec.lotDecimals);
+      } catch {
+        /* precision unknown: sizes fall back to 8 places */
+      }
+    }
     const marks = new Map<string, number | null>();
     for (const pair of new Set((data ?? []).map((r) => r.pair))) {
       try {
@@ -53,6 +66,8 @@ export const listOpenPositions = createServerFn({ method: "GET" })
       const entry = r.entry_price === null ? null : Number(r.entry_price);
       return {
         id: r.id,
+        proposalId: r.proposal_id ?? null,
+        lotDecimals: r.venue === "kraken" ? (lots.get(r.pair) ?? null) : null,
         tempId: r.temp_id,
         venue: r.venue,
         mode: r.mode,

@@ -50,6 +50,34 @@
       "when": 1792822219794,
       "tag": "0006_market_data_server_only",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1792837063508,
+      "tag": "0007_full_history_and_flow_history",
+      "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1792837380176,
+      "tag": "0008_probability_engine_series",
+      "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1792838097659,
+      "tag": "0009_candle_series_faster",
+      "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1792838349656,
+      "tag": "0010_kalshi_event_edge",
+      "breakpoints": true
     }
   ]
 }

@@ -10,6 +10,7 @@ import {
   type AgentCard as Card,
   type CardTrade,
 } from "@/domain/agent-card";
+import { formatQty } from "@/domain/live-marks";
 import { padTokenId } from "@/domain/token";
 import { cn } from "@/lib/utils";
 
@@ -44,15 +45,7 @@ function Trades({
         {title} ({rows.length})
       </div>
       {rows.length === 0 ? (
-        <>
-          {/* The row as a trade will fill it, at zero until one does. */}
-          <div className="mt-1 grid grid-cols-[1fr_auto_auto] items-baseline gap-2 text-white/35">
-            <span>---/USD</span>
-            <span className="tabular-nums">0</span>
-            <span className="tabular-nums">$0.00</span>
-          </div>
-          <div className="mt-0.5 text-[10px] text-white/35">{empty}</div>
-        </>
+        <div className="mt-1 text-[10px] text-white/35">{empty}</div>
       ) : (
         <ul className="mt-1 space-y-[3px]">
           {rows.slice(0, 4).map((t) => (
@@ -60,7 +53,7 @@ function Trades({
               <span className="truncate text-white" title={t.market}>
                 {t.market}
               </span>
-              <span className="tabular-nums text-white/60">{t.size.toLocaleString()}</span>
+              <span className="tabular-nums text-white/60">{formatQty(t.size, t.lotDecimals)}</span>
               <span className={cn("tabular-nums", pnlClass(t.pnlUsd))}>
                 {signedMoney(t.pnlUsd)}
               </span>

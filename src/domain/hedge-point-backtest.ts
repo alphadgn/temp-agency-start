@@ -207,7 +207,8 @@ export function simulateHedge(args: {
 
 export function summarizeHedge(args: {
   readonly mode: "flow" | "full";
-  readonly runs: readonly { pair: string; bars: readonly FlowBar[]; result: ReturnType<typeof simulateHedge> }[];
+  /** Each run gives its bars, or (for stored monthly chunks) their counts. */
+  readonly runs: readonly { pair: string; bars?: readonly FlowBar[]; counts?: { bars: number; flat: number; from: number | null; to: number | null }; result: ReturnType<typeof simulateHedge> }[];
   readonly assumptions: readonly string[];
 }): HedgeBacktestSummary {
   const trades = args.runs.flatMap((r) => r.result.trades).sort((a, b) => a.closedAt - b.closedAt);
@@ -237,12 +238,16 @@ export function summarizeHedge(args: {
     evaluated += r.result.evaluatedBars;
     noGamma += r.result.barsWithoutGamma;
     ambiguous += r.result.ambiguous;
-    bars += r.bars.length;
-    flat += r.bars.filter((b) => (b.trades ?? 0) === 0).length;
-    if (r.bars.length > 0) {
-      from = from === null ? r.bars[0]!.t : Math.min(from, r.bars[0]!.t);
-      to = to === null ? r.bars.at(-1)!.t : Math.max(to, r.bars.at(-1)!.t);
-    }
+    const c = r.counts ?? {
+      bars: r.bars?.length ?? 0,
+      flat: (r.bars ?? []).filter((b) => (b.trades ?? 0) === 0).length,
+      from: r.bars?.[0]?.t ?? null,
+      to: r.bars?.at(-1)?.t ?? null,
+    };
+    bars += c.bars;
+    flat += c.flat;
+    if (c.from !== null) from = from === null ? c.from : Math.min(from, c.from);
+    if (c.to !== null) to = to === null ? c.to : Math.max(to, c.to);
   }
   const wins = trades.filter((t) => t.pnlUsd > 0).length;
   const n = trades.length;

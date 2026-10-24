@@ -383,12 +383,31 @@ export type Database = {
         }
         Relationships: []
       }
+      event_edge_settings: {
+        Row: {
+          params: Json
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          params?: Json
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          params?: Json
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       flow_bars: {
         Row: {
           buy_notional: number
           buy_volume: number
           close: number
           high: number
+          large_notional: number | null
           last_trade_id: number
           low: number
           open: number
@@ -405,6 +424,7 @@ export type Database = {
           buy_volume?: number
           close: number
           high: number
+          large_notional?: number | null
           last_trade_id?: number
           low: number
           open: number
@@ -421,6 +441,7 @@ export type Database = {
           buy_volume?: number
           close?: number
           high?: number
+          large_notional?: number | null
           last_trade_id?: number
           low?: number
           open?: number
@@ -438,6 +459,7 @@ export type Database = {
         Row: {
           cursor: string
           done: boolean
+          inception_at: string | null
           lane: string
           lease_until: string | null
           pair: string
@@ -447,6 +469,7 @@ export type Database = {
         Insert: {
           cursor: string
           done?: boolean
+          inception_at?: string | null
           lane: string
           lease_until?: string | null
           pair: string
@@ -456,6 +479,7 @@ export type Database = {
         Update: {
           cursor?: string
           done?: boolean
+          inception_at?: string | null
           lane?: string
           lease_until?: string | null
           pair?: string
@@ -557,6 +581,81 @@ export type Database = {
           perps_enabled?: boolean | null
           private_key_enc?: string
           user_id?: string
+        }
+        Relationships: []
+      }
+      kalshi_history_cursors: {
+        Row: {
+          done: boolean
+          misses: number
+          newest_tried: string | null
+          oldest_tried: string | null
+          series: string
+          updated_at: string
+        }
+        Insert: {
+          done?: boolean
+          misses?: number
+          newest_tried?: string | null
+          oldest_tried?: string | null
+          series: string
+          updated_at?: string
+        }
+        Update: {
+          done?: boolean
+          misses?: number
+          newest_tried?: string | null
+          oldest_tried?: string | null
+          series?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      kalshi_settled_markets: {
+        Row: {
+          asset: string
+          cap_strike: number | null
+          close_time: string
+          event_ticker: string
+          expiration_value: number | null
+          fee_multiplier: number
+          fetched_at: string
+          floor_strike: number | null
+          quotes: Json
+          result: string
+          series: string
+          strike_type: string
+          ticker: string
+        }
+        Insert: {
+          asset: string
+          cap_strike?: number | null
+          close_time: string
+          event_ticker: string
+          expiration_value?: number | null
+          fee_multiplier?: number
+          fetched_at?: string
+          floor_strike?: number | null
+          quotes?: Json
+          result: string
+          series: string
+          strike_type: string
+          ticker: string
+        }
+        Update: {
+          asset?: string
+          cap_strike?: number | null
+          close_time?: string
+          event_ticker?: string
+          expiration_value?: number | null
+          fee_multiplier?: number
+          fetched_at?: string
+          floor_strike?: number | null
+          quotes?: Json
+          result?: string
+          series?: string
+          strike_type?: string
+          ticker?: string
         }
         Relationships: []
       }
@@ -1422,6 +1521,10 @@ export type Database = {
           pair: string
           since: string
         }[]
+      }
+      candle_series: {
+        Args: { p_from?: string; p_interval: number; p_pair: string }
+        Returns: Json
       }
       claim_help_desk_message: {
         Args: { p_identity_hash: string; p_limit: number }

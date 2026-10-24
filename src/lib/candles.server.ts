@@ -30,7 +30,8 @@ async function db() {
 }
 
 const STORE_LIMIT = 720;
-const ONE_MINUTE_RETENTION_MS = 30 * 86_400_000;
+/** 1-minute candles are kept 90 days (the published-history load keeps the same window). */
+const ONE_MINUTE_RETENTION_MS = 90 * 86_400_000;
 
 /** The newest candles for a store pair and interval, oldest first, or null when the store is not current. */
 export async function readStoredCandles(pairId: string, intervalMinutes: number, now = Date.now()): Promise<Candle[] | null> {
@@ -242,7 +243,7 @@ export async function extendCandlesFromTrades(budgetPages = 3): Promise<{ pages:
   return { pages, candles: built, notes };
 }
 
-/** 1-minute candles are kept 30 days; every other interval is kept. */
+/** 1-minute candles are kept 90 days; every other interval is kept. */
 export async function pruneCandles(now = Date.now()): Promise<void> {
   const d = await db();
   await d.from("candles").delete().eq("interval_minutes", 1).lt("open_time", new Date(now - ONE_MINUTE_RETENTION_MS).toISOString());

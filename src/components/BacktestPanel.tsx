@@ -30,7 +30,7 @@ export function BacktestPanel({ kind, title }: { kind: "short" | "kalshi_perps";
       </div>
       {q.isLoading && <p className="mt-2 font-mono text-xs text-ink-muted">Running the backtest over stored candles.</p>}
       {q.error && <p className="mt-2 font-mono text-xs text-tie">{q.error instanceof Error ? q.error.message : "The backtest could not be read."}</p>}
-      {q.data === null && <p className="mt-2 font-mono text-xs text-ink-muted">Not enough stored history yet. The per-minute job is filling hourly candles back to Oct 2024; try again shortly.</p>}
+      {q.data === null && <p className="mt-2 font-mono text-xs text-ink-muted">Not enough stored hourly history yet; try again shortly.</p>}
       {s && (
         <>
           <dl className="mt-3 grid grid-cols-2 gap-x-4 gap-y-1 font-mono text-xs sm:grid-cols-4">

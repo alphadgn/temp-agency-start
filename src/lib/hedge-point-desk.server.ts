@@ -384,7 +384,7 @@ export async function runHedgePointPass(input: HedgePassInput): Promise<HedgePas
     // ---- Live: long only (Kraken spot), the shared caps, adjudicate, then confirmCore.
     if (signal.side !== "long" || !g) { await refuse("live entries are long only on Kraken spot"); continue; }
     const ev = evaluateSpotRule(g.rule, {
-      asset: pair, edgePoints: ((plan.target - plan.entry) / plan.entry) * 100, calibratedPmPoints: 0, costUsd, volume: size.qty,
+      asset: pair, signals: await (await import("@/lib/signals.server")).readSignalsFor(g.rule, pair), nowMs: Date.now(), edgePoints: ((plan.target - plan.entry) / plan.entry) * 100, calibratedPmPoints: 0, costUsd, volume: size.qty,
       spreadBps: plan.spreadBps, volume24hUsd: top?.volume24h != null && top?.vwap24h != null ? top.volume24h * top.vwap24h : null, depthUsd: null,
       openPositions: input.budget.openPositions, spentTodayCents: input.budget.spentTodayCents,
       symbolExposureCents: input.budget.symbolExposure.get(assetOf(asset)) ?? 0, bucketExposureCents: input.budget.bucketExposure.get(`kraken:${pair}`) ?? 0,

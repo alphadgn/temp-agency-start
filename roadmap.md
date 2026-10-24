@@ -97,3 +97,10 @@
 - [x] Desk pass: per-bar idempotent evaluation, lifecycle state, trade_features, rule-check explanations
 - [x] Card: capability indicators, settings, lifecycle, backtest (Flow-only over stored bars; Full only with stored snapshots)
 - [x] Tests (spec list), Help Desk guide, AGENTS, build, tests, security scan
+
+## 2026-10-24 (pm): founder batch (in order)
+- [x] 1 TEMP card live values: same marks/unrealised as Open Positions (1 min refresh), sub-dollar precision, lot-precision sizes, Open P&L, no placeholder row; check other trade cards
+- [x] 2 Longest history backtests (Kraken OHLCVT, trades backfill to inception into 1m flow bars, progress), probability engine (walk-forward, Monte Carlo 5,000, kNN analogues, regimes), optional P(TP before SL) filter off by default
+- [ ] 3 Kalshi Event Edge strategy (lognormal p_model, fee, 1/4 Kelly, calibration), live path, native vs app-managed stops, settled-market backtest, comparison panel
+- [ ] 4 Trading glossary (exact file), Glossary page, "?" tooltips, Help Desk; shared signals module (optional, off by default, unavailable when missing); integrity guards as blockers only
+- [ ] 5 Reown metadata URL and icons on https://tempagency.wtf; report domains
