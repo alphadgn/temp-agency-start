@@ -74,7 +74,7 @@ export function HedgePointSection({ source }: { source: StrategySource }) {
           </p>
         )}
         <p className="mt-2 text-[11px] text-ink-muted">
-          Stored trade-flow bars: {(st.data?.flow ?? []).map((f) => `${f.pair} ${f.bars.toLocaleString()}${f.since ? ` since ${f.since.slice(0, 10)}` : ""}`).join(" · ") || "none yet"}.
+          Order-flow history: {(st.data?.flow ?? []).map((f) => `${f.pair} since ${(f.historyDone ? f.inception : f.since)?.slice(0, 10) ?? "none yet"}, ${f.bars.toLocaleString()} bars, ${f.historyPct === null ? "walk to inception not started" : f.historyDone ? "100% complete (back to the first trade)" : `${f.historyPct}% complete${f.inception ? ` (first trade ${f.inception.slice(0, 10)})` : ""}`}`).join(" · ") || "none yet"}.
         </p>
       </section>
 
