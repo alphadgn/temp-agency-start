@@ -14,6 +14,7 @@ import {
   type RefusalReason,
 } from "@/domain/supervisor";
 import { padTokenId } from "@/domain/token";
+import { formatQty } from "@/domain/live-marks";
 import { useLedger } from "@/lib/ledger";
 import { ProposalsTable } from "@/components/ProposalsTable";
 import { VenueReconciliation } from "@/components/VenueReconciliation";
@@ -390,7 +391,7 @@ export function TradesBook({ closed }: { closed: readonly ClosedTradeRow[] }) {
                       </Link>
                     </td>
                     <td className="px-3 py-2 text-sm">{t.market}</td>
-                    <td className="px-3 py-2 font-mono text-xs tabular-nums">{t.shares.toLocaleString()}</td>
+                    <td className="px-3 py-2 font-mono text-xs tabular-nums">{formatQty(t.shares)}</td>
                     <td className="px-3 py-2 font-mono text-xs tabular-nums">{formatUsd(t.costUsd)}</td>
                     <td className="px-3 py-2 font-mono text-xs tabular-nums">{signedMoney(t.pnlUsd)}</td>
                   </tr>

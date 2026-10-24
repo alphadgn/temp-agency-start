@@ -9,6 +9,8 @@ import { padTokenId } from "@/domain/token";
 import { money, signedMoney } from "@/domain/agent-card";
 import { startOfUtcDay } from "@/domain/desk-run";
 import { curveSince, pnlBook, winRatePct, type PnlBook, type PnlTrade } from "@/domain/pnl";
+import { formatQty, liveMarkIndex, overlayPnlBook, type LiveMark } from "@/domain/live-marks";
+import { listOpenPositions } from "@/lib/positions.functions";
 import { SESSION_NOTICE, useLedger } from "@/lib/ledger";
 import { EmploymentRecordTable } from "@/components/EmploymentRecordTable";
 import { myTemps } from "@/lib/chain.functions";
@@ -89,7 +91,7 @@ function Trades({
   empty,
 }: {
   title: string;
-  rows: readonly PnlTrade[];
+  rows: readonly (PnlTrade & { readonly lotDecimals?: number | null })[];
   empty: string;
 }) {
   return (
@@ -106,7 +108,7 @@ function Trades({
               <span className="truncate text-white" title={t.market}>
                 {t.market}
               </span>
-              <span className="tabular-nums text-white/60">{t.shares.toLocaleString()}</span>
+              <span className="tabular-nums text-white/60">{formatQty(t.shares, t.lotDecimals)}</span>
               <span className={cn("tabular-nums", tone(t.pnlUsd))}>{signedMoney(t.pnlUsd)}</span>
             </li>
           ))}
@@ -232,13 +234,18 @@ function PerformancePage() {
     return () => clearInterval(t);
   }, []);
 
+  // Same live marks as Open Positions, refreshed every minute.
+  const positionsFn = useServerFn(listOpenPositions);
+  const positions = useQuery({ queryKey: ["open-positions"], queryFn: () => positionsFn(), refetchInterval: 60_000 });
+
   const model = useMemo(() => {
     const dayStart = startOfUtcDay(nowMs ?? 0);
     const ids = foldRoster(events).map((r) => r.tempId);
-    const total = pnlBook(events, ids, dayStart);
+    const index = liveMarkIndex((positions.data ?? []) as readonly LiveMark[]);
+    const total = overlayPnlBook(pnlBook(events, ids, dayStart), index);
     const temps = ids
       .map((id) => ({
-        book: pnlBook(events, [id], dayStart),
+        book: overlayPnlBook(pnlBook(events, [id], dayStart), index),
         rank: RANK_TITLE[foldCareer(id, events).rank],
       }))
       // Best performers first; TEMPs with no trades at the end.
@@ -255,7 +262,7 @@ function PerformancePage() {
             rank: RANK_TITLE.intern,
           }));
     return { total, temps, previews };
-  }, [events, nowMs, held.data]);
+  }, [events, nowMs, held.data, positions.data]);
 
   const { total } = model;
   const net = total.unrealisedUsd === null ? null : total.realisedUsd + total.unrealisedUsd;

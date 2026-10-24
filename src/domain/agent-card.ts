@@ -1,6 +1,7 @@
 import { evaluatePromotion, floorProgressCells, foldCareer } from "./career";
 import type { Desk, EmploymentEvent, Rank } from "./events";
 import { foldFinancial } from "./financial";
+import { liveMarkIndex, overlayLiveMarks, sumPnl, type LiveMark } from "./live-marks";
 
 /**
  * One agent card on the home desk: who the TEMP is, how far up the ladder it
@@ -14,6 +15,8 @@ export interface CardTrade {
   readonly size: number;
   /** Dollars. Null when no usable price. */
   readonly pnlUsd: number | null;
+  /** Venue lot precision for the size, when known. */
+  readonly lotDecimals?: number | null;
 }
 
 export interface CardLimits {
@@ -81,6 +84,8 @@ export function agentCard(input: {
   readonly proposals: readonly CardProposal[];
   readonly caps: CardCaps | null;
   readonly dayStartMs: number;
+  /** Open Positions' live marks; when given, open trades use them instead of the fill-time mark. */
+  readonly liveMarks?: readonly LiveMark[];
 }): AgentCard {
   const { tempId, events, proposals, caps, dayStartMs } = input;
   const career = foldCareer(tempId, events);
@@ -100,6 +105,13 @@ export function agentCard(input: {
       }
     : null;
 
+  const index = liveMarkIndex((input.liveMarks ?? []).filter((m) => m.tempId === tempId));
+  const active = overlayLiveMarks(
+    open.map((p) => ({ id: p.positionId, market: p.market, size: p.shares, pnlUsd: p.unrealisedUsd })),
+    index,
+  );
+  const marked = active.some((t) => index.has(t.id));
+
   return {
     tempId,
     rank: career.rank,
@@ -110,13 +122,8 @@ export function agentCard(input: {
     floorCells: cells,
     limits,
     deployedUsd: book.costBasisUsd,
-    openPnlUsd: book.unrealisedUsd,
-    active: open.map((p) => ({
-      id: p.positionId,
-      market: p.market,
-      size: p.shares,
-      pnlUsd: p.unrealisedUsd,
-    })),
+    openPnlUsd: marked ? sumPnl(active) : book.unrealisedUsd,
+    active,
     history: closed
       .slice(-3)
       .reverse()
@@ -146,7 +153,16 @@ export function money(v: number): string {
   return `$${v.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 }
 
+/**
+ * Signed dollars with enough precision for small positions: two places from
+ * a cent up, four under a cent, and an unsigned $0.00 only for exactly zero.
+ */
 export function signedMoney(v: number | null): string {
   if (v === null) return "unpriced";
-  return `${v < 0 ? "-" : "+"}${money(Math.abs(v))}`;
+  const a = Math.abs(v);
+  if (a === 0) return money(0);
+  const digits = a < 0.01 ? 4 : 2;
+  const body = `$${a.toLocaleString("en-US", { minimumFractionDigits: digits, maximumFractionDigits: digits })}`;
+  if (body === "$0.0000") return money(0);
+  return `${v < 0 ? "-" : "+"}${body}`;
 }

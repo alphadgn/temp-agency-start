@@ -75,3 +75,22 @@ export function formatQty(v: number, lotDecimals?: number | null): string {
   const sign = int?.startsWith("-") && !intPart.startsWith("-") ? "-" : "";
   return frac ? `${sign}${intPart}.${frac}` : intPart;
 }
+
+/**
+ * A track-record book with its open trades marked live: each matched trade
+ * takes the live size and P&L, and Open P&L is re-summed (null if any open
+ * trade has no price). Books with no matched trade are returned unchanged.
+ */
+export function overlayPnlBook<
+  B extends {
+    readonly open: readonly { readonly positionId: string; readonly market: string; readonly shares: number; readonly pnlUsd: number | null }[];
+    readonly unrealisedUsd: number | null;
+  },
+>(book: B, index: ReadonlyMap<string, LiveMark>): B {
+  if (!book.open.some((t) => index.has(t.positionId))) return book;
+  const open = book.open.map((t) => {
+    const m = index.get(t.positionId);
+    return m ? { ...t, market: m.pair, shares: m.remainingQty, pnlUsd: m.unrealisedUsd, lotDecimals: m.lotDecimals } : t;
+  });
+  return { ...book, open, unrealisedUsd: sumPnl(open) };
+}
