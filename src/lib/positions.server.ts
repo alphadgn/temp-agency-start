@@ -348,7 +348,7 @@ async function syncLiveWithVenue(p: Row, now: number): Promise<{ row: Row | null
       p = { ...p, protective_order_id: null };
     }
   }
-  if (!p.protective_order_id && Number(p.stop_price) > 0 && p.side !== "short" && !isHedgeExitParams(p.params) && mayAttempt(ms(p.protection_retry_at), now)) {
+  if (!p.protective_order_id && Number(p.stop_price) > 0 && p.side !== "short" && mayAttempt(ms(p.protection_retry_at), now)) {
     // Before re-placing: the coins may already be gone (a stop that fired, a sell whose answer was lost).
     const a = await applyVenueSells(p, now);
     if (a.closed) return { row: null, note: `${p.pair}: ${a.detail}` };
