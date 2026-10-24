@@ -423,6 +423,10 @@ async function decisionTimeRuleFailure(
     const edge = model !== null && liveCents > 0 ? ((model - liveCents) / liveCents) * 100 : -Infinity;
     // Live Kraken: the account risk budget is re-read at decision time, this order excluded from "open".
     let risk: { equityUsd: number | null; freeCashUsd: number | null; openWorstUsd: number; stopPrice: number | null; feeRate: number } | undefined;
+    // The stop this order will carry: the position row made with the proposal, else the rule's own stop.
+    const { supabaseAdmin: posDb } = await import("@/integrations/supabase/client.server");
+    const { data: plannedPos } = await posDb.from("positions").select("stop_price").eq("user_id", p.user_id).eq("proposal_id", p.id).maybeSingle();
+    const plannedStop = plannedPos ? Number(plannedPos.stop_price) : undefined;
     if (venue === "kraken" && p.mode === "live") {
       const { DEFAULT_TAKER_RATE } = await import("@/domain/fees");
       const { loadKraken } = await import("@/lib/kraken-credentials.server");
@@ -457,6 +461,7 @@ async function decisionTimeRuleFailure(
       symbolExposureCents: caps.symbolExposureCents,
       bucketExposureCents: caps.bucketExposureCents,
       rsi: rsiNow,
+      ...(plannedStop !== undefined ? { stopPrice: plannedStop } : {}),
       risk,
     });
     return ev.pass ? null : `${ev.firstFail?.field}: ${formatChecklist(p.rule_index ?? 0, ev.checks)}`;

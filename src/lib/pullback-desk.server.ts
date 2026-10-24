@@ -175,6 +175,7 @@ export async function runPullbackPass(input: PullbackPassInput): Promise<Pullbac
       spentTodayCents: input.budget.spentTodayCents,
       symbolExposureCents: input.budget.symbolExposure.get(assetOf(asset)) ?? 0,
       bucketExposureCents: input.budget.bucketExposure.get(bucket) ?? 0,
+      stopPrice: setup.stop,
       risk: paper ? undefined : { equityUsd, freeCashUsd: freeUsd, openWorstUsd, stopPrice: setup.stop, feeRate: DEFAULT_TAKER_RATE },
     });
     const full = `${line}; caps ${formatChecklist(index, ev.checks.filter((c) => c.pass !== null))}`;

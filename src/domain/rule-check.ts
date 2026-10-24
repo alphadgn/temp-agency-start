@@ -3,6 +3,7 @@ import { spotFloorFor } from "./desk";
 import { bucketCapUsd, effectiveDailyCapUsd, symbolCapUsd } from "./desk-run";
 import { takeProfitShortfall } from "./fees";
 import { riskBudgetCheck, worstCaseUsd } from "./risk-budget";
+import { ruleHasStop, ruleStopText } from "./stop-required";
 import { entryLogicOf, maxSpreadBpsOf, rsiBuyBelowOf, slippageBps, spotEntryOf, type SpotEntry, type StrategyRule } from "./strategy";
 
 /**
@@ -69,6 +70,12 @@ export interface SpotFacts {
   readonly signals?: SignalReadings;
   /** The clock for "as of" text on signal readings. */
   readonly nowMs?: number;
+  /**
+   * The stop this entry will carry when the strategy works it out itself
+   * (Perfect Pullback, The Hedge Point, or the position row at decision time).
+   * Absent = the rule's stop-loss % or trailing %. Null or 0 = no stop: refused.
+   */
+  readonly stopPrice?: number | null;
   /** Live only: the account facts for the risk budget. Absent = paper (n/a). */
   readonly risk?: undefined | {
     readonly equityUsd: number | null;
@@ -174,6 +181,17 @@ export function evaluateSpotRule(rule: StrategyRule, f: SpotFacts): SpotEvaluati
     "daily_cap_usd",
     dayOk,
     `daily ${usd(f.spentTodayCents / 100)}+${usd(f.costUsd)}/${usd(day.usd)}${day.limitedByBalance ? ` (effective, limited by balance; cap ${usd(rule.daily_cap_usd)})` : ""} ${mark(dayOk)}`,
+  );
+
+  // Every trade has a stop, paper and live.
+  const ownStop = f.stopPrice;
+  const stopOk = ownStop !== undefined ? ownStop !== null && Number.isFinite(ownStop) && ownStop > 0 : ruleHasStop(rule);
+  add(
+    "stop_loss",
+    stopOk,
+    ownStop !== undefined
+      ? stopOk ? `stop at ${ownStop} ✓` : "stop: none on this entry ✗ (every trade needs a stop)"
+      : stopOk ? `stop: ${ruleStopText(rule)} ✓` : "stop: none set ✗ (every trade needs a stop-loss or trailing stop)",
   );
 
   const openOk = rule.max_open_positions === null || f.openPositions < rule.max_open_positions;
