@@ -186,6 +186,7 @@ interface RawAssetPair {
   pair_decimals: number;
   lot_decimals: number;
   ordermin?: string;
+  costmin?: string;
   tick_size?: string;
   status?: string;
 }
@@ -208,6 +209,7 @@ export async function assetPairs(): Promise<Map<string, PairSpec>> {
       lotDecimals: entry.lot_decimals,
       orderMin: entry.ordermin ? Number(entry.ordermin) : 0,
       tickSize: Number.isFinite(tick) && tick > 0 ? tick : null,
+      costMin: entry.costmin && Number(entry.costmin) > 0 ? Number(entry.costmin) : null,
       base: canon.base,
       quote: canon.quote,
     });
