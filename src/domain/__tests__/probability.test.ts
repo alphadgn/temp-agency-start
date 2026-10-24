@@ -122,7 +122,7 @@ describe("signal filters", () => {
     expect(signalChecks(f, {})[0]!.pass).toBe(false);
   });
   it("the rule schema refuses unknown signals and out-of-range thresholds", () => {
-    const base = { asset: "BTC", direction: "above", min_days: 0, max_days: 30, min_liquidity_usd: 0, min_volume24h_usd: 0, edge_floor_points: 5, max_stake_usd: 4, max_shares: 200, outcome: "auto", max_open_positions: null, daily_cap_usd: 12, slippage_points: 2 };
+    const base = { asset: "BTC", direction: "above", min_days: 0, max_days: 30, min_liquidity_usd: 0, min_volume24h_usd: 0, edge_floor_points: 5, max_stake_usd: 4, max_shares: 200, outcome: "auto", max_open_positions: null, daily_cap_usd: 12, slippage_points: 2, notes: "" };
     expect(strategyRuleSchema.safeParse({ ...base, signal_filters: { nope: { op: "gte", value: 1 } } }).success).toBe(false);
     expect(strategyRuleSchema.safeParse({ ...base, signal_filters: { analogue_p_tp: { op: "gte", value: 120 } } }).success).toBe(false);
     expect(strategyRuleSchema.safeParse({ ...base, signal_filters: { analogue_p_tp: { op: "gte", value: 60 } } }).success).toBe(true);
