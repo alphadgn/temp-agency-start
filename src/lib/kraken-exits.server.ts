@@ -42,7 +42,9 @@ export const krakenExits: VenueExitAdapter = {
     if (req.volume < spec.orderMin) return fail(`stop of ${req.volume} is under Kraken's minimum ${spec.orderMin}`);
     const k = await tradingKey(userId);
     if ("error" in k) return fail(k.error as string);
-    const placed = await placeExitOrder({ spec, volume: req.volume, ordertype: "stop-loss", price: req.stopPrice, userref: req.clientRef }, k.key);
+    const placed = req.trailingPct && req.trailingPct > 0
+      ? await placeExitOrder({ spec, volume: req.volume, ordertype: "trailing-stop", price: null, trailingPct: req.trailingPct, userref: req.clientRef }, k.key)
+      : await placeExitOrder({ spec, volume: req.volume, ordertype: "stop-loss", price: req.stopPrice, userref: req.clientRef }, k.key);
     return { ok: true, value: { orderId: placed.txid } };
   },
   async cancelOrder(userId, orderId) {

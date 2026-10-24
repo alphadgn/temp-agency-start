@@ -569,9 +569,11 @@ export interface ExitOrderRequest {
   readonly spec: PairSpec;
   /** Already capped by the caller at the position's remaining app-opened quantity. */
   readonly volume: number;
-  readonly ordertype: "limit" | "market" | "stop-loss";
-  /** Limit price for "limit", trigger price for "stop-loss"; ignored for "market". */
+  readonly ordertype: "limit" | "market" | "stop-loss" | "trailing-stop";
+  /** Limit price for "limit", trigger price for "stop-loss"; ignored for "market" and "trailing-stop". */
   readonly price: number | null;
+  /** "trailing-stop" only: the trailing offset in percent (Kraken: price "+<pct>%", direction set by the sell). */
+  readonly trailingPct?: number;
   readonly userref: number;
 }
 
@@ -590,7 +592,11 @@ export async function placeExitOrder(req: ExitOrderRequest, key: KrakenKey): Pro
     volume: req.volume.toFixed(req.spec.lotDecimals),
     userref: String(req.userref),
   };
-  if (req.ordertype !== "market") {
+  if (req.ordertype === "trailing-stop") {
+    // Kraken AddOrder: a trailing stop's price is the relative offset, "+" prefix, "%" suffix for percent.
+    if (!(req.trailingPct && req.trailingPct > 0)) throw new Error("trailing offset missing");
+    fields["price"] = `+${Number(req.trailingPct.toFixed(2))}%`;
+  } else if (req.ordertype !== "market") {
     if (req.price === null || !(req.price > 0)) throw new Error("exit price missing");
     fields["price"] = req.price.toFixed(req.spec.pairDecimals);
   }
