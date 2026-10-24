@@ -30,6 +30,8 @@ export interface FlowBar {
   readonly trades?: number;
   /** Highest trade id folded into this bar. */
   readonly lastTradeId?: number;
+  /** Notional of trades above the p95 trade notional of their 1,000-trade page. Absent = not measured. */
+  readonly largeNotional?: number;
 }
 
 export const MINUTE_MS = 60_000;
@@ -53,22 +55,32 @@ export function parseSidedTrades(rows: unknown): SidedTrade[] {
   return out;
 }
 
-/** Bucket trades into 1-minute bars, oldest first. */
-export function aggregateFlowBars(trades: readonly SidedTrade[]): FlowBar[] {
-  const by = new Map<number, { t: number; o: number; h: number; l: number; c: number; bn: number; sn: number; bv: number; sv: number; n: number; firstMs: number; lastMs: number; id: number }>();
+/** The 95th-percentile trade notional of a page of trades (nearest rank). Null for an empty page. */
+export function p95Notional(trades: readonly SidedTrade[]): number | null {
+  if (trades.length === 0) return null;
+  const xs = trades.map((t) => t.price * t.volume).sort((a, b) => a - b);
+  return xs[Math.min(xs.length - 1, Math.ceil(0.95 * xs.length) - 1)]!;
+}
+
+/** Bucket trades into 1-minute bars, oldest first. With `largeMin`, notional above it is also summed as large prints. */
+export function aggregateFlowBars(trades: readonly SidedTrade[], largeMin?: number | null): FlowBar[] {
+  const measured = largeMin !== undefined && largeMin !== null && Number.isFinite(largeMin);
+  const by = new Map<number, { t: number; o: number; h: number; l: number; c: number; bn: number; sn: number; bv: number; sv: number; n: number; firstMs: number; lastMs: number; id: number; ln: number }>();
   for (const tr of [...trades].sort((a, b) => a.timeMs - b.timeMs)) {
     const t = Math.floor(tr.timeMs / MINUTE_MS) * MINUTE_MS;
     const notional = tr.price * tr.volume;
+    const large = measured && notional > (largeMin as number) ? notional : 0;
     const b = by.get(t);
     if (!b) {
       by.set(t, {
         t, o: tr.price, h: tr.price, l: tr.price, c: tr.price,
         bn: tr.side === "b" ? notional : 0, sn: tr.side === "s" ? notional : 0,
         bv: tr.side === "b" ? tr.volume : 0, sv: tr.side === "s" ? tr.volume : 0,
-        n: 1, firstMs: tr.timeMs, lastMs: tr.timeMs, id: tr.tradeId,
+        n: 1, firstMs: tr.timeMs, lastMs: tr.timeMs, id: tr.tradeId, ln: large,
       });
       continue;
     }
+    b.ln += large;
     b.h = Math.max(b.h, tr.price);
     b.l = Math.min(b.l, tr.price);
     b.c = tr.price;
@@ -79,6 +91,7 @@ export function aggregateFlowBars(trades: readonly SidedTrade[]): FlowBar[] {
   }
   return [...by.values()].sort((a, b) => a.t - b.t).map((b) => ({
     t: b.t, o: b.o, h: b.h, l: b.l, c: b.c, buyNotional: b.bn, sellNotional: b.sn, buyVolume: b.bv, sellVolume: b.sv, trades: b.n, lastTradeId: b.id,
+    ...(measured ? { largeNotional: b.ln } : {}),
   }));
 }
 
@@ -93,6 +106,8 @@ export function mergeFlowBar(a: FlowBar, b: FlowBar): FlowBar {
     sellVolume: (a.sellVolume ?? 0) + (b.sellVolume ?? 0),
     trades: (a.trades ?? 0) + (b.trades ?? 0),
     lastTradeId: Math.max(a.lastTradeId ?? 0, b.lastTradeId ?? 0),
+    // Large prints are known only if both parts measured them.
+    ...(a.largeNotional !== undefined && b.largeNotional !== undefined ? { largeNotional: a.largeNotional + b.largeNotional } : {}),
   };
 }
 
@@ -101,12 +116,12 @@ export function mergeFlowBar(a: FlowBar, b: FlowBar): FlowBar {
  * bar's stored lastTradeId count, so re-reading a page (a retry, or two
  * workers) never counts a trade twice. Returns the bars that changed.
  */
-export function foldTradesIntoBars(stored: ReadonlyMap<number, FlowBar>, trades: readonly SidedTrade[]): FlowBar[] {
+export function foldTradesIntoBars(stored: ReadonlyMap<number, FlowBar>, trades: readonly SidedTrade[], largeMin?: number | null): FlowBar[] {
   const fresh = trades.filter((t) => {
     const b = stored.get(Math.floor(t.timeMs / MINUTE_MS) * MINUTE_MS);
     return !b || t.tradeId > (b.lastTradeId ?? 0);
   });
-  return aggregateFlowBars(fresh).map((nb) => {
+  return aggregateFlowBars(fresh, largeMin).map((nb) => {
     const old = stored.get(nb.t);
     return old ? mergeFlowBar(old, nb) : nb;
   });
