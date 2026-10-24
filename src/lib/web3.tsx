@@ -203,6 +203,31 @@ class WalletSilent extends Error {
   }
 }
 
+/**
+ * What the sheet says when sign-in fails: always the wallet's or server's own
+ * words, in red. Nothing in this flow fails without a visible line.
+ */
+function walletErrorText(thrown: unknown, label: string): string {
+  const err = (thrown ?? {}) as { code?: number; message?: string };
+  const raw = typeof err.message === "string" ? flowText(err.message.trim()) : "";
+  if (thrown instanceof WalletSilent) return `${label} never answered: ${raw} Open it, check for a pending request, and try again.`;
+  if (err.code === 4001) return `You cancelled in ${label}. Nothing was signed and nothing changed.${raw ? ` (${label} said: "${raw}")` : ""}`;
+  if (err.code === -32002) return `${label} already has a request waiting. Open its prompt and answer it.${raw ? ` (${label} said: "${raw}")` : ""}`;
+  if (err.code === 4100) return `${label} has not given this site access yet: ${raw || "unauthorized"}`;
+  return raw || `Could not complete sign-in with ${label}. The wallet gave no reason.`;
+}
+
+/** "Open in <wallet>" was tapped in this tab. */
+interface Handoff {
+  readonly rdns: string;
+  readonly label: string;
+  readonly href: string;
+  readonly at: number;
+}
+
+/** Signed-in-by-itself is tried for this long before the large tap button is offered. */
+const AUTO_TAP_MS = 3_000;
+
 /** Long enough for an app switch and a considered tap, and no longer. */
 const WALLET_TIMEOUT_MS = 60_000;
 /** When to stop looking like everything is fine and offer a way out. */
@@ -827,6 +852,52 @@ export function Web3Root() {
     [pairing, pairingCfg, connectWith, report],
   );
 
+  /** The wallet in this browser that the one primary button uses. */
+  const primaryInjected = useMemo<{ provider: Eip1193; label: string; rdns?: string } | null>(() => {
+    const pick = wallets.find((entry) => legacy !== null && entry.provider === legacy) ?? wallets[0];
+    if (pick) return { provider: pick.provider, label: pick.info.name, rdns: pick.info.rdns };
+    return legacy ? { provider: legacy, label: "this browser's wallet" } : null;
+  }, [wallets, legacy]);
+
+  /* Opened with `?connect=injected` inside a wallet app: ask for the account without waiting for a tap. */
+  useEffect(() => {
+    if (!autoPending || !open || signedInAs || phase !== "picking") return;
+    if (primaryInjected) {
+      setAutoPending(false);
+      setAutoTried(true);
+      void connectWith(primaryInjected.provider, primaryInjected.label, primaryInjected.rdns);
+      return;
+    }
+    const timer = window.setTimeout(() => {
+      setAutoPending(false);
+      setAutoMissing(true);
+    }, 3_200);
+    return () => window.clearTimeout(timer);
+  }, [autoPending, open, signedInAs, phase, primaryInjected, connectWith]);
+
+  /* A prompt raised without a tap may never show: after a moment, offer the large tap button too. */
+  const [tapPrompt, setTapPrompt] = useState(false);
+  useEffect(() => {
+    setTapPrompt(false);
+    if (!autoTried || phase !== "connecting") return;
+    const timer = window.setTimeout(() => setTapPrompt(true), AUTO_TAP_MS);
+    return () => window.clearTimeout(timer);
+  }, [autoTried, phase]);
+
+  /* Safari after "Open in <wallet>": stop claiming to wait after 60 seconds. */
+  const [handoffExpired, setHandoffExpired] = useState(false);
+  useEffect(() => {
+    setHandoffExpired(false);
+    if (!handoff) return;
+    const timer = window.setTimeout(() => setHandoffExpired(true), Math.max(0, handoff.at + WALLET_TIMEOUT_MS - Date.now()));
+    return () => window.clearTimeout(timer);
+  }, [handoff]);
+
+  const startHandoff = useCallback((rdns: string, label: string, href: string) => {
+    setError(null);
+    setHandoff({ rdns, label, href, at: Date.now() });
+  }, []);
+
   const mismatch = signedInAs !== null && connected !== null && connected !== signedInAs;
 
   const button = (
@@ -864,11 +935,27 @@ export function Web3Root() {
             onConnect={(provider, label, rdns) => void connectWith(provider, label, rdns)}
             pairing={pairing}
             onPair={(rdns, label) => void pairWith(rdns, label)}
-            onSign={() => job && void sign(job)}
+            onSign={() => {
+              if (!job) return;
+              attempt.current += 1;
+              void sign(job);
+            }}
             onStartOver={() => {
+              attempt.current += 1;
               setJob(null);
+              setHandoff(null);
               reset();
             }}
+            injectedMode={!(wallets.length === 0 && legacy === null) && (handheld || viaMarker)}
+            primaryInjected={primaryInjected}
+            autoTried={autoTried}
+            autoMissing={autoMissing}
+            tapPrompt={tapPrompt}
+            onPrimary={() => primaryInjected && void connectWith(primaryInjected.provider, primaryInjected.label, primaryInjected.rdns)}
+            handoff={handoff}
+            handoffExpired={handoffExpired}
+            onHandoff={startHandoff}
+            onRetryHandoff={() => handoff && startHandoff(handoff.rdns, handoff.label, handoff.href)}
           />
         </Overlay>
       )}
@@ -1128,9 +1215,30 @@ function Dialog({
   onStartOver,
   pairing,
   onPair,
+  injectedMode,
+  primaryInjected,
+  autoTried,
+  autoMissing,
+  tapPrompt,
+  onPrimary,
+  handoff,
+  handoffExpired,
+  onHandoff,
+  onRetryHandoff,
 }: {
   pairing: PairingLinks | null;
   onPair: (rdns: string, label: string) => void;
+  /** A wallet is injected in this browser (a wallet app's own browser): one primary button, no app links. */
+  injectedMode: boolean;
+  primaryInjected: { provider: Eip1193; label: string; rdns?: string } | null;
+  autoTried: boolean;
+  autoMissing: boolean;
+  tapPrompt: boolean;
+  onPrimary: () => void;
+  handoff: Handoff | null;
+  handoffExpired: boolean;
+  onHandoff: (rdns: string, label: string, href: string) => void;
+  onRetryHandoff: () => void;
   phase: Phase;
   error: string | null;
   busyWith: string | null;
