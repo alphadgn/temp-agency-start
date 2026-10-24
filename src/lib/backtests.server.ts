@@ -79,24 +79,6 @@ export async function extendBacktestHistory(pagesPerProduct = 2, now = Date.now(
   return { written, done };
 }
 
-async function readHistory(product: string): Promise<Bar[]> {
-  const d = await db();
-  const { fetchAllPages } = await import("@/lib/paged");
-  const rows = await fetchAllPages((from, to) =>
-    d
-      .from("candles")
-      .select("open_time,open,high,low,close")
-      .eq("pair", storeKey(product))
-      .eq("interval_minutes", 60)
-      .gte("open_time", new Date(BACKTEST_SINCE_MS).toISOString())
-      .order("open_time", { ascending: true })
-      .range(from, to),
-  );
-  return rows
-    .map((r) => ({ t: Date.parse(r.open_time), o: Number(r.open), h: Number(r.high), l: Number(r.low), c: Number(r.close) }))
-    .filter((b) => [b.t, b.o, b.h, b.l, b.c].every(Number.isFinite) && b.c > 0);
-}
-
 function hashParams(v: unknown): string {
   const s = JSON.stringify(v);
   let h = 2166136261;
