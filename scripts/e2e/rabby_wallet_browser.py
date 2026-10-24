@@ -8,10 +8,13 @@ End-to-end check of wallet sign-in on an emulated iPhone (Playwright WebKit).
    /?connect=injected&return=/how-it-works. The account request must be
    made without any tap, and the SIWE signature must be accepted by the
    server, landing on the return path signed in.
-2. Same, but the wallet ignores a request made without a tap: the large
-   "Tap to sign in with Rabby" button must appear, and tapping it completes.
-3. Safari, no provider: Open in Rabby shows the honest hand-off text and,
-   after 60 seconds, the timeout line and a retry.
+   The sheet keeps the original "Open in your wallet app" list; the Rabby row
+   says Connect (MetaMask does not, though Rabby sets isMetaMask), and there
+   is no "(this browser)" panel and no "No wallet can be reached" line.
+2. Same, but the wallet ignores a request made without a tap: after "Start
+   over", tapping the Rabby row connects and completes.
+3. Safari, no provider: the original list with "No wallet can be reached"
+   above it; Open in Rabby links to Rabby's open-dapp link with the marker.
 
 The signature comes from a fixed throwaway test key (no funds), so every run
 signs in the same single test account.
@@ -70,6 +73,8 @@ STUB = """
 })();
 """
 
+WALLETS = ["MetaMask", "Rabby Wallet", "Rainbow", "Coinbase Wallet", "Phantom", "Trust Wallet", "OKX Wallet"]
+
 async def wallet_browser(pw, device, ignore: bool, tag: str):
     browser = await pw.webkit.launch(headless=True)
     ctx = await browser.new_context(**device)
@@ -81,12 +86,21 @@ async def wallet_browser(pw, device, ignore: bool, tag: str):
     await page.add_init_script(STUB % {"address": json.dumps(ADDRESS), "ignore": "true" if ignore else "false", "reject": "false"})
     await page.goto(f"{BASE}/?connect=injected&return=/how-it-works", wait_until="domcontentloaded")
     if ignore:
-        tap = page.get_by_role("button", name="Tap to sign in with Rabby")
-        await tap.first.wait_for(timeout=20000)
-        await page.screenshot(path=str(SHOTS / f"{tag}_tap.png"))
+        await page.get_by_text("Open in your wallet app").wait_for(timeout=20000)
+        assert await page.get_by_text("(this browser)").count() == 0
+        assert await page.get_by_text("No wallet can be reached").count() == 0
+        metamask = page.get_by_role("link", name="MetaMask Open in MetaMask ↗")
+        assert await metamask.count() == 1, "MetaMask row must stay a link: Rabby sets isMetaMask too"
+        start_over = page.get_by_role("button", name="Start over")
+        await start_over.wait_for(timeout=20000)
+        await page.screenshot(path=str(SHOTS / f"{tag}_waiting.png"))
         calls_before = await page.evaluate("window.__walletCalls.slice()")
         assert "eth_requestAccounts" in calls_before, calls_before
-        await tap.first.click()
+        await start_over.click()
+        row = page.get_by_role("button", name="Rabby Wallet Connect")
+        await row.wait_for(timeout=5000)
+        await page.screenshot(path=str(SHOTS / f"{tag}_list.png"))
+        await row.click()
     await page.wait_for_url(lambda u: urlparse(u).path == "/how-it-works", timeout=60000)
     await page.wait_for_load_state("networkidle")
     calls = await page.evaluate("window.__walletCalls.slice()")
@@ -117,31 +131,20 @@ async def safari(pw, device):
     browser = await pw.webkit.launch(headless=True)
     ctx = await browser.new_context(**device)
     page = await ctx.new_page()
-    await page.clock.install()
     await page.goto(f"{BASE}/?connect=1&next=/how-it-works", wait_until="domcontentloaded")
-    # Keep the tab here: record where "Open in Rabby" would go instead of leaving.
-    await page.evaluate("""() => document.addEventListener('click', (e) => {
-      const a = e.target.closest && e.target.closest('a[href^="https://go.rabby.io"]');
-      if (a) { e.preventDefault(); window.__opened = a.href; }
-    }, true)""")
-    open_rabby = page.get_by_role("link", name="Open in Rabby")
-    await open_rabby.first.wait_for(timeout=20000)
-    await open_rabby.first.click()
-    href = await page.evaluate("window.__opened")
+    await page.get_by_text("Open in your wallet app").wait_for(timeout=20000)
+    await page.get_by_text("No wallet can be reached from this browser.", exact=False).wait_for(timeout=5000)
+    for name in WALLETS:
+        await page.get_by_text(name, exact=True).first.wait_for(timeout=5000)
+    installs = await page.get_by_role("link", name="Don’t have it? Install").count()
+    assert installs == len(WALLETS), installs
+    open_rabby = page.get_by_role("link", name="Rabby Wallet Open in Rabby ↗")
+    href = await open_rabby.get_attribute("href")
     print("[safari] Open in Rabby goes to:", href)
     assert href.startswith("https://go.rabby.io/mobile/?_cmd=open-dapp&dapp="), href
     assert "connect%3Dinjected" in href and "return%3D%252Fhow-it-works" in href, href
-    text = page.get_by_text("Rabby opened TEMP Agency in its own browser. Finish signing in there. You can close this tab.")
-    await text.wait_for(timeout=5000)
-    assert await page.get_by_text("Waiting for Rabby").count() == 0
-    wc = await page.get_by_role("button", name="Use WalletConnect instead").count()
-    print("[safari] Use WalletConnect instead offered:", wc > 0)
-    await page.screenshot(path=str(SHOTS / "safari_handoff.png"))
-    await page.clock.fast_forward(61_000)
-    await page.get_by_text("60 seconds and no sign-in reached this tab").wait_for(timeout=5000)
-    await page.get_by_role("link", name="Try again: open in Rabby").wait_for(timeout=5000)
-    await page.screenshot(path=str(SHOTS / "safari_timeout.png"))
-    print("[safari] timeout line and retry shown after 60s")
+    await page.screenshot(path=str(SHOTS / "safari_list.png"))
+    print(f"[safari] original list: {len(WALLETS)} wallets, {installs} Install links")
     await browser.close()
 
 async def main():
