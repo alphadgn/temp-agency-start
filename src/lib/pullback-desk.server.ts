@@ -7,7 +7,7 @@ import { ceilingFitLine, contextFor, ownerMandateContext } from "@/domain/desk";
 import { adjudicate, parseIntent, stakeThatFitsUsd, worstCaseCents } from "@/domain/supervisor";
 import { assetOf, commitToBudget, evaluateSpotRule, formatChecklist, governingSpotRule, spreadBpsOf, type SpotBudget } from "@/domain/rule-check";
 import { evaluatePullback, pullbackSize, type PullbackParams } from "@/domain/pullback";
-import { allowlistPermits, sizeSpotOrder } from "@/domain/kraken";
+import { allowlistPermits } from "@/domain/kraken";
 import { DEFAULT_TAKER_RATE } from "@/domain/fees";
 import { genericEntryFeatures } from "@/domain/trade-features";
 import { worstCaseUsd } from "@/domain/risk-budget";
