@@ -101,23 +101,30 @@ async function runLane(pair: string, lane: "live" | "backfill", pages: number, n
   let bars = 0;
   let done = false;
   let read = 0;
+  // updated_at advances only when the lane caught up with no error: it then proves every minute before it is complete.
+  let caughtUp = false;
   try {
     for (let i = 0; i < pages; i++) {
       const page = await publicTrades(spec, cursor);
       read += 1;
-      let trades = parseSidedTrades(page.trades);
+      const all = parseSidedTrades(page.trades);
+      let trades = all;
       if (lane === "backfill") {
-        const before = trades.length;
-        trades = trades.filter((t) => t.timeMs < claim.startedAt);
-        if (trades.length < before || before === 0) done = true;
+        trades = all.filter((t) => t.timeMs < claim.startedAt);
+        if (trades.length < all.length || all.length === 0) done = true;
       }
       bars += await foldPage(pair, trades);
-      if (page.last === cursor) break;
+      const moved = page.last !== cursor;
       cursor = page.last;
-      if (done || trades.length < 1000) break;
+      if (!moved || all.length < 1000) { caughtUp = true; break; }
+      if (done) break;
     }
   } finally {
-    await d.from("flow_cursors").update({ cursor, done, lease_until: null, updated_at: new Date().toISOString() }).eq("pair", pair).eq("lane", lane);
+    await d
+      .from("flow_cursors")
+      .update({ cursor, done, lease_until: null, ...(caughtUp ? { updated_at: new Date(now).toISOString() } : {}) })
+      .eq("pair", pair)
+      .eq("lane", lane);
   }
   return { bars, pages: read };
 }
@@ -138,12 +145,13 @@ export async function syncFlowBars(now = Date.now(), backfillPages = 2): Promise
     }
   }
   const d = await db();
-  const { data: lanes } = await d.from("flow_cursors").select("pair,lane,done,updated_at").eq("lane", "backfill");
+  const { data: lanes } = await d.from("flow_cursors").select("pair,lane,done,cursor").eq("lane", "backfill");
   const pending = FLOW_PAIRS.filter((p) => !(lanes ?? []).some((l) => l.pair === p && l.done));
   pending.sort((a, b) => {
-    const ua = (lanes ?? []).find((l) => l.pair === a)?.updated_at ?? "";
-    const ub = (lanes ?? []).find((l) => l.pair === b)?.updated_at ?? "";
-    return ua.localeCompare(ub);
+    // The lane furthest behind goes first; a pair with no backfill lane yet starts now.
+    const ca = Number((lanes ?? []).find((l) => l.pair === a)?.cursor ?? 0);
+    const cb = Number((lanes ?? []).find((l) => l.pair === b)?.cursor ?? 0);
+    return ca - cb;
   });
   let budget = backfillPages;
   for (const pair of pending) {
@@ -173,7 +181,7 @@ export async function liveCursorMs(pair: string): Promise<number | null> {
   const n = Number(data.cursor);
   if (!Number.isFinite(n)) return null;
   const ms = n > 1e15 ? n / 1e6 : n * 1000;
-  // A quiet minute moves no trade: the lane's own read time also proves the minute has passed.
+  // A quiet minute moves no trade: the time the lane last caught up also proves the minute has passed.
   return Math.max(ms, Date.parse(data.updated_at));
 }
 
