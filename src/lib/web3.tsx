@@ -724,7 +724,7 @@ export function Web3Root() {
     async (provider: Eip1193, label: string, rdns?: string) => {
       const mine = ++attempt.current;
       const stale = () => mine !== attempt.current;
-      setHandoff(null);
+
       setError(null);
       setBusyWith(label);
       setBusyRdns(rdns ?? null);
@@ -962,7 +962,7 @@ export function Web3Root() {
 
   const pairWith = useCallback(
     async (rdns: string, label: string) => {
-      setHandoff(null);
+
       setError(null);
       setBusyWith(label);
       setBusyRdns(rdns);
