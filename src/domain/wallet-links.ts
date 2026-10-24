@@ -91,6 +91,6 @@ export function walletConnectLinkFor(links: { readonly native: string | null; re
 export function injectedWalletIdentity(eth: unknown): { readonly rdns: string; readonly name: string } | null {
   if (!eth || typeof eth !== "object") return null;
   const flags = eth as Record<string, unknown>;
-  if (flags.isRabby === true) return { rdns: "io.rabby", name: "Rabby Wallet" };
+  if (flags["isRabby"] === true) return { rdns: "io.rabby", name: "Rabby Wallet" };
   return null;
 }
