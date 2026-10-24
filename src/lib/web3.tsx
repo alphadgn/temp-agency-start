@@ -1196,6 +1196,12 @@ function Monogram({ label, tint }: { label: string; tint: string }) {
 const ROW =
   "flex w-full items-center gap-3 border-2 border-line-soft px-3 py-2.5 text-left transition-colors hover:border-line hover:bg-sunk disabled:opacity-50";
 const SMALL = "stencil border-2 border-line px-3 py-1.5 text-[10px] hard-sm";
+/** The one large action: at least 52px tall, full width. */
+const BIG = "stencil block min-h-[52px] w-full border-2 border-line bg-lime px-4 py-3 text-sm hard-sm disabled:opacity-50";
+
+function walletShort(name: string): string {
+  return name.replace(/ Wallet$/, "");
+}
 
 function Dialog({
   phase,
@@ -1320,6 +1326,11 @@ function Dialog({
                     ? "Approve the connection request. Nothing is signed at this step."
                     : "Your wallet is asking you to sign in. It is plain text, not a transaction."}
                 </p>
+                {phase === "connecting" && tapPrompt && primaryInjected !== null && (
+                  <button type="button" onClick={onPrimary} className={cn(BIG, "mt-3")}>
+                    Tap to sign in with {walletShort(primaryInjected.label)}
+                  </button>
+                )}
               </>
             )}
 
@@ -1330,8 +1341,8 @@ function Dialog({
                   One signature proves the address is yours. It is plain text, not a transaction:
                   it costs nothing and grants no permission to move funds or assets.
                 </p>
-                <button type="button" onClick={onSign} className={cn(SMALL, "mt-3 w-full bg-lime py-2.5")}>
-                  Sign in with {job.label}
+                <button type="button" onClick={onSign} className={cn(BIG, "mt-3")}>
+                  Tap to sign in with {walletShort(job.label)}
                 </button>
               </>
             )}
@@ -1381,6 +1392,80 @@ function Dialog({
           </div>
         )}
 
+        {handoff !== null && phase === "picking" ? (
+          <section className="px-5 py-5" aria-live="polite">
+            <p className="stencil text-ink-muted">Signing in inside {walletShort(handoff.label)}</p>
+            <p className="mt-2 text-sm font-semibold leading-relaxed">
+              {walletShort(handoff.label)} opened TEMP Agency in its own browser. Finish signing in there. You can close this tab.
+            </p>
+            <p className="mt-2 text-xs leading-relaxed text-ink-muted">
+              The sign-in happens in {walletShort(handoff.label)}&rsquo;s browser, so this tab does not change when it is done.
+            </p>
+            {handoffExpired && (
+              <p role="alert" className="mt-3 border-l-2 border-tie pl-2.5 text-xs leading-relaxed text-tie">
+                60 seconds and no sign-in reached this tab. If {walletShort(handoff.label)} did not open, or showed no TEMP Agency page, try again.
+              </p>
+            )}
+            <div className="mt-4 flex flex-col gap-2">
+              {handoffExpired && (
+                <a href={handoff.href} onClick={onRetryHandoff} className={cn(BIG, "text-center")}>
+                  Try again: open in {walletShort(handoff.label)}
+                </a>
+              )}
+              {pairing !== null && pairing[handoff.rdns] !== undefined && (
+                <button type="button" onClick={() => onPair(handoff.rdns, handoff.label)} className={cn(SMALL, "min-h-11 bg-paper")}>
+                  Use WalletConnect instead
+                </button>
+              )}
+              <button type="button" onClick={onStartOver} className={cn(SMALL, "min-h-11 bg-paper")}>
+                Back to wallets
+              </button>
+            </div>
+          </section>
+        ) : injectedMode && primaryInjected !== null ? (
+          <section className="px-5 py-5">
+            <p className="stencil text-on">Wallet in this browser</p>
+            <button
+              type="button"
+              disabled={phase !== "picking"}
+              onClick={onPrimary}
+              className={cn(BIG, "mt-3")}
+            >
+              {autoTried ? `Tap to sign in with ${walletShort(primaryInjected.label)}` : `Connect with ${walletShort(primaryInjected.label)} (this browser)`}
+            </button>
+            <p className="mt-2 text-xs leading-relaxed text-ink-muted">
+              Connects to the wallet built into this browser, then asks for one sign-in signature. No WalletConnect, nothing to install.
+            </p>
+            {wallets.length > 1 && (
+              <ul className="mt-4 space-y-1.5">
+                {wallets
+                  .filter((entry) => entry.provider !== primaryInjected.provider)
+                  .map((entry) => (
+                    <li key={entry.info.rdns}>
+                      <button
+                        type="button"
+                        disabled={phase !== "picking"}
+                        onClick={() => onConnect(entry.provider, entry.info.name, entry.info.rdns)}
+                        className={cn(ROW, "min-h-11")}
+                      >
+                        <img src={entry.info.icon} alt="" width={32} height={32} className="h-8 w-8 shrink-0 border border-line-soft" />
+                        <span className="min-w-0 flex-1 truncate text-sm font-semibold">{entry.info.name}</span>
+                        <span className="stencil shrink-0 text-ink-faint">Connect</span>
+                      </button>
+                    </li>
+                  ))}
+              </ul>
+            )}
+          </section>
+        ) : (
+          <>
+            {autoMissing && (
+              <div className="border-b-2 border-line-soft px-5 py-3">
+                <p role="alert" className="border-l-2 border-tie pl-2.5 text-xs leading-relaxed text-tie">
+                  This page was opened to sign in inside a wallet app, but no wallet was found in this browser.
+                </p>
+              </div>
+            )}
         {nothingInstalled ? (
           <div className="px-5 py-5">
             <p className="text-sm leading-relaxed text-ink-muted">
@@ -1447,10 +1532,12 @@ function Dialog({
             <p className="stencil text-ink-muted">{handheld ? "Open in your wallet app" : "Recommended"}</p>
             <ul className="mt-2.5 space-y-1.5">
               {missing.map((entry) => (
-                <RecommendedRow key={entry.rdns} entry={entry} here={here} handheld={handheld} paired={pairing !== null && pairing[entry.rdns] !== undefined} onPair={onPair} />
+                <RecommendedRow key={entry.rdns} entry={entry} here={here} handheld={handheld} paired={pairing !== null && pairing[entry.rdns] !== undefined} onPair={onPair} onHandoff={onHandoff} />
               ))}
             </ul>
           </section>
+        )}
+          </>
         )}
       </div>
 
