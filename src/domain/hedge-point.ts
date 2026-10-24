@@ -3,6 +3,7 @@ import { z } from "zod";
 import type { Regime } from "./dealer-gamma";
 import type { ExitAction, PositionState } from "./exits";
 import { MINUTE_MS, spreadBps, type FlowBar } from "./order-flow";
+import { strategyRuleSchema, type StrategyRule } from "./strategy";
 
 /**
  * The Hedge Point. Pure: no I/O, no clock (callers pass times).
@@ -658,8 +659,8 @@ export function partialFillStep(args: { filledQty: number; protectedQty: number 
  * cap, spread, slippage and account-floor checks as every other spot entry.
  * The Hedge Point's own entry logic and exits are separate; RSI is off.
  */
-export function hedgeRules(p: HedgeParams): import("./strategy").StrategyRule[] {
-  return p.assets.map((asset) => ({
+export function hedgeRules(p: HedgeParams): StrategyRule[] {
+  return p.assets.map((asset) => strategyRuleSchema.parse({
     asset,
     direction: "any" as const,
     min_days: 0,
