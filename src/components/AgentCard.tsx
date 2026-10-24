@@ -13,6 +13,8 @@ import {
 import { formatQty } from "@/domain/live-marks";
 import { padTokenId } from "@/domain/token";
 import { cn } from "@/lib/utils";
+import { ExitAlertBanner } from "@/components/ExitAlertBanner";
+import type { PositionAlert } from "@/domain/exit-guard";
 
 /** One TEMP on the home desk, in the dark employee-record style. Live money only. */
 
@@ -71,8 +73,11 @@ export function AgentCard({
   preview,
   rarity,
   imageUrl,
+  alerts = [],
 }: {
   card: Card;
+  /** Failing exits and unprotected live positions of this TEMP: shown in red. */
+  alerts?: readonly PositionAlert[];
   featured?: boolean;
   /** In the wallet but not hired: shown at zero, with a link to hire it. */
   preview?: boolean;
@@ -149,6 +154,8 @@ export function AgentCard({
           </div>
         </div>
       </header>
+
+      <ExitAlertBanner alerts={alerts} compact />
 
       {/* Allowable limit */}
       <section className="m-2 border border-white/15 p-2.5">

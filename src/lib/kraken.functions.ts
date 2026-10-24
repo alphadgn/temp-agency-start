@@ -366,7 +366,12 @@ export const krakenMinimums = createServerFn({ method: "POST" })
       let minOrderUsd: number | null = null;
       try {
         const top = await ticker(spec);
-        if (top.ask) minOrderUsd = Math.ceil(spec.orderMin * top.ask * 100) / 100;
+        if (top.ask) {
+          // ordermin x price or costmin, whichever is larger, plus a fee buffer: the same rule the desk applies.
+          const { minimumOrderUsd } = await import("@/domain/exit-guard");
+          const { DEFAULT_TAKER_RATE } = await import("@/domain/fees");
+          minOrderUsd = minimumOrderUsd({ orderMin: spec.orderMin, costMin: spec.costMin ?? null, price: top.ask, usdRate: 1, feeRate: DEFAULT_TAKER_RATE });
+        }
       } catch {
         minOrderUsd = null;
       }

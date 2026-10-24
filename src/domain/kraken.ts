@@ -148,6 +148,8 @@ export interface PairSpec {
   readonly orderMin: number;
   /** Smallest price increment, when the venue states one. */
   readonly tickSize: number | null;
+  /** Smallest order value in quote units (Kraken `costmin`), when stated. */
+  readonly costMin?: number | null;
   readonly quote: string;
   readonly base: string;
 }

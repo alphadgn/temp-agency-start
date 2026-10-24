@@ -27,6 +27,13 @@ export interface OpenPositionView {
   readonly openedAt: string | null;
   /** "short" only for PAPER shorts. */
   readonly side: "long" | "short";
+  /** Live, open, has a stop, and no native stop order at the venue. */
+  readonly unprotected: boolean;
+  readonly protectionError: string | null;
+  /** Consecutive failed exit attempts; 3 or more raises the red banner. */
+  readonly exitFailures: number;
+  readonly exitError: string | null;
+  readonly exitRetryAt: string | null;
 }
 
 /** The holder's own open and pending positions, read as the holder (RLS), marked from Kraken public prices. */
@@ -86,6 +93,11 @@ export const listOpenPositions = createServerFn({ method: "GET" })
         lastNote: r.last_note,
         openedAt: r.opened_at,
         side: r.side === "short" ? "short" : "long",
+        unprotected: r.mode === "live" && r.status === "open" && r.side !== "short" && Number(r.stop_price) > 0 && r.protective_order_id === null,
+        protectionError: r.protection_error ?? null,
+        exitFailures: r.exit_failures ?? 0,
+        exitError: r.exit_last_error ?? null,
+        exitRetryAt: r.exit_retry_at ?? null,
       };
     });
   });

@@ -23,6 +23,8 @@ import { listAssignments } from "@/lib/assignments.functions";
 import { listStrategies } from "@/lib/strategy.functions";
 import { readFunds } from "@/lib/funds.functions";
 import { listOpenPositions } from "@/lib/positions.functions";
+import { positionAlerts } from "@/domain/exit-guard";
+import { ExitAlertBanner } from "@/components/ExitAlertBanner";
 import { myTemps } from "@/lib/chain.functions";
 import { pnlBook } from "@/domain/pnl";
 import { PnlChart } from "@/components/PnlChart";
@@ -173,6 +175,7 @@ function Dashboard() {
       );
   }, [cards.length, held.data]);
   const heldCount = held.data?.tokenIds.length ?? 0;
+  const alerts = useMemo(() => positionAlerts(positions.data ?? []), [positions.data]);
   const book = useMemo(
     () =>
       pnlBook(
@@ -198,6 +201,8 @@ function Dashboard() {
           Risk review
         </Link>
       </div>
+      <ExitAlertBanner alerts={alerts} />
+
 
       <section className="-mx-4 bg-[#0b0f14] px-4 py-6 text-white sm:mx-0 sm:border-2 sm:border-line sm:px-6">
         <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
@@ -295,6 +300,7 @@ function Dashboard() {
                 featured={i === 0}
                 rarity={held.data?.rarity?.[card.tempId]}
                 imageUrl={held.data?.images?.[card.tempId]}
+                alerts={alerts.filter((a) => a.tempId === card.tempId)}
               />
             ))}
           </div>

@@ -186,6 +186,7 @@ interface RawAssetPair {
   pair_decimals: number;
   lot_decimals: number;
   ordermin?: string;
+  costmin?: string;
   tick_size?: string;
   status?: string;
 }
@@ -208,6 +209,7 @@ export async function assetPairs(): Promise<Map<string, PairSpec>> {
       lotDecimals: entry.lot_decimals,
       orderMin: entry.ordermin ? Number(entry.ordermin) : 0,
       tickSize: Number.isFinite(tick) && tick > 0 ? tick : null,
+      costMin: entry.costmin && Number(entry.costmin) > 0 ? Number(entry.costmin) : null,
       base: canon.base,
       quote: canon.quote,
     });
@@ -602,4 +604,43 @@ export async function placeExitOrder(req: ExitOrderRequest, key: KrakenKey): Pro
 /** Cancel an order by txid regardless of side (used for protective stops this app placed). */
 export async function cancelOrderById(txid: string, key: KrakenKey): Promise<void> {
   await privatePost("CancelOrder", { txid }, key);
+}
+
+export interface ClosedOrderSummary {
+  readonly txid: string;
+  readonly userref: number | null;
+  /** Kraken's altname-style pair from the order description, e.g. "ETHUSDC". */
+  readonly pair: string;
+  readonly type: "buy" | "sell";
+  readonly ordertype: string;
+  readonly status: string;
+  readonly volumeExecuted: number;
+  readonly closedAtMs: number | null;
+}
+
+/** Closed orders since `startSec` (up to `maxPages` pages of 50). Read only. */
+export async function closedOrdersSince(key: KrakenKey, startSec: number, maxPages = 4): Promise<ClosedOrderSummary[]> {
+  const out: ClosedOrderSummary[] = [];
+  for (let page = 0; page < maxPages; page++) {
+    const res = await privatePost<{ closed?: Record<string, { userref?: number | null; status: string; vol_exec: string; closetm?: number; descr?: { pair?: string; type?: string; ordertype?: string } }>; count?: number }>(
+      "ClosedOrders",
+      { start: String(Math.floor(startSec)), ofs: String(page * 50) },
+      key,
+    );
+    const entries = Object.entries(res.closed ?? {});
+    for (const [txid, o] of entries) {
+      out.push({
+        txid,
+        userref: typeof o.userref === "number" ? o.userref : null,
+        pair: o.descr?.pair ?? "",
+        type: o.descr?.type === "sell" ? "sell" : "buy",
+        ordertype: o.descr?.ordertype ?? "",
+        status: o.status,
+        volumeExecuted: Number(o.vol_exec) || 0,
+        closedAtMs: typeof o.closetm === "number" ? Math.round(o.closetm * 1000) : null,
+      });
+    }
+    if (entries.length < 50 || out.length >= (res.count ?? 0)) break;
+  }
+  return out;
 }

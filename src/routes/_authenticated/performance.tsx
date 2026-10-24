@@ -20,6 +20,7 @@ import { HouseReplay } from "@/components/HouseReplay";
 import { TempPortrait } from "@/components/TempPortrait";
 import { TradesBook } from "@/components/TradesBook";
 import { OpenPositionsPanel } from "@/components/OpenPositionsPanel";
+import { PlanVsResultTable } from "@/components/PlanVsResultTable";
 import { WhatsWorkingPanel } from "@/components/WhatsWorkingPanel";
 import { PnlChart, PnlSparkline } from "@/components/PnlChart";
 
@@ -402,6 +403,7 @@ function PerformancePage() {
 
       <TradesBook closed={rows.filter((t) => !total.open.includes(t))} />
       <OpenPositionsPanel id="app-positions" />
+      <section className="mt-8" aria-label="Plan vs result"><h2 className="text-xl">Plan vs result</h2><PlanVsResultTable /></section>
       <WhatsWorkingPanel />
 
       <p className="mt-6 max-w-3xl text-sm text-ink-muted">

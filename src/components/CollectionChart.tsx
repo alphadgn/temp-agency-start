@@ -1,3 +1,4 @@
+import { PlanVsResultTable } from "@/components/PlanVsResultTable";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
@@ -490,6 +491,7 @@ export function CollectionChart() {
       </ul>
         </div>
       )}
+      <PlanVsResultTable />
 
       <div className="sr-only overflow-hidden">
       <table id={tableId}>

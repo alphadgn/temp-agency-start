@@ -48,6 +48,16 @@ export function OpenPositionsPanel({ id = "open-positions" }: { id?: string }) {
                 <dt className="text-ink-muted">Unrealised P&amp;L</dt><dd>{usd(p.unrealisedUsd)}</dd>
                 <dt className="text-ink-muted">Realised so far</dt><dd>{usd(p.realisedUsd)}</dd>
               </dl>
+              {p.unprotected && (
+                <p role="alert" className="mt-2 border-2 border-line bg-tie px-2 py-1 font-bold text-paper">
+                  UNPROTECTED: no native stop at the venue{p.protectionError ? ` (${p.protectionError})` : ""}. The per-minute check still enforces the stop.
+                </p>
+              )}
+              {p.exitFailures >= 3 && (
+                <p role="alert" className="mt-2 border-2 border-line bg-tie px-2 py-1 text-paper">
+                  The exit failed {p.exitFailures} times in a row: {p.exitError ?? "no reason given"}.{p.exitRetryAt ? ` Next try ${new Date(p.exitRetryAt).toISOString().slice(11, 16)} UTC.` : ""}
+                </p>
+              )}
               {p.lastNote && <p className="mt-2 break-words text-ink-muted">{p.lastNote}</p>}
             </VenueSurface>
           ))}

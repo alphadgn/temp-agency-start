@@ -1,3 +1,4 @@
+import { minimumOrderUsd } from "@/domain/exit-guard";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/integrations/supabase/types";
 import type { Desk, EmploymentEvent } from "@/domain/events";
@@ -243,7 +244,7 @@ export async function runKrakenPass(input: KrakenPassInput): Promise<KrakenPassO
       venueName: "Kraken",
       pair: market.pairId,
       stakeUsd: rule.max_stake_usd,
-      minOrderUsd: market.spec.orderMin * market.assessment.costPrice * quote.usdRate,
+      minOrderUsd: minimumOrderUsd({ orderMin: market.spec.orderMin, costMin: market.spec.costMin ?? null, price: market.assessment.costPrice, usdRate: quote.usdRate, feeRate: DEFAULT_TAKER_RATE }),
     });
     if (minShort) {
       tooSmall += 1;
@@ -370,7 +371,7 @@ export async function runKrakenPass(input: KrakenPassInput): Promise<KrakenPassO
             worstCaseUsd: worstCaseCents(parsed.intent) / 100,
             fitStakeUsd: stakeThatFitsUsd(parsed.intent, ctx),
             ctx,
-            minOrderUsd: market.spec.orderMin * market.assessment.costPrice * quote.usdRate,
+            minOrderUsd: minimumOrderUsd({ orderMin: market.spec.orderMin, costMin: market.spec.costMin ?? null, price: market.assessment.costPrice, usdRate: quote.usdRate, feeRate: DEFAULT_TAKER_RATE }),
           }),
         );
       } else {

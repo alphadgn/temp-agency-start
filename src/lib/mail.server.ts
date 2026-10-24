@@ -1,6 +1,6 @@
 import { logSystemEvent } from "@/lib/admin.server";
 
-export type MailKind = "proposal" | "decision" | "needs_info" | "paused_desk" | "test";
+export type MailKind = "proposal" | "decision" | "needs_info" | "paused_desk" | "test" | "exit_alert";
 
 /** Acceptance by the sender is not a delivery receipt. Never log recipient or content. */
 export async function sendMail(input: { to: string; subject: string; text: string; html: string; kind: MailKind }): Promise<string> {
