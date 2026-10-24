@@ -5,7 +5,7 @@ import {
   afterClose,
   buildExitPlan,
   decideHedgeExit,
-  flowLevels,
+  flowLevelIndex,
   planHedgeEntry,
   shortsPermitted,
   sizeHedge,
@@ -91,6 +91,7 @@ export function simulateHedge(args: {
   const equity = args.equityUsd ?? BACKTEST_EQUITY_USD;
   const bars = args.bars;
   const atrs = atrWilderSeries(bars, p.atr_period);
+  const levelsAt = flowLevelIndex(bars, p.flow_level_lookback);
   const shorts = shortsPermitted(p, "paper");
   const slip = p.slippage_bps / 10_000;
   const trades: HedgeSimTrade[] = [];
@@ -153,7 +154,7 @@ export function simulateHedge(args: {
         levels = g.levels;
       }
     } else {
-      levels = flowLevels(bars, i, p.flow_level_lookback);
+      levels = levelsAt(i);
     }
     const before = m;
     const step = stepBar(m, {

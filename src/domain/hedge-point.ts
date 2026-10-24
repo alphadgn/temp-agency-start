@@ -171,6 +171,36 @@ export function flowLevels(bars: readonly FlowBar[], i: number, lookback = 20): 
   return out;
 }
 
+/** The same levels as `flowLevels`, precomputed per UTC day for long histories (backtests). */
+export function flowLevelIndex(bars: readonly FlowBar[], lookback = 20): (i: number) => Level[] {
+  const days = new Map<number, { h: number; l: number }>();
+  for (const b of bars) {
+    const d = Math.floor(b.t / 86_400_000) * 86_400_000;
+    const x = days.get(d);
+    if (!x) days.set(d, { h: b.h, l: b.l });
+    else { x.h = Math.max(x.h, b.h); x.l = Math.min(x.l, b.l); }
+  }
+  return (i: number) => {
+    const out: Level[] = [];
+    const signal = bars[i];
+    if (!signal) return out;
+    const dayStart = Math.floor(signal.t / 86_400_000) * 86_400_000;
+    const prev = days.get(dayStart - 86_400_000);
+    if (prev) {
+      out.push({ price: prev.h, kind: "prior_day_high" });
+      out.push({ price: prev.l, kind: "prior_day_low" });
+    }
+    if (i >= lookback) {
+      let h = -Infinity;
+      let l = Infinity;
+      for (let k = i - lookback; k < i; k++) { h = Math.max(h, bars[k]!.h); l = Math.min(l, bars[k]!.l); }
+      out.push({ price: h, kind: `prior_${lookback}_bar_high` });
+      out.push({ price: l, kind: `prior_${lookback}_bar_low` });
+    }
+    return out;
+  };
+}
+
 // ---------------------------------------------------------------- lifecycle
 
 export type Lifecycle = "watching" | "armed" | "entry_pending" | "open" | "exit_pending" | "closed" | "cooldown" | "blocked" | "cancelled";
