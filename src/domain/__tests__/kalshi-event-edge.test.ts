@@ -109,7 +109,8 @@ describe("settled-contract backtest", () => {
   });
   it("the stop sells at the bid when set, and the daily cap limits spend", () => {
     const s = sample("A", 99_000, "no", 0.5, 0.48, [0.2, 0.22]);
-    const held = backtestEventEdge([s], bars, P).trades[0]!;
+    // stop_loss_pct 0 only exists in the replay now: saving it is refused (stop-required.test.ts).
+    const held = backtestEventEdge([s], bars, { ...P, stop_loss_pct: 0 }).trades[0]!;
     const stopped = backtestEventEdge([s], bars, { ...P, stop_loss_pct: 50 }).trades[0]!;
     expect(held.exit).toBe("settled");
     expect(stopped.exit).toBe("stop");
