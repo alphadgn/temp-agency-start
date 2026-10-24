@@ -422,10 +422,24 @@ export async function runRobinhoodPass(input: RobinhoodPassInput): Promise<Robin
         now,
         ledgerInserts: input.ledgerInserts,
       });
+      // An app-managed stop is recorded on every Robinhood paper position (no venue order exists for paper).
+      {
+        const { createPendingPosition } = await import("@/lib/positions.server");
+        const { ruleExitLevels, ruleExitParamsOf } = await import("@/domain/exits");
+        const { rsiSellAboveOf, slippageBps: slip } = await import("@/domain/strategy");
+        const entryPx = fill.priceCents / 100;
+        const levels = ruleExitLevels(entryPx, rule);
+        await createPendingPosition({
+          userId, tempId: worker.tempId, proposalId: fill.proposalId, strategyId: strategy.id, venue: "robinhood", mode: "paper",
+          pair: symbol, symbol, stop: levels.stop, target: levels.target, breakoutHigh: null,
+          params: ruleExitParamsOf({ ...rule, slippage_bps: slip(rule) }, rsiSellAboveOf(rule)), openNow: { qty: sized.quantity, entry: entryPx },
+          strategyParams: rule,
+        });
+      }
       commitToBudget(budget, asset, bucket, fill.costCents + fill.feeCents);
       pending.add(symbol);
       proposed += 1;
-      record(asset, "placed", `PAPER fill on Robinhood at ${priceLabel} plus ${rule.slippage_points ?? 0} points slippage; no real account was touched`, fill.proposalId, fill.priceCents, sized.quantity, facts);
+      record(asset, "placed", `PAPER fill on Robinhood at ${priceLabel} plus ${rule.slippage_points ?? 0} points slippage; app-managed stop recorded; no real account was touched`, fill.proposalId, fill.priceCents, sized.quantity, facts);
       continue;
     }
 
