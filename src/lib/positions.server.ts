@@ -4,6 +4,7 @@ import type { Candle } from "@/domain/indicators";
 import type { VenueExitAdapter } from "@/domain/venue";
 import { DEFAULT_TAKER_RATE } from "@/domain/fees";
 import { decideHedgeExit, isHedgeExitParams, partialFillStep, revalidateFill } from "@/domain/hedge-point";
+import { mayAttempt, nextFailure, protectiveStopOutcome, refGroupOf, sizeExitSell } from "@/domain/exit-guard";
 
 /**
  * The exits engine. The ONLY path that sells, and it only sells to close or
@@ -41,7 +42,20 @@ type Row = {
   strategy_id: string | null;
   opened_at: string | null;
   side: string;
+  exit_failures?: number;
+  exit_last_error?: string | null;
+  exit_retry_at?: string | null;
+  exit_alerted_at?: string | null;
+  protection_failures?: number;
+  protection_error?: string | null;
+  protection_retry_at?: string | null;
+  protection_alerted_at?: string | null;
 };
+
+const ms = (iso: string | null | undefined) => (iso ? Date.parse(iso) : null);
+const hhmm = (t: number) => new Date(t).toISOString().slice(11, 16);
+const venueName = (v: string) => (v === "kraken" ? "Kraken" : v === "robinhood" ? "Robinhood" : v);
+const errText = (e: unknown) => (e instanceof Error ? e.message : String(e)).replace(/^Kraken refused AddOrder: /, "");
 
 async function db() {
   return (await import("@/integrations/supabase/client.server")).supabaseAdmin;
@@ -142,8 +156,13 @@ async function topUpPartialFills(userId: string): Promise<string[]> {
   return notes;
 }
 
-/** Cancel the old native stop (if any) and place a new one for `qty` at `stop`. */
-async function replaceProtectiveStop(p: Row, stop: number, qty: number): Promise<void> {
+/**
+ * Cancel the old native stop (if any) and place a new one for `qty` at `stop`,
+ * sized to what the venue really holds (rounded down to the lot). A failure
+ * marks the position UNPROTECTED, alerts the holder once per streak, and is
+ * retried with back-off; the per-minute check still enforces the stop.
+ */
+async function replaceProtectiveStop(p: Row, stop: number, qty: number, now = Date.now()): Promise<void> {
   const venue = await exitsFor(p.venue);
   if (p.protective_order_id) {
     const c = await venue.cancelOrder(p.user_id, p.protective_order_id).catch((e) => ({ ok: false as const, configured: true, reason: String(e) }));
@@ -158,15 +177,198 @@ async function replaceProtectiveStop(p: Row, stop: number, qty: number): Promise
     await note(p.id, "no stop on this rule; exits are managed each minute", { protective_order_id: null, protective_qty: null, protective_price: null });
     return;
   }
-  const placed = await venue
-    .placeStop(p.user_id, { symbol: p.pair, volume: capSellQty(qty, p.remaining_qty), stopPrice: stop, clientRef: clientRef(p.id, 900 + p.exit_seq) })
-    .catch((e) => ({ ok: false as const, configured: true, reason: e instanceof Error ? e.message : String(e) }));
-  if (placed.ok) {
-    await note(p.id, `protective stop at ${stop} for ${qty}`, { protective_order_id: placed.value.orderId, protective_qty: qty, protective_price: stop });
-  } else {
-    // The managed stop in the cron still protects the position.
-    await note(p.id, `native stop not placed (${placed.reason}); the per-minute check still enforces the stop`, { protective_order_id: null });
+  let volume = capSellQty(qty, p.remaining_qty);
+  if (venue.sellable) {
+    const s = await venue.sellable(p.user_id, p.pair).catch(() => null);
+    if (s?.ok) {
+      const sized = sizeExitSell({ remainingQty: volume, availableBase: s.value.free, lotDecimals: s.value.lotDecimals, orderMin: s.value.orderMin, costMin: s.value.costMin, price: stop, base: s.value.base, venueName: venueName(p.venue) });
+      if (!sized.ok) {
+        await protectionFailure(p, `native stop not placed: ${sized.detail}`, now);
+        return;
+      }
+      volume = sized.volume;
+    }
   }
+  const placed = await venue
+    .placeStop(p.user_id, { symbol: p.pair, volume, stopPrice: stop, clientRef: clientRef(p.id, 900 + (p.exit_seq % 100)) })
+    .catch((e) => ({ ok: false as const, configured: true, reason: errText(e) }));
+  if (placed.ok) {
+    await note(p.id, `protective stop at ${stop} for ${volume} placed at ${venueName(p.venue)}`, {
+      protective_order_id: placed.value.orderId, protective_qty: volume, protective_price: stop,
+      protection_failures: 0, protection_error: null, protection_retry_at: null, protection_alerted_at: null,
+    });
+  } else {
+    await protectionFailure(p, `native stop not placed: ${placed.reason}`, now);
+  }
+}
+
+/** A failed native stop: UNPROTECTED, alert once per streak, retry with back-off. */
+async function protectionFailure(p: Row, reason: string, now: number): Promise<void> {
+  const step = nextFailure({ failures: p.protection_failures ?? 0, alertedAtMs: ms(p.protection_alerted_at) }, now);
+  // A missing stop is alerted on the first failure, not the third.
+  const alertNow = p.protection_alerted_at == null;
+  let alertNote = "";
+  if (alertNow) {
+    const { alertHolder } = await import("@/lib/exit-alerts.server");
+    const a = await alertHolder({ userId: p.user_id, positionId: p.id, tempId: p.temp_id, pair: p.pair, venue: p.venue, kind: "protection", error: reason, failures: step.failures });
+    alertNote = `; holder alerted (${a.pushSent} push, ${a.emailNote})`;
+  }
+  await note(p.id, `UNPROTECTED: ${reason}; the per-minute check still enforces the stop; next try ${hhmm(step.retryAtMs)} UTC${alertNote}`, {
+    protective_order_id: null,
+    protection_failures: step.failures,
+    protection_error: reason.slice(0, 300),
+    protection_retry_at: new Date(step.retryAtMs).toISOString(),
+    ...(alertNow ? { protection_alerted_at: new Date(now).toISOString() } : {}),
+  });
+}
+
+/** One failed exit attempt: back off, and alert (push, email, system event) at the third in a row. */
+async function exitFailure(p: Row, reason: string, now: number): Promise<string> {
+  const step = nextFailure({ failures: p.exit_failures ?? 0, alertedAtMs: ms(p.exit_alerted_at) }, now);
+  let alertNote = "";
+  if (step.alert) {
+    const { alertHolder } = await import("@/lib/exit-alerts.server");
+    const a = await alertHolder({ userId: p.user_id, positionId: p.id, tempId: p.temp_id, pair: p.pair, venue: p.venue, kind: "exit", error: reason, failures: step.failures });
+    alertNote = `; holder alerted (${a.pushSent} push, ${a.emailNote})`;
+  }
+  const text = `exit failed (${step.failures} in a row): ${reason}; next try ${hhmm(step.retryAtMs)} UTC${alertNote}`;
+  await note(p.id, text, {
+    exit_failures: step.failures,
+    exit_last_error: reason.slice(0, 300),
+    exit_retry_at: new Date(step.retryAtMs).toISOString(),
+    ...(step.alert ? { exit_alerted_at: new Date(now).toISOString() } : {}),
+  });
+  return text;
+}
+
+const EXIT_OK = { exit_failures: 0, exit_last_error: null, exit_retry_at: null, exit_alerted_at: null } as const;
+
+/** Realised USD (FIFO, both fees) and amounts of recorded sell fills, by trade id. */
+async function soldFromFills(userId: string, tradeIds: readonly string[]): Promise<{ size: number; notionalUsd: number; feeUsd: number; realisedUsd: number | null; lastAt: string | null; avgPrice: number | null }> {
+  const out = { size: 0, notionalUsd: 0, feeUsd: 0, realisedUsd: null as number | null, lastAt: null as string | null, avgPrice: null as number | null };
+  if (tradeIds.length === 0) return out;
+  const d = await db();
+  const { data } = await d.from("employment_events").select("payload,at").eq("user_id", userId).eq("type", "fill").in("payload->>tradeId", [...tradeIds]);
+  for (const r of data ?? []) {
+    const f = (r.payload ?? {}) as { side?: string; size?: number; notionalUsd?: number; feeUsd?: number; realisedUsd?: number };
+    if (f.side !== "sell") continue;
+    out.size += Number(f.size) || 0;
+    out.notionalUsd += Number(f.notionalUsd) || 0;
+    out.feeUsd += Number(f.feeUsd) || 0;
+    if (typeof f.realisedUsd === "number") out.realisedUsd = (out.realisedUsd ?? 0) + f.realisedUsd;
+    if (!out.lastAt || r.at > out.lastAt) out.lastAt = r.at;
+  }
+  out.avgPrice = out.size > 0 ? out.notionalUsd / out.size : null;
+  return out;
+}
+
+/**
+ * Sells the venue executed for this position that the record has not applied
+ * yet: a native stop that fired, or a market sell whose answer was lost. Each
+ * is recorded as fills (idempotent on trade id) and the position's remaining
+ * quantity follows the venue. Returns true when the position is now closed.
+ */
+export async function applyVenueSells(p: Row, now = Date.now()): Promise<{ applied: boolean; closed: boolean; detail: string }> {
+  const none = { applied: false, closed: false, detail: "" };
+  if (p.mode !== "live" || !p.opened_at) return none;
+  const venue = await exitsFor(p.venue);
+  if (!venue.appSellsSince || !venue.captureExitFills) return none;
+  const r = await venue.appSellsSince(p.user_id, p.pair, Date.parse(p.opened_at), refGroupOf(clientRef(p.id, 0)));
+  if (!r.ok || r.value.length === 0) return none;
+  const soldAtVenue = r.value.reduce((s, o) => s + o.volumeExecuted, 0);
+  const recordedSold = Number(p.opened_qty) - Number(p.remaining_qty);
+  if (!(soldAtVenue > recordedSold + 1e-12)) return none;
+  const tradeIds: string[] = [];
+  let reason: import("@/domain/push-message").ExitReason = null;
+  for (const o of r.value) {
+    const isStop = o.orderId === p.protective_order_id || /stop/i.test(o.ordertype);
+    if (isStop) reason = "stop-loss";
+    const c = await venue.captureExitFills(p.user_id, p.temp_id, o.orderId, isStop ? "stop-loss" : null);
+    if (c.ok) tradeIds.push(...c.value.tradeIds);
+  }
+  const fills = await soldFromFills(p.user_id, tradeIds);
+  const remaining = Math.max(0, Number(p.opened_qty) - soldAtVenue);
+  const dust = remaining < 1e-9;
+  const closeReason = reason === "stop-loss" ? "stop" : "sold at venue";
+  const d = await db();
+  await d.from("positions").update({
+    remaining_qty: dust ? 0 : remaining,
+    status: dust ? "closed" : "open",
+    closed_at: dust ? (fills.lastAt ?? new Date(now).toISOString()) : null,
+    close_reason: dust ? closeReason : null,
+    realised_usd: fills.realisedUsd ?? Number(p.realised_usd),
+    protective_order_id: null,
+    ...EXIT_OK,
+  } as never).eq("id", p.id);
+  const detail = `${venueName(p.venue)} had already sold ${soldAtVenue} ${p.pair.split("/")[0]}${fills.avgPrice ? ` at ${fills.avgPrice}` : ""}${reason === "stop-loss" ? " (its native stop fired)" : ""}; recorded${fills.realisedUsd === null ? "" : `, realised ${fills.realisedUsd.toFixed(4)} USD`}${dust ? "; position closed" : ""}`;
+  await note(p.id, detail);
+  if (fills.realisedUsd !== null && dust) {
+    try {
+      const { recordExitFeatures } = await import("@/lib/trade-features.server");
+      const cost = Number(p.opened_qty) * Number(p.entry_price ?? 0);
+      await recordExitFeatures({
+        userId: p.user_id, positionId: p.id, strategyId: p.strategy_id, tempId: p.temp_id, venue: p.venue, mode: p.mode, pair: p.pair,
+        side: "long", seq: p.exit_seq + 1,
+        features: { price: fills.avgPrice, reason: closeReason, qty: soldAtVenue, remaining_qty: 0, entry: Number(p.entry_price ?? 0), stop: Number(p.stop_price), target: p.target_price === null ? null : Number(p.target_price), detail },
+        outcome: {
+          pnl_usd: Math.round(fills.realisedUsd * 100) / 100,
+          pnl_pct: cost > 0 ? Math.round((fills.realisedUsd / cost) * 10_000) / 100 : null,
+          hold_hours: Math.round(((Date.parse(fills.lastAt ?? new Date(now).toISOString()) - Date.parse(p.opened_at)) / 3_600_000) * 100) / 100,
+          exit_reason: closeReason,
+          closed: true,
+        },
+      });
+    } catch {
+      /* features are a record, not a gate */
+    }
+  }
+  return { applied: true, closed: dust, detail };
+}
+
+/**
+ * Every minute, before deciding anything for a live position: has its native
+ * stop fired (or been cancelled)? Did the venue sell anything we did not
+ * record? Is it missing its stop? Returns the fresh row, or null when closed.
+ */
+async function syncLiveWithVenue(p: Row, now: number): Promise<{ row: Row | null; note: string | null }> {
+  const venue = await exitsFor(p.venue);
+  if (p.protective_order_id && venue.orderOutcome) {
+    const o = await venue.orderOutcome(p.user_id, p.protective_order_id).catch(() => null);
+    const outcome = o?.ok ? protectiveStopOutcome(o.value) : "unknown";
+    if (outcome === "filled" || outcome === "partly_filled_then_closed") {
+      const a = await applyVenueSells(p, now);
+      if (a.closed) return { row: null, note: `${p.pair}: ${a.detail}` };
+      const fresh = await reload(p.id);
+      if (!fresh) return { row: null, note: null };
+      if (fresh.status !== "open") return { row: null, note: a.detail ? `${p.pair}: ${a.detail}` : null };
+      return { row: { ...fresh, protective_order_id: null }, note: a.detail ? `${p.pair}: ${a.detail}` : null };
+    }
+    if (outcome === "cancelled") {
+      await d_update(p.id, { protective_order_id: null });
+      p = { ...p, protective_order_id: null };
+    }
+  }
+  if (!p.protective_order_id && Number(p.stop_price) > 0 && p.side !== "short" && !isHedgeExitParams(p.params) && mayAttempt(ms(p.protection_retry_at), now)) {
+    // Before re-placing: the coins may already be gone (a stop that fired, a sell whose answer was lost).
+    const a = await applyVenueSells(p, now);
+    if (a.closed) return { row: null, note: `${p.pair}: ${a.detail}` };
+    const fresh = a.applied ? await reload(p.id) : p;
+    if (!fresh || fresh.status !== "open") return { row: null, note: a.detail || null };
+    await replaceProtectiveStop(fresh, Number(fresh.stop_price), Number(fresh.remaining_qty), now);
+    return { row: (await reload(p.id)) ?? fresh, note: a.detail ? `${p.pair}: ${a.detail}` : null };
+  }
+  return { row: p, note: null };
+}
+
+async function reload(id: string): Promise<Row | null> {
+  const d = await db();
+  const { data } = await d.from("positions").select("*").eq("id", id).maybeSingle();
+  return (data as unknown as Row) ?? null;
+}
+
+async function d_update(id: string, fields: Record<string, unknown>) {
+  const d = await db();
+  await d.from("positions").update(fields as never).eq("id", id);
 }
 
 /** RSI(14) of closed hourly candles, only when the rule sells on RSI. null = not read: it never sells. */
@@ -200,9 +402,16 @@ export async function managePositionsFor(userId: string, now = Date.now()): Prom
   const { data: open } = await d.from("positions").select("*").eq("user_id", userId).eq("status", "open");
   let evaluated = 0;
   let exits = 0;
-  for (const p of (open ?? []) as unknown as Row[]) {
+  for (const fetched of (open ?? []) as unknown as Row[]) {
     evaluated += 1;
+    let p = fetched;
     try {
+      if (p.mode === "live" && p.side !== "short") {
+        const synced = await syncLiveWithVenue(p, now);
+        if (synced.note) notes.push(synced.note);
+        if (!synced.row) continue;
+        p = synced.row;
+      }
       const hedgePlan = isHedgeExitParams(p.params) ? p.params : null;
       const ruleExits = isRuleExitParams(p.params) ? p.params : null;
       const params = readPullbackParams(p.params);
@@ -242,6 +451,11 @@ export async function managePositionsFor(userId: string, now = Date.now()): Prom
         await note(p.id, action.detail);
         continue;
       }
+      // A live exit that keeps failing is spaced out, not retried every minute.
+      if (p.mode === "live" && action.kind !== "raise_stop" && !mayAttempt(ms(p.exit_retry_at), now)) {
+        await note(p.id, `${action.detail}; waiting until ${hhmm(ms(p.exit_retry_at)!)} UTC to retry the exit (${p.exit_failures ?? 0} failed in a row: ${p.exit_last_error ?? "unknown error"})`);
+        continue;
+      }
       // Claim this step: a second cron run racing on the same position loses here.
       const step = p.exit_seq + 1;
       const { data: claimed } = await d.from("positions").update({ exit_seq: step }).eq("id", p.id).eq("exit_seq", p.exit_seq).select("id");
@@ -269,13 +483,19 @@ export async function managePositionsFor(userId: string, now = Date.now()): Prom
             : last?.c ?? null;
       const sold = isShort ? await coverPaperShort(row, qty, price, now) : await sell(row, qty, price, now, action.kind === "trim" ? "trim" : action.reason);
       if (!sold.ok) {
-        await note(p.id, `exit not placed: ${sold.reason}`);
-        notes.push(`${p.pair}: exit not placed: ${sold.reason}`);
+        if ("handled" in sold && sold.handled) {
+          notes.push(`${p.pair}: ${sold.reason}`);
+          continue;
+        }
+        const text = p.mode === "live" ? await exitFailure(row, sold.reason, now) : (await note(p.id, `exit not placed: ${sold.reason}`), `exit not placed: ${sold.reason}`);
+        notes.push(`${p.pair}: ${text}`);
         continue;
       }
       exits += 1;
       const remaining = Math.max(0, state.remainingQty - qty);
-      const realised = sold.notionalUsd === null
+      const realised = "realisedUsd" in sold && typeof sold.realisedUsd === "number"
+        ? sold.realisedUsd
+        : sold.notionalUsd === null
         ? 0
         : isShort
           ? qty * state.entry - sold.notionalUsd - (sold.feeUsd ?? 0)
@@ -305,14 +525,14 @@ export async function managePositionsFor(userId: string, now = Date.now()): Prom
       if (action.kind === "trim") {
         await d
           .from("positions")
-          .update({ remaining_qty: remaining, trims_done: p.trims_done + 1, stop_price: action.newStop, last_breakout_high: action.newBreakoutHigh, realised_usd: Number(p.realised_usd) + realised })
+          .update({ remaining_qty: remaining, trims_done: p.trims_done + 1, stop_price: action.newStop, last_breakout_high: action.newBreakoutHigh, realised_usd: Number(p.realised_usd) + realised, ...EXIT_OK })
           .eq("id", p.id);
         if (p.mode === "live") await replaceProtectiveStop({ ...row, remaining_qty: remaining }, action.newStop, remaining);
         await note(p.id, action.detail);
       } else {
         await d
           .from("positions")
-          .update({ remaining_qty: remaining, status: remaining > 0 ? "open" : "closed", closed_at: remaining > 0 ? null : new Date(now).toISOString(), close_reason: action.reason, realised_usd: Number(p.realised_usd) + realised })
+          .update({ remaining_qty: remaining, status: remaining > 0 ? "open" : "closed", closed_at: remaining > 0 ? null : new Date(now).toISOString(), close_reason: action.reason, realised_usd: Number(p.realised_usd) + realised, ...EXIT_OK })
           .eq("id", p.id);
         await note(p.id, action.detail);
       }
@@ -343,7 +563,11 @@ async function coverPaperShort(p: Row, qty: number, price: number | null, now: n
 }
 
 /** Sell `qty` (already capped) of one position. Live cancels the native stop first. */
-async function sell(p: Row, qty: number, price: number | null, now: number, reason: import("@/domain/push-message").ExitReason = null): Promise<{ ok: true; notionalUsd: number | null; feeUsd: number | null } | { ok: false; reason: string }> {
+type SellResult =
+  | { ok: true; notionalUsd: number | null; feeUsd: number | null; realisedUsd?: number | null }
+  | { ok: false; reason: string; handled?: boolean };
+
+async function sell(p: Row, qty: number, price: number | null, now: number, reason: import("@/domain/push-message").ExitReason = null): Promise<SellResult> {
   const capped = capSellQty(qty, Number(p.remaining_qty));
   if (!(capped > 0)) return { ok: false, reason: "nothing left to sell" };
   if (p.mode === "paper") {
@@ -359,26 +583,60 @@ async function sell(p: Row, qty: number, price: number | null, now: number, reas
   }
   const venue = await exitsFor(p.venue);
   if (p.protective_order_id) {
-    const c = await venue.cancelOrder(p.user_id, p.protective_order_id).catch((e) => ({ ok: false as const, configured: true, reason: String(e) }));
+    // The native stop may already have sold: then there is nothing to sell, only to record.
+    if (venue.orderOutcome) {
+      const o = await venue.orderOutcome(p.user_id, p.protective_order_id).catch(() => null);
+      const outcome = o?.ok ? protectiveStopOutcome(o.value) : "unknown";
+      if (outcome === "filled" || outcome === "partly_filled_then_closed") {
+        const applied = await applyVenueSells(p, now);
+        return { ok: false, handled: true, reason: applied.detail || "the native stop already sold this position" };
+      }
+    }
+    const c = await venue.cancelOrder(p.user_id, p.protective_order_id).catch((e) => ({ ok: false as const, configured: true, reason: errText(e) }));
     if (!c.ok && !/Unknown order|already/i.test(c.reason)) return { ok: false, reason: `protective stop could not be cancelled first: ${c.reason}` };
     await (await db()).from("positions").update({ protective_order_id: null }).eq("id", p.id);
   }
-  const placed = await venue.placeSell(p.user_id, { symbol: p.pair, volume: capped, ordertype: "market", limitPrice: null, clientRef: clientRef(p.id, p.exit_seq) });
-  if (!placed.ok) return { ok: false, reason: placed.reason };
-  // Record what Kraken reports for the sell; FIFO realised P&L comes from these fills.
-  if (p.venue === "kraken") {
+  // Size to what the venue really holds, rounded DOWN to the lot, and check its minimums.
+  let volume = capped;
+  if (venue.sellable) {
+    const s = await venue.sellable(p.user_id, p.pair).catch(() => null);
+    if (s?.ok) {
+      if (s.value.free !== null && s.value.free + 1e-12 < capped) {
+        // Less there than recorded: did the venue already sell some? Record it before anything else.
+        const applied = await applyVenueSells(p, now);
+        if (applied.applied) return { ok: false, handled: true, reason: applied.detail };
+      }
+      const sized = sizeExitSell({ remainingQty: capped, availableBase: s.value.free, lotDecimals: s.value.lotDecimals, orderMin: s.value.orderMin, costMin: s.value.costMin, price, base: s.value.base, venueName: venueName(p.venue) });
+      if (!sized.ok) return { ok: false, reason: sized.detail };
+      volume = sized.volume;
+    }
+  }
+  let placed: Awaited<ReturnType<typeof venue.placeSell>>;
+  try {
+    placed = await venue.placeSell(p.user_id, { symbol: p.pair, volume, ordertype: "market", limitPrice: null, clientRef: clientRef(p.id, p.exit_seq) });
+  } catch (e) {
+    placed = { ok: false, configured: true, reason: `${venueName(p.venue)} refused the sell: ${errText(e)}` };
+  }
+  if (!placed.ok) {
+    if (/Insufficient funds/i.test(placed.reason)) {
+      const applied = await applyVenueSells(p, now);
+      if (applied.applied) return { ok: false, handled: true, reason: applied.detail };
+    }
+    return { ok: false, reason: placed.reason };
+  }
+  // Record what the venue reports for the sell; FIFO realised P&L comes from these fills.
+  if (venue.captureExitFills) {
     try {
-      const { loadKraken } = await import("@/lib/kraken-credentials.server");
-      const stored = await loadKraken(p.user_id);
-      if (stored?.key) {
-        const { captureKrakenFills } = await import("@/lib/kraken-fills.server");
-        await captureKrakenFills({ userId: p.user_id, tempId: p.temp_id, txid: placed.value.orderId, key: stored.key, exitReason: reason });
+      const c = await venue.captureExitFills(p.user_id, p.temp_id, placed.value.orderId, reason);
+      if (c.ok && c.value.tradeIds.length > 0) {
+        const f = await soldFromFills(p.user_id, c.value.tradeIds);
+        if (f.size > 0) return { ok: true, notionalUsd: f.notionalUsd, feeUsd: f.feeUsd, realisedUsd: f.realisedUsd };
       }
     } catch {
       // Picked up by the next reconcile pass.
     }
   }
-  const est = price === null ? null : price * capped;
+  const est = price === null ? null : price * volume;
   return { ok: true, notionalUsd: est, feeUsd: est === null ? null : est * DEFAULT_TAKER_RATE };
 }
 
