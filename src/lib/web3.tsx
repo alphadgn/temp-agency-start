@@ -1425,14 +1425,12 @@ function Dialog({
         ) : injectedMode && primaryInjected !== null ? (
           <section className="px-5 py-5">
             <p className="stencil text-on">Wallet in this browser</p>
-            <button
-              type="button"
-              disabled={phase !== "picking"}
-              onClick={onPrimary}
-              className={cn(BIG, "mt-3")}
-            >
-              {autoTried ? `Tap to sign in with ${walletShort(primaryInjected.label)}` : `Connect with ${walletShort(primaryInjected.label)} (this browser)`}
-            </button>
+            {/* While a request is out, the step box above holds the one button. */}
+            {phase === "picking" && (
+              <button type="button" onClick={onPrimary} className={cn(BIG, "mt-3")}>
+                {autoTried ? `Tap to sign in with ${walletShort(primaryInjected.label)}` : `Connect with ${walletShort(primaryInjected.label)} (this browser)`}
+              </button>
+            )}
             <p className="mt-2 text-xs leading-relaxed text-ink-muted">
               Connects to the wallet built into this browser, then asks for one sign-in signature. No WalletConnect, nothing to install.
             </p>
