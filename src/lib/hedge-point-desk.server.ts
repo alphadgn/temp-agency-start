@@ -231,6 +231,10 @@ export async function runHedgePointPass(input: HedgePassInput): Promise<HedgePas
     // Bars to step: new ones only, at most the last few (restart recovery).
     const fresh = bars.filter((b) => m.lastBarT === null || b.t > m.lastBarT);
     const toStep = (m.lastBarT === null ? fresh.slice(-1) : fresh).slice(-REPLAY_BARS);
+    if (bars.length === 0) {
+      input.checklist.push(`${head}: no completed trade-flow bars stored yet; the per-minute job collects them from Kraken public trades`);
+      continue;
+    }
     if (toStep.length === 0) {
       input.checklist.push(`${head}: ${m.state}: ${m.reason || "no new completed bar"}`);
       continue;
@@ -279,7 +283,7 @@ export async function runHedgePointPass(input: HedgePassInput): Promise<HedgePas
         }
       }
     }
-    const values = `regime ${regime}${gammaAt ? ` (as of ${new Date(gammaAt).toISOString().slice(11, 19)})` : ""}, F ${fx(lastCtx.f)}, RV ${fx(lastCtx.rv)}, ATR ${fx(lastCtx.atr, spec.pairDecimals)}, spread ${fx(spreadBpsOf(top?.bid ?? null, top?.ask ?? null), 1)} bps`;
+    const values = `regime ${regime}${gammaAt ? ` (as of ${new Date(gammaAt).toISOString().slice(11, 19)})` : ""}, F ${fx(lastCtx.f)}, RV ${fx(lastCtx.rv)}, ATR ${fx(lastCtx.atr, spec.pairDecimals)}, spread ${fx(spreadBpsOf(top?.bid ?? null, top?.ask ?? null), 2)} bps`;
 
     if (!signal) {
       input.checklist.push(`${head}: ${m.state}: ${lastNote} (${values})`);
