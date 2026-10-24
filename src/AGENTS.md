@@ -20,6 +20,7 @@
 
 ## Client write lockdown
 - The browser may only read its own rows. Proposals, the employment record, assignments, schedules, strategies, profiles and snapshots are written only by server code with the service client after an explicit owner filter; the few holder-made record entries go through `appendHolderEvent`. Proposal token hashes are not column-readable by holders.
+- Shared data with no owner (candles, backtests, settled Kalshi markets, app controls, artwork) has no anon/authenticated grant and no permissive policy: it is read only inside server functions with the service role (`src/lib/site.functions.ts` for the public banner and artwork fields). A new table either has an owner-scoped SELECT policy or a restrictive `<table>_server_only` deny policy; never `USING (true)`. Only `artwork_settings` keeps an authenticated UPDATE grant (admin row required).
 
 ## Strategies and exits
 - Strategies have a `kind` (`reentry` | `pullback` | `short` | `hedge_point`); the desk runs only the armed kind's evaluator (Kraken/Robinhood pass, `runPullbackPass`, `runShortPass`, `runHedgePointPass`). Pure parts: `indicators.ts`, `pullback.ts`, `short.ts`. Rule exits reach a position only via `ruleExitParamsOf`/`positionExitPlan` (levels recomputed from the real fill): one copy, so no exit column is dropped.
