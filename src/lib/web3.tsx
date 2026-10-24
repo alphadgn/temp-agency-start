@@ -887,8 +887,13 @@ export function Web3Root() {
       const SITE_URL = "https://tempagency.wtf";
       const wc = await EthereumProvider.init({
         projectId,
+        // Mainnet is listed in optionalChains as well as chains: UniversalProvider
+        // 2.26 merges the two per namespace with the optional entry winning, so
+        // `chains: [1], optionalChains: [4663]` proposed eip155:4663 alone and the
+        // wallet was never asked for mainnet. Requests still go only on a chain
+        // the session approved (see sessionChain below).
         chains: [1],
-        optionalChains: [4663],
+        optionalChains: [1, 4663],
         showQrModal: false,
         // No redirect link: iOS has no address that reopens a saved Home Screen
         // app, and an https link would land in Safari instead. The holder
