@@ -34,6 +34,15 @@ import {
   walletForegroundLink,
   type PendingPairing,
 } from "@/domain/wallet-links";
+import {
+  accountsOnChain,
+  approvedEip155Chains,
+  describeApproved,
+  listedEip155Chains,
+  pickSignInChain,
+  sessionAllowsMethod,
+  type SessionNamespaces,
+} from "@/domain/wc-session";
 import { reownPairing } from "@/lib/reown.functions";
 import { useConfirm } from "@/components/ConfirmDialog";
 import { readOpenTradeCounts } from "@/lib/open-trades.functions";
@@ -113,6 +122,11 @@ function walletBrowserLink(rdns: string, here: string): string | null {
  * One suggested wallet on a phone: "Open in <wallet>" first, always. iOS
  * cannot tell whether an app is installed, so it never guesses "Install";
  * the download page is a small link underneath.
+ *
+ * When this browser already has that wallet injected (inside Rabby's or
+ * MetaMask's own browser), the same row connects to it directly instead.
+ * In a saved Home Screen app a wallet that pairs over WalletConnect pairs,
+ * so the session lands in the app's own storage.
  */
 type PairingLinks = Record<string, { native: string | null; universal: string | null }>;
 
@@ -121,22 +135,30 @@ function RecommendedRow({
   here,
   handheld,
   paired,
+  standalone,
+  injected,
+  busy,
+  disabled,
   onPair,
-  onHandoff,
+  onConnect,
 }: {
   entry: (typeof RECOMMENDED)[number];
   here: string;
   handheld: boolean;
   /** WalletConnect pairing is available for this wallet (Reown registry link + project id). */
   paired: boolean;
+  standalone: boolean;
+  /** This wallet's provider, when it is injected in this browser. */
+  injected: Discovered | null;
+  busy: boolean;
+  disabled: boolean;
   onPair: (rdns: string, label: string) => void;
-  /** The holder tapped "Open in <wallet>": this tab now waits honestly. */
-  onHandoff: (rdns: string, label: string, href: string) => void;
+  onConnect: (provider: Eip1193, label: string, rdns?: string) => void;
 }) {
   const [shown, setShown] = useState(false);
   const [copied, setCopied] = useState<"idle" | "ok" | "err">("idle");
   const open = here !== "" ? openLinkFor(entry.rdns, here) : null;
-  const rowCls = "flex min-h-11 w-full items-center gap-3 border-2 border-transparent px-3 py-2 text-left transition-colors hover:border-line-soft hover:bg-sunk";
+  const rowCls = "flex min-h-11 w-full items-center gap-3 border-2 border-transparent px-3 py-2 text-left transition-colors hover:border-line-soft hover:bg-sunk disabled:opacity-50";
   const label = (
     <>
       <Monogram label={entry.name.slice(0, 1)} tint={entry.tint} />
@@ -145,18 +167,28 @@ function RecommendedRow({
   );
   return (
     <li>
-      {!handheld ? (
+      {injected !== null ? (
+        <button type="button" disabled={disabled} onClick={() => onConnect(injected.provider, entry.name, entry.rdns)} className={rowCls}>
+          {label}
+          <span className="stencil shrink-0 text-ink-faint">{busy ? "…" : "Connect"}</span>
+        </button>
+      ) : !handheld ? (
         <a href={entry.url} target="_blank" rel="noopener noreferrer" className={rowCls}>
           {label}
           <span className="stencil shrink-0 text-ink-faint">Get it ↗</span>
         </a>
+      ) : standalone && paired ? (
+        <button type="button" disabled={disabled} onClick={() => onPair(entry.rdns, entry.name)} className={rowCls}>
+          {label}
+          <span className="stencil shrink-0 text-ink-faint">Open in {entry.name.replace(/ Wallet$/, "")} ↗</span>
+        </button>
       ) : open?.kind === "deeplink" ? (
-        <a href={open.href} onClick={() => onHandoff(entry.rdns, entry.name, open.href)} className={rowCls}>
+        <a href={open.href} className={rowCls}>
           {label}
           <span className="stencil shrink-0 text-ink-faint">Open in {entry.name.replace(/ Wallet$/, "")} ↗</span>
         </a>
       ) : paired ? (
-        <button type="button" onClick={() => onPair(entry.rdns, entry.name)} className={rowCls}>
+        <button type="button" disabled={disabled} onClick={() => onPair(entry.rdns, entry.name)} className={rowCls}>
           {label}
           <span className="stencil shrink-0 text-ink-faint">Open in {entry.name.replace(/ Wallet$/, "")} ↗</span>
         </button>
