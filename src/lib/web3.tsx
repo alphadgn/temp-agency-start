@@ -1404,7 +1404,13 @@ function Dialog({
   onStartOver: () => void;
 }) {
   const known = useMemo(() => new Set(wallets.map((entry) => entry.info.rdns)), [wallets]);
-  const missing = RECOMMENDED.filter((entry) => !known.has(entry.rdns));
+  // In the saved app Rabby has its own block above the list.
+  const missing = RECOMMENDED.filter((entry) => !known.has(entry.rdns) && !(standalone && entry.rdns === "io.rabby"));
+  const busyLinks = busyRdns !== null && pairing !== null ? pairing[busyRdns] : undefined;
+  const pairedBusy = standalone && busyLinks !== undefined && !known.has(busyRdns ?? "");
+  const foreground = busyLinks ? walletForegroundLink(busyLinks) : null;
+  const rabbyOpen = openLinkFor("io.rabby", here);
+  const rabbyPaired = pairing !== null && pairing["io.rabby"] !== undefined;
   const nothingInstalled = wallets.length === 0 && legacy === null;
 
   // A way into the wallet being waited on, unless it is already in this browser.
@@ -1468,6 +1474,24 @@ function Dialog({
                     ? "Approve the connection request. Nothing is signed at this step."
                     : "Your wallet is asking you to sign in. It is plain text, not a transaction."}
                 </p>
+                {pairedBusy && busyWith !== null && (
+                  <div className="mt-3 border-2 border-line bg-paper p-3">
+                    <p className="text-xs font-semibold leading-relaxed">
+                      {phase === "connecting"
+                        ? `Approve in ${walletShort(busyWith)}, then switch back to this app.`
+                        : `Sign in ${walletShort(busyWith)}, then switch back to this app.`}{" "}
+                      It finishes the sign-in by itself, and you stay signed in here.
+                    </p>
+                    <p className="mt-1 text-xs leading-relaxed text-ink-muted">
+                      {walletShort(busyWith)} cannot reopen a saved Home Screen app by itself: swipe back, or use the app switcher.
+                    </p>
+                    {(phase === "connecting" ? pairUri : foreground) !== null && (
+                      <a href={(phase === "connecting" ? pairUri : foreground) ?? undefined} className={cn(SMALL, "mt-2 inline-flex min-h-11 items-center bg-paper")}>
+                        Open {walletShort(busyWith)} again
+                      </a>
+                    )}
+                  </div>
+                )}
                 {phase === "connecting" && tapPrompt && primaryInjected !== null && (
                   <button type="button" onClick={onPrimary} className={cn(BIG, "mt-3")}>
                     Tap to sign in with {walletShort(primaryInjected.label)}
@@ -1540,6 +1564,11 @@ function Dialog({
             <p className="mt-2 text-sm font-semibold leading-relaxed">
               {walletShort(handoff.label)} opened TEMP Agency in its own browser. Finish signing in there. You can close this tab.
             </p>
+            {standalone && (
+              <p className="mt-2 border-l-2 border-tie pl-2.5 text-xs leading-relaxed text-tie">
+                This saved app stays signed out: it keeps its own sign-in, apart from {walletShort(handoff.label)}&rsquo;s browser.
+              </p>
+            )}
             <p className="mt-2 text-xs leading-relaxed text-ink-muted">
               The sign-in happens in {walletShort(handoff.label)}&rsquo;s browser, so this tab does not change when it is done.
             </p>
@@ -1597,6 +1626,49 @@ function Dialog({
               </ul>
             )}
           </section>
+        ) : standalone ? (
+          <>
+            <section className="border-b-2 border-line-soft px-5 py-5">
+              <p className="stencil text-ink-muted">Saved Home Screen app</p>
+              <button
+                type="button"
+                disabled={phase !== "picking" || !rabbyPaired}
+                onClick={() => onPair("io.rabby", "Rabby Wallet")}
+                className={cn(BIG, "mt-3")}
+              >
+                Approve in Rabby, then come back here
+              </button>
+              <p className="mt-2 text-xs leading-relaxed text-ink-muted">
+                Rabby asks you to approve the connection, then to sign one message. After each, switch back to this app. It finishes the sign-in by itself, and you stay signed in here.
+              </p>
+              {!rabbyPaired && pairing === null && (
+                <p role="alert" className="mt-2 border-l-2 border-tie pl-2.5 text-xs leading-relaxed text-tie">
+                  Approving in Rabby needs WalletConnect, which is not available on this site right now.
+                </p>
+              )}
+              {rabbyOpen?.kind === "deeplink" && (
+                <div className="mt-4 border-t-2 border-line-soft pt-3">
+                  <a
+                    href={rabbyOpen.href}
+                    onClick={() => onHandoff("io.rabby", "Rabby Wallet", rabbyOpen.href)}
+                    className={cn(SMALL, "inline-flex min-h-11 items-center bg-paper")}
+                  >
+                    Open TEMP Agency inside Rabby&rsquo;s browser
+                  </a>
+                  <p className="mt-1 text-xs leading-relaxed text-ink-muted">
+                    You would be signed in inside Rabby&rsquo;s browser only. This saved app stays signed out.
+                  </p>
+                </div>
+              )}
+            </section>
+            {missing.length > 0 && (
+              <ul className="space-y-1.5 px-5 py-4">
+                {missing.map((entry) => (
+                  <RecommendedRow key={entry.rdns} entry={entry} here={here} handheld={handheld} paired={pairing !== null && pairing[entry.rdns] !== undefined} onPair={onPair} onHandoff={onHandoff} />
+                ))}
+              </ul>
+            )}
+          </>
         ) : (
           <>
             {autoMissing && (
