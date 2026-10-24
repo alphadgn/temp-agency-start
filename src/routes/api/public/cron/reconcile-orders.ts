@@ -56,6 +56,14 @@ export const Route = createFileRoute("/api/public/cron/reconcile-orders")({
           flowNote = `flow: failed (${e instanceof Error ? e.message.slice(0, 120) : "error"})`;
         }
         candleNote += `; ${flowNote}`;
+        // Settled Kalshi crypto-threshold markets for the Event Edge backtest (public data).
+        try {
+          const { syncSettledKalshi } = await import("@/lib/kalshi-event-edge.server");
+          const k = await syncSettledKalshi(Date.now(), 30);
+          candleNote += `; kalshi settled +${k.stored}${k.notes.length ? ` (${k.notes.join("; ").slice(0, 80)})` : ""}`;
+        } catch (e) {
+          candleNote += `; kalshi settled: failed (${e instanceof Error ? e.message.slice(0, 80) : "error"})`;
+        }
         // Hedge Point backtest months over the stored history, a couple at a time.
         if (Math.floor(Date.now() / 60_000) % 5 === 2) {
           try {
