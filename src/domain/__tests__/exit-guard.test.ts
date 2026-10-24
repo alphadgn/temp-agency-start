@@ -31,7 +31,7 @@ describe("exit sizing after Kraken answers 'Insufficient funds'", () => {
     const r = sizeExitSell({ ...ETH, remainingQty: 0.00238515, availableBase: 0.0023810049, price: 2330 });
     expect(r.ok).toBe(true);
     if (r.ok) {
-      expect(r.volume).toBe(0.0023810049);
+      expect(r.volume).toBe(0.002381); // 0.0023810049 floored to 8 places, never rounded up
       expect(r.limitedByBalance).toBe(true);
     }
     const lot5 = sizeExitSell({ ...ETH, lotDecimals: 5, remainingQty: 0.00238515, availableBase: 0.0023899, price: 2330 });
