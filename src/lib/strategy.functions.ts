@@ -349,6 +349,9 @@ export const saveStrategy = createServerFn({ method: "POST" })
       const tp = takeProfitShortfall(rule.take_profit_pct, slippageBps(rule));
       if (tp) throw new Error(`Rule ${i + 1} (${rule.asset}): the ${tp}. Raise the take-profit or lower slippage_bps.`);
     }
+    const { rulesStopProblem } = await import("@/domain/stop-required");
+    const noStop = rulesStopProblem(data.rules);
+    if (noStop) throw new Error(noStop);
     const { insertUserStrategy } = await import("@/lib/strategy-store.server");
     const { id } = await insertUserStrategy(context.userId, data);
     return { id };
@@ -394,6 +397,8 @@ export const setStrategyNumbers = createServerFn({ method: "POST" })
     const params = (row.params ?? {}) as Record<string, unknown>;
     const change = setRuleNumbers(readRules(row.params), data.numbers);
     if (!change.ok) return change;
+    const noStop = (await import("@/domain/stop-required")).rulesStopProblem(change.rules);
+    if (noStop) return { ok: false, reason: noStop };
     const { error: upd } = await db
       .from("strategies")
       .update({ params: { ...params, rules: change.rules } as never })
@@ -536,7 +541,7 @@ export const setStrategyStake = createServerFn({ method: "POST" })
     const db = (await import("@/integrations/supabase/client.server")).supabaseAdmin;
     const { data: row, error } = await db
       .from("strategies")
-      .select("params")
+      .select("params,kind")
       .eq("id", data.id)
       .eq("user_id", context.userId)
       .maybeSingle();
@@ -545,6 +550,10 @@ export const setStrategyStake = createServerFn({ method: "POST" })
     const params = (row.params ?? {}) as Record<string, unknown>;
     const change = setPerTradeStake(readRules(row.params), data.usd);
     if (!change.ok) return change;
+    if (row.kind === "reentry") {
+      const noStop = (await import("@/domain/stop-required")).rulesStopProblem(change.rules);
+      if (noStop) return { ok: false, reason: noStop };
+    }
     const { error: upd } = await db
       .from("strategies")
       .update({ params: { ...params, rules: change.rules } as never })
@@ -579,6 +588,8 @@ export const setStrategyEntry = createServerFn({ method: "POST" })
     const params = (row.params ?? {}) as Record<string, unknown>;
     const change = setSpotEntry(readRules(row.params), data.entry);
     if (!change.ok) return change;
+    const noStop = (await import("@/domain/stop-required")).rulesStopProblem(change.rules);
+    if (noStop) return { ok: false, reason: noStop };
     const { error: upd } = await db
       .from("strategies")
       .update({ params: { ...params, rules: change.rules } as never })
@@ -614,6 +625,8 @@ export const setStrategyRsi = createServerFn({ method: "POST" })
     const params = (row.params ?? {}) as Record<string, unknown>;
     const change = setRsiLevels(readRules(row.params), data.buyBelow, data.sellAbove);
     if (!change.ok) return change;
+    const noStop = (await import("@/domain/stop-required")).rulesStopProblem(change.rules);
+    if (noStop) return { ok: false, reason: noStop };
     const { error: upd } = await db
       .from("strategies")
       .update({ params: { ...params, rules: change.rules } as never })
@@ -642,8 +655,13 @@ export const setStrategyArmed = createServerFn({ method: "POST" })
     const db = (await import("@/integrations/supabase/client.server")).supabaseAdmin;
     if (data.armed) {
       // A Pullback strategy sells on its own: the holder must agree to that first.
-      const { data: target } = await db.from("strategies").select("kind,auto_exit_agreed_at").eq("id", data.id).eq("user_id", context.userId).maybeSingle();
+      const { data: target } = await db.from("strategies").select("kind,auto_exit_agreed_at,params").eq("id", data.id).eq("user_id", context.userId).maybeSingle();
       if (!target) throw new Error("That strategy is not yours.");
+      // Every trade needs a stop: a rule strategy without one cannot be armed, paper or live.
+      if (target.kind === "reentry") {
+        const noStop = (await import("@/domain/stop-required")).rulesStopProblem(readRules(target.params));
+        if (noStop) throw new Error(noStop.replace(/^Not saved: /, "Not armed: "));
+      }
       if (target.kind === "pullback" && !target.auto_exit_agreed_at) {
         if (data.autoExitAgreed !== true) {
           throw new Error("Tick the agreement that stop-loss, trim and take-profit sells are placed automatically before arming this strategy.");
