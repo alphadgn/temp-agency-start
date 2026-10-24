@@ -1429,6 +1429,10 @@ export type Database = {
           since: string
         }[]
       }
+      candle_series: {
+        Args: { p_from?: string; p_interval: number; p_pair: string }
+        Returns: Json
+      }
       claim_help_desk_message: {
         Args: { p_identity_hash: string; p_limit: number }
         Returns: boolean
