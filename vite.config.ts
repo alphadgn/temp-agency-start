@@ -7,6 +7,9 @@
 import { defineConfig } from "@lovable.dev/vite-tanstack-config";
 import { mcpPlugin } from "@lovable.dev/mcp-js/stacks/tanstack/vite";
 import type { Plugin } from "vite";
+import { fileURLToPath } from "node:url";
+
+const EVENTS_PACKAGE = fileURLToPath(new URL("./node_modules/events/events.js", import.meta.url));
 
 /**
  * WalletConnect does `new EventEmitter()` from Node's `events`. In the browser
@@ -19,9 +22,10 @@ function browserEvents(): Plugin {
     name: "temp-agency:browser-events",
     enforce: "pre",
     applyToEnvironment: (env) => env.config.consumer === "client",
-    async resolveId(id, importer, options) {
+    resolveId(id) {
       if (id !== "events" && id !== "node:events") return null;
-      return this.resolve("events/", importer, { ...options, skipSelf: true });
+      if (process.env.DEBUG_BROWSER_EVENTS) console.warn("[browser-events]", id, "->", EVENTS_PACKAGE);
+      return EVENTS_PACKAGE;
     },
   };
 }
