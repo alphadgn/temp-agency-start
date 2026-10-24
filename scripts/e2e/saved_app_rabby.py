@@ -10,8 +10,9 @@ The page is made to report display-mode: standalone and navigator.standalone.
    relay with a stand-in wallet (scripts/e2e/wc-test-wallet.ts). The page is
    hidden while the wallet approves and signs, then made visible again
    (visibilitychange); it must finish SIWE itself and land signed in.
-3. iOS closed the app mid-way: the wallet ignores the first signature, the
-   page is reloaded, and the pending session must resume on load and finish.
+3. iOS closed the app mid-way: the page is reloaded while the wallet is
+   still signing; that answer is lost, so the reopened page must restore the
+   stored session on load, ask for the signature again and finish.
 """
 import asyncio, hashlib, os, subprocess, sys, time, urllib.parse
 from pathlib import Path
@@ -48,7 +49,7 @@ def start_wallet(tag: str, ignore_first: bool):
     for f in (uri_file, log_file):
         if f.exists(): f.unlink()
     args = ["bun", str(ROOT / "scripts/e2e/wc-test-wallet.ts"), str(uri_file), KEY, str(log_file)]
-    if ignore_first: args.append("--ignore-first-sign")
+    if ignore_first: args.append("--late-first-sign")
     proc = subprocess.Popen(args, cwd=ROOT, stdout=open(WORK / f"{tag}.out", "w"), stderr=subprocess.STDOUT)
     return proc, uri_file, log_file
 
@@ -129,10 +130,10 @@ async def resume_after_reload(pw, device):
         uri = await start_pairing(page, uri_file)
         uri_file.write_text(uri)
         await wait_log(log_file, "approved")
-        await wait_log(log_file, "ignored first personal_sign", 90)
+        await wait_log(log_file, "holding first personal_sign", 90)
         await page.reload(wait_until="domcontentloaded")  # iOS closed and reopened the saved app
         try:
-            await wait_log(log_file, "signed", 40)
+            await wait_log(log_file, "signed\nrequest personal_sign\nsigned", 60)
         except AssertionError:
             await page.screenshot(path=str(WORK / "reload_stuck.png"))
             raise

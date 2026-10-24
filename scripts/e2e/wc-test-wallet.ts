@@ -1,13 +1,15 @@
 // Test-only WalletConnect wallet for the saved-app end-to-end check. Pairs
 // with the wc: URI written to argv[2], approves with a throwaway test key, and
-// answers personal_sign. With --ignore-first-sign it leaves the first
-// signature request unanswered (as if iOS closed the app mid-way).
+// answers personal_sign. With --late-first-sign it answers the first
+// signature request only after 10 seconds, while the test has closed and
+// reopened the page (as if iOS closed the saved app mid-way): that answer
+// reaches no one, and the reopened page must ask again.
 import { readFileSync, existsSync, appendFileSync } from "node:fs";
 import { SignClient } from "@walletconnect/sign-client";
 import { privateKeyToAccount } from "viem/accounts";
 
 const [uriFile, key, logFile] = process.argv.slice(2) as [string, `0x${string}`, string];
-const ignoreFirst = process.argv.includes("--ignore-first-sign");
+const lateFirst = process.argv.includes("--late-first-sign");
 const account = privateKeyToAccount(key);
 const log = (line: string) => appendFileSync(logFile, `${line}\n`);
 
@@ -38,9 +40,9 @@ client.on("session_request", async ({ id, topic, params }) => {
     return;
   }
   signs += 1;
-  if (ignoreFirst && signs === 1) {
-    log("ignored first personal_sign");
-    return;
+  if (lateFirst && signs === 1) {
+    log("holding first personal_sign");
+    await new Promise((r) => setTimeout(r, 10_000));
   }
   const signature = await account.signMessage({ message: { raw: p[0] as `0x${string}` } });
   await client.respond({ topic, response: { id, jsonrpc: "2.0", result: signature } });

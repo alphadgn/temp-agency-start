@@ -887,9 +887,7 @@ export function Web3Root() {
       holder.bridged = {
         timeoutMs: PAIR_TIMEOUT_MS,
         request: (args) => {
-          console.warn("DBG wc.request", args.method, JSON.stringify(wc.session?.namespaces ?? null).slice(0, 200), wc.chainId);
           const p = wc.request(args as never) as Promise<unknown>;
-          p.then((v) => console.warn("DBG ok", args.method, String(v).slice(0, 40)), (e) => console.warn("DBG err", args.method, String(e)));
           const front = walletForegroundLink(links);
           if (args.method === "personal_sign" && front) {
             window.setTimeout(() => openWalletApp(front), 400);
