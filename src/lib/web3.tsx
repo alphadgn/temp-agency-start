@@ -867,6 +867,8 @@ export function Web3Root() {
   const pairingLive = useRef(false);
   /** The pairing link last handed to the wallet, for "Open Rabby again". */
   const [pairUri, setPairUri] = useState<string | null>(null);
+  /** What the wallet approved over WalletConnect, in plain words, for the sheet. */
+  const [wcApproved, setWcApproved] = useState<string | null>(null);
 
   /** One WalletConnect provider per page; it restores a stored session after iOS reloads the app. */
   const ensureWc = useCallback(
@@ -901,16 +903,48 @@ export function Web3Root() {
         setPairUri(href);
         if (href) openWalletApp(href);
       });
+      /*
+       * Every request goes on a chain the wallet approved an account on.
+       * EthereumProvider alone sends everything on eip155:1, and WalletConnect
+       * refuses ("Missing or invalid. request() chainId: eip155:1") when the
+       * wallet approved no mainnet account. See src/domain/wc-session.ts.
+       */
+      const sessionChain = (): { chain: number; ns: SessionNamespaces } => {
+        const ns = (wc.session?.namespaces ?? null) as SessionNamespaces | null;
+        if (!ns) throw new Error(`${label} has no WalletConnect session with this site yet. Start over to connect again.`);
+        const approved = approvedEip155Chains(ns);
+        const chain = pickSignInChain(approved);
+        const seen = `${label} approved ${describeApproved(ns)} (chains listed: ${listedEip155Chains(ns).join(", ") || "none"})`;
+        console.info(`[wallet] WalletConnect session: ${seen}; signing on ${chain === null ? "nothing" : `eip155:${chain}`}`);
+        setWcApproved(chain === null ? `${seen}.` : `${seen}. Signing on eip155:${chain}.`);
+        if (chain === null) {
+          throw new Error(`${label} approved the connection without any Ethereum account (${describeApproved(ns)}), so there is nothing to sign with. In ${walletShort(label)}, disconnect TEMP Agency, then start over.`);
+        }
+        return { chain, ns };
+      };
       // Signature requests travel over the relay; bring the wallet forward for them.
       holder.bridged = {
         timeoutMs: PAIR_TIMEOUT_MS,
-        request: (args) => {
-          const p = wc.request(args as never) as Promise<unknown>;
-          const front = walletForegroundLink(links);
-          if (args.method === "personal_sign" && front) {
-            window.setTimeout(() => openWalletApp(front), 400);
+        request: async (args) => {
+          const { chain, ns } = sessionChain();
+          switch (args.method) {
+            case "eth_requestAccounts":
+            case "eth_accounts":
+              return accountsOnChain(ns, chain);
+            case "eth_chainId":
+              return `0x${chain.toString(16)}`;
+            case "personal_sign": {
+              if (!sessionAllowsMethod(ns, "personal_sign")) {
+                throw new Error(`${label} approved the connection but not message signing (personal_sign), so it cannot sign in. In ${walletShort(label)}, disconnect TEMP Agency, then start over.`);
+              }
+              const front = walletForegroundLink(links);
+              if (front) window.setTimeout(() => openWalletApp(front), 400);
+              return wc.signer.request(args as never, `eip155:${chain}`);
+            }
+            default:
+              // Sign-in uses nothing else; never send a request on a chain the session lacks.
+              throw new Error(`${args.method} is not used for sign-in.`);
           }
-          return p;
         },
         on: (event, handler) => wc.on(event as never, handler as never),
         removeListener: (event, handler) => wc.removeListener(event as never, handler as never),
