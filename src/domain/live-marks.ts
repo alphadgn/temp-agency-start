@@ -72,5 +72,6 @@ export function formatQty(v: number, lotDecimals?: number | null): string {
   const trimmed = fixed.includes(".") ? fixed.replace(/0+$/, "").replace(/\.$/, "") : fixed;
   const [int, frac] = trimmed.split(".");
   const intPart = Number(int).toLocaleString("en-US");
-  return frac ? `${int?.startsWith("-") && intPart === "0" ? "-" : ""}${intPart}.${frac}` : intPart;
+  const sign = int?.startsWith("-") && !intPart.startsWith("-") ? "-" : "";
+  return frac ? `${sign}${intPart}.${frac}` : intPart;
 }
