@@ -258,19 +258,13 @@ function walletErrorText(thrown: unknown, label: string): string {
   if (err.code === 4001) return `You cancelled in ${label}. Nothing was signed and nothing changed.${raw ? ` (${label} said: "${raw}")` : ""}`;
   if (err.code === -32002) return `${label} already has a request waiting. Open its prompt and answer it.${raw ? ` (${label} said: "${raw}")` : ""}`;
   if (err.code === 4100) return `${label} has not given this site access yet: ${raw || "unauthorized"}`;
+  const chainMiss = /Missing or invalid\.? request\(\) chainId: (eip155:\d+)/.exec(raw);
+  if (chainMiss) {
+    return `${label} did not approve the network this request was sent on (${chainMiss[1]}), so WalletConnect refused to send it. Nothing was signed. Start over to connect again.`;
+  }
   return raw || `Could not complete sign-in with ${label}. The wallet gave no reason.`;
 }
 
-/** "Open in <wallet>" was tapped in this tab. */
-interface Handoff {
-  readonly rdns: string;
-  readonly label: string;
-  readonly href: string;
-  readonly at: number;
-}
-
-/** Signed-in-by-itself is tried for this long before the large tap button is offered. */
-const AUTO_TAP_MS = 3_000;
 
 /** Long enough for an app switch and a considered tap, and no longer. */
 const WALLET_TIMEOUT_MS = 60_000;
