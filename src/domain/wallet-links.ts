@@ -110,3 +110,65 @@ export function injectedWalletIdentity(eth: unknown): { readonly rdns: string; r
   if (flags["isRabby"] === true) return { rdns: "io.rabby", name: "Rabby Wallet" };
   return null;
 }
+
+/**
+ * Rabby Mobile's WalletConnect links, from its own app code (no developer
+ * doc covers them): `rabby://wc?uri=<wc: uri>` pairs (any link with a
+ * `uri=wc:...` parameter, `parseWalletConnectUriFromLink`), and `rabby://wc`
+ * with no uri brings Rabby forward for a pending request
+ * (`isWalletConnectRedirectLink`). Added in rabby-mobile PR #1855 (June 2026),
+ * so an older Rabby build ignores them. Used when the Reown registry has no
+ * links for Rabby.
+ */
+export const RABBY_WC_LINKS = { native: "rabby://", universal: null } as const;
+
+/** The link that brings a paired wallet forward to answer a pending request (no new pairing). */
+export function walletForegroundLink(links: { readonly native: string | null; readonly universal: string | null }): string | null {
+  if (links.universal) return `${links.universal.replace(/\/+$/, "")}/wc`;
+  if (links.native) {
+    const n = links.native;
+    const base = n.endsWith("://") ? n : n.includes("://") ? `${n.replace(/\/+$/, "")}/` : `${n.replace(/:+$/, "")}://`;
+    return `${base}wc`;
+  }
+  return null;
+}
+
+/**
+ * True when the site runs as a saved Home Screen app (its own storage, apart
+ * from Safari and from any wallet's browser).
+ */
+export function isStandaloneDisplay(env: {
+  readonly matchMedia?: ((query: string) => { readonly matches: boolean }) | undefined;
+  readonly navigator?: { readonly standalone?: boolean } | undefined;
+}): boolean {
+  try {
+    if (env.matchMedia?.("(display-mode: standalone)").matches) return true;
+  } catch {
+    /* no matchMedia: fall through */
+  }
+  return env.navigator?.standalone === true;
+}
+
+/** A WalletConnect sign-in that left for the wallet app and has to be finished on return. */
+export interface PendingPairing {
+  readonly rdns: string;
+  readonly label: string;
+  readonly next: string | null;
+  readonly at: number;
+}
+
+/** Pending pairings older than this are dropped: the sign-in nonce has expired by then. */
+export const PENDING_PAIRING_TTL_MS = 10 * 60 * 1000;
+
+export function parsePendingPairing(raw: string | null, now: number): PendingPairing | null {
+  if (!raw) return null;
+  try {
+    const v = JSON.parse(raw) as Partial<PendingPairing>;
+    if (typeof v.rdns !== "string" || typeof v.label !== "string" || typeof v.at !== "number") return null;
+    if (now - v.at > PENDING_PAIRING_TTL_MS || v.at > now + 60_000) return null;
+    const next = typeof v.next === "string" && v.next.startsWith("/") && !v.next.startsWith("//") ? v.next : null;
+    return { rdns: v.rdns, label: v.label.slice(0, 60), next, at: v.at };
+  } catch {
+    return null;
+  }
+}
