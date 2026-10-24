@@ -77,7 +77,7 @@ async def start_pairing(page, uri_file: Path):
     assert href and href.startswith("rabby://wc?uri="), href
     uri = urllib.parse.unquote(href.split("uri=", 1)[1])
     assert uri.startswith("wc:"), uri
-    await page.get_by_text("Approve in Rabby Wallet, then switch back to this app.").wait_for(timeout=5000)
+    await page.get_by_text("Approve in Rabby, then switch back to this app.").wait_for(timeout=5000)
     print("  pairing link handed to Rabby:", href[:60] + "…")
     return uri
 
