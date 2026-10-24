@@ -249,11 +249,9 @@ export function simulateReentry(pair: string, bars: readonly Bar[], p: ReentrySi
   const lookback = Math.max(5, Math.round((p.mean_lookback_hours * 60) / p.candle_interval_minutes));
   const maxBars = p.max_hold_hours === null ? Infinity : Math.max(1, Math.round((p.max_hold_hours * 60) / p.candle_interval_minutes));
   const out: SimTrade[] = [];
-  let sum = 0;
-  for (let k = 0; k < lookback && k < bars.length; k++) sum += bars[k]!.c;
   let i = Math.max(lookback, p.rsi_period + 1);
   // Rolling sum of the previous `lookback` closes.
-  sum = 0;
+  let sum = 0;
   for (let k = i - lookback; k < i; k++) sum += bars[k]!.c;
   let at = i;
   const advanceTo = (to: number) => {
@@ -308,14 +306,14 @@ export function simulatePullback(pair: string, bars: readonly Bar[], p: Pullback
   const closes = bars.map((b) => b.c);
   const fast = emaSeries(closes, p.ema_fast);
   const slow = emaSeries(closes, p.ema_slow);
-  const tf = Math.max(1, p.timeframe_minutes ?? 60);
-  const maxBars = Math.max(1, Math.round((p.max_hold_hours * 60) / Math.max(tf, 60)));
+  // Hourly bars: max hold in hours is a bar count.
+  const maxBars = Math.max(1, Math.round(p.max_hold_hours));
   const out: SimTrade[] = [];
   let i = Math.max(p.ema_slow + 5, 10);
   while (i < bars.length - 1) {
     const b = bars[i]!;
     const f = fast[i], s = slow[i];
-    if (f === undefined || s === undefined || f === null || s === null || !(f > s) || !(b.l <= f && b.c > f)) { i += 1; continue; }
+    if (f == null || s == null || !(f > s) || !(b.l <= f && b.c > f)) { i += 1; continue; }
     let swing = Infinity;
     for (let k = i - 4; k <= i; k++) swing = Math.min(swing, bars[k]!.l);
     const entry = b.c;
