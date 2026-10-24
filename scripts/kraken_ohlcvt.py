@@ -100,19 +100,16 @@ def load_entry(z, info, pair, iv, now):
             trades = r[6] if len(r) > 6 else ""
             rows.append((pair, iv, t, r[1], r[2], r[3], r[4], r[5], trades))
     if not rows: return 0
-    with tempfile.NamedTemporaryFile("w", suffix=".csv", delete=False) as tf:
-        w = csv.writer(tf)
-        for x in rows: w.writerow(x)
-        path = tf.name
-    sql = f"""
-create temp table _c (pair text, iv int, t bigint, o numeric, h numeric, l numeric, c numeric, v numeric, n text);
-\\copy _c from '{path}' csv
-insert into public.candles (pair, interval_minutes, open_time, open, high, low, close, volume, trades, source)
-select pair, iv, to_timestamp(t), o, h, l, c, v, nullif(n,'')::int, 'kraken_ohlcvt' from _c
-on conflict (pair, interval_minutes, open_time) do nothing;
-"""
-    p = subprocess.run(["psql", os.environ["SUPABASE_DB_URL"], "-v", "ON_ERROR_STOP=1", "-q"], input=sql, text=True, capture_output=True)
-    os.unlink(path)
+    # Plain multi-row inserts (the connection may be pooled, so no temp tables).
+    def q(v): return "NULL" if v in ("", None) else str(v)
+    chunks = []
+    for k in range(0, len(rows), 4000):
+        vals = ",".join(
+            f"('{x[0]}',{x[1]},to_timestamp({x[2]}),{x[3]},{x[4]},{x[5]},{x[6]},{x[7]},{q(x[8])},'kraken_ohlcvt')"
+            for x in rows[k:k + 4000])
+        chunks.append("insert into public.candles (pair, interval_minutes, open_time, open, high, low, close, volume, trades, source) values "
+                      + vals + " on conflict (pair, interval_minutes, open_time) do nothing;")
+    p = subprocess.run(["psql", os.environ["SUPABASE_DB_URL"], "-v", "ON_ERROR_STOP=1", "-q"], input="\n".join(chunks), text=True, capture_output=True)
     if p.returncode != 0: raise RuntimeError(p.stderr)
     return len(rows)
 
