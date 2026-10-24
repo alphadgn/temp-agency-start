@@ -389,6 +389,7 @@ export type Database = {
           buy_volume: number
           close: number
           high: number
+          last_trade_id: number
           low: number
           open: number
           open_time: string
@@ -404,6 +405,7 @@ export type Database = {
           buy_volume?: number
           close: number
           high: number
+          last_trade_id?: number
           low: number
           open: number
           open_time: string
@@ -419,6 +421,7 @@ export type Database = {
           buy_volume?: number
           close?: number
           high?: number
+          last_trade_id?: number
           low?: number
           open?: number
           open_time?: string
@@ -436,6 +439,7 @@ export type Database = {
           cursor: string
           done: boolean
           lane: string
+          lease_until: string | null
           pair: string
           started_at: string
           updated_at: string
@@ -444,6 +448,7 @@ export type Database = {
           cursor: string
           done?: boolean
           lane: string
+          lease_until?: string | null
           pair: string
           started_at?: string
           updated_at?: string
@@ -452,6 +457,7 @@ export type Database = {
           cursor?: string
           done?: boolean
           lane?: string
+          lease_until?: string | null
           pair?: string
           started_at?: string
           updated_at?: string

@@ -36,6 +36,13 @@
       "when": 1792817515434,
       "tag": "0004_hedge_point",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1792818036743,
+      "tag": "0005_flow_bars_last_trade_id",
+      "breakpoints": true
     }
   ]
 }
