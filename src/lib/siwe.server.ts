@@ -1,6 +1,6 @@
 import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
-import { createPublicClient, http, type Address, type Hex } from "viem";
-import { mainnet, robinhood } from "viem/chains";
+import { createPublicClient, http, verifyMessage, type Address, type Hex } from "viem";
+import { arbitrum, base, mainnet, optimism, polygon, robinhood } from "viem/chains";
 import { parseSiweMessage, validateSiweMessage } from "viem/siwe";
 
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
@@ -14,12 +14,25 @@ import { walletEmail } from "@/domain/wallet-auth";
  *
  * Nonces are stateless: random bytes, an expiry, and an HMAC over both, so a
  * nonce this server did not issue, or one that has expired, is refused.
+ *
+ * The message may name any EVM chain: a WalletConnect wallet signs on a chain
+ * it approved, which may not be mainnet. A plain account's signature is
+ * checked by recovering its address (the same on every chain). A contract
+ * wallet (ERC-1271/6492) is checked on its chain, for the chains listed here.
  */
 
 const NONCE_TTL_MS = 10 * 60 * 1000;
 
-const CHAINS = { [robinhood.id]: robinhood, [mainnet.id]: mainnet } as const;
-export const SIWE_CHAIN_IDS: readonly number[] = Object.keys(CHAINS).map(Number);
+const CHAINS = {
+  [robinhood.id]: robinhood,
+  [mainnet.id]: mainnet,
+  [arbitrum.id]: arbitrum,
+  [base.id]: base,
+  [optimism.id]: optimism,
+  [polygon.id]: polygon,
+} as const;
+/** Chains a contract wallet can sign in on. A plain account can sign in on any chain. */
+export const SIWE_CONTRACT_CHAIN_IDS: readonly number[] = Object.keys(CHAINS).map(Number);
 
 function nonceKey(): Buffer {
   const secret = process.env["SIWE_NONCE_SECRET"] ?? process.env["SUPABASE_SERVICE_ROLE_KEY"];
