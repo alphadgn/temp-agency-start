@@ -300,7 +300,7 @@ export async function applyVenueSells(p: Row, now = Date.now()): Promise<{ appli
     protective_order_id: null,
     ...EXIT_OK,
   } as never).eq("id", p.id);
-  const detail = `${venueName(p.venue)} had already sold ${soldAtVenue} ${p.pair.split("/")[0]}${fills.avgPrice ? ` at ${fills.avgPrice}` : ""}${reason === "stop-loss" ? " (its native stop fired)" : ""}; recorded${fills.realisedUsd === null ? "" : `, realised ${fills.realisedUsd.toFixed(4)} USD`}${dust ? "; position closed" : ""}`;
+  const detail = `${venueName(p.venue)} had already sold ${soldAtVenue} ${p.pair.split("/")[0]}${fills.avgPrice ? ` at ${Number(fills.avgPrice.toPrecision(10))}` : ""}${reason === "stop-loss" ? " (its native stop fired)" : ""}; recorded${fills.realisedUsd === null ? "" : `, realised ${fills.realisedUsd.toFixed(4)} USD`}${dust ? "; position closed" : ""}`;
   await note(p.id, detail);
   if (fills.realisedUsd !== null && dust) {
     try {
