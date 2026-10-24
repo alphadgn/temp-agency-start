@@ -572,10 +572,7 @@ export function Web3Root() {
     params.delete("connect");
     params.delete("next");
     params.delete("return");
-    if (mode === "injected") {
-      setViaMarker(true);
-      setAutoPending(true);
-    }
+    if (mode === "injected") setAutoPending(true);
     const rest = params.toString();
     window.history.replaceState(
       window.history.state,
