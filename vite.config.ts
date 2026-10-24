@@ -6,6 +6,25 @@
 // You can pass additional config via defineConfig({ vite: { ... }, etc... }) if needed.
 import { defineConfig } from "@lovable.dev/vite-tanstack-config";
 import { mcpPlugin } from "@lovable.dev/mcp-js/stacks/tanstack/vite";
+import type { Plugin } from "vite";
+
+/**
+ * WalletConnect does `new EventEmitter()` from Node's `events`. In the browser
+ * build Vite replaced that with an empty stub, so pairing crashed on iPhone
+ * ("undefined is not a constructor (new Fe.EventEmitter)"). Browser code gets
+ * the `events` npm package instead; the server keeps the runtime's own module.
+ */
+function browserEvents(): Plugin {
+  return {
+    name: "temp-agency:browser-events",
+    enforce: "pre",
+    applyToEnvironment: (env) => env.config.consumer === "client",
+    async resolveId(id, importer, options) {
+      if (id !== "events" && id !== "node:events") return null;
+      return this.resolve("events/", importer, { ...options, skipSelf: true });
+    },
+  };
+}
 
 export default defineConfig({
   tanstackStart: {
@@ -13,5 +32,5 @@ export default defineConfig({
     // nitro/vite builds from this
     server: { entry: "server" },
   },
-  plugins: [mcpPlugin()],
+  plugins: [mcpPlugin(), browserEvents()],
 });

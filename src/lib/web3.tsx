@@ -23,7 +23,7 @@ import {
   useWalletSlots,
 } from "@/lib/wallet-slots";
 import { cn } from "@/lib/utils";
-import { openLinkFor, walletConnectLinkFor } from "@/domain/wallet-links";
+import { injectedWalletIdentity, openLinkFor, walletConnectLinkFor } from "@/domain/wallet-links";
 import { reownPairing } from "@/lib/reown.functions";
 import { useConfirm } from "@/components/ConfirmDialog";
 import { readOpenTradeCounts } from "@/lib/open-trades.functions";
@@ -291,6 +291,13 @@ function short(address: string): string {
   return `${address.slice(0, 6)}…${address.slice(-4)}`;
 }
 
+/** A local SVG monogram for a wallet that did not supply its own icon. No external request. */
+function monogramIcon(name: string): string {
+  const letter = (name.trim()[0] ?? "?").toUpperCase().replace(/[^A-Z0-9?]/g, "?");
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><rect width="32" height="32" fill="#7084ff"/><text x="16" y="22" font-family="monospace" font-size="18" font-weight="700" text-anchor="middle" fill="#ffffff">${letter}</text></svg>`;
+  return `data:image/svg+xml;utf8,${encodeURIComponent(svg)}`;
+}
+
 /** Which wallet was used last, so a reload reconnects to the same one. */
 const LAST_WALLET_KEY = "temp-agency:wallet-rdns";
 
@@ -319,17 +326,32 @@ function useDiscovery(): { wallets: Discovered[]; legacy: Eip1193 | null } {
 
   useEffect(() => {
     const seen = new Map<string, Discovered>();
+    const publish = () => setWallets([...seen.values()].sort((a, b) => a.info.name.localeCompare(b.info.name)));
     const onAnnounce = (event: Event) => {
       const detail = (event as CustomEvent<Discovered>).detail;
       if (!detail?.info?.rdns || !detail.provider) return;
       seen.set(detail.info.rdns, detail);
-      setWallets([...seen.values()].sort((a, b) => a.info.name.localeCompare(b.info.name)));
+      publish();
+    };
+    /* A wallet browser that injects window.ethereum without announcing it (Rabby on iPhone): name it directly. */
+    const readInjected = () => {
+      const injected = (window as unknown as { ethereum?: Eip1193 }).ethereum;
+      if (!injected) return;
+      setLegacy(injected);
+      const id = injectedWalletIdentity(injected);
+      if (id && !seen.has(id.rdns)) {
+        seen.set(id.rdns, { info: { uuid: `injected:${id.rdns}`, name: id.name, rdns: id.rdns, icon: monogramIcon(id.name) }, provider: injected });
+        publish();
+      }
     };
     window.addEventListener("eip6963:announceProvider", onAnnounce);
+    window.addEventListener("ethereum#initialized", readInjected);
     window.dispatchEvent(new Event("eip6963:requestProvider"));
-    const injected = (window as unknown as { ethereum?: Eip1193 }).ethereum;
-    if (injected) setLegacy(injected);
-    return () => window.removeEventListener("eip6963:announceProvider", onAnnounce);
+    readInjected();
+    return () => {
+      window.removeEventListener("eip6963:announceProvider", onAnnounce);
+      window.removeEventListener("ethereum#initialized", readInjected);
+    };
   }, []);
 
   return { wallets, legacy };
