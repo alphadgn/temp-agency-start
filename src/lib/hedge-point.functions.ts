@@ -81,7 +81,7 @@ export const setHedgeParams = createServerFn({ method: "POST" })
 
 export interface HedgeStatus {
   readonly dealer: readonly { currency: "BTC" | "ETH"; observedAt: string | null; ageSeconds: number | null; regime: string | null; callWall: number | null; putWall: number | null; zeroGamma: number | null; levels: readonly { price: number; kind: string }[]; method: Record<string, string | number | null> | null }[];
-  readonly flow: readonly { pair: string; bars: number; since: string | null; latest: string | null; backfillDone: boolean }[];
+  readonly flow: readonly { pair: string; bars: number; since: string | null; latest: string | null; backfillDone: boolean; inception: string | null; historyPct: number | null; historyDone: boolean }[];
   readonly lifecycle: readonly { strategyId: string; pair: string; mode: string; state: string; reason: string | null; updatedAt: string; setup: string | null }[];
   readonly versions: readonly { strategyId: string; version: number; createdAt: string }[];
 }
@@ -106,17 +106,8 @@ export const readHedgeStatus = createServerFn({ method: "GET" })
         };
       }),
     );
-    const { FLOW_PAIRS } = await import("@/lib/order-flow.server");
-    const flow = await Promise.all(
-      FLOW_PAIRS.map(async (pair) => {
-        const [first, last, count] = await Promise.all([
-          market.from("flow_bars").select("open_time").eq("pair", pair).order("open_time", { ascending: true }).limit(1).maybeSingle(),
-          market.from("flow_bars").select("open_time").eq("pair", pair).order("open_time", { ascending: false }).limit(1).maybeSingle(),
-          market.from("flow_bars").select("pair", { count: "exact", head: true }).eq("pair", pair),
-        ]);
-        return { pair, bars: count.count ?? 0, since: first.data?.open_time ?? null, latest: last.data?.open_time ?? null, backfillDone: false };
-      }),
-    );
+    const { flowCoverage } = await import("@/lib/order-flow.server");
+    const flow = await flowCoverage();
     const [{ data: life }, { data: versions }] = await Promise.all([
       context.supabase.from("hedge_point_state").select("strategy_id,pair,mode,state,last_reason,updated_at,setup").order("pair"),
       context.supabase.from("strategy_versions").select("strategy_id,version,created_at").order("version", { ascending: false }).limit(50),
