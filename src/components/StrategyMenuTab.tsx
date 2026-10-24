@@ -6,7 +6,7 @@ import { useEffect, useRef, useState } from "react";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { strategyMenu, strategyPageOf, strategyTabLabel, type MenuCategory, type MenuVenue } from "@/domain/strategy-sources";
-import { venueSelectedClass, venueTabClass } from "@/lib/venue-style";
+import { venueTabClass } from "@/lib/venue-style";
 import { cn } from "@/lib/utils";
 
 const ITEM =
@@ -17,7 +17,7 @@ const PANEL =
 
 /** Venue colour for an exchange; neutral ink for User data. */
 function venueClass(colour: MenuVenue["colour"]): string {
-  return colour ? venueSelectedClass(colour) : "bg-paper text-ink";
+  return venueTabClass(colour);
 }
 
 function categoryClass(v: MenuVenue, c: MenuCategory): string {
