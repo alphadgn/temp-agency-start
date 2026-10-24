@@ -90,9 +90,11 @@ export const readHedgeStatus = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }): Promise<HedgeStatus> => {
     const now = Date.now();
+    // Market data (no personal fields) is server-read only; the holder's own lifecycle and versions are read as the holder (RLS).
+    const market = await admin();
     const dealer = await Promise.all(
       (["BTC", "ETH"] as const).map(async (currency) => {
-        const { data } = await context.supabase.from("dealer_gamma_snapshots").select("observed_at,total_gex,gross_gex,call_wall,put_wall,zero_gamma,levels,method").eq("currency", currency).order("observed_at", { ascending: false }).limit(1).maybeSingle();
+        const { data } = await market.from("dealer_gamma_snapshots").select("observed_at,total_gex,gross_gex,call_wall,put_wall,zero_gamma,levels,method").eq("currency", currency).order("observed_at", { ascending: false }).limit(1).maybeSingle();
         if (!data) return { currency, observedAt: null, ageSeconds: null, regime: null, callWall: null, putWall: null, zeroGamma: null, levels: [], method: null };
         const raw = (data.method ?? {}) as Record<string, unknown>;
         const method: Record<string, string | number | null> = {};
@@ -108,9 +110,9 @@ export const readHedgeStatus = createServerFn({ method: "GET" })
     const flow = await Promise.all(
       FLOW_PAIRS.map(async (pair) => {
         const [first, last, count] = await Promise.all([
-          context.supabase.from("flow_bars").select("open_time").eq("pair", pair).order("open_time", { ascending: true }).limit(1).maybeSingle(),
-          context.supabase.from("flow_bars").select("open_time").eq("pair", pair).order("open_time", { ascending: false }).limit(1).maybeSingle(),
-          context.supabase.from("flow_bars").select("pair", { count: "estimated", head: true }).eq("pair", pair),
+          market.from("flow_bars").select("open_time").eq("pair", pair).order("open_time", { ascending: true }).limit(1).maybeSingle(),
+          market.from("flow_bars").select("open_time").eq("pair", pair).order("open_time", { ascending: false }).limit(1).maybeSingle(),
+          market.from("flow_bars").select("pair", { count: "exact", head: true }).eq("pair", pair),
         ]);
         return { pair, bars: count.count ?? 0, since: first.data?.open_time ?? null, latest: last.data?.open_time ?? null, backfillDone: false };
       }),
