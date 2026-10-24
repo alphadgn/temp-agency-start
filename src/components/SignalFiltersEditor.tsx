@@ -5,6 +5,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { SIGNALS, type SignalFilters, type SignalOp } from "@/domain/signals";
 import { readSignalBoard, setSignalFilters } from "@/lib/probability.functions";
 import { Term } from "@/components/Term";
+import { useAuth } from "@/lib/auth";
 
 /**
  * Optional signal filters for a saved strategy. Every one is off by default;
@@ -22,7 +23,8 @@ export function SignalFiltersEditor({ strategyId, current }: { strategyId: strin
   const [open, setOpen] = useState(false);
   const [pair, setPair] = useState<"XBT/USDC" | "ETH/USDC" | "SOL/USDC">("XBT/USDC");
   const board = useServerFn(readSignalBoard);
-  const live = useQuery({ queryKey: ["signal-board", pair], queryFn: () => board({ data: { pair } }), enabled: open, refetchInterval: 60_000, staleTime: 50_000 });
+  const { user, ready } = useAuth();
+  const live = useQuery({ queryKey: ["signal-board", pair], queryFn: () => board({ data: { pair } }), enabled: open && ready && !!user, refetchInterval: 60_000, staleTime: 50_000 });
   const shown = (id: string, unit: string) => {
     if (live.isLoading) return "reading";
     const r = live.data?.readings[id];
