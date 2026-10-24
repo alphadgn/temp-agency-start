@@ -23,6 +23,8 @@ import { listAssignments } from "@/lib/assignments.functions";
 import { listStrategies } from "@/lib/strategy.functions";
 import { readFunds } from "@/lib/funds.functions";
 import { listOpenPositions } from "@/lib/positions.functions";
+import { positionAlerts } from "@/domain/exit-guard";
+import { ExitAlertBanner } from "@/components/ExitAlertBanner";
 import { myTemps } from "@/lib/chain.functions";
 import { pnlBook } from "@/domain/pnl";
 import { PnlChart } from "@/components/PnlChart";
@@ -173,6 +175,7 @@ function Dashboard() {
       );
   }, [cards.length, held.data]);
   const heldCount = held.data?.tokenIds.length ?? 0;
+  const alerts = useMemo(() => positionAlerts(positions.data ?? []), [positions.data]);
   const book = useMemo(
     () =>
       pnlBook(
@@ -295,6 +298,7 @@ function Dashboard() {
                 featured={i === 0}
                 rarity={held.data?.rarity?.[card.tempId]}
                 imageUrl={held.data?.images?.[card.tempId]}
+                alerts={alerts.filter((a) => a.tempId === card.tempId)}
               />
             ))}
           </div>
