@@ -131,7 +131,11 @@ async def resume_after_reload(pw, device):
         await wait_log(log_file, "approved")
         await wait_log(log_file, "ignored first personal_sign", 90)
         await page.reload(wait_until="domcontentloaded")  # iOS closed and reopened the saved app
-        await wait_log(log_file, "signed", 90)
+        try:
+            await wait_log(log_file, "signed", 40)
+        except AssertionError:
+            await page.screenshot(path=str(WORK / "reload_stuck.png"))
+            raise
         await page.wait_for_url(lambda u: urlparse(u).path == "/how-it-works", timeout=60000)
         print("[reload] wallet:", wallet_log(log_file).split())
         print("[reload] pending session resumed on load; landed on", page.url)
