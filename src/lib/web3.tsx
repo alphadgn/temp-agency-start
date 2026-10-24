@@ -833,6 +833,9 @@ export function Web3Root() {
 
   type WcProvider = Awaited<ReturnType<(typeof import("@walletconnect/ethereum-provider"))["EthereumProvider"]["init"]>>;
   const wcRef = useRef<{ wc: WcProvider; bridged: Eip1193; rdns: string; label: string; uri: string | null } | null>(null);
+  const wcInit = useRef<Promise<NonNullable<typeof wcRef.current>> | null>(null);
+  /** A pairing started on this page is running: a return to the page only nudges it. */
+  const pairingLive = useRef(false);
   /** The pairing link last handed to the wallet, for "Open Rabby again". */
   const [pairUri, setPairUri] = useState<string | null>(null);
 
@@ -843,6 +846,8 @@ export function Web3Root() {
       const projectId = pairingCfg?.projectId;
       if (!links || !projectId) throw new Error(`WalletConnect pairing for ${label} is not available on this site right now.`);
       if (wcRef.current && wcRef.current.rdns === rdns) return wcRef.current;
+      if (wcInit.current) return wcInit.current;
+      const build = async () => {
       const { EthereumProvider } = await import("@walletconnect/ethereum-provider");
       const SITE_URL = "https://tempagency.wtf";
       const wc = await EthereumProvider.init({
@@ -885,6 +890,11 @@ export function Web3Root() {
       };
       wcRef.current = holder;
       return holder;
+      };
+      wcInit.current = build().finally(() => {
+        wcInit.current = null;
+      });
+      return wcInit.current;
     },
     [pairing, pairingCfg],
   );
@@ -898,6 +908,7 @@ export function Web3Root() {
       setPhase("connecting");
       setWalletFlow({ status: "connecting", code: null, message: null });
       writePending({ rdns, label, next: next.current, at: Date.now() });
+      pairingLive.current = true;
       setHasPending(true);
       try {
         const holder = await ensureWc(rdns, label);
@@ -921,6 +932,8 @@ export function Web3Root() {
         writePending(null);
         setHasPending(false);
         report(thrown, label);
+      } finally {
+        pairingLive.current = false;
       }
     },
     [ensureWc, connectWith, report],
@@ -937,9 +950,9 @@ export function Web3Root() {
     const pending = readPending();
     if (!pending || signedInAs) return;
     const holder = wcRef.current;
-    if (holder) {
+    if (pairingLive.current || holder) {
       try {
-        await holder.wc.signer.client.core.relayer.restartTransport();
+        await holder?.wc.signer.client.core.relayer.restartTransport();
       } catch {
         /* the SDK reconnects by itself as well */
       }
