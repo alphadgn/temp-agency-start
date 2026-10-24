@@ -18,6 +18,7 @@ import { Route as McpRouteImport } from './routes/mcp'
 import { Route as SigninRouteImport } from './routes/signin'
 import { Route as SignupRouteImport } from './routes/signup'
 import { Route as TrackRecordRouteImport } from './routes/track-record'
+import { Route as ZzPlanHarnessRouteImport } from './routes/zz-plan-harness'
 import { Route as Char91DotwellKnownChar93OauthProtectedResourceRouteImport } from './routes/[.well-known]/oauth-protected-resource'
 import { Route as AuthenticatedAdminRouteImport } from './routes/_authenticated/admin'
 import { Route as AuthenticatedAgencyRouteImport } from './routes/_authenticated/agency'
@@ -95,6 +96,11 @@ const SignupRoute = SignupRouteImport.update({
 const TrackRecordRoute = TrackRecordRouteImport.update({
   id: '/track-record',
   path: '/track-record',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ZzPlanHarnessRoute = ZzPlanHarnessRouteImport.update({
+  id: '/zz-plan-harness',
+  path: '/zz-plan-harness',
   getParentRoute: () => rootRouteImport,
 } as any)
 const Char91DotwellKnownChar93OauthProtectedResourceRoute =
@@ -286,6 +292,7 @@ export interface FileRoutesByFullPath {
   '/signin': typeof SigninRoute
   '/signup': typeof SignupRoute
   '/track-record': typeof TrackRecordRoute
+  '/zz-plan-harness': typeof ZzPlanHarnessRoute
   '/.well-known/oauth-protected-resource': typeof Char91DotwellKnownChar93OauthProtectedResourceRoute
   '/admin': typeof AuthenticatedAdminRoute
   '/agency': typeof AuthenticatedAgencyRoute
@@ -330,6 +337,7 @@ export interface FileRoutesByTo {
   '/signin': typeof SigninRoute
   '/signup': typeof SignupRoute
   '/track-record': typeof TrackRecordRoute
+  '/zz-plan-harness': typeof ZzPlanHarnessRoute
   '/.well-known/oauth-protected-resource': typeof Char91DotwellKnownChar93OauthProtectedResourceRoute
   '/admin': typeof AuthenticatedAdminRoute
   '/agency': typeof AuthenticatedAgencyRoute
@@ -376,6 +384,7 @@ export interface FileRoutesById {
   '/signin': typeof SigninRoute
   '/signup': typeof SignupRoute
   '/track-record': typeof TrackRecordRoute
+  '/zz-plan-harness': typeof ZzPlanHarnessRoute
   '/.well-known/oauth-protected-resource': typeof Char91DotwellKnownChar93OauthProtectedResourceRoute
   '/_authenticated/admin': typeof AuthenticatedAdminRoute
   '/_authenticated/agency': typeof AuthenticatedAgencyRoute
@@ -422,6 +431,7 @@ export interface FileRouteTypes {
     | '/signin'
     | '/signup'
     | '/track-record'
+    | '/zz-plan-harness'
     | '/.well-known/oauth-protected-resource'
     | '/admin'
     | '/agency'
@@ -466,6 +476,7 @@ export interface FileRouteTypes {
     | '/signin'
     | '/signup'
     | '/track-record'
+    | '/zz-plan-harness'
     | '/.well-known/oauth-protected-resource'
     | '/admin'
     | '/agency'
@@ -511,6 +522,7 @@ export interface FileRouteTypes {
     | '/signin'
     | '/signup'
     | '/track-record'
+    | '/zz-plan-harness'
     | '/.well-known/oauth-protected-resource'
     | '/_authenticated/admin'
     | '/_authenticated/agency'
@@ -557,6 +569,7 @@ export interface RootRouteChildren {
   SigninRoute: typeof SigninRoute
   SignupRoute: typeof SignupRoute
   TrackRecordRoute: typeof TrackRecordRoute
+  ZzPlanHarnessRoute: typeof ZzPlanHarnessRoute
   Char91DotwellKnownChar93OauthProtectedResourceRoute: typeof Char91DotwellKnownChar93OauthProtectedResourceRoute
   ApiHelpDeskRoute: typeof ApiHelpDeskRoute
   ApproveTokenRoute: typeof ApproveTokenRoute
@@ -631,6 +644,13 @@ declare module '@tanstack/react-router' {
       path: '/track-record'
       fullPath: '/track-record'
       preLoaderRoute: typeof TrackRecordRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/zz-plan-harness': {
+      id: '/zz-plan-harness'
+      path: '/zz-plan-harness'
+      fullPath: '/zz-plan-harness'
+      preLoaderRoute: typeof ZzPlanHarnessRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/.well-known/oauth-protected-resource': {
@@ -944,6 +964,7 @@ const rootRouteChildren: RootRouteChildren = {
   SigninRoute: SigninRoute,
   SignupRoute: SignupRoute,
   TrackRecordRoute: TrackRecordRoute,
+  ZzPlanHarnessRoute: ZzPlanHarnessRoute,
   Char91DotwellKnownChar93OauthProtectedResourceRoute:
     Char91DotwellKnownChar93OauthProtectedResourceRoute,
   ApiHelpDeskRoute: ApiHelpDeskRoute,
