@@ -1,4 +1,5 @@
 import {
+  tidyAsset as tidyAssetCode,
   isFxCash,
   isUsdCash,
   mergeBalances,
@@ -35,6 +36,8 @@ export interface CashLine {
 export interface CoinLine {
   readonly asset: string;
   readonly amount: number;
+  /** Amount not held for open orders: what a sell can use. Absent on figures cached before it existed. */
+  readonly free?: number;
   readonly bidUsd: number | null;
   readonly valueUsd: number | null;
   readonly reason: string;
@@ -321,6 +324,7 @@ async function readKrakenBookNow(key: KrakenKey): Promise<KrakenBook> {
     coins.push({
       asset: b.asset,
       amount: b.balance,
+      free: b.free,
       bidUsd: bid,
       valueUsd: bid === null ? null : b.balance * bid,
       reason:
@@ -351,4 +355,22 @@ async function readKrakenBookNow(key: KrakenKey): Promise<KrakenBook> {
     quote: best ? { asset: best.asset, free: best.free, usdRate: best.usdRate! } : null,
     openOrders,
   };
+}
+
+/**
+ * Free (sellable) amount of one base asset in a book, merged across Kraken's
+ * codes (XETH/ETH, XXBT/XBT, .F and other variants). null = unknown: the
+ * read failed or the figures are stale, so no sell is sized from it.
+ */
+export function freeBaseOf(book: KrakenBook, base: string): number | null {
+  if (!book.ok || book.staleNote) return null;
+  const { tidyAsset } = require_tidy();
+  const want = tidyAsset(base);
+  const line = book.coins.find((c) => tidyAsset(c.asset) === want);
+  if (!line) return 0;
+  return line.free ?? line.amount;
+}
+
+function require_tidy() {
+  return { tidyAsset: tidyAssetCode };
 }
