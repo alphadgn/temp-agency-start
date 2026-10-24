@@ -98,16 +98,21 @@ export function walletConnectLinkFor(links: { readonly native: string | null; re
   return null;
 }
 
+/** Flags other wallets set next to `isMetaMask` for compatibility. */
+const NOT_METAMASK = ["isRabby", "isCoinbaseWallet", "isTrust", "isTrustWallet", "isPhantom", "isOkxWallet", "isOKExWallet", "isRainbow", "isBraveWallet", "isZerion", "isFrame"] as const;
+
 /**
  * Names a legacy injected provider (`window.ethereum`) that did not announce
  * itself over EIP-6963. Rabby's in-app browser sets `isRabby`; it is checked
- * first because Rabby also sets `isMetaMask` for compatibility. Null when the
+ * first because Rabby also sets `isMetaMask` for compatibility, so a provider
+ * counts as MetaMask only when no other wallet's flag is set. Null when the
  * provider gives no name: the dialog then shows a plain "Browser wallet".
  */
 export function injectedWalletIdentity(eth: unknown): { readonly rdns: string; readonly name: string } | null {
   if (!eth || typeof eth !== "object") return null;
   const flags = eth as Record<string, unknown>;
   if (flags["isRabby"] === true) return { rdns: "io.rabby", name: "Rabby Wallet" };
+  if (flags["isMetaMask"] === true && !NOT_METAMASK.some((f) => flags[f] === true)) return { rdns: "io.metamask", name: "MetaMask" };
   return null;
 }
 

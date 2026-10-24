@@ -430,6 +430,8 @@ function useDiscovery(): { wallets: Discovered[]; legacy: Eip1193 | null } {
     const onAnnounce = (event: Event) => {
       const detail = (event as CustomEvent<Discovered>).detail;
       if (!detail?.info?.rdns || !detail.provider) return;
+      // Rabby also sets isMetaMask for compatibility: a Rabby provider is never shown as MetaMask.
+      if (detail.info.rdns === "io.metamask" && (detail.provider as unknown as { isRabby?: boolean }).isRabby === true) return;
       seen.set(detail.info.rdns, detail);
       publish();
     };
