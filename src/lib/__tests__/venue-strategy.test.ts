@@ -11,6 +11,7 @@ const base = {
   kind: "reentry" as const,
   pullback: null,
   short: null,
+  hedge: null,
   autoExitAgreedAt: null,
 };
 

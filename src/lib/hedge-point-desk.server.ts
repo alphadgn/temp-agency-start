@@ -395,7 +395,8 @@ export async function runHedgePointPass(input: HedgePassInput): Promise<HedgePas
     if (!parsed.ok) { await refuse("intent did not parse"); continue; }
     const ctx = ownerMandateContext(contextFor(worker.tempId, input.events, input.desk, now, now + 365 * 86_400_000), { desk: input.desk, edgeFloorPoints: 0, dailyCapUsd: p.daily_cap_usd, ownerCleared: input.ownerCleared === true });
     const verdict = adjudicate(parsed.intent, ctx, now);
-    if (verdict.kind !== "proposal") { await refuse(verdict.kind === "refused" ? `supervisor refused: ${verdict.reason}: ${verdict.detail}` : "supervisor stood aside"); continue; }
+    if (verdict.kind === "stood_aside") { await refuse("supervisor stood aside"); continue; }
+    if (verdict.kind === "refused") { await refuse(`supervisor refused: ${verdict.reason}: ${verdict.detail}`); continue; }
     if (!account!.canTrade || !account!.key) { await refuse("the Kraken key cannot create orders", "capRefused"); continue; }
     const { checkVenueFunds, readVenueFunds } = await import("@/lib/funds.server");
     const shortFunds = checkVenueFunds(await readVenueFunds(supabase, userId, "kraken"), Math.round(costUsd * 100));

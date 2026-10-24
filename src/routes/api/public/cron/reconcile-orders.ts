@@ -50,7 +50,7 @@ export const Route = createFileRoute("/api/public/cron/reconcile-orders")({
         try {
           const { syncFlowBars } = await import("@/lib/order-flow.server");
           const { snapshotAllDealerGamma } = await import("@/lib/dealer-gamma.server");
-          const [flow, gamma] = await Promise.all([syncFlowBars(Date.now()), snapshotAllDealerGamma(Date.now())]);
+          const [flow, gamma] = await Promise.all([syncFlowBars(Date.now(), 4), snapshotAllDealerGamma(Date.now())]);
           flowNote = `flow: ${flow.bars} bars from ${flow.pages} pages${flow.notes.length ? ` (${flow.notes.join("; ").slice(0, 120)})` : ""}; gamma: ${gamma.join("; ")}`;
         } catch (e) {
           flowNote = `flow: failed (${e instanceof Error ? e.message.slice(0, 120) : "error"})`;

@@ -80,9 +80,9 @@ export const setHedgeParams = createServerFn({ method: "POST" })
   });
 
 export interface HedgeStatus {
-  readonly dealer: readonly { currency: "BTC" | "ETH"; observedAt: string | null; ageSeconds: number | null; regime: string | null; callWall: number | null; putWall: number | null; zeroGamma: number | null; levels: readonly { price: number; kind: string }[]; method: Record<string, unknown> | null }[];
+  readonly dealer: readonly { currency: "BTC" | "ETH"; observedAt: string | null; ageSeconds: number | null; regime: string | null; callWall: number | null; putWall: number | null; zeroGamma: number | null; levels: readonly { price: number; kind: string }[]; method: Record<string, string | number | null> | null }[];
   readonly flow: readonly { pair: string; bars: number; since: string | null; latest: string | null; backfillDone: boolean }[];
-  readonly lifecycle: readonly { strategyId: string; pair: string; mode: string; state: string; reason: string | null; updatedAt: string; setup: unknown }[];
+  readonly lifecycle: readonly { strategyId: string; pair: string; mode: string; state: string; reason: string | null; updatedAt: string; setup: string | null }[];
   readonly versions: readonly { strategyId: string; version: number; createdAt: string }[];
 }
 
@@ -94,7 +94,9 @@ export const readHedgeStatus = createServerFn({ method: "GET" })
       (["BTC", "ETH"] as const).map(async (currency) => {
         const { data } = await context.supabase.from("dealer_gamma_snapshots").select("observed_at,total_gex,gross_gex,call_wall,put_wall,zero_gamma,levels,method").eq("currency", currency).order("observed_at", { ascending: false }).limit(1).maybeSingle();
         if (!data) return { currency, observedAt: null, ageSeconds: null, regime: null, callWall: null, putWall: null, zeroGamma: null, levels: [], method: null };
-        const method = (data.method ?? {}) as Record<string, unknown>;
+        const raw = (data.method ?? {}) as Record<string, unknown>;
+        const method: Record<string, string | number | null> = {};
+        for (const [k, v] of Object.entries(raw)) method[k] = typeof v === "number" || typeof v === "string" ? v : v === null ? null : JSON.stringify(v);
         return {
           currency, observedAt: data.observed_at, ageSeconds: Math.round((now - Date.parse(data.observed_at)) / 1000), regime: (method["regime"] as string | undefined) ?? null,
           callWall: data.call_wall === null ? null : Number(data.call_wall), putWall: data.put_wall === null ? null : Number(data.put_wall),
@@ -120,7 +122,7 @@ export const readHedgeStatus = createServerFn({ method: "GET" })
     return {
       dealer,
       flow,
-      lifecycle: (life ?? []).map((r) => ({ strategyId: r.strategy_id, pair: r.pair, mode: r.mode, state: r.state, reason: r.last_reason, updatedAt: r.updated_at, setup: r.setup })),
+      lifecycle: (life ?? []).map((r) => ({ strategyId: r.strategy_id, pair: r.pair, mode: r.mode, state: r.state, reason: r.last_reason, updatedAt: r.updated_at, setup: r.setup === null ? null : JSON.stringify(r.setup) })),
       versions: (versions ?? []).map((v) => ({ strategyId: v.strategy_id, version: v.version, createdAt: v.created_at })),
     };
   });
