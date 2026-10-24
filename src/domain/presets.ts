@@ -37,6 +37,9 @@ interface Knobs {
   readonly spotFloor: number;
 }
 
+/** The stop-loss every house rule carries, % below the fill. */
+export const HOUSE_STOP_LOSS_PCT = 5;
+
 const KNOBS: Record<PresetId, Knobs> = {
   cautious: {
     minDays: 2,
