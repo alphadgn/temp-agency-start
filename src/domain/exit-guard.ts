@@ -141,3 +141,43 @@ export function refGroupOf(userref: number): number {
 function trim(n: number): string {
   return Number(n.toPrecision(8)).toString();
 }
+
+export interface PositionAlertInput {
+  readonly id: string;
+  readonly tempId: number;
+  readonly pair: string;
+  readonly venue: string;
+  readonly unprotected: boolean;
+  readonly protectionError: string | null;
+  readonly exitFailures: number;
+  readonly exitError: string | null;
+}
+
+export interface PositionAlert {
+  readonly positionId: string;
+  readonly tempId: number;
+  readonly pair: string;
+  readonly kind: "exit_failing" | "unprotected";
+  readonly text: string;
+}
+
+/** The red-banner lines: exits failing 3+ times in a row, and live positions without a native stop. */
+export function positionAlerts(rows: readonly PositionAlertInput[]): PositionAlert[] {
+  const out: PositionAlert[] = [];
+  for (const r of rows) {
+    const v = r.venue === "kraken" ? "Kraken" : r.venue === "robinhood" ? "Robinhood" : r.venue;
+    if (r.exitFailures >= EXIT_ALERT_AFTER) {
+      out.push({
+        positionId: r.id, tempId: r.tempId, pair: r.pair, kind: "exit_failing",
+        text: `${r.pair} (TEMP #${r.tempId}): the exit failed ${r.exitFailures} times in a row. ${v} said: ${r.exitError ?? "no reason given"}`,
+      });
+    }
+    if (r.unprotected) {
+      out.push({
+        positionId: r.id, tempId: r.tempId, pair: r.pair, kind: "unprotected",
+        text: `${r.pair} (TEMP #${r.tempId}) is UNPROTECTED: no native stop at ${v}${r.protectionError ? ` (${r.protectionError})` : ""}. The per-minute check still enforces the stop.`,
+      });
+    }
+  }
+  return out;
+}
