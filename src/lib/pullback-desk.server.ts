@@ -1,4 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { krakenSpotRules, sizeVenueOrder } from "@/domain/venue-rules";
 import type { Database } from "@/integrations/supabase/types";
 import type { Desk, EmploymentEvent } from "@/domain/events";
 import type { StrategyRule } from "@/domain/strategy";
@@ -151,7 +152,8 @@ export async function runPullbackPass(input: PullbackPassInput): Promise<Pullbac
     }
     const entry = top.ask !== null && top.ask <= setup.entry * (1 + (rule.slippage_bps ?? 50) / 10_000) ? top.ask : setup.entry;
     const rawSize = pullbackSize({ entry, stop: setup.stop, maxStakeUsd: rule.max_stake_usd, riskUsd: params.risk_per_trade_usd });
-    const sized = sizeSpotOrder({ stakeQuote: rawSize * entry, price: entry, side: "buy", spec });
+    const vs = sizeVenueOrder(krakenSpotRules(spec, Date.now()), { stakeUsd: rawSize * entry, price: entry, side: "buy", spec, feeRateEstimate: DEFAULT_TAKER_RATE });
+    const sized = vs.ok ? { ok: true as const, volume: vs.qty, limitPrice: vs.limitPrice, costUsd: vs.costUsd } : vs;
     if (!sized.ok) {
       out.tooSmall += 1;
       input.checklist.push(`${line}; size: ${sized.reason} ✗`);

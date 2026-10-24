@@ -1,4 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { robinhoodSpotRules, sizeVenueOrder } from "@/domain/venue-rules";
 import type { Database } from "@/integrations/supabase/types";
 import type { Desk, EmploymentEvent } from "@/domain/events";
 import { ceilingFitLine, contextFor, ownerMandateContext, spotFloorFor } from "@/domain/desk";
@@ -305,7 +306,9 @@ export async function runRobinhoodPass(input: RobinhoodPassInput): Promise<Robin
       continue;
     }
 
-    const sized = sizeRobinhoodOrder({ stakeUsd: rule.max_stake_usd, ask, pair });
+    // Sized through the venue-rules module: Robinhood's asset and quote increments and its minimum.
+    const vs = sizeVenueOrder(robinhoodSpotRules(pair, Date.now()), { stakeUsd: rule.max_stake_usd, price: ask, side: "buy", pair });
+    const sized = vs.ok ? { ok: true as const, quantity: vs.qty, limitPrice: vs.limitPrice, costUsd: vs.costUsd } : vs;
     if (!sized.ok) {
       tooSmall += 1;
       record(asset, "cap_refused", sized.reason, null, 0, 0, facts);
