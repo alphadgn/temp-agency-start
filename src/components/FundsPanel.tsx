@@ -4,6 +4,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { useQuery } from "@tanstack/react-query";
 
 import { readFunds } from "@/lib/funds.functions";
+import { surfaceVenueOf } from "@/lib/venue-style";
 
 /**
  * The money, as the venue itself reports it. Nothing is invented and
@@ -44,7 +45,7 @@ export function FundsPanel() {
       ) : (
         <div className="mt-3 grid gap-px bg-line sm:grid-cols-2">
           {rows.map((f) => (
-            <VenueSurface as="div" key={f.venue} venue={f.venue === "kraken" || f.venue === "robinhood" ? f.venue : null} className="bg-paper p-4">
+            <VenueSurface as="div" key={f.venue} venue={surfaceVenueOf(f.venue)} className="bg-paper p-4">
               <p className="stencil text-ink-muted">{LABEL[f.venue]}</p>
               {f.balanceUsd === null ? (
                 <>

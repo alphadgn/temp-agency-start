@@ -7,6 +7,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { padTokenId } from "@/domain/token";
 import { countersignPromotion, readDeskStatus } from "@/lib/desk-run.functions";
 import { cn } from "@/lib/utils";
+import { surfaceVenueOf } from "@/lib/venue-style";
 
 /**
  * Proof of work. A TEMP that says it is working names the market it reads,
@@ -95,7 +96,7 @@ export function DeskStatusPanel({ className }: { className?: string }) {
                 </p>
               )}
               {w.checklist && (
-                <VenueSurface as="details" venue={w.venue === "kraken" || w.venue === "robinhood" ? w.venue : null} className="mt-2 border-2 border-line-soft p-2">
+                <VenueSurface as="details" venue={surfaceVenueOf(w.venue)} className="mt-2 border-2 border-line-soft p-2">
                   <summary className="stencil cursor-pointer text-[11px]">
                     Rule checks, last run {clock(w.checklist.at)}
                   </summary>
