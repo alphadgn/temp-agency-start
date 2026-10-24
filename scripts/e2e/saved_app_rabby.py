@@ -1,18 +1,25 @@
 """
-Saved Home Screen app (standalone display) on an emulated iPhone, WebKit.
+Saved Home Screen app (standalone display) on an emulated iPhone, WebKit,
+signing in with Rabby over the real WalletConnect relay.
 
   python3 scripts/e2e/saved_app_rabby.py [base_url]
 
 The page is made to report display-mode: standalone and navigator.standalone.
-1. The sheet leads with "Approve in Rabby, then come back here"; "Open TEMP
-   Agency inside Rabby's browser" is secondary, with the stays-signed-out note.
-2. Return path: tapping the primary button pairs over the real WalletConnect
-   relay with a stand-in wallet (scripts/e2e/wc-test-wallet.ts). The page is
-   hidden while the wallet approves and signs, then made visible again
-   (visibilitychange); it must finish SIWE itself and land signed in.
-3. iOS closed the app mid-way: the page is reloaded while the wallet is
-   still signing; that answer is lost, so the reopened page must restore the
-   stored session on load, ask for the signature again and finish.
+A stand-in wallet (scripts/e2e/wc-test-wallet.ts, throwaway key, no funds)
+pairs with the wc: link the page hands to Rabby.
+
+1. Layout: the original "Open in your wallet app" list (MetaMask, Rabby,
+   Rainbow, Coinbase, Phantom, Trust, OKX), each with "Don't have it?
+   Install"; no "this browser" panel and no "Approve in Rabby" block.
+2. Mainnet only: the wallet approves an account on eip155:1 only. The page
+   must sign on eip155:1, name chain 1 in the message, and land signed in.
+3. Non-mainnet only: the wallet approves an account on eip155:42161 only
+   (as Rabby's fallback approves just its current chain). Before the fix this
+   failed with "Missing or invalid. request() chainId: eip155:1". The page
+   must sign on eip155:42161 and land signed in.
+4. iOS closed the app mid-way: the page is reloaded while the wallet is
+   still signing; the reopened page restores the session, asks again, and
+   finishes.
 """
 import asyncio, hashlib, os, subprocess, sys, time, urllib.parse
 from pathlib import Path
@@ -44,101 +51,108 @@ STANDALONE = """
 })();
 """
 
-def start_wallet(tag: str, ignore_first: bool):
+WALLETS = ["MetaMask", "Rabby Wallet", "Rainbow", "Coinbase Wallet", "Phantom", "Trust Wallet", "OKX Wallet"]
+
+def start_wallet(tag: str, chain: int, late_first: bool = False):
     uri_file = WORK / f"{tag}.uri"; log_file = WORK / f"{tag}.log"
     for f in (uri_file, log_file):
         if f.exists(): f.unlink()
-    args = ["bun", str(ROOT / "scripts/e2e/wc-test-wallet.ts"), str(uri_file), KEY, str(log_file)]
-    if ignore_first: args.append("--late-first-sign")
+    args = ["bun", str(ROOT / "scripts/e2e/wc-test-wallet.ts"), str(uri_file), KEY, str(log_file), "--chain", str(chain)]
+    if late_first: args.append("--late-first-sign")
     proc = subprocess.Popen(args, cwd=ROOT, stdout=open(WORK / f"{tag}.out", "w"), stderr=subprocess.STDOUT)
     return proc, uri_file, log_file
 
 def wallet_log(log_file: Path) -> str:
     return log_file.read_text() if log_file.exists() else ""
 
-async def wait_log(log_file: Path, needle: str, timeout: float = 60):
+async def wait_log(log_file: Path, test, what: str, timeout: float = 60):
     t = time.time()
     while time.time() - t < timeout:
-        if needle in wallet_log(log_file): return
+        if test(wallet_log(log_file)): return
         await asyncio.sleep(0.3)
-    raise AssertionError(f"wallet never logged {needle!r}: {wallet_log(log_file)!r}")
+    raise AssertionError(f"wallet never logged {what}: {wallet_log(log_file)!r}")
 
 async def new_page(pw, device):
     browser = await pw.webkit.launch(headless=True)
     ctx = await browser.new_context(**device)
     page = await ctx.new_page()
-    errors = []
+    errors, infos = [], []
     page.on("pageerror", lambda e: errors.append(str(e)))
+    page.on("console", lambda m: infos.append(m.text) if "[wallet]" in m.text else None)
     if os.environ.get("E2E_DEBUG"):
-        page.on("framenavigated", lambda f: print("    nav", f.url[:100]))
         page.on("console", lambda m: m.type in ("error", "warning") and print("    console", m.text[:160]))
     await page.add_init_script(STANDALONE)
-    return browser, page, errors
+    return browser, page, errors, infos
 
-async def start_pairing(page, uri_file: Path):
+async def start_pairing(page):
     await page.goto(f"{BASE}/?connect=1&next=/how-it-works", wait_until="domcontentloaded")
-    primary = page.get_by_role("button", name="Approve in Rabby, then come back here")
-    await primary.wait_for(timeout=20000)
-    await primary.click()
-    again = page.get_by_role("link", name="Open Rabby again")
-    await again.wait_for(timeout=30000)
-    href = await again.get_attribute("href")
-    assert href and href.startswith("rabby://wc?uri="), href
+    rabby = page.get_by_role("button", name="Rabby Wallet Open in Rabby ↗")
+    await rabby.wait_for(timeout=20000)
+    await rabby.click()
+    t = time.time()
+    while time.time() - t < 30:
+        links = await page.evaluate("JSON.parse(sessionStorage.getItem('__walletLinks') || '[]')")
+        if links: break
+        await asyncio.sleep(0.3)
+    href = links[0]
+    assert href.startswith("rabby://wc?uri="), href
     uri = urllib.parse.unquote(href.split("uri=", 1)[1])
     assert uri.startswith("wc:"), uri
-    await page.get_by_text("Approve in Rabby, then switch back to this app.").wait_for(timeout=5000)
     print("  pairing link handed to Rabby:", href[:60] + "…")
     return uri
 
 async def layout(pw, device):
-    browser, page, _ = await new_page(pw, device)
+    browser, page, _, _ = await new_page(pw, device)
     await page.goto(f"{BASE}/?connect=1", wait_until="domcontentloaded")
-    await page.get_by_role("button", name="Approve in Rabby, then come back here").wait_for(timeout=20000)
-    secondary = page.get_by_role("link", name="Open TEMP Agency inside Rabby’s browser")
-    await secondary.wait_for(timeout=5000)
-    assert (await secondary.get_attribute("href")).startswith("https://go.rabby.io/mobile/?_cmd=open-dapp&dapp=")
-    await page.get_by_text("This saved app stays signed out.").first.wait_for(timeout=5000)
+    await page.get_by_text("Open in your wallet app").wait_for(timeout=20000)
+    for name in WALLETS:
+        await page.get_by_text(name, exact=True).first.wait_for(timeout=5000)
+    installs = await page.get_by_role("link", name="Don’t have it? Install").count()
+    assert installs == len(WALLETS), installs
+    for gone in ["Approve in Rabby, then come back here", "(this browser)", "Wallet in this browser"]:
+        assert await page.get_by_text(gone).count() == 0, gone
     await page.screenshot(path=str(WORK / "layout.png"))
-    print("[layout] primary 'Approve in Rabby, then come back here', secondary in-Rabby link with stays-signed-out note")
+    print(f"[layout] original list: {len(WALLETS)} wallets, {installs} Install links, no saved-app or this-browser panel")
     await browser.close()
 
-async def round_trip(pw, device):
-    proc, uri_file, log_file = start_wallet("roundtrip", ignore_first=False)
-    browser, page, errors = await new_page(pw, device)
+async def round_trip(pw, device, chain: int):
+    tag = f"chain{chain}"
+    proc, uri_file, log_file = start_wallet(tag, chain)
+    browser, page, errors, infos = await new_page(pw, device)
     try:
-        uri = await start_pairing(page, uri_file)
+        uri = await start_pairing(page)
         await page.evaluate("window.__setVisible(false)")  # the holder is in Rabby now
         uri_file.write_text(uri)
-        await wait_log(log_file, "approved")
-        await wait_log(log_file, "signed", 90)
+        await wait_log(log_file, lambda l: "approved" in l, "approved")
+        await wait_log(log_file, lambda l: "\nsigned" in l, "signed", 90)
         await page.evaluate("window.__setVisible(true)")  # back in the saved app
         await page.wait_for_url(lambda u: urlparse(u).path == "/how-it-works", timeout=60000)
-        await page.screenshot(path=str(WORK / "roundtrip_signed_in.png"))
-        links = await page.evaluate("JSON.parse(sessionStorage.getItem('__walletLinks') || '[]')")
-        print("[round trip] links handed to Rabby:", [l[:40] for l in links])
-        assert links[0].startswith("rabby://wc?uri=wc%3A") and "rabby://wc" in links[1:], links
-        print("[round trip] wallet:", wallet_log(log_file).split())
-        print("[round trip] saved app finished SIWE and landed on", page.url)
-        assert not [e for e in errors if "EventEmitter" in e], errors
+        await page.screenshot(path=str(WORK / f"{tag}_signed_in.png"))
+        log = wallet_log(log_file)
+        print(f"[{tag}] wallet log:", log.strip().replace("\n", " | "))
+        print(f"[{tag}] page log:", [i for i in infos][-1:] )
+        assert f"request personal_sign on eip155:{chain}" in log, log
+        assert not [e for e in errors if "Missing or invalid" in e or "EventEmitter" in e], errors
+        print(f"[{tag}] signed on eip155:{chain}; saved app finished SIWE and landed on", page.url)
     finally:
         proc.kill(); await browser.close()
 
 async def resume_after_reload(pw, device):
-    proc, uri_file, log_file = start_wallet("reload", ignore_first=True)
-    browser, page, errors = await new_page(pw, device)
+    proc, uri_file, log_file = start_wallet("reload", 1, late_first=True)
+    browser, page, _, _ = await new_page(pw, device)
     try:
-        uri = await start_pairing(page, uri_file)
+        uri = await start_pairing(page)
         uri_file.write_text(uri)
-        await wait_log(log_file, "approved")
-        await wait_log(log_file, "holding first personal_sign", 90)
+        await wait_log(log_file, lambda l: "approved" in l, "approved")
+        await wait_log(log_file, lambda l: "holding first personal_sign" in l, "holding", 90)
         await page.reload(wait_until="domcontentloaded")  # iOS closed and reopened the saved app
         try:
-            await wait_log(log_file, "signed\nrequest personal_sign\nsigned", 60)
+            await wait_log(log_file, lambda l: l.count("\nsigned") >= 2, "a second signature", 60)
         except AssertionError:
             await page.screenshot(path=str(WORK / "reload_stuck.png"))
             raise
         await page.wait_for_url(lambda u: urlparse(u).path == "/how-it-works", timeout=60000)
-        print("[reload] wallet:", wallet_log(log_file).split())
+        print("[reload] wallet log:", wallet_log(log_file).strip().replace("\n", " | "))
         print("[reload] pending session resumed on load; landed on", page.url)
     finally:
         proc.kill(); await browser.close()
@@ -147,7 +161,8 @@ async def main():
     async with async_playwright() as pw:
         device = pw.devices["iPhone 13"]
         await layout(pw, device)
-        await round_trip(pw, device)
+        await round_trip(pw, device, 1)
+        await round_trip(pw, device, 42161)
         await resume_after_reload(pw, device)
     print("ALL PASSED")
 
