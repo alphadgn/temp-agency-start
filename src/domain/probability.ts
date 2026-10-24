@@ -19,6 +19,8 @@ export interface Candle {
   readonly h: number;
   readonly l: number;
   readonly c: number;
+  /** Base volume, when the source has it. */
+  readonly v?: number;
 }
 
 export interface TradeStats {

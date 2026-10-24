@@ -75,14 +75,25 @@ export async function readSeries(pair: string, interval: number, fromMs?: number
   if (error) throw new Error(error.message);
   const rows = (Array.isArray(data) ? data : []) as unknown as (number | string)[][];
   return rows
-    .map((r) => ({ t: Number(r[0]), o: Number(r[1]), h: Number(r[2]), l: Number(r[3]), c: Number(r[4]) }))
+    .map((r) => ({ t: Number(r[0]), o: Number(r[1]), h: Number(r[2]), l: Number(r[3]), c: Number(r[4]), v: Number(r[5] ?? 0) }))
     .filter((b) => [b.t, b.o, b.h, b.l, b.c].every(Number.isFinite) && b.c > 0);
 }
 
 const seriesCache = new Map<string, { at: number; n: number; bars: Candle[] }>();
 
 /** The longest hourly series stored for an asset. */
-export async function hourlyHistory(asset: "BTC" | "ETH" | "SOL"): Promise<{ pair: string; bars: Candle[] }> {
+const inflight = new Map<string, Promise<{ pair: string; bars: Candle[] }>>();
+
+/** The longest hourly series stored for an asset; concurrent callers share one read. */
+export function hourlyHistory(asset: "BTC" | "ETH" | "SOL"): Promise<{ pair: string; bars: Candle[] }> {
+  const running = inflight.get(asset);
+  if (running) return running;
+  const p = readLongestHourly(asset).finally(() => inflight.delete(asset));
+  inflight.set(asset, p);
+  return p;
+}
+
+async function readLongestHourly(asset: "BTC" | "ETH" | "SOL"): Promise<{ pair: string; bars: Candle[] }> {
   const a = ASSETS.find((x) => x.asset === asset)!;
   const d = await db();
   // Count first (cheap), then read only the longest series once.

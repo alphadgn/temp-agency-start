@@ -32,8 +32,35 @@ export interface SignalSpec {
   readonly term?: string;
 }
 
+const K = "Kraken Trades (1-minute flow bars)";
+const KO = "Kraken hourly candles";
+const KF = "Kraken Futures public tickers";
+const DB = "Deribit options (BTC/ETH only)";
+
 export const SIGNALS: readonly SignalSpec[] = [
   { id: "analogue_p_tp", label: "Analogue P(take-profit before stop-loss)", unit: "%", kind: "filter", defaultOp: "gte", defaultValue: 55, min: 0, max: 100, step: 1, source: "stored hourly candles (kNN analogues)", use: "Require the share of the 20 most similar past setups that hit the take-profit before the stop-loss to be at least this.", term: "Pattern analogues (kNN)" },
+  { id: "analogue_p_up", label: "Analogue P(up)", unit: "%", kind: "filter", defaultOp: "gte", defaultValue: 55, min: 0, max: 100, step: 1, source: "stored hourly candles (kNN analogues)", use: "Share of the 20 most similar past windows with a positive forward return.", term: "Pattern analogues (kNN)" },
+  { id: "flow_imbalance", label: "Flow imbalance F (last 15 min)", unit: "", kind: "filter", defaultOp: "gte", defaultValue: 0.1, min: -1, max: 1, step: 0.05, source: K, use: "(buy - sell) / (buy + sell) aggressive notional; above 0 means buyers are lifting the ask.", term: "Order flow" },
+  { id: "cvd", label: "CVD since 00:00 UTC", unit: "$", kind: "filter", defaultOp: "gte", defaultValue: 0, min: -1e9, max: 1e9, step: 1000, source: K, use: "Cumulative (buy - sell) aggressive notional since the UTC day began.", term: "CVD" },
+  { id: "cvd_divergence", label: "CVD divergence (2 h)", unit: "", kind: "filter", defaultOp: "gte", defaultValue: 0, min: -1, max: 1, step: 1, source: K, use: "-1 bearish (price higher high, CVD lower high), +1 bullish, 0 none. 'At least 0' blocks bearish divergence.", term: "CVD" },
+  { id: "large_print_share", label: "Large-print share (last hour)", unit: "%", kind: "filter", defaultOp: "lte", defaultValue: 40, min: 0, max: 100, step: 1, source: K, use: "Share of notional from trades above the p95 size.", term: "Order flow" },
+  { id: "rvol", label: "RVOL (hourly)", unit: "x", kind: "filter", defaultOp: "gte", defaultValue: 1, min: 0, max: 50, step: 0.1, source: KO, use: "Last hour's volume over the 50-hour average.", term: "Relative volume (RVOL)" },
+  { id: "vwap_distance", label: "VWAP distance", unit: "ATR", kind: "filter", defaultOp: "lte", defaultValue: 1, min: -10, max: 10, step: 0.1, source: KO, use: "(close - VWAP from 00:00 UTC) / ATR14. 'At most 1' avoids chasing far above VWAP.", term: "VWAP" },
+  { id: "bollinger_z", label: "Bollinger z", unit: "sd", kind: "filter", defaultOp: "lte", defaultValue: 1.5, min: -5, max: 5, step: 0.1, source: KO, use: "(close - SMA20) / sd20.", term: "Bollinger Bands" },
+  { id: "bollinger_squeeze", label: "Bollinger squeeze", unit: "", kind: "filter", defaultOp: "gte", defaultValue: 1, min: 0, max: 1, step: 1, source: KO, use: "1 when band width is below the 20th percentile of 120 hours.", term: "Bollinger Bands" },
+  { id: "macd_hist", label: "MACD histogram", unit: "% of price", kind: "filter", defaultOp: "gte", defaultValue: 0, min: -5, max: 5, step: 0.01, source: KO, use: "(EMA12 - EMA26) - EMA9 of it, as % of price. Above 0 = momentum turning up.", term: "MACD" },
+  { id: "rv_regime", label: "Realised-vol percentile (24 h vs 90 d)", unit: "%", kind: "filter", defaultOp: "lte", defaultValue: 80, min: 0, max: 100, step: 1, source: KO, use: "Where today's 24 h realised vol sits among the last 90 days; above 80 is the high regime.", term: "Volatility clustering" },
+  { id: "funding_z", label: "Funding crowding z (30 d)", unit: "z", kind: "filter", defaultOp: "lte", defaultValue: 2, min: -10, max: 10, step: 0.1, source: KF, use: "z-score of the perp funding rate; above 2 = crowded longs.", term: "Funding rate" },
+  { id: "oi_long_liquidation", label: "OI/price quadrant: long liquidation", unit: "", kind: "blocker", defaultOp: "gte", defaultValue: 1, min: 0, max: 1, step: 1, source: KF, use: "Blocks a long entry while the last hour shows price down and open interest down (longs being closed).", term: "Open interest" },
+  { id: "basis_bps", label: "Perp basis", unit: "bps", kind: "filter", defaultOp: "lte", defaultValue: 20, min: -500, max: 500, step: 1, source: `${KF} + Kraken spot`, use: "(perp mark - spot) / spot.", term: "Basis" },
+  { id: "liquidation_cascade", label: "Liquidation-cascade proxy", unit: "", kind: "blocker", defaultOp: "gte", defaultValue: 1, min: 0, max: 1, step: 1, source: `${KF} open interest + Kraken Futures 15 m candles`, use: "Blocks entries when OI fell over 5% in 15 minutes with a move over 3 ATR. The spread condition is not checked: no spread history is stored.", term: "Liquidation cascade" },
+  { id: "gex", label: "Estimated dealer GEX", unit: "$M per 1%", kind: "filter", defaultOp: "gte", defaultValue: 0, min: -1e6, max: 1e6, step: 1, source: DB, use: "Estimated dealer gamma exposure (assumed sign convention). Positive = dealers dampen moves.", term: "Gamma exposure" },
+  { id: "gamma_flip_distance", label: "Distance above gamma flip", unit: "%", kind: "filter", defaultOp: "gte", defaultValue: 0, min: -50, max: 50, step: 0.1, source: DB, use: "(spot - zero-gamma level) / spot.", term: "Gamma exposure" },
+  { id: "max_pain_distance", label: "Distance from max pain", unit: "%", kind: "filter", defaultOp: "lte", defaultValue: 5, min: -50, max: 50, step: 0.1, source: DB, use: "(spot - max pain) / spot, nearest expiry.", term: "Max pain" },
+  { id: "put_call", label: "Put/call open interest", unit: "x", kind: "filter", defaultOp: "lte", defaultValue: 1, min: 0, max: 10, step: 0.05, source: DB, use: "Put OI over call OI, all expiries.", term: "Put/call ratio" },
+  { id: "iv_rv", label: "IV - RV (7 d)", unit: "pts", kind: "filter", defaultOp: "lte", defaultValue: 20, min: -100, max: 100, step: 1, source: `${DB} + ${KO}`, use: "At-the-money implied vol (expiry nearest 7 days) minus 7-day realised vol, vol points.", term: "Implied volatility" },
+  { id: "wash_pump_guard", label: "Wash/pump guard", unit: "", kind: "blocker", defaultOp: "gte", defaultValue: 1, min: 0, max: 1, step: 1, source: `${KO} + Kraken Depth`, use: "Blocks entries when RVOL is above 10 with the price flat (under 0.2 ATR), or the hour moved over 5 ATR with under $50,000 of depth within 1%. Detects only; never trades.", term: "Wash trading" },
+  { id: "spoof_guard", label: "Spoof-wall guard", unit: "", kind: "blocker", defaultOp: "gte", defaultValue: 1, min: 0, max: 1, step: 1, source: "Kraken L2 WebSocket", use: "Would ignore walls that vanish without trading. Always unavailable: the server cannot hold a WebSocket open, so turning it on blocks every entry.", term: "Spoofing" },
 ];
 
 export const SIGNAL_IDS = SIGNALS.map((s) => s.id);
