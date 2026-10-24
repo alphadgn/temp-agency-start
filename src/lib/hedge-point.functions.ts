@@ -82,7 +82,7 @@ export const setHedgeParams = createServerFn({ method: "POST" })
 export interface HedgeStatus {
   readonly dealer: readonly { currency: "BTC" | "ETH"; observedAt: string | null; ageSeconds: number | null; regime: string | null; callWall: number | null; putWall: number | null; zeroGamma: number | null; levels: readonly { price: number; kind: string }[]; method: Record<string, string | number | null> | null }[];
   readonly flow: readonly { pair: string; bars: number; since: string | null; latest: string | null; backfillDone: boolean }[];
-  readonly lifecycle: readonly { strategyId: string; pair: string; mode: string; state: string; reason: string | null; updatedAt: string; setup: unknown }[];
+  readonly lifecycle: readonly { strategyId: string; pair: string; mode: string; state: string; reason: string | null; updatedAt: string; setup: string | null }[];
   readonly versions: readonly { strategyId: string; version: number; createdAt: string }[];
 }
 
@@ -122,7 +122,7 @@ export const readHedgeStatus = createServerFn({ method: "GET" })
     return {
       dealer,
       flow,
-      lifecycle: (life ?? []).map((r) => ({ strategyId: r.strategy_id, pair: r.pair, mode: r.mode, state: r.state, reason: r.last_reason, updatedAt: r.updated_at, setup: r.setup })),
+      lifecycle: (life ?? []).map((r) => ({ strategyId: r.strategy_id, pair: r.pair, mode: r.mode, state: r.state, reason: r.last_reason, updatedAt: r.updated_at, setup: r.setup === null ? null : JSON.stringify(r.setup) })),
       versions: (versions ?? []).map((v) => ({ strategyId: v.strategy_id, version: v.version, createdAt: v.created_at })),
     };
   });
