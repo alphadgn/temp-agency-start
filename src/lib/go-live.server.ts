@@ -117,7 +117,10 @@ export async function readGoLive(userId: string, strategyId: string, venue: GoLi
         let minOrderUsd: number | null = null;
         if (spec) {
           const top = await ticker(spec).catch(() => null);
-          if (top?.ask) minOrderUsd = Math.round(spec.orderMin * top.ask * 100) / 100;
+          if (top?.ask) {
+            const { minimumOrderUsd } = await import("@/domain/exit-guard");
+            minOrderUsd = minimumOrderUsd({ orderMin: spec.orderMin, costMin: spec.costMin ?? null, price: top.ask, usdRate: 1, feeRate: DEFAULT_TAKER_RATE });
+          }
         }
         sizes.push({
           asset: r.asset,
