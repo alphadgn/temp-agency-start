@@ -90,16 +90,28 @@ export async function signInWithSiwe(
   if (!validateSiweMessage({ message: parsed, domain: parsed.domain, time: new Date() })) {
     throw new Error("The sign-in message is not valid right now.");
   }
-  const chain = CHAINS[parsed.chainId as keyof typeof CHAINS];
-  if (!chain) throw new Error(`Chain ${parsed.chainId} is not supported for sign-in.`);
+  if (!Number.isInteger(parsed.chainId) || parsed.chainId <= 0) {
+    throw new Error(`The message names chain ${parsed.chainId}, which is not an EVM chain id.`);
+  }
 
-  // verifyMessage covers plain accounts and contract wallets (ERC-1271/6492).
-  const client = createPublicClient({ chain, transport: http(undefined, { timeout: 15_000 }) });
-  const ok = await client.verifyMessage({
-    address: parsed.address as Address,
-    message,
-    signature,
-  });
+  // A plain account: recover the signer locally; the chain does not matter.
+  let ok = false;
+  try {
+    ok = await verifyMessage({ address: parsed.address as Address, message, signature });
+  } catch {
+    ok = false;
+  }
+  if (!ok) {
+    // A contract wallet (ERC-1271/6492) answers on its own chain.
+    const chain = CHAINS[parsed.chainId as keyof typeof CHAINS];
+    if (!chain) {
+      throw new Error(
+        `The signature does not match that address. (The message names chain ${parsed.chainId}; contract wallets can only sign in on Ethereum, Robinhood Chain, Arbitrum, Base, Optimism or Polygon.)`,
+      );
+    }
+    const client = createPublicClient({ chain, transport: http(undefined, { timeout: 15_000 }) });
+    ok = await client.verifyMessage({ address: parsed.address as Address, message, signature });
+  }
   if (!ok) throw new Error("The signature does not match that address.");
 
   // Single use: a nonce that has already opened a session is refused.
