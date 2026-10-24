@@ -333,7 +333,7 @@ export async function runDeskFor(input: RunDeskInput): Promise<DeskRunOutcome> {
       }
     }
     if (traders.length === 0) {
-      if (planInserts.length > 0) await supabase.from("employment_events").insert(planInserts);
+      if (planInserts.length > 0 && input.tick !== "hedge") await supabase.from("employment_events").insert(planInserts);
       return {
         proposed: 0, refused: 0, stoodAside: 0, suppressed: 0, capRefused: 0, tooSmall: 0,
         concentrationSkipped: 0,
@@ -818,7 +818,7 @@ export async function runDeskFor(input: RunDeskInput): Promise<DeskRunOutcome> {
     if (ledgerInserts.length > 0 || planInserts.length > 0) {
       const { error: ledgerError } = await supabase
         .from("employment_events")
-        .insert([...ledgerInserts, ...planInserts] as never);
+        .insert([...ledgerInserts, ...(input.tick === "hedge" ? [] : planInserts)] as never);
       if (ledgerError) throw new Error(ledgerError.message);
     }
 
