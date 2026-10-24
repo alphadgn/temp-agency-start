@@ -44,6 +44,19 @@ export const Route = createFileRoute("/api/public/cron/reconcile-orders")({
           candleNote = `candles: failed (${e instanceof Error ? e.message.slice(0, 120) : "error"})`;
         }
 
+        // The Hedge Point's data: 1-minute trade-flow bars (Kraken public Trades,
+        // aggressor side) and point-in-time estimated dealer gamma (Deribit, BTC/ETH).
+        let flowNote = "flow: skipped";
+        try {
+          const { syncFlowBars } = await import("@/lib/order-flow.server");
+          const { snapshotAllDealerGamma } = await import("@/lib/dealer-gamma.server");
+          const [flow, gamma] = await Promise.all([syncFlowBars(Date.now()), snapshotAllDealerGamma(Date.now())]);
+          flowNote = `flow: ${flow.bars} bars from ${flow.pages} pages${flow.notes.length ? ` (${flow.notes.join("; ").slice(0, 120)})` : ""}; gamma: ${gamma.join("; ")}`;
+        } catch (e) {
+          flowNote = `flow: failed (${e instanceof Error ? e.message.slice(0, 120) : "error"})`;
+        }
+        candleNote += `; ${flowNote}`;
+
         const { data: open } = await supabaseAdmin
           .from("proposals")
           .select("user_id")
@@ -75,6 +88,30 @@ export const Route = createFileRoute("/api/public/cron/reconcile-orders")({
             failed += 1;
           }
         }
+        // The Hedge Point evaluates entries once per completed 1-minute bar. Each
+        // tick is the full desk run (every gate: live opt-in, kill switch,
+        // trading state, roster, posting, role) limited to the Hedge Point pass.
+        let hedgeTicks = 0;
+        try {
+          const { data: hedge } = await supabaseAdmin.from("strategies").select("user_id").eq("armed", true).eq("kind", "hedge_point").limit(1000);
+          const hedgeUsers = [...new Set((hedge ?? []).map((r) => r.user_id))];
+          if (hedgeUsers.length > 0) {
+            const { data: auto } = await supabaseAdmin.from("automation_settings").select("user_id").eq("enabled", true).in("user_id", hedgeUsers);
+            const url = new URL(request.url);
+            const { runDeskFor } = await import("@/lib/desk-run.server");
+            for (const row of auto ?? []) {
+              try {
+                await runDeskFor({ supabase: supabaseAdmin, userId: row.user_id, mode: "live", now: Date.now(), origin: `${url.protocol}//${url.host}`, venue: "kraken", tick: "hedge" });
+                hedgeTicks += 1;
+              } catch {
+                failed += 1;
+              }
+            }
+          }
+        } catch {
+          failed += 1;
+        }
+        candleNote += `; hedge ticks ${hedgeTicks}`;
         {
           const { logSystemEvent } = await import("@/lib/admin.server");
           await logSystemEvent("cron:reconcile-orders", failed === 0, `${users.length} holders, ${checked} checked, ${filled} filled, ${exits} exits, ${failed} failed; ${candleNote}`.slice(0, 500));
