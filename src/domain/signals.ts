@@ -1,4 +1,4 @@
-import type { RuleCheck } from "./rule-check-types";
+import type { RuleCheck } from "./rule-check";
 
 /**
  * Optional signal filters any strategy rule can switch on. Every signal is
