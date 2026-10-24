@@ -968,6 +968,7 @@ export function Web3Root() {
       setBusyRdns(rdns);
       setPhase("connecting");
       setWalletFlow({ status: "connecting", code: null, message: null });
+      setWcApproved(null);
       writePending({ rdns, label, next: next.current, at: Date.now() });
       pairingLive.current = true;
       setHasPending(true);
@@ -1376,7 +1377,6 @@ const ROW =
   "flex w-full items-center gap-3 border-2 border-line-soft px-3 py-2.5 text-left transition-colors hover:border-line hover:bg-sunk disabled:opacity-50";
 const SMALL = "stencil border-2 border-line px-3 py-1.5 text-[10px] hard-sm";
 /** The one large action: at least 52px tall, full width. */
-const BIG = "stencil block min-h-[52px] w-full border-2 border-line bg-lime px-4 py-3 text-sm hard-sm disabled:opacity-50";
 
 function walletShort(name: string): string {
   return name.replace(/ Wallet$/, "");
@@ -1400,35 +1400,16 @@ function Dialog({
   onStartOver,
   pairing,
   onPair,
-  injectedMode,
-  primaryInjected,
-  autoTried,
-  autoMissing,
-  tapPrompt,
-  onPrimary,
-  handoff,
-  handoffExpired,
-  onHandoff,
-  onRetryHandoff,
   standalone,
   pairUri,
+  wcApproved,
 }: {
-  /** Running as a saved Home Screen app: the session must be made here, so pairing comes first. */
-  standalone: boolean;
-  pairUri: string | null;
   pairing: PairingLinks | null;
   onPair: (rdns: string, label: string) => void;
-  /** A wallet is injected in this browser (a wallet app's own browser): one primary button, no app links. */
-  injectedMode: boolean;
-  primaryInjected: { provider: Eip1193; label: string; rdns?: string } | null;
-  autoTried: boolean;
-  autoMissing: boolean;
-  tapPrompt: boolean;
-  onPrimary: () => void;
-  handoff: Handoff | null;
-  handoffExpired: boolean;
-  onHandoff: (rdns: string, label: string, href: string) => void;
-  onRetryHandoff: () => void;
+  /** Running as a saved Home Screen app: a wallet that pairs over WalletConnect pairs. */
+  standalone: boolean;
+  pairUri: string | null;
+  wcApproved: string | null;
   phase: Phase;
   error: string | null;
   busyWith: string | null;
@@ -1445,19 +1426,19 @@ function Dialog({
   onSign: () => void;
   onStartOver: () => void;
 }) {
-  const known = useMemo(() => new Set(wallets.map((entry) => entry.info.rdns)), [wallets]);
-  // In the saved app Rabby has its own block above the list.
-  const missing = RECOMMENDED.filter((entry) => !known.has(entry.rdns) && !(standalone && entry.rdns === "io.rabby"));
-  const busyLinks = busyRdns !== null && pairing !== null ? pairing[busyRdns] : undefined;
-  const pairedBusy = standalone && busyLinks !== undefined && !known.has(busyRdns ?? "");
-  const foreground = busyLinks ? walletForegroundLink(busyLinks) : null;
-  const rabbyOpen = openLinkFor("io.rabby", here);
-  const rabbyPaired = pairing !== null && pairing["io.rabby"] !== undefined;
+  const byRdns = useMemo(() => new Map(wallets.map((entry) => [entry.info.rdns, entry])), [wallets]);
+  const listed = useMemo(() => new Set<string>(RECOMMENDED.map((entry) => entry.rdns)), []);
+  // On a phone every suggested wallet stays in the one list; an injected one connects from its own row.
+  const rows = handheld ? RECOMMENDED : RECOMMENDED.filter((entry) => !byRdns.has(entry.rdns));
+  const others = handheld ? wallets.filter((entry) => !listed.has(entry.info.rdns)) : wallets;
   const nothingInstalled = wallets.length === 0 && legacy === null;
+  const busyLinks = busyRdns !== null && pairing !== null ? pairing[busyRdns] : undefined;
+  const pairedBusy = busyLinks !== undefined && !byRdns.has(busyRdns ?? "");
+  const reopen = pairedBusy ? (phase === "connecting" ? pairUri : busyLinks ? walletForegroundLink(busyLinks) : null) : null;
 
   // A way into the wallet being waited on, unless it is already in this browser.
   const outsideLink =
-    busyRdns !== null && known.has(busyRdns)
+    busyRdns !== null && byRdns.has(busyRdns)
       ? null
       : walletBrowserLink(busyRdns ?? "io.metamask", here);
 
@@ -1515,30 +1496,10 @@ function Dialog({
                   {phase === "connecting"
                     ? "Approve the connection request. Nothing is signed at this step."
                     : "Your wallet is asking you to sign in. It is plain text, not a transaction."}
+                  {pairedBusy && busyWith !== null
+                    ? ` Then switch back to this ${standalone ? "app" : "page"}: it finishes by itself.`
+                    : ""}
                 </p>
-                {pairedBusy && busyWith !== null && (
-                  <div className="mt-3 border-2 border-line bg-paper p-3">
-                    <p className="text-xs font-semibold leading-relaxed">
-                      {phase === "connecting"
-                        ? `Approve in ${walletShort(busyWith)}, then switch back to this app.`
-                        : `Sign in ${walletShort(busyWith)}, then switch back to this app.`}{" "}
-                      It finishes the sign-in by itself, and you stay signed in here.
-                    </p>
-                    <p className="mt-1 text-xs leading-relaxed text-ink-muted">
-                      {walletShort(busyWith)} cannot reopen a saved Home Screen app by itself: swipe back, or use the app switcher.
-                    </p>
-                    {(phase === "connecting" ? pairUri : foreground) !== null && (
-                      <a href={(phase === "connecting" ? pairUri : foreground) ?? undefined} className={cn(SMALL, "mt-2 inline-flex min-h-11 items-center bg-paper")}>
-                        Open {walletShort(busyWith)} again
-                      </a>
-                    )}
-                  </div>
-                )}
-                {phase === "connecting" && tapPrompt && primaryInjected !== null && (
-                  <button type="button" onClick={onPrimary} className={cn(BIG, "mt-3")}>
-                    Tap to sign in with {walletShort(primaryInjected.label)}
-                  </button>
-                )}
               </>
             )}
 
@@ -1549,10 +1510,14 @@ function Dialog({
                   One signature proves the address is yours. It is plain text, not a transaction:
                   it costs nothing and grants no permission to move funds or assets.
                 </p>
-                <button type="button" onClick={onSign} className={cn(BIG, "mt-3")}>
-                  Tap to sign in with {walletShort(job.label)}
+                <button type="button" onClick={onSign} className={cn(SMALL, "mt-3 w-full bg-lime py-2.5")}>
+                  Sign in with {job.label}
                 </button>
               </>
+            )}
+
+            {wcApproved !== null && (
+              <p className="mt-2 font-mono text-[11px] leading-relaxed text-ink-muted">{wcApproved}</p>
             )}
 
             {slow && (
@@ -1568,6 +1533,11 @@ function Dialog({
                     <button type="button" onClick={onSign} className={cn(SMALL, "bg-lime")}>
                       Ask again
                     </button>
+                  )}
+                  {reopen !== null && busyWith !== null && (
+                    <a href={reopen} className={cn(SMALL, "bg-paper")}>
+                      Open {walletShort(busyWith)} again
+                    </a>
                   )}
                   {handheld && !pairedBusy && outsideLink !== null && (
                     <a href={outsideLink} className={cn(SMALL, "bg-paper")}>
@@ -1600,126 +1570,6 @@ function Dialog({
           </div>
         )}
 
-        {handoff !== null && phase === "picking" ? (
-          <section className="px-5 py-5" aria-live="polite">
-            <p className="stencil text-ink-muted">Signing in inside {walletShort(handoff.label)}</p>
-            <p className="mt-2 text-sm font-semibold leading-relaxed">
-              {walletShort(handoff.label)} opened TEMP Agency in its own browser. Finish signing in there. You can close this tab.
-            </p>
-            {standalone && (
-              <p className="mt-2 border-l-2 border-tie pl-2.5 text-xs leading-relaxed text-tie">
-                This saved app stays signed out: it keeps its own sign-in, apart from {walletShort(handoff.label)}&rsquo;s browser.
-              </p>
-            )}
-            <p className="mt-2 text-xs leading-relaxed text-ink-muted">
-              The sign-in happens in {walletShort(handoff.label)}&rsquo;s browser, so this tab does not change when it is done.
-            </p>
-            {handoffExpired && (
-              <p role="alert" className="mt-3 border-l-2 border-tie pl-2.5 text-xs leading-relaxed text-tie">
-                60 seconds and no sign-in reached this tab. If {walletShort(handoff.label)} did not open, or showed no TEMP Agency page, try again.
-              </p>
-            )}
-            <div className="mt-4 flex flex-col gap-2">
-              {handoffExpired && (
-                <a href={handoff.href} onClick={onRetryHandoff} className={cn(BIG, "text-center")}>
-                  Try again: open in {walletShort(handoff.label)}
-                </a>
-              )}
-              {pairing !== null && pairing[handoff.rdns] !== undefined && (
-                <button type="button" onClick={() => onPair(handoff.rdns, handoff.label)} className={cn(SMALL, "min-h-11 bg-paper")}>
-                  Use WalletConnect instead
-                </button>
-              )}
-              <button type="button" onClick={onStartOver} className={cn(SMALL, "min-h-11 bg-paper")}>
-                Back to wallets
-              </button>
-            </div>
-          </section>
-        ) : injectedMode && primaryInjected !== null ? (
-          <section className="px-5 py-5">
-            <p className="stencil text-on">Wallet in this browser</p>
-            {/* While a request is out, the step box above holds the one button. */}
-            {phase === "picking" && (
-              <button type="button" onClick={onPrimary} className={cn(BIG, "mt-3")}>
-                {autoTried ? `Tap to sign in with ${walletShort(primaryInjected.label)}` : `Connect with ${walletShort(primaryInjected.label)} (this browser)`}
-              </button>
-            )}
-            <p className="mt-2 text-xs leading-relaxed text-ink-muted">
-              Connects to the wallet built into this browser, then asks for one sign-in signature. No WalletConnect, nothing to install.
-            </p>
-            {wallets.length > 1 && (
-              <ul className="mt-4 space-y-1.5">
-                {wallets
-                  .filter((entry) => entry.provider !== primaryInjected.provider)
-                  .map((entry) => (
-                    <li key={entry.info.rdns}>
-                      <button
-                        type="button"
-                        disabled={phase !== "picking"}
-                        onClick={() => onConnect(entry.provider, entry.info.name, entry.info.rdns)}
-                        className={cn(ROW, "min-h-11")}
-                      >
-                        <img src={entry.info.icon} alt="" width={32} height={32} className="h-8 w-8 shrink-0 border border-line-soft" />
-                        <span className="min-w-0 flex-1 truncate text-sm font-semibold">{entry.info.name}</span>
-                        <span className="stencil shrink-0 text-ink-faint">Connect</span>
-                      </button>
-                    </li>
-                  ))}
-              </ul>
-            )}
-          </section>
-        ) : standalone ? (
-          <>
-            <section className="border-b-2 border-line-soft px-5 py-5">
-              <p className="stencil text-ink-muted">Saved Home Screen app</p>
-              <button
-                type="button"
-                disabled={phase !== "picking" || !rabbyPaired}
-                onClick={() => onPair("io.rabby", "Rabby Wallet")}
-                className={cn(BIG, "mt-3")}
-              >
-                Approve in Rabby, then come back here
-              </button>
-              <p className="mt-2 text-xs leading-relaxed text-ink-muted">
-                Rabby asks you to approve the connection, then to sign one message. After each, switch back to this app. It finishes the sign-in by itself, and you stay signed in here.
-              </p>
-              {!rabbyPaired && pairing === null && (
-                <p role="alert" className="mt-2 border-l-2 border-tie pl-2.5 text-xs leading-relaxed text-tie">
-                  Approving in Rabby needs WalletConnect, which is not available on this site right now.
-                </p>
-              )}
-              {rabbyOpen?.kind === "deeplink" && (
-                <div className="mt-4 border-t-2 border-line-soft pt-3">
-                  <a
-                    href={rabbyOpen.href}
-                    onClick={() => onHandoff("io.rabby", "Rabby Wallet", rabbyOpen.href)}
-                    className={cn(SMALL, "inline-flex min-h-11 items-center bg-paper")}
-                  >
-                    Open TEMP Agency inside Rabby&rsquo;s browser
-                  </a>
-                  <p className="mt-1 text-xs leading-relaxed text-ink-muted">
-                    You would be signed in inside Rabby&rsquo;s browser only. This saved app stays signed out.
-                  </p>
-                </div>
-              )}
-            </section>
-            {missing.length > 0 && (
-              <ul className="space-y-1.5 px-5 py-4">
-                {missing.map((entry) => (
-                  <RecommendedRow key={entry.rdns} entry={entry} here={here} handheld={handheld} paired={pairing !== null && pairing[entry.rdns] !== undefined} onPair={onPair} onHandoff={onHandoff} />
-                ))}
-              </ul>
-            )}
-          </>
-        ) : (
-          <>
-            {autoMissing && (
-              <div className="border-b-2 border-line-soft px-5 py-3">
-                <p role="alert" className="border-l-2 border-tie pl-2.5 text-xs leading-relaxed text-tie">
-                  This page was opened to sign in inside a wallet app, but no wallet was found in this browser.
-                </p>
-              </div>
-            )}
         {nothingInstalled ? (
           <div className="px-5 py-5">
             <p className="text-sm leading-relaxed text-ink-muted">
@@ -1728,11 +1578,11 @@ function Dialog({
                 : "No browser wallet detected. Every page of the agency is readable without one. You only need a wallet to sign in and put TEMPs to work."}
             </p>
           </div>
-        ) : (
+        ) : (others.length > 0 || (wallets.length === 0 && legacy !== null)) ? (
           <section className="px-5 pb-4 pt-4">
             <p className="stencil text-on">Installed</p>
             <ul className="mt-2.5 space-y-1.5">
-              {wallets.map((entry) => (
+              {others.map((entry) => (
                 <li key={entry.info.rdns}>
                   <button
                     type="button"
@@ -1779,19 +1629,29 @@ function Dialog({
               )}
             </ul>
           </section>
-        )}
+        ) : null}
 
-        {missing.length > 0 && (
+        {rows.length > 0 && (
           <section className="border-t-2 border-line-soft px-5 pb-4 pt-4">
             <p className="stencil text-ink-muted">{handheld ? "Open in your wallet app" : "Recommended"}</p>
             <ul className="mt-2.5 space-y-1.5">
-              {missing.map((entry) => (
-                <RecommendedRow key={entry.rdns} entry={entry} here={here} handheld={handheld} paired={pairing !== null && pairing[entry.rdns] !== undefined} onPair={onPair} onHandoff={onHandoff} />
+              {rows.map((entry) => (
+                <RecommendedRow
+                  key={entry.rdns}
+                  entry={entry}
+                  here={here}
+                  handheld={handheld}
+                  paired={pairing !== null && pairing[entry.rdns] !== undefined}
+                  standalone={standalone}
+                  injected={byRdns.get(entry.rdns) ?? null}
+                  busy={busyRdns === entry.rdns}
+                  disabled={phase !== "picking"}
+                  onPair={onPair}
+                  onConnect={onConnect}
+                />
               ))}
             </ul>
           </section>
-        )}
-          </>
         )}
       </div>
 
