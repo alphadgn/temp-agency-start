@@ -23,7 +23,7 @@ export function pushQty(n: number): string {
   return Number(n.toPrecision(2)).toLocaleString("en-US", { maximumFractionDigits: 12 });
 }
 
-export type ExitReason = "stop" | "target" | "trim" | "topping_tail" | "max_hold" | "rsi_overbought" | "stop-loss" | null;
+export type ExitReason = "stop" | "target" | "trim" | "topping_tail" | "max_hold" | "rsi_overbought" | "stop-loss" | "revalidation" | null;
 
 const REASON_TEXT: Record<string, string> = {
   stop: "stop-loss",
@@ -33,6 +33,7 @@ const REASON_TEXT: Record<string, string> = {
   topping_tail: "topping tail",
   max_hold: "maximum hold",
   rsi_overbought: "RSI overbought, in profit",
+  revalidation: "fill recheck failed",
 };
 
 export function fillPushMessage(f: {

@@ -38,7 +38,7 @@ export interface ExitParams {
 }
 
 export type ExitAction =
-  | { readonly kind: "sell_all"; readonly reason: "stop" | "topping_tail" | "target" | "max_hold" | "rsi_overbought"; readonly qty: number; readonly detail: string }
+  | { readonly kind: "sell_all"; readonly reason: "stop" | "topping_tail" | "target" | "max_hold" | "rsi_overbought" | "revalidation"; readonly qty: number; readonly detail: string }
   | { readonly kind: "trim"; readonly qty: number; readonly newStop: number; readonly newBreakoutHigh: number; readonly detail: string }
   | { readonly kind: "raise_stop"; readonly newStop: number; readonly newBreakoutHigh: number; readonly detail: string }
   | { readonly kind: "hold"; readonly detail: string };
