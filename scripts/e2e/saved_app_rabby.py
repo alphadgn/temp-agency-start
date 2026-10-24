@@ -160,10 +160,11 @@ async def resume_after_reload(pw, device):
 async def main():
     async with async_playwright() as pw:
         device = pw.devices["iPhone 13"]
-        await layout(pw, device)
-        await round_trip(pw, device, 1)
-        await round_trip(pw, device, 42161)
-        await resume_after_reload(pw, device)
+        only = os.environ.get("ONLY")
+        if only in (None, "layout"): await layout(pw, device)
+        if only in (None, "chain1"): await round_trip(pw, device, 1)
+        if only in (None, "chain42161"): await round_trip(pw, device, 42161)
+        if only in (None, "reload"): await resume_after_reload(pw, device)
     print("ALL PASSED")
 
 asyncio.run(main())

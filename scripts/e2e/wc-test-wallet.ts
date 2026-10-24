@@ -23,6 +23,7 @@ const client = await SignClient.init({
 });
 
 client.on("session_proposal", async ({ id, params }) => {
+  log(`proposal required=${JSON.stringify(params.requiredNamespaces)} optional=${JSON.stringify(params.optionalNamespaces)}`);
   const req = { ...params.optionalNamespaces, ...params.requiredNamespaces } as Record<string, { methods?: string[]; events?: string[]; chains?: string[] }>;
   const eip = req["eip155"] ?? {};
   const methods = Array.from(new Set([...(params.requiredNamespaces["eip155"]?.methods ?? []), ...(eip.methods ?? []), "personal_sign"]));
