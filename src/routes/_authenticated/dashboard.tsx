@@ -201,6 +201,9 @@ function Dashboard() {
           Risk review
         </Link>
       </div>
+      <ExitAlertBanner alerts={alerts} />
+      <div className="mb-4" />
+
 
       <section className="-mx-4 bg-[#0b0f14] px-4 py-6 text-white sm:mx-0 sm:border-2 sm:border-line sm:px-6">
         <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
