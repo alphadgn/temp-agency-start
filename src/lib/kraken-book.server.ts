@@ -364,13 +364,8 @@ async function readKrakenBookNow(key: KrakenKey): Promise<KrakenBook> {
  */
 export function freeBaseOf(book: KrakenBook, base: string): number | null {
   if (!book.ok || book.staleNote) return null;
-  const { tidyAsset } = require_tidy();
-  const want = tidyAsset(base);
-  const line = book.coins.find((c) => tidyAsset(c.asset) === want);
+  const want = tidyAssetCode(base);
+  const line = book.coins.find((c) => tidyAssetCode(c.asset) === want);
   if (!line) return 0;
   return line.free ?? line.amount;
-}
-
-function require_tidy() {
-  return { tidyAsset: tidyAssetCode };
 }
