@@ -8,7 +8,6 @@ import { HEDGE_ASSETS, type HedgeParams } from "./hedge-point";
  * venue, version and the shorts acknowledgment are set by the server.
  */
 
-const F = (n: number) => n;
 
 export function hedgeParamSpecs(p: Pick<HedgeParams, "variant" | "venue">): ParamSpec[] {
   const full = p.variant === "full";
@@ -71,7 +70,6 @@ export function hedgeParamSpecs(p: Pick<HedgeParams, "variant" | "venue">): Para
   if (p.venue === "kalshi") {
     specs.push({ key: "direction", label: "Direction", group: "entry", section: "signal", use: "Long and short needs the Kalshi acknowledgments below. Paper only.", unit: "", kind: "select", options: [{ value: "long_only", label: "Long only" }, { value: "long_short", label: "Long and short (paper)" }], defaultValue: "long_only" });
   }
-  void F;
   return specs;
 }
 
