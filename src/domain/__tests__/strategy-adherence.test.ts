@@ -10,7 +10,7 @@ const rule = (over: Partial<StrategyRule> = {}): StrategyRule =>
     min_volume24h_usd: 2_500, edge_floor_points: 6, max_stake_usd: 50, max_shares: 200,
     outcome: "auto", max_open_positions: 3, daily_cap_usd: 150, slippage_points: 3, slippage_bps: 50,
     notes: "", max_symbol_exposure_usd: 100, max_bucket_exposure_usd: 75, spot_edge_floor_points: 1.5,
-    stop_loss_pct: 5,
+    stop_loss_pct: 5, trailing_stop_pct: 5,
     ...over,
   });
 

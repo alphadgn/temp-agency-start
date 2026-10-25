@@ -18,7 +18,7 @@ const rule = (over: Partial<Record<keyof StrategyRule, unknown>> = {}): Strategy
     asset: "BTC", direction: "any", min_days: 0, max_days: 0, min_liquidity_usd: 0, min_volume24h_usd: 0,
     edge_floor_points: 0, max_stake_usd: 6, max_shares: 200, outcome: "auto", max_open_positions: 3,
     daily_cap_usd: 150, slippage_points: 0, notes: "", spot_edge_floor_points: 1.5, slippage_bps: 50,
-    stop_loss_pct: 5, take_profit_pct: 3,
+    stop_loss_pct: 5, trailing_stop_pct: 5, take_profit_pct: 3,
     ...over,
   });
 

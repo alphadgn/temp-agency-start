@@ -26,7 +26,7 @@ describe("category rule sets", () => {
   });
   it("a crypto spot rule without a stop is refused; with one it passes", () => {
     expect(categoryRulesProblem("crypto_spot", [spot()])).toMatch(/has no stop/);
-    expect(categoryRulesProblem("crypto_spot", [spot({ stop_loss_pct: 3.5 })])).toBeNull();
+    expect(categoryRulesProblem("crypto_spot", [spot({ stop_loss_pct: 3.5, trailing_stop_pct: 3.5 })])).toBeNull();
   });
   it("categories no venue offers refuse every save", () => {
     expect(categoryRulesProblem("options", [spot({ stop_loss_pct: 3.5 })])).toMatch(/no connected venue/);
