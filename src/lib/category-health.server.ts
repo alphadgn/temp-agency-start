@@ -151,6 +151,16 @@ export async function runCategoryHealth(now = Date.now()): Promise<{ reviewed: n
   if (rows.length > 0) {
     const { error } = await db.from("category_health_reports").insert(rows);
     if (error) throw new Error(error.message);
+    const { notify } = await import("@/lib/notify.server");
+    for (const r of rows.filter((x) => x.status === "failing")) {
+      await notify(r.user_id, {
+        event: { kind: "category_failing" },
+        title: `Category health: ${r.strategy_name} is Failing`,
+        body: (r.reasons as unknown as string[]).slice(0, 2).join("; "),
+        link: "/strategy",
+        dedupeKey: `category-failing:${r.strategy_ref}:${runAt}`,
+      });
+    }
   }
   return { reviewed: rows.length, failing: rows.filter((r) => r.status === "failing").length };
 }

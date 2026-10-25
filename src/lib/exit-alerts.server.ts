@@ -53,6 +53,16 @@ export async function alertHolder(args: {
   } catch {
     /* a log failure is not a trading failure */
   }
+  {
+    const { notify } = await import("@/lib/notify.server");
+    await notify(args.userId, {
+      event: args.kind === "exit" ? { kind: "exit_failed", failures: args.failures } : { kind: "unprotected" },
+      title: text.title,
+      body: text.body,
+      link: "/dashboard#open-positions",
+      dedupeKey: `${args.kind}-alert:${args.positionId}:${args.failures}`,
+    });
+  }
   try {
     const { sendPushToUser } = await import("@/lib/push.server");
     const r = await sendPushToUser(args.userId, { title: text.title, body: text.body, url: "/dashboard", tag: `${args.kind}-alert-${args.positionId}` });
