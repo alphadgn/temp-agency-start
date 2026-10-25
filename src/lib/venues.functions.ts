@@ -88,3 +88,11 @@ export const readVenueRules = createServerFn({ method: "GET" })
     const { venueRulesFor } = await import("@/lib/venue-rules.server");
     return venueRulesFor(context.userId, data.venue);
   });
+
+/** Dry run: the holder's Re-entry stake sized on Kraken, Robinhood and Kalshi with live prices. Places nothing. */
+export const readReentryDryRun = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }): Promise<import("@/lib/sizing-dry-run.server").DryRun> => {
+    const { reentryDryRun } = await import("@/lib/sizing-dry-run.server");
+    return reentryDryRun(context.userId);
+  });

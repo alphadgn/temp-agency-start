@@ -238,7 +238,7 @@ export function sizeVenueOrder(
   // Kalshi event contracts: whole contracts at a cent price; the fee comes out of the stake.
   if (rules.instrument !== "event_contract") return { ok: false, reason: `${rules.symbol}: sizing for ${rules.instrument} is not available` };
   const tick = rules.priceTick ?? 0.01;
-  const price = Math.ceil(args.price / tick - 1e-9) * tick;
+  const price = Number((Math.ceil(args.price / tick - 1e-9) * tick).toFixed(decimalsOf(tick)));
   if (!(price > 0 && price < 1)) return { ok: false, reason: "a contract price must be between 0 and 1 dollar" };
   const perContract = price + kalshiTakerFee(price, 1, rules.feeMultiplier ?? 1);
   let contracts = Math.floor(args.stakeUsd / perContract + 1e-9);

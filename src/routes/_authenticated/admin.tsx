@@ -1,5 +1,6 @@
 import { useRef, useState } from "react";
 import { AdminCategoryHealth } from "@/components/CategoryHealthPanel";
+import { SizingDryRun } from "@/components/SizingDryRun";
 import { VenueRulesTable } from "@/components/VenueRulesTable";
 import { VenueChip } from "@/components/VenueSurface";
 import { createFileRoute, Link } from "@tanstack/react-router";
@@ -73,7 +74,12 @@ function AdminPage() {
         {tab === "overview" && <Overview />}
         {tab === "users" && <Users />}
         {tab === "health" && <Health />}
-        {tab === "venue rules" && <VenueRulesTable venue={null} title="Venue rules" />}
+        {tab === "venue rules" && (
+          <>
+            <VenueRulesTable venue={null} title="Venue rules" />
+            <SizingDryRun />
+          </>
+        )}
         {tab === "category health" && <AdminCategoryHealth />}
         {tab === "controls" && <Controls />}
         {tab === "audit" && <Audit />}
