@@ -824,6 +824,69 @@ export type Database = {
         }
         Relationships: []
       }
+      notification_prefs: {
+        Row: {
+          proposals_email: boolean
+          proposals_push: boolean
+          show_floating_button: boolean
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          proposals_email?: boolean
+          proposals_push?: boolean
+          show_floating_button?: boolean
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          proposals_email?: boolean
+          proposals_push?: boolean
+          show_floating_button?: boolean
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      notifications: {
+        Row: {
+          body: string
+          created_at: string
+          dedupe_key: string
+          id: string
+          kind: string
+          link: string | null
+          read_at: string | null
+          severity: string
+          title: string
+          user_id: string
+        }
+        Insert: {
+          body?: string
+          created_at?: string
+          dedupe_key: string
+          id?: string
+          kind: string
+          link?: string | null
+          read_at?: string | null
+          severity: string
+          title: string
+          user_id: string
+        }
+        Update: {
+          body?: string
+          created_at?: string
+          dedupe_key?: string
+          id?: string
+          kind?: string
+          link?: string | null
+          read_at?: string | null
+          severity?: string
+          title?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       perps_strategies: {
         Row: {
           group_id: string
