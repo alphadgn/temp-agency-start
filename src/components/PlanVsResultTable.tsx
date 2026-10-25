@@ -7,7 +7,7 @@ import { useAuth } from "@/lib/auth";
 const t = (iso: string | null) => (iso ? new Date(iso).toISOString().replace("T", " ").slice(0, 16) : "not reached");
 const px = (n: number | null) => (n === null ? "none" : `$${Number(n.toPrecision(8)).toLocaleString("en-US", { maximumFractionDigits: 6 })}`);
 
-const HEADS = ["Trade", "Side · entry", "Stop", "Target", "Stop crossed", "Target crossed", "Exit", "Slippage", "Result"] as const;
+const HEADS = ["Trade", "Side · entry", "Stop", "Target", "Stop loss", "Take profit", "Exit", "Slippage", "Result"] as const;
 
 /** Per-trade plan vs result: levels, first crossing from stored candles, the exit, and whether it followed the plan. */
 export function PlanVsResultTable() {

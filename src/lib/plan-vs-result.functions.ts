@@ -61,17 +61,26 @@ export const planVsResult = createServerFn({ method: "GET" })
       // Candles: 1-minute where kept, otherwise 5-minute.
       let minutes: number | null = null;
       let candles: { t: number; h: number; l: number }[] = [];
+      const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+      const { fetchAllPages } = await import("@/lib/paged");
       for (const iv of [1, 5]) {
         // Candles are server-only market data: read with the service role; the pair and window come from the holder's own position.
-        const { data: cs } = await (await import("@/integrations/supabase/client.server")).supabaseAdmin
-          .from("candles")
-          .select("open_time,high,low")
-          .eq("pair", p.pair)
-          .eq("interval_minutes", iv)
-          .gte("open_time", new Date(from - iv * 60_000).toISOString())
-          .lt("open_time", new Date(to).toISOString())
-          .order("open_time", { ascending: true })
-          .limit(20_000);
+        // Paged: the database returns at most 1,000 rows per request, and a
+        // two-day trade has ~2,900 one-minute candles. A single capped read
+        // cut the window short and reported later crossings as "not reached".
+        const cs = await fetchAllPages(
+          (a, b) =>
+            supabaseAdmin
+              .from("candles")
+              .select("open_time,high,low")
+              .eq("pair", p.pair)
+              .eq("interval_minutes", iv)
+              .gte("open_time", new Date(from - iv * 60_000).toISOString())
+              .lt("open_time", new Date(to).toISOString())
+              .order("open_time", { ascending: true })
+              .range(a, b),
+          50_000,
+        );
         if (cs && cs.length > 0) {
           minutes = iv;
           candles = cs.map((c) => ({ t: Date.parse(c.open_time), h: Number(c.high), l: Number(c.low) }));
