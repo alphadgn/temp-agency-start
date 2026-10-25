@@ -308,6 +308,42 @@ export type Database = {
         }
         Relationships: []
       }
+      category_health_reports: {
+        Row: {
+          category: string
+          id: string
+          numbers: Json
+          reasons: Json
+          run_at: string
+          status: string
+          strategy_name: string
+          strategy_ref: string
+          user_id: string
+        }
+        Insert: {
+          category: string
+          id?: string
+          numbers?: Json
+          reasons?: Json
+          run_at?: string
+          status: string
+          strategy_name: string
+          strategy_ref: string
+          user_id: string
+        }
+        Update: {
+          category?: string
+          id?: string
+          numbers?: Json
+          reasons?: Json
+          run_at?: string
+          status?: string
+          strategy_name?: string
+          strategy_ref?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       dealer_gamma_snapshots: {
         Row: {
           call_wall: number | null
