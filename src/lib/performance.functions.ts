@@ -101,3 +101,60 @@ export const myPerformance = createServerFn({ method: "GET" })
       ],
     };
   });
+
+export interface StrategyLine {
+  readonly key: string;
+  readonly name: string;
+  readonly colour: string;
+  readonly mode: "paper" | "live";
+  readonly line: TotalLine;
+}
+
+/**
+ * The owner chart: the signed-in holder's own fills, one line per strategy
+ * and mode (paper dashed, live solid), realised plus open P&L. RLS scopes
+ * every read to the caller.
+ */
+export const myStrategyPerformance = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator(rangeInput)
+  .handler(async ({ context, data: input }): Promise<{ lines: readonly StrategyLine[]; startMs: number }> => {
+    const { fetchAllPages } = await import("@/lib/paged");
+    const { attributeFills, strategyColour, UNATTRIBUTED } = await import("@/domain/strategy-performance");
+    const db = context.supabase;
+    let rows: { payload: unknown }[];
+    try {
+      rows = await fetchAllPages((from, to) =>
+        db.from("employment_events").select("payload").eq("user_id", context.userId).eq("type", "fill").order("at", { ascending: true }).order("id", { ascending: true }).range(from, to),
+      );
+    } catch {
+      throw new Error("Your performance data is unavailable right now");
+    }
+    const fills = rows.map((r) => parseFillPayload((r.payload ?? {}) as Record<string, unknown>)).filter((f): f is FillPayload => f !== null);
+    const [{ data: props }, { data: pos }, { data: strats }] = await Promise.all([
+      db.from("proposals").select("venue_order_id,strategy_id").eq("user_id", context.userId).not("venue_order_id", "is", null).not("strategy_id", "is", null).limit(5000),
+      db.from("positions").select("strategy_id,pair,mode,opened_at,closed_at,venue").eq("user_id", context.userId).limit(5000),
+      db.from("strategies").select("id,name,kind,source,params").eq("user_id", context.userId),
+    ]);
+    const byOrder = new Map<string, string>();
+    for (const p of props ?? []) if (p.venue_order_id && p.strategy_id) byOrder.set(p.venue_order_id, p.strategy_id);
+    const positions = (pos ?? []).map((p) => ({ strategyId: p.strategy_id, pair: p.pair, mode: p.mode, openedAtMs: p.opened_at ? Date.parse(p.opened_at) : null, closedAtMs: p.closed_at ? Date.parse(p.closed_at) : null }));
+    const venueOf = new Map<string, string>();
+    for (const p of pos ?? []) if (p.strategy_id && !venueOf.has(p.strategy_id)) venueOf.set(p.strategy_id, p.venue);
+    const groups = attributeFills(fills, byOrder, positions);
+    const win = windowFor(input.range, Date.now(), earliest(fills));
+    const { marksFor } = await import("@/lib/marks.server");
+    const marks = await marksFor(fills, win.startMs, win.endMs);
+    const lines: StrategyLine[] = [];
+    for (const [sid, list] of groups) {
+      const s = (strats ?? []).find((x) => x.id === sid);
+      const name = sid === UNATTRIBUTED ? "Unattributed fills" : s?.name ?? "Deleted strategy";
+      const colour = sid === UNATTRIBUTED || !s ? "var(--fg-faint)" : strategyColour({ kind: s.kind, source: s.source, venue: venueOf.get(sid) ?? null });
+      for (const mode of ["live", "paper"] as const) {
+        const mine = list.filter((f) => f.mode === mode);
+        if (mine.length === 0) continue;
+        lines.push({ key: `${sid}:${mode}`, name, colour, mode, line: foldTotalLine(mode === "live" ? "mine_live" : "mine_paper", mine, win, marks, DEFAULT_TAKER_RATE) });
+      }
+    }
+    return { startMs: win.startMs, lines };
+  });
