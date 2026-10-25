@@ -852,16 +852,30 @@ export function Web3Root() {
    * so the session lands in its own storage.
    */
   const pairingFn = useServerFn(reownPairing);
-  const [pairingCfg, setPairingCfg] = useState<{ projectId: string | null; links: PairingLinks } | null>(null);
+  type PairingCfg = { projectId: string | null; links: PairingLinks };
+  const [pairingCfg, setPairingCfg] = useState<PairingCfg | null>(null);
+  const pairingLoad = useRef<Promise<PairingCfg> | null>(null);
+  /** The pairing settings, fetched once; a tap that comes before they arrive waits for them. */
+  const loadPairing = useCallback((): Promise<PairingCfg> => {
+    if (!pairingLoad.current) {
+      pairingLoad.current = pairingFn()
+        .then((cfg): PairingCfg => (cfg.projectId ? { projectId: cfg.projectId, links: { "io.rabby": RABBY_WC_LINKS, ...cfg.links } } : { projectId: null, links: {} }))
+        .catch((): PairingCfg => ({ projectId: null, links: {} }))
+        .then((cfg) => {
+          setPairingCfg(cfg);
+          if (!cfg.projectId) pairingLoad.current = null;
+          return cfg;
+        });
+    }
+    return pairingLoad.current;
+  }, [pairingFn]);
   const [hasPending, setHasPending] = useState(false);
   useEffect(() => setHasPending(readPending() !== null), []);
   useEffect(() => {
     if (pairingCfg) return;
     if (!((open && (handheld || standalone)) || hasPending)) return;
-    void pairingFn()
-      .then((cfg) => setPairingCfg(cfg.projectId ? { projectId: cfg.projectId, links: { "io.rabby": RABBY_WC_LINKS, ...cfg.links } } : cfg))
-      .catch(() => setPairingCfg({ projectId: null, links: {} }));
-  }, [open, handheld, standalone, hasPending, pairingCfg, pairingFn]);
+    void loadPairing();
+  }, [open, handheld, standalone, hasPending, pairingCfg, loadPairing]);
   const pairing = pairingCfg?.projectId ? pairingCfg.links : null;
 
   type WcProvider = Awaited<ReturnType<(typeof import("@walletconnect/ethereum-provider"))["EthereumProvider"]["init"]>>;
