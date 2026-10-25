@@ -120,6 +120,13 @@
       "when": 1792936125434,
       "tag": "0016_notifications_and_prefs",
       "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1792944421722,
+      "tag": "0017_revoke_new_server_only_tables",
+      "breakpoints": true
     }
   ]
 }
