@@ -2,7 +2,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { TempPortrait } from "@/components/TempPortrait";
-import { COLLECTION_SIZE, DATASET_NOTICE, fetchMetadata } from "@/domain/collection";
+import { COLLECTION_SIZE, fetchMetadata } from "@/domain/collection";
 import { padTokenId } from "@/domain/token";
 import { foldRoster } from "@/domain/roster";
 import { useLedger } from "@/lib/ledger";
@@ -118,12 +118,7 @@ function CollectionPage() {
     <main className="mx-auto max-w-6xl px-4 py-6">
       <SectionTabs section="temps" />
       <h1 className="text-2xl">Collection</h1>
-      <p className="mt-2 max-w-3xl text-sm">
-        {COLLECTION_SIZE.toLocaleString("en-US")} TEMPs were issued. This page shows {PAGE_SIZE} at
-        a time; the rest are not mounted. Every frame keeps its square whether or not a gateway
-        answers, so a slow portrait never moves the page.
-      </p>
-      <p className="mt-2 max-w-3xl font-mono text-xs text-ink-muted">{DATASET_NOTICE}</p>
+      <p className="mt-2 max-w-3xl text-sm">{COLLECTION_SIZE.toLocaleString("en-US")} TEMPs</p>
 
       <div className="mt-5 flex flex-wrap items-center gap-2">
         <button

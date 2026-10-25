@@ -10,10 +10,8 @@ import { DESK_TITLE, RANK_TITLE, type Desk } from "@/domain/events";
 import { DESK_BRIEF, deskGateReason, rankReaches } from "@/domain/desks";
 import { foldCareer } from "@/domain/career";
 import {
-  OWNERSHIP_METHOD,
   SIGNING_MEANS,
   TEMP_CHAIN_ID,
-  TEMP_CHAIN_NAME,
   TEMP_CONTRACT,
   TEMP_EXPLORER,
   TEMP_OPENSEA_URL,
@@ -285,11 +283,7 @@ function HirePage() {
     <main className="mx-auto max-w-6xl px-4 py-6">
       <SectionTabs section="temps" />
       <h1 className="text-2xl">Hire your TEMPs</h1>
-      <p className="mt-2 max-w-3xl text-sm">
-        Connect the wallet that holds your TEMPs. Ownership is read from the contract on{" "}
-        {TEMP_CHAIN_NAME}, not from an indexer and not from anything you type.
-      </p>
-      <p className="mt-2 max-w-3xl font-mono text-xs text-ink-muted">{OWNERSHIP_METHOD}</p>
+      <p className="mt-2 max-w-3xl text-sm">Connect the wallet that holds your TEMPs.</p>
       <p className="mt-1 max-w-3xl font-mono text-xs text-ink-faint">
         Contract{" "}
         <a
