@@ -84,3 +84,20 @@ describe("venue rules: one sizing function for every venue", () => {
     expect(kalshiEventRules({ series: "X", feeType: "quadratic", feeMultiplier: 0.5, priceStep: 0.01, readAtMs: 0 }).feeFormula).toMatch(/0\.5 x 0\.07/);
   });
 });
+
+describe("published fees and Kalshi rounding", () => {
+  it("Robinhood shows its published fee text and sources even when not connected; no rate is invented", async () => {
+    const { unavailableRules, ROBINHOOD_PUBLISHED_FEES } = await import("@/domain/venue-rules");
+    const r = unavailableRules("robinhood", "spot", "BTC-USD", "not available, not connected", "x");
+    expect(r.feeFormula).toContain("$0.95 per $100");
+    expect(r.feeSources).toEqual(ROBINHOOD_PUBLISHED_FEES.sources);
+    expect(r.takerFeePct).toBeNull();
+  });
+  it("Kalshi limit prices land exactly on the tick", async () => {
+    const { kalshiEventRules, sizeVenueOrder } = await import("@/domain/venue-rules");
+    const rules = kalshiEventRules({ series: "KXETHD", feeType: "quadratic", feeMultiplier: 1, priceStep: 0.01, readAtMs: 0 });
+    const z = sizeVenueOrder(rules, { stakeUsd: 4, price: 0.47, side: "buy" });
+    expect(z.ok && z.limitPrice).toBe(0.47);
+    expect(z.ok && z.qty).toBe(8);
+  });
+});
