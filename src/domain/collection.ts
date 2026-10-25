@@ -80,5 +80,3 @@ export async function fetchMetadata(tokenId: number, signal?: AbortSignal): Prom
   throw lastError instanceof Error ? lastError : new Error("No gateway answered for this token.");
 }
 
-export const DATASET_NOTICE =
-  "Rarity ranking and trait search are not available until the collection dataset is loaded. This build has no baked trait data, and building one by fetching 2,222 metadata files from a gateway is not acceptable, so no rarity number is shown or inferred.";
