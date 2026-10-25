@@ -97,7 +97,7 @@ export function VenueRulesTable({ venue, title = "Venue rules used" }: { venue: 
   );
 }
 
-function FeeLinks({ links }: { links?: readonly string[] }) {
+function FeeLinks({ links }: { links?: readonly string[] | undefined }) {
   if (!links || links.length === 0) return null;
   return (
     <span className="block">
