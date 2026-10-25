@@ -125,8 +125,8 @@ describe("Re-entry: every entry setting changes the evaluator's answer", () => {
     expect(passes(rule({ take_profit_pct: 3 }))).toBe(true);
   });
   it("only the listed settings can be patched", () => {
-    const patch = reentryPatch({ asset: "ETH", stop_loss_pct: 0, max_symbol_exposure_usd: "" });
-    expect(patch).toEqual({ stop_loss_pct: null, max_symbol_exposure_usd: null });
+    const patch = reentryPatch({ asset: "ETH", take_profit_pct: 0, max_symbol_exposure_usd: "" });
+    expect(patch).toEqual({ take_profit_pct: null, max_symbol_exposure_usd: null });
     expect(REENTRY_PARAMS.some((p) => p.key === "edge_floor_points" || p.key === "slippage_points")).toBe(false);
   });
 });
@@ -138,36 +138,37 @@ const candle = (h: number, l: number, c: number, t = 0, v = 1, o = c): Candle =>
 
 describe("Re-entry: every exit setting changes the exit decision", () => {
   const exitFor = (r: StrategyRule, last: Candle, now = 3_600_000, rsiNow: number | null = null) => {
+  const xr = (o: Partial<StrategyRule> = {}) => rule({ trailing_stop_pct: null, ...o });
     const plan = positionExitPlan(ruleExitParamsOf(r, r.rsi_sell_above ?? null), 100);
     return decideRuleExit({ position: pos({ stop: plan.stop, target: plan.target }), candles: [last], params: plan.params, now, rsi: rsiNow, feeRate: 0.004 }).kind;
   };
   it("stop-loss", () => {
-    expect(exitFor(rule({ stop_loss_pct: 5 }), candle(101, 96, 100))).toBe("hold");
-    expect(exitFor(rule({ stop_loss_pct: 3 }), candle(101, 96, 100))).toBe("sell_all");
+    expect(exitFor(xr({ stop_loss_pct: 5 }), candle(101, 96, 100))).toBe("hold");
+    expect(exitFor(xr({ stop_loss_pct: 3 }), candle(101, 96, 100))).toBe("sell_all");
   });
   it("take-profit", () => {
-    expect(exitFor(rule({ take_profit_pct: 3 }), candle(102, 99, 101))).toBe("hold");
-    expect(exitFor(rule({ take_profit_pct: 1.5 }), candle(102, 99, 101))).toBe("sell_all");
+    expect(exitFor(xr({ take_profit_pct: 3 }), candle(102, 99, 101))).toBe("hold");
+    expect(exitFor(xr({ take_profit_pct: 1.5 }), candle(102, 99, 101))).toBe("sell_all");
   });
   it("trailing stop", () => {
-    expect(exitFor(rule({ trailing_stop_pct: null }), candle(102, 100, 101))).toBe("hold");
-    expect(exitFor(rule({ trailing_stop_pct: 2 }), candle(102, 100, 101))).toBe("raise_stop");
+    expect(exitFor(xr({ trailing_stop_pct: null }), candle(102, 100, 101))).toBe("hold");
+    expect(exitFor(xr({ trailing_stop_pct: 2 }), candle(102, 100, 101))).toBe("raise_stop");
   });
   it("max hold", () => {
-    expect(exitFor(rule({ max_hold_hours: 2, force_exit_at_max_hold: true }), candle(101, 99, 100))).toBe("hold");
-    expect(exitFor(rule({ max_hold_hours: 1, force_exit_at_max_hold: true }), candle(101, 99, 100))).toBe("sell_all");
+    expect(exitFor(xr({ max_hold_hours: 2, force_exit_at_max_hold: true }), candle(101, 99, 100))).toBe("hold");
+    expect(exitFor(xr({ max_hold_hours: 1, force_exit_at_max_hold: true }), candle(101, 99, 100))).toBe("sell_all");
   });
   it("minimum profit to exit and force exit", () => {
     // flat at max hold: holds unless forced
-    expect(exitFor(rule({ max_hold_hours: 1 }), candle(101, 99, 100))).toBe("hold");
-    expect(exitFor(rule({ max_hold_hours: 1, force_exit_at_max_hold: true }), candle(101, 99, 100))).toBe("sell_all");
+    expect(exitFor(xr({ max_hold_hours: 1 }), candle(101, 99, 100))).toBe("hold");
+    expect(exitFor(xr({ max_hold_hours: 1, force_exit_at_max_hold: true }), candle(101, 99, 100))).toBe("sell_all");
     // +2% at max hold: sells at a 0.3% minimum, holds at a 2% minimum
-    expect(exitFor(rule({ max_hold_hours: 1, min_profit_pct: 0.3 }), candle(102.5, 101, 102))).toBe("sell_all");
-    expect(exitFor(rule({ max_hold_hours: 1, min_profit_pct: 2 }), candle(102.5, 101, 102))).toBe("hold");
+    expect(exitFor(xr({ max_hold_hours: 1, min_profit_pct: 0.3 }), candle(102.5, 101, 102))).toBe("sell_all");
+    expect(exitFor(xr({ max_hold_hours: 1, min_profit_pct: 2 }), candle(102.5, 101, 102))).toBe("hold");
   });
   it("RSI sell level", () => {
-    expect(exitFor(rule({ rsi_sell_above: 80 }), candle(102, 100, 102), 3_600_000, 75)).toBe("hold");
-    expect(exitFor(rule({ rsi_sell_above: 70 }), candle(102, 100, 102), 3_600_000, 75)).toBe("sell_all");
+    expect(exitFor(xr({ rsi_sell_above: 80 }), candle(102, 100, 102), 3_600_000, 75)).toBe("hold");
+    expect(exitFor(xr({ rsi_sell_above: 70 }), candle(102, 100, 102), 3_600_000, 75)).toBe("sell_all");
   });
   it("exit candles, RSI period and candle interval carry onto the position", () => {
     const p = ruleExitParamsOf(rule({ exit_candle_minutes: 15, rsi_period: 7, candle_interval_minutes: 240 }), 70);

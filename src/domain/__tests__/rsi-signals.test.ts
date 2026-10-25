@@ -48,8 +48,8 @@ describe("RSI defaults", () => {
     expect(rsiSellAboveOf(rule({ rsi_sell_above: 100 }))).toBeNull();
   });
   it("the RSI sell puts a rule on the exits engine", () => {
-    expect(ruleHasExits(rule({ stop_loss_pct: null }))).toBe(true);
-    expect(ruleHasExits(rule({ stop_loss_pct: null, rsi_sell_above: 100 }))).toBe(false);
+    expect(ruleHasExits(rule({ stop_loss_pct: null, trailing_stop_pct: null }))).toBe(true);
+    expect(ruleHasExits(rule({ stop_loss_pct: null, trailing_stop_pct: null, rsi_sell_above: 100 }))).toBe(false);
   });
 });
 
