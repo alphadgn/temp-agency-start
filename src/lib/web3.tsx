@@ -1466,8 +1466,9 @@ function Dialog({
   const reopen = pairedBusy ? (phase === "connecting" ? pairUri : busyLinks ? walletForegroundLink(busyLinks) : null) : null;
 
   // A way into the wallet being waited on, unless it is already in this browser.
+  // Never in the saved app: a wallet's own browser would hold the session, not this app.
   const outsideLink =
-    busyRdns !== null && byRdns.has(busyRdns)
+    standalone || (busyRdns !== null && byRdns.has(busyRdns))
       ? null
       : walletBrowserLink(busyRdns ?? "io.metamask", here);
 
