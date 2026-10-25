@@ -38,7 +38,7 @@ interface Knobs {
 }
 
 /** The stop-loss every house rule carries, % below the fill. */
-export const HOUSE_STOP_LOSS_PCT = 5;
+export const HOUSE_STOP_LOSS_PCT = 3.5;
 
 const KNOBS: Record<PresetId, Knobs> = {
   cautious: {

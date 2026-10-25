@@ -154,7 +154,7 @@ export function kalshiEventRules(args: { series: string; feeType: string | null;
     venueLeverageMax: null,
     marginMode: "none",
     nativeStops: false,
-    stopNote: "app-managed: sells YES when its bid falls the set % below entry; max loss = cost",
+    stopNote: "no stop-loss (prediction market): held to settlement or sold on the book; max loss = premium paid",
     source: `Kalshi series ${args.series} and its open markets (public)`,
     readAtMs: args.readAtMs,
   };
