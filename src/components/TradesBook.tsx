@@ -1,5 +1,10 @@
 import { useMemo, useState } from "react";
 import { Link } from "@tanstack/react-router";
+import { useQuery } from "@tanstack/react-query";
+import { useServerFn } from "@tanstack/react-start";
+import { listOpenPositions } from "@/lib/positions.functions";
+import { formatPrice } from "@/domain/exits";
+import { useAuth } from "@/lib/auth";
 import { signedMoney } from "@/domain/agent-card";
 import { foldCareer } from "@/domain/career";
 import { foldFinancial, formatCents, formatUsd } from "@/domain/financial";
@@ -77,15 +82,27 @@ export function TradesBook({ closed }: { closed: readonly ClosedTradeRow[] }) {
     return rows.sort((a, b) => a.tempId - b.tempId || a.positionId.localeCompare(b.positionId));
   }, [roster, events]);
 
+  // Spot positions (Kraken, Robinhood) come from the positions table with live
+  // marks, refreshed every minute: only positions still open, real money only.
+  const { user, ready } = useAuth();
+  const fetchPositions = useServerFn(listOpenPositions);
+  const posQ = useQuery({ queryKey: ["open-positions"], queryFn: () => fetchPositions(), enabled: ready && !!user, refetchInterval: 60_000 });
+  const spot = (posQ.data ?? []).filter((p) => p.mode === "live" && (p.status === "open" || p.status === "pending_entry"));
+
   const excluded = open.filter((r) => r.markCents === null);
-  // One book: every position was bought with the holder's own money.
-  const books = [((): { book: string; rows: typeof open; priced: typeof open; cost: number; marked: number; unrealised: number } => {
-    const rows = open;
-    const priced = rows.filter((r) => r.markCents !== null);
-    const cost = priced.reduce((s, r) => s + r.shares * r.costCents, 0);
-    const marked = priced.reduce((s, r) => s + r.shares * (r.markCents ?? 0), 0);
-    return { book: "live", rows, priced, cost, marked, unrealised: marked - cost };
-  })()];
+  const spotExcluded = spot.filter((p) => p.status === "open" && (p.unrealisedUsd === null || p.entry === null));
+  // One book in dollars: prediction contracts (cents per share) plus spot (dollars per coin).
+  const book = (() => {
+    const pricedPm = open.filter((r) => r.markCents !== null);
+    const pmCost = pricedPm.reduce((x, r) => x + (r.shares * r.costCents) / 100, 0);
+    const pmMarked = pricedPm.reduce((x, r) => x + (r.shares * (r.markCents ?? 0)) / 100, 0);
+    const pricedSpot = spot.filter((p) => p.status === "open" && p.unrealisedUsd !== null && p.entry !== null);
+    const spotCost = pricedSpot.reduce((x, p) => x + p.entry! * p.remainingQty, 0);
+    const spotMarked = pricedSpot.reduce((x, p) => x + p.entry! * p.remainingQty + p.unrealisedUsd!, 0);
+    const cost = pmCost + spotCost;
+    const marked = pmMarked + spotMarked;
+    return { priced: pricedPm.length + pricedSpot.length, cost, marked, unrealised: marked - cost };
+  })();
 
   const mandates = useMemo(() => {
     return roster
@@ -240,18 +257,23 @@ export function TradesBook({ closed }: { closed: readonly ClosedTradeRow[] }) {
         </p>
       )}
 
-      {excluded.length > 0 && (
+      {(excluded.length > 0 || spotExcluded.length > 0) && (
         <div className="mt-4 border-2 border-tie p-3" role="note">
           <p className="stencil text-tie">valuation incomplete</p>
           <p className="mt-1 text-sm">
-            {excluded.length} open position{excluded.length === 1 ? " has" : "s have"} no usable
-            mark and {excluded.length === 1 ? "is" : "are"} excluded from every total below. Cost is
+            {excluded.length + spotExcluded.length} open position{excluded.length + spotExcluded.length === 1 ? " has" : "s have"} no usable
+            mark and {excluded.length + spotExcluded.length === 1 ? "is" : "are"} excluded from every total below. Cost is
             never substituted for an unknown mark.
           </p>
           <ul className="mt-1 font-mono text-[11px] text-ink-muted">
             {excluded.map((r) => (
               <li key={r.positionId}>
                 {padTokenId(r.tempId)} · {r.positionId} · {r.market}
+              </li>
+            ))}
+            {spotExcluded.map((p) => (
+              <li key={p.id}>
+                {padTokenId(p.tempId)} · {p.pair} on {p.venue}: no live price
               </li>
             ))}
           </ul>
@@ -262,32 +284,56 @@ export function TradesBook({ closed }: { closed: readonly ClosedTradeRow[] }) {
 
       <section className="mt-6">
         <h2 className="text-xl">Open positions</h2>
-        {books.map((b) => (
-          <div key={b.book} className="mt-3">
-            <div className="stencil text-ink-muted">
-              REAL MONEY: your own funds at the venue
-            </div>
-            <div className="mt-1 grid grid-cols-1 gap-[2px] border-2 border-line bg-line sm:grid-cols-3">
-              {[
-                { label: "cost of priced positions", value: formatUsd(b.cost / 100) },
-                { label: "marked value", value: formatUsd(b.marked / 100) },
-                { label: "unrealised", value: formatUsd(b.unrealised / 100, true) },
-              ].map((tile) => (
-                <div key={tile.label} className="bg-paper p-3">
-                  <div className="stencil text-ink-muted">{tile.label}</div>
-                  <div className="mt-1 font-mono text-lg tabular-nums">
-                    {b.priced.length === 0 ? "no position" : tile.value}
-                  </div>
+        <div className="mt-3">
+          <div className="stencil text-ink-muted">REAL MONEY: your own funds at the venue</div>
+          <div className="mt-1 grid grid-cols-1 gap-[2px] border-2 border-line bg-line sm:grid-cols-3">
+            {[
+              { label: "cost of priced positions", value: formatUsd(book.cost) },
+              { label: "marked value", value: formatUsd(book.marked) },
+              { label: "unrealised", value: formatUsd(book.unrealised, true) },
+            ].map((tile) => (
+              <div key={tile.label} className="bg-paper p-3">
+                <div className="stencil text-ink-muted">{tile.label}</div>
+                <div className="mt-1 font-mono text-lg tabular-nums">
+                  {posQ.isLoading && open.length === 0 ? "reading" : book.priced === 0 ? (spot.length + open.length === 0 ? "no position" : "unpriced") : tile.value}
                 </div>
-              ))}
-            </div>
+              </div>
+            ))}
           </div>
-        ))}
+          <p className="mt-1 font-mono text-[11px] text-ink-faint">
+            Spot marks are live venue prices, refreshed every minute{posQ.dataUpdatedAt ? `; last read ${new Date(posQ.dataUpdatedAt).toISOString().slice(11, 19)} UTC` : ""}.
+          </p>
+        </div>
+
+        {spot.length > 0 && (
+          <div className="mt-3 grid gap-3 md:grid-cols-2">
+            {spot.map((p) => (
+              <article key={p.id} className="panel p-3 font-mono text-xs">
+                <div className="flex flex-wrap items-baseline justify-between gap-2">
+                  <span className="stencil">{p.pair} · spot · {p.venue === "robinhood" ? "Robinhood" : "Kraken"}</span>
+                  <Link to="/temps/$id" params={{ id: String(p.tempId) }} className="underline underline-offset-2">{padTokenId(p.tempId)}</Link>
+                </div>
+                <dl className="mt-2 grid grid-cols-2 gap-x-3 gap-y-1">
+                  <dt className="text-ink-muted">Status</dt><dd>{p.status === "pending_entry" ? "waiting for the buy to fill" : "open"}</dd>
+                  <dt className="text-ink-muted">Size</dt><dd>{formatQty(p.remainingQty, p.lotDecimals)}</dd>
+                  <dt className="text-ink-muted">Entry</dt><dd>{p.entry === null ? "unknown" : formatPrice(p.entry)}</dd>
+                  <dt className="text-ink-muted">Live mark</dt><dd>{p.mark === null ? "no live price" : formatPrice(p.mark)}</dd>
+                  <dt className="text-ink-muted">Cost</dt><dd>{p.entry === null ? "unknown" : formatUsd(p.entry * p.remainingQty)}</dd>
+                  <dt className="text-ink-muted">Unrealised</dt><dd>{p.unrealisedUsd === null ? "unpriced" : formatUsd(p.unrealisedUsd, true)}</dd>
+                  <dt className="text-ink-muted">Stop / target</dt><dd>{formatPrice(p.stop)} / {p.target === null ? "none" : formatPrice(p.target)}</dd>
+                  <dt className="text-ink-muted">Protection</dt><dd className={p.unprotected ? "text-tie" : ""}>{p.unprotected ? "UNPROTECTED" : p.protectiveOrder ? "stop order at the venue" : "checked every minute"}</dd>
+                </dl>
+              </article>
+            ))}
+          </div>
+        )}
 
         {open.length === 0 ? (
-          <p className="mt-3 font-mono text-xs text-ink-muted">
-            The roster holds nothing open. Nothing to value.
-          </p>
+          spot.length === 0 ? (
+            <p className="mt-3 font-mono text-xs text-ink-muted">
+              The roster holds nothing open. Nothing to value.
+            </p>
+          ) : null
         ) : (
           <div className="mt-3 overflow-x-auto border-2 border-line bg-paper">
             <table className="stack-sm w-full sm:min-w-[52rem] border-collapse text-left">
