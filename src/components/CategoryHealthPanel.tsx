@@ -46,7 +46,7 @@ function HealthRows({ rows }: { rows: readonly Row[] }) {
             <dl className="mt-2 grid grid-cols-2 gap-x-3 gap-y-1">
               <dt className="text-ink-muted">Closed trades, 30 days</dt><dd>{num(n["closed30"])} ({num(n["wins30"])} won)</dd>
               <dt className="text-ink-muted">Realised, 30 days</dt><dd>{typeof n["realised30Usd"] === "number" ? `$${(n["realised30Usd"] as number).toFixed(2)}` : "n/a"}</dd>
-              <dt className="text-ink-muted">Monte Carlo 30-day loss</dt><dd>{typeof n["mcLoss30"] === "number" ? `${Math.round((n["mcLoss30"] as number) * 100)}%` : `not run (${num(n["mcSample"])} trades)`}</dd>
+              <dt className="text-ink-muted">Chance of losing 8.5%+ of account</dt><dd>{typeof n["mcAccountLoss"] === "number" ? `${Math.round((n["mcAccountLoss"] as number) * 1000) / 10}%` : n["accountUsd"] == null ? "not computed (account value unknown)" : `not computed (${num(n["mcSample"])} trades)`}</dd>
               <dt className="text-ink-muted">Stops</dt><dd>{n["stopRequired"] ? `${num(n["rulesWithStop"])} of ${num(n["rulesTotal"])} rules; ${num(n["openUnprotected"])} open unprotected` : "not used (prediction market)"}</dd>
               <dt className="text-ink-muted">Price data age</dt><dd>{n["dataAgeMinutes"] === null ? "no stored data" : num(n["dataAgeMinutes"], " min")}</dd>
               <dt className="text-ink-muted">Venue errors, 24h</dt><dd>{num(n["venueErrors24h"])}</dd>
@@ -62,10 +62,10 @@ function HealthRows({ rows }: { rows: readonly Row[] }) {
 function Legend({ runAt, nextRunAt }: { runAt: string | null; nextRunAt: string | null }) {
   return (
     <p className="mt-1 max-w-3xl text-xs text-ink-muted">
-      Reviewed every 6 hours from recent results, Monte Carlo loss probability, stop compliance, data freshness and venue errors.
-      Failing: a required stop missing, an unprotected position, price data over {HEALTH_LIMITS.failDataMinutes / 60} h old, {HEALTH_LIMITS.failVenueErrors}+ venue errors
-      in 24 h, or a {Math.round(HEALTH_LIMITS.failMcLoss * 100)}%+ loss probability. Watch: data over {HEALTH_LIMITS.watchDataMinutes} min old, any venue error,
-      a {Math.round(HEALTH_LIMITS.watchMcLoss * 100)}%+ loss probability or a negative 30-day result. It reads only and never changes a strategy.
+      Reviewed every 6 hours from recent results, account loss chance, stop compliance, data freshness and venue errors.
+      Failing: a stop-loss or trailing stop missing, an unprotected position, price data over {HEALTH_LIMITS.failDataMinutes / 60} h old, {HEALTH_LIMITS.failVenueErrors}+ venue errors
+      in 24 h, or a {HEALTH_LIMITS.failAccountLossChance * 100}%+ chance of losing {HEALTH_LIMITS.accountLossShare * 100}% or more of your entire account value (when it is known).
+      Watch: data over {HEALTH_LIMITS.watchDataMinutes} min old, any venue error, or a negative 30-day result. It reads only and never changes a strategy.
       {runAt ? ` Last review ${new Date(runAt).toISOString().slice(0, 16).replace("T", " ")} UTC.` : ""}
       {nextRunAt ? ` Next about ${new Date(nextRunAt).toISOString().slice(11, 16)} UTC.` : ""}
     </p>
