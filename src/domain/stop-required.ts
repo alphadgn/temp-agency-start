@@ -20,19 +20,36 @@ export interface RuleStopFields {
 
 const on = (x: number | null | undefined): x is number => typeof x === "number" && Number.isFinite(x) && x > 0;
 
-/** True when the rule has a fixed or a trailing stop. */
+/**
+ * The pre-filled stops (set by the holder 2026-10-25): both are % of the
+ * individual trade amount (the stake), never of the asset or the account.
+ * On buy-only spot with no leverage a stop price `pct` below the fill loses
+ * exactly `pct` of the trade amount, before fees.
+ */
+export const DEFAULT_STOP_LOSS_PCT = 3.5;
+export const DEFAULT_TRAILING_STOP_PCT = 3.5;
+
+/** True only when the rule has BOTH a stop-loss and a trailing stop above 0. */
 export function ruleHasStop(rule: RuleStopFields): boolean {
-  return on(rule.stop_loss_pct) || on(rule.trailing_stop_pct);
+  return on(rule.stop_loss_pct) && on(rule.trailing_stop_pct);
 }
 
-export const NO_STOP_TEXT = "every rule needs a stop: set a stop-loss % or a trailing stop % above 0";
+export const NO_STOP_TEXT = "every rule needs both a stop-loss % and a trailing stop % above 0 (percent of the trade amount)";
 
-/** The first rule without a stop, in words; null when every rule has one. */
+/** The first rule missing either stop, in words; null when every rule has both. */
 export function rulesStopProblem(rules: readonly (RuleStopFields & { readonly asset?: string })[]): string | null {
   const i = rules.findIndex((r) => !ruleHasStop(r));
   if (i < 0) return null;
-  const asset = rules[i]!.asset ? ` (${rules[i]!.asset})` : "";
-  return `Not saved: rule ${i + 1}${asset} has no stop. Every rule needs a stop: set a stop-loss % or a trailing stop % above 0.`;
+  const r = rules[i]!;
+  const asset = r.asset ? ` (${r.asset})` : "";
+  const missing = [!on(r.stop_loss_pct) ? "stop-loss" : null, !on(r.trailing_stop_pct) ? "trailing stop" : null].filter(Boolean).join(" and ");
+  return `Not saved: rule ${i + 1}${asset} has no ${missing}. Every rule needs both a stop-loss % and a trailing stop % above 0, as a percent of the trade amount.`;
+}
+
+/** Stop dollars for one trade: pct of the trade amount (stake), never of the asset price level or the account. */
+export function stopLossUsdOfTrade(tradeAmountUsd: number, pct: number): number {
+  if (!(tradeAmountUsd > 0) || !(pct > 0)) return 0;
+  return Math.round(tradeAmountUsd * (pct / 100) * 100) / 100;
 }
 
 /** The plain text of a rule's stop, for checklists: "stop-loss 5%", "trailing 2%", "stop-loss 5%, trailing 2%". */
