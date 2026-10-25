@@ -10,6 +10,7 @@ import { foldRoster } from "@/domain/roster";
 import { useAuth } from "@/lib/auth";
 import { SESSION_NOTICE, useLedger } from "@/lib/ledger";
 import { CollectionChart } from "@/components/CollectionChart";
+import { MyAgentPerformance } from "@/components/MyAgentPerformance";
 import { ShiftControls } from "@/components/ShiftControls";
 import { cn } from "@/lib/utils";
 import { requestWalletDialog } from "@/lib/wallet-slots";
@@ -87,7 +88,7 @@ function Home() {
 
   return (
     <main className="mx-auto max-w-6xl px-4 py-6">
-      <CollectionChart />
+      <OwnerOrCollectionChart />
 
       <section className="mt-6">
         <h1 className="text-xl">Work log</h1>
@@ -213,4 +214,10 @@ function Home() {
       </section>
     </main>
   );
+}
+
+/** Signed in: the holder's own per-strategy chart. Signed out: the public collection aggregate. */
+function OwnerOrCollectionChart() {
+  const { user, ready } = useAuth();
+  return ready && user ? <MyAgentPerformance /> : <CollectionChart />;
 }

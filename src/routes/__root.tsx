@@ -14,6 +14,7 @@ import appCss from "../styles.css?url";
 import { reportLovableError } from "../lib/lovable-error-reporting";
 import { TopNav } from "@/components/TopNav";
 import { HelpDesk } from "@/components/HelpDesk";
+import { FloatingNotifications } from "@/components/FloatingNotifications";
 import { StackTableLabels } from "@/components/StackTableLabels";
 import { KillSwitchBanner } from "@/components/KillSwitchBanner";
 import { BackBar } from "@/components/BackBar";
@@ -194,6 +195,7 @@ function RootComponent() {
             <Outlet />
             <SiteFooter />
             <HelpDesk />
+            <FloatingNotifications />
             <StackTableLabels />
           </PlanProvider>
         </LedgerProvider>

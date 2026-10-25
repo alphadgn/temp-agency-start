@@ -82,6 +82,13 @@
   --sev-low: oklch(0.8442 0.1687 101.12);
   --sev-severe: oklch(0.7 0.19 52);
   --sev-critical: oklch(0.5968 0.2228 29.91);
+  /* Strategy line colours on the owner chart (venue strategies use the venue colours). */
+  --strat-pullback: oklch(0.6 0.12 200);
+  --strat-short: oklch(0.62 0.2 350);
+  --strat-hedge: oklch(0.55 0.17 255);
+  --strat-spare-1: oklch(0.6 0.15 60);
+  --strat-spare-2: oklch(0.55 0.12 170);
+  --strat-spare-3: oklch(0.5 0.1 300);
   --art-strength: 10%;
   --art-size: 100%;
   --page-art-wash: color-mix(in srgb, var(--background) calc(100% - var(--art-strength)), transparent);

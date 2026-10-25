@@ -1,0 +1,11 @@
+import { supabaseAdmin } from "@/integrations/supabase/client.server";
+import { parseFillPayload, type FillPayload } from "@/domain/fills";
+import { attributeFills } from "@/domain/strategy-performance";
+const U = "1779e591-4acf-4c22-afe2-e2deefb75d94";
+const { data } = await supabaseAdmin.from("employment_events").select("payload").eq("user_id", U).eq("type", "fill");
+const fills = (data ?? []).map((r) => parseFillPayload(r.payload as never)).filter(Boolean) as FillPayload[];
+const { data: props } = await supabaseAdmin.from("proposals").select("venue_order_id,strategy_id").eq("user_id", U).not("venue_order_id", "is", null);
+const { data: pos } = await supabaseAdmin.from("positions").select("strategy_id,pair,mode,opened_at,closed_at").eq("user_id", U);
+const m = new Map((props ?? []).filter((p) => p.strategy_id).map((p) => [p.venue_order_id!, p.strategy_id!]));
+const g = attributeFills(fills, m, (pos ?? []).map((p) => ({ strategyId: p.strategy_id, pair: p.pair, mode: p.mode, openedAtMs: p.opened_at ? Date.parse(p.opened_at) : null, closedAtMs: p.closed_at ? Date.parse(p.closed_at) : null })));
+for (const [k, v] of g) console.log(k, v.length, v.reduce((s, f) => s + (f.realisedUsd ?? 0), 0).toFixed(4));
