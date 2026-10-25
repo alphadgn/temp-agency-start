@@ -40,6 +40,7 @@ export const riskReviewAccess = createServerFn({ method: "GET" })
     return { ...countRead, allowed: !countRead.unreadable && (countRead.held ?? 0) >= 1, usedThisHour: count ?? 0, perHour: PER_HOUR };
   });
 
+/** Only the newest review: a new run (automatic or override) replaces it on the page. Older ones stay stored. */
 export const listRiskReviews = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }): Promise<ReviewRecord[]> => {
@@ -48,7 +49,7 @@ export const listRiskReviews = createServerFn({ method: "GET" })
       .select("id,created_at,temp_id,strategy_id,model,input_summary,review")
       .eq("user_id", context.userId)
       .order("created_at", { ascending: false })
-      .limit(20);
+      .limit(1);
     if (error) throw new Error("Past reviews could not be read");
     return (data ?? []).flatMap((r) => {
       const parsed = reviewSchema.safeParse(r.review);
@@ -97,25 +98,12 @@ export const runRiskReview = createServerFn({ method: "POST" })
       .gte("created_at", since);
     if ((count ?? 0) >= PER_HOUR) return { ok: false, error: `Limit reached: ${PER_HOUR} reviews per hour. Try again later.` };
 
-    const { reviewFor } = await import("@/lib/risk-review.server");
-    const result = await reviewFor(supabase, userId, input);
-    if (!result.ok) return result;
-    const { scrubbed, review: parsed } = result;
-
-    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const { data: row, error } = await supabaseAdmin
-      .from("risk_reviews")
-      .insert({
-        user_id: userId,
-        temp_id: input.tempId,
-        strategy_id: input.strategyId,
-        model: MODEL,
-        input_summary: scrubbed as never,
-        review: parsed as never,
-      })
-      .select("id,created_at")
-      .single();
-    if (error) return { ok: false, error: "The review was produced but could not be saved." };
+    const { produceAndSave } = await import("@/lib/risk-review-daily.server");
+    const saved = await produceAndSave(userId, input, "override");
+    if (!saved.ok) return saved;
+    const row = { id: saved.id, created_at: saved.createdAt };
+    const scrubbed = saved.scrubbed;
+    const parsed = saved.review;
     return {
       ok: true,
       record: {
@@ -128,4 +116,14 @@ export const runRiskReview = createServerFn({ method: "POST" })
         review: parsed,
       },
     };
+  });
+
+/** When the next automatic review runs: 24 hours after the newest one. */
+export const nextRiskReview = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }): Promise<{ lastAt: string | null; nextAt: string | null }> => {
+    const { DAILY_MS } = await import("@/lib/risk-review-daily.server");
+    const { data } = await context.supabase.from("risk_reviews").select("created_at").eq("user_id", context.userId).order("created_at", { ascending: false }).limit(1);
+    const lastAt = data?.[0]?.created_at ?? null;
+    return { lastAt, nextAt: lastAt ? new Date(Date.parse(lastAt) + DAILY_MS).toISOString() : null };
   });
