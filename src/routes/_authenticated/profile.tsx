@@ -15,6 +15,7 @@ import { walletOfUser } from "@/domain/wallet-auth";
 import { TEMP_EXPLORER } from "@/domain/chain";
 import { stampUtc } from "@/components/EmploymentRecordTable";
 import { PushNotifications } from "@/components/PushNotifications";
+import { NotificationPrefs } from "@/components/NotificationPrefs";
 
 export const Route = createFileRoute("/_authenticated/profile")({
   head: () => ({
@@ -123,6 +124,7 @@ function ProfilePage() {
         {testStatus && <p role="status" className="mt-2 break-all font-mono text-sm">{testStatus}</p>}
       </section>
 
+      <NotificationPrefs />
       <PushNotifications />
 
       <p className="mt-3 font-mono text-xs text-ink-faint">
