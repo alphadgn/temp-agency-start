@@ -32,6 +32,7 @@
 - Every venue implements `VenueExitAdapter` (`src/domain/venue.ts`); an unconfigured venue (Robinhood today, see `ROBINHOOD-CONFIG:` markers) returns `configured: false` and trades nothing.
 
 ## Pages and routing
+- The Employment Record's "By venue" sections come from `readVenueRecord` (`src/lib/venue-record.functions.ts`) and the pure `src/domain/venue-record.ts`: balances only as read from the venue (unread = the reason, never a number), live fills checked against the venue's own history (Kraken TradesHistory), and the TEMP Agent total as the sum of venue sections with live and paper kept apart.
 - The browser reads the employment record only through `LedgerProvider` (paged, then incremental by `at`), and every row passes `toLedgerEvents` in `src/domain/ledger-rows.ts`: rows that are not payload-shaped events (venue fills) never reach a page.
 - Strategy pages come from the registry in `src/domain/strategy-sources.ts` (`STRATEGY_VENUES` x `STRATEGY_CATEGORIES` x `STRATEGY_SOURCES`; a pair is available only when a strategy names it): both Strategy menu levels (`strategyMenu`), `/strategy/$venue/$category`, the `/strategy` and old one-segment redirects (`legacyStrategyPage`) and Help Desk paths all read it. Add a venue, category or strategy there, never a new route or menu item; link with `StrategyLink`. An unavailable pair renders no arm controls.
 - Every route uses the router's default pending and error components (`src/components/RouteStates.tsx`): a broken page shows its error and Retry inside the shell, never a blank app.
