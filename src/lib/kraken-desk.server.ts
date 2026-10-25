@@ -537,6 +537,10 @@ export async function runKrakenPass(input: KrakenPassInput): Promise<KrakenPassO
       .select("id")
       .single();
     if (insertError) throw new Error(insertError.message);
+    {
+      const { notifyProposal } = await import("@/lib/notify.server");
+      await notifyProposal(userId, { proposalId: row.id, mode: "live", title: `Buy ${market.pairId} spot on Kraken`, automatic: input.automatic });
+    }
     // A rule with exit columns: the fill opens a position on the exits engine.
     if (ruleHasExits(rule)) {
       const levels = ruleExitLevels(sized.limitPrice, rule);
