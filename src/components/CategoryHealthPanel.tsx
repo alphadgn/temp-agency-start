@@ -2,7 +2,8 @@ import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 
 import { readCategoryHealth } from "@/lib/category-health.functions";
-import { adminCategoryHealth } from "@/lib/admin.functions";
+import { adminCategoryHealth, adminRunCategoryHealth } from "@/lib/admin.functions";
+import { useState } from "react";
 import { categoryRuleSet, type TradingCategoryId } from "@/domain/category-rules";
 import { HEALTH_LIMITS } from "@/domain/category-health";
 
@@ -90,6 +91,9 @@ export function CategoryHealthPanel({ group }: { group: "crypto" | "metals" | "e
 /** Every holder's latest reports, grouped by category (staff console). */
 export function AdminCategoryHealth() {
   const fn = useServerFn(adminCategoryHealth);
+  const run = useServerFn(adminRunCategoryHealth);
+  const [busy, setBusy] = useState(false);
+  const [note, setNote] = useState<string | null>(null);
   const q = useQuery({ queryKey: ["admin-category-health"], queryFn: () => fn(), refetchInterval: 300_000 });
   if (q.isLoading) return <p className="font-mono text-xs text-ink-muted">Reading.</p>;
   if (q.error) return <p className="font-mono text-xs text-tie">{q.error instanceof Error ? q.error.message : "the read failed"}</p>;
@@ -99,6 +103,27 @@ export function AdminCategoryHealth() {
     <div>
       <h2 className="text-xl">Category health</h2>
       <Legend runAt={rows[0]?.runAt ?? null} nextRunAt={q.data?.nextRunAt ?? null} />
+      <button
+        type="button"
+        disabled={busy}
+        onClick={async () => {
+          setBusy(true);
+          setNote(null);
+          try {
+            const r = await run();
+            setNote(`Reviewed ${r.reviewed} strategies; ${r.failing} failing.`);
+            await q.refetch();
+          } catch (e) {
+            setNote(e instanceof Error ? e.message : "The review did not run.");
+          } finally {
+            setBusy(false);
+          }
+        }}
+        className="stencil mt-2 min-h-11 border-2 border-line bg-paper px-3 py-2 text-xs hard-sm disabled:opacity-50"
+      >
+        {busy ? "Reviewing." : "Run review now"}
+      </button>
+      {note && <p role="status" className="mt-2 font-mono text-xs">{note}</p>}
       {rows.length === 0 && <p className="mt-2 font-mono text-xs text-ink-muted">No review has run yet.</p>}
       {cats.map((c) => {
         const mine = rows.filter((r) => r.category === c);
