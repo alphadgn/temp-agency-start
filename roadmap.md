@@ -122,3 +122,16 @@
 - [ ] 3b Kalshi perps native stop/TP/trailing orders: blocked, no Kalshi order path exists (transport is read-only; live perps were blocked by isolated-margin funding)
 - [ ] 4b Kalshi perps venue values (leverage max, size step): the perps instrument endpoint is not wired
 - [x] 5 Employment Record: section per venue (balance, open positions, trade history) + TEMP Agent total, read times, venue colours, phone width
+
+## 2026-10-25: founder batch (in order, verify each; ask before deciding)
+- [x] 1 Saved iPhone app + Rabby: always pair over WalletConnect (rabby://wc?uri=), never Rabby's open-this-site link; approved chains line; tests
+- [ ] 2 House stop 3.5%; prediction markets have no stop; per-category rule sets; Category health agent
+- [ ] 3 Venue rules: live Kalshi series per category, Robinhood published fees (cited); Re-entry dry run on 3 venues
+- [ ] 4 Open Positions: live totals, only open trades, right card per instrument, units
+- [ ] 5 Plan vs result: "Stop loss"/"Take profit" labels; crossing lookup fix
+- [ ] 6 24-hour risk review: auto daily, latest only, countdown, Run now (override)
+- [ ] 7 Board: hide three texts; only future-expiry events on board and refusals
+- [ ] 8 The Floor wording; proposals go to selected channels
+- [ ] 9 Floating notifications button (severity colours, badges, panel, Profile setting, feed)
+- [ ] 10 My Agent's Performance chart: owner history, one line per strategy, paper dashed / live solid
+- [ ] Build, tests, security scan, grants check
