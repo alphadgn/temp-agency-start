@@ -124,6 +124,10 @@ async def round_trip(pw, device, chain: int):
         await page.evaluate("window.__setVisible(false)")  # the holder is in Rabby now
         uri_file.write_text(uri)
         await wait_log(log_file, lambda l: "approved" in l, "approved")
+        line = page.get_by_text("Rabby Wallet approved", exact=False)
+        await line.first.wait_for(timeout=60000)
+        print(f"[{tag}] sheet shows:", (await line.first.inner_text())[:200])
+        await page.screenshot(path=str(WORK / f"{tag}_approved_line.png"))
         await wait_log(log_file, lambda l: "\nsigned" in l, "signed", 90)
         await page.evaluate("window.__setVisible(true)")  # back in the saved app
         await page.wait_for_url(lambda u: urlparse(u).path == "/how-it-works", timeout=60000)
@@ -157,11 +161,40 @@ async def resume_after_reload(pw, device):
     finally:
         proc.kill(); await browser.close()
 
+async def fast_tap(pw, device):
+    """Tap Rabby before the pairing settings have arrived: it must still pair
+    (rabby://wc?uri=...), never open the site in Rabby's own browser tab."""
+    browser, page, errors, _ = await new_page(pw, device)
+    opened_rabby_browser = []
+    async def slow(route):
+        await asyncio.sleep(4)
+        await route.continue_()
+    await page.route("**/_serverFn/**", slow)
+    await page.route("https://go.rabby.io/**", lambda r: (opened_rabby_browser.append(r.request.url), r.abort()))
+    try:
+        await page.goto(f"{BASE}/?connect=1", wait_until="domcontentloaded")
+        rabby = page.get_by_role("button", name="Rabby Wallet Open in Rabby ↗")
+        await rabby.wait_for(timeout=20000)
+        assert await page.locator('a[href*="go.rabby.io"]').count() == 0, "saved app offers the open-in-Rabby-browser link"
+        await rabby.click()
+        t = time.time(); links = []
+        while time.time() - t < 30:
+            links = await page.evaluate("JSON.parse(sessionStorage.getItem('__walletLinks') || '[]')")
+            if links: break
+            await asyncio.sleep(0.3)
+        assert links and links[0].startswith("rabby://wc?uri="), links
+        assert not opened_rabby_browser, opened_rabby_browser
+        assert all("go.rabby.io" not in l for l in links), links
+        print("[fast-tap] tap before settings arrived still pairs:", links[0][:40] + "…", "| Rabby browser link never used")
+    finally:
+        await browser.close()
+
 async def main():
     async with async_playwright() as pw:
         device = pw.devices["iPhone 13"]
         only = os.environ.get("ONLY")
         if only in (None, "layout"): await layout(pw, device)
+        if only in (None, "fast"): await fast_tap(pw, device)
         if only in (None, "chain1"): await round_trip(pw, device, 1)
         if only in (None, "chain42161"): await round_trip(pw, device, 42161)
         if only in (None, "reload"): await resume_after_reload(pw, device)
