@@ -1,4 +1,5 @@
 import { emaSeries, rsi } from "./indicators";
+import { HOUSE_STOP_LOSS_PCT } from "./presets";
 import { atr, cappedLeverage, liquidationPrice, perpsSignal, planPerpsEntry, type PerpsParams } from "./kalshi-perps";
 import type { PullbackParams } from "./pullback";
 import type { ShortParams } from "./short";
@@ -241,7 +242,7 @@ export interface ReentrySim {
 
 export const REENTRY_SIM_DEFAULTS: ReentrySim = {
   mean_lookback_hours: 20, candle_interval_minutes: 60, entry_pct: 1.5, rsi_buy_below: 30, rsi_period: 14, entry_logic: "or",
-  stop_loss_pct: 5, take_profit_pct: 3, trailing_stop_pct: null, max_hold_hours: null, min_profit_pct: 0.3, force_exit_at_max_hold: false,
+  stop_loss_pct: HOUSE_STOP_LOSS_PCT, take_profit_pct: 3, trailing_stop_pct: null, max_hold_hours: null, min_profit_pct: 0.3, force_exit_at_max_hold: false,
   slippage_bps: 50, stake_usd: 6,
 };
 

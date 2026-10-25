@@ -37,6 +37,7 @@ export const readSignalBoard = createServerFn({ method: "GET" })
   .inputValidator((d: unknown) => z.object({ pair: z.enum(["XBT/USDC", "ETH/USDC", "SOL/USDC"]) }).parse(d))
   .handler(async ({ data }) => {
     const { readAllSignals } = await import("@/lib/signals.server");
+    const { HOUSE_STOP_LOSS_PCT } = await import("@/domain/presets");
     const now = Date.now();
-    return { at: now, readings: await readAllSignals(data.pair, { stop_loss_pct: 5, take_profit_pct: 3, max_hold_hours: 72 }, now) };
+    return { at: now, readings: await readAllSignals(data.pair, { stop_loss_pct: HOUSE_STOP_LOSS_PCT, take_profit_pct: 3, max_hold_hours: 72 }, now) };
   });
