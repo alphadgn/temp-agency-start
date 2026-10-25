@@ -137,8 +137,8 @@ const pos = (over: Partial<PositionState> = {}): PositionState => ({
 const candle = (h: number, l: number, c: number, t = 0, v = 1, o = c): Candle => ({ t, o, h, l, c, v });
 
 describe("Re-entry: every exit setting changes the exit decision", () => {
-  const exitFor = (r: StrategyRule, last: Candle, now = 3_600_000, rsiNow: number | null = null) => {
   const xr = (o: Partial<StrategyRule> = {}) => rule({ trailing_stop_pct: null, ...o });
+  const exitFor = (r: StrategyRule, last: Candle, now = 3_600_000, rsiNow: number | null = null) => {
     const plan = positionExitPlan(ruleExitParamsOf(r, r.rsi_sell_above ?? null), 100);
     return decideRuleExit({ position: pos({ stop: plan.stop, target: plan.target }), candles: [last], params: plan.params, now, rsi: rsiNow, feeRate: 0.004 }).kind;
   };
