@@ -35,6 +35,10 @@
   --color-amber: var(--amber);
   --color-tie: var(--tie);
   --color-on: var(--status-on);
+  --color-sev-paper: var(--sev-paper);
+  --color-sev-low: var(--sev-low);
+  --color-sev-severe: var(--sev-severe);
+  --color-sev-critical: var(--sev-critical);
   --color-terminal: var(--terminal-bg);
   --color-terminal-foreground: var(--terminal-fg);
   --color-terminal-line: var(--terminal-line);
@@ -73,6 +77,11 @@
   --amber: oklch(0.8442 0.1687 101.12); /* #e4ce25 */
   --tie: oklch(0.5968 0.2228 29.91); /* #e62a1a */
   --status-on: oklch(0.4209 0.0938 143.31); /* #2a5a29 */
+  /* Notification severities: paper green, live yellow, live severe orange, critical red. */
+  --sev-paper: oklch(0.62 0.17 145);
+  --sev-low: oklch(0.8442 0.1687 101.12);
+  --sev-severe: oklch(0.7 0.19 52);
+  --sev-critical: oklch(0.5968 0.2228 29.91);
   --art-strength: 10%;
   --art-size: 100%;
   --page-art-wash: color-mix(in srgb, var(--background) calc(100% - var(--art-strength)), transparent);
@@ -255,6 +264,26 @@
 }
 .dark .auto-glow {
   color: #0b2a17;
+}
+
+/* Floating notifications: the red (critical) button pulses; still under reduced motion. */
+@keyframes sev-pulse {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 color-mix(in srgb, var(--sev-critical) 70%, transparent);
+  }
+  50% {
+    box-shadow: 0 0 0 10px color-mix(in srgb, var(--sev-critical) 0%, transparent);
+  }
+}
+.sev-pulse {
+  animation: sev-pulse 1.6s ease-in-out infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .sev-pulse {
+    animation: none;
+    box-shadow: 0 0 0 4px color-mix(in srgb, var(--sev-critical) 45%, transparent);
+  }
 }
 
 /* Range pill: coloured by the holder's active LIVE venue (brand colours). */
