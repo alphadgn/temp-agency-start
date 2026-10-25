@@ -340,6 +340,8 @@ export const saveStrategy = createServerFn({ method: "POST" })
         rawCsv: z.string().max(200_000),
         rawText: z.string().max(20_000).nullable().default(null),
         rules: z.array(strategyRuleSchema).min(1),
+        /** The Strategy menu category the builder was on; picks the rule set the rules are checked against. */
+        category: z.enum(["crypto", "metals", "energy", "indices", "prediction"]).default("crypto"),
       })
       .parse(data),
   )
@@ -349,8 +351,8 @@ export const saveStrategy = createServerFn({ method: "POST" })
       const tp = takeProfitShortfall(rule.take_profit_pct, slippageBps(rule));
       if (tp) throw new Error(`Rule ${i + 1} (${rule.asset}): the ${tp}. Raise the take-profit or lower slippage_bps.`);
     }
-    const { rulesStopProblem } = await import("@/domain/stop-required");
-    const noStop = rulesStopProblem(data.rules);
+    const { categoryRulesProblem, categoryForGroup } = await import("@/domain/category-rules");
+    const noStop = categoryRulesProblem(categoryForGroup(data.category), data.rules);
     if (noStop) throw new Error(noStop);
     const { insertUserStrategy } = await import("@/lib/strategy-store.server");
     const { id } = await insertUserStrategy(context.userId, data);
@@ -397,7 +399,8 @@ export const setStrategyNumbers = createServerFn({ method: "POST" })
     const params = (row.params ?? {}) as Record<string, unknown>;
     const change = setRuleNumbers(readRules(row.params), data.numbers);
     if (!change.ok) return change;
-    const noStop = (await import("@/domain/stop-required")).rulesStopProblem(change.rules);
+    const { categoryRulesProblem, categoryOfStrategy } = await import("@/domain/category-rules");
+    const noStop = categoryRulesProblem(categoryOfStrategy(row.kind, row.params), change.rules);
     if (noStop) return { ok: false, reason: noStop };
     const { error: upd } = await db
       .from("strategies")
@@ -551,7 +554,8 @@ export const setStrategyStake = createServerFn({ method: "POST" })
     const change = setPerTradeStake(readRules(row.params), data.usd);
     if (!change.ok) return change;
     if (row.kind === "reentry") {
-      const noStop = (await import("@/domain/stop-required")).rulesStopProblem(change.rules);
+      const { categoryRulesProblem, categoryOfStrategy } = await import("@/domain/category-rules");
+      const noStop = categoryRulesProblem(categoryOfStrategy(row.kind, row.params), change.rules);
       if (noStop) return { ok: false, reason: noStop };
     }
     const { error: upd } = await db
@@ -588,7 +592,8 @@ export const setStrategyEntry = createServerFn({ method: "POST" })
     const params = (row.params ?? {}) as Record<string, unknown>;
     const change = setSpotEntry(readRules(row.params), data.entry);
     if (!change.ok) return change;
-    const noStop = (await import("@/domain/stop-required")).rulesStopProblem(change.rules);
+    const { categoryRulesProblem, categoryOfStrategy } = await import("@/domain/category-rules");
+    const noStop = categoryRulesProblem(categoryOfStrategy(row.kind, row.params), change.rules);
     if (noStop) return { ok: false, reason: noStop };
     const { error: upd } = await db
       .from("strategies")
@@ -625,7 +630,8 @@ export const setStrategyRsi = createServerFn({ method: "POST" })
     const params = (row.params ?? {}) as Record<string, unknown>;
     const change = setRsiLevels(readRules(row.params), data.buyBelow, data.sellAbove);
     if (!change.ok) return change;
-    const noStop = (await import("@/domain/stop-required")).rulesStopProblem(change.rules);
+    const { categoryRulesProblem, categoryOfStrategy } = await import("@/domain/category-rules");
+    const noStop = categoryRulesProblem(categoryOfStrategy(row.kind, row.params), change.rules);
     if (noStop) return { ok: false, reason: noStop };
     const { error: upd } = await db
       .from("strategies")
@@ -659,7 +665,8 @@ export const setStrategyArmed = createServerFn({ method: "POST" })
       if (!target) throw new Error("That strategy is not yours.");
       // Every trade needs a stop: a rule strategy without one cannot be armed, paper or live.
       if (target.kind === "reentry") {
-        const noStop = (await import("@/domain/stop-required")).rulesStopProblem(readRules(target.params));
+        const { categoryRulesProblem, categoryOfStrategy } = await import("@/domain/category-rules");
+        const noStop = categoryRulesProblem(categoryOfStrategy(target.kind, target.params), readRules(target.params));
         if (noStop) throw new Error(noStop.replace(/^Not saved: /, "Not armed: "));
       }
       if (target.kind === "pullback" && !target.auto_exit_agreed_at) {
