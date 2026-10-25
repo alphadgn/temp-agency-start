@@ -13,8 +13,6 @@ export const TEMP_TOTAL_SUPPLY = 2222;
 export const TEMP_OPENSEA_URL = "https://opensea.io/collection/tempagency";
 
 /** The contract is ERC-721 but NOT ERC721Enumerable: no tokenOfOwnerByIndex. */
-export const OWNERSHIP_METHOD =
-  "Ownership is read from the contract: ‘balanceOf’ first, then ‘ownerOf’ across ids 1 to 2222, batched through Multicall3. A revert means the token is not held.";
 
 export const SIGNING_MEANS =
   "Signing proves you control this address. It does not prove ownership of anything: the TEMPs below are read from the contract itself.";
