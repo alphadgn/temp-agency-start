@@ -32,8 +32,8 @@ export function DeskRunPanel() {
           <h2 className="text-xl">Run the desk now</h2>
           <p className="mt-1 text-sm text-ink-muted">
             Reads the board, filters it through every armed strategy, and puts each candidate
-            through the Risk Supervisor. Anything that clears becomes a proposal emailed to you for
-            approval. Nothing is ordered without that approval, and nothing runs on a schedule.
+            through the Risk Supervisor. Anything that clears becomes a proposal that is sent to your
+            selected notification preferences.
           </p>
         </div>
         <button
