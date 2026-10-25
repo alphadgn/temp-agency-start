@@ -75,3 +75,16 @@ export const setLiveTrading = createServerFn({ method: "POST" })
     if (error) throw new Error("Could not change live trading");
     return { liveEnabled: data.enabled };
   });
+
+/**
+ * Venue trade rules (lot/size decimals, tick, minimums, fees and formula,
+ * leverage cap, margin mode, native stops) read from the venues. Kraken and
+ * Kalshi are public data; Robinhood uses the caller's own key.
+ */
+export const readVenueRules = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) => z.object({ venue: z.enum(["kraken", "robinhood", "kalshi"]).nullable().default(null) }).parse(d ?? {}))
+  .handler(async ({ data, context }): Promise<import("@/domain/venue-rules").VenueRules[]> => {
+    const { venueRulesFor } = await import("@/lib/venue-rules.server");
+    return venueRulesFor(context.userId, data.venue);
+  });
