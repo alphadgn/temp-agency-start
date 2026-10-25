@@ -32,8 +32,6 @@ const FIELDS: { key: keyof EventEdgeParams; label: string; unit: string; min: nu
   { key: "min_price_cents", label: "Cheapest contract", unit: "c", min: 1, max: 50, step: 1 },
   { key: "max_price_cents", label: "Dearest contract", unit: "c", min: 50, max: 99, step: 1 },
   { key: "max_spread_cents", label: "Widest spread", unit: "c", min: 1, max: 50, step: 1 },
-  { key: "slippage_cents", label: "Slippage allowance", unit: "c per contract", min: 0, max: 10, step: 0.5 },
-  { key: "stop_loss_pct", label: "App-managed stop (sells YES; max loss = cost)", unit: "% below entry", min: 1, max: 90, step: 1 },
   { key: "backtest_lead_hours", label: "Backtest entry before the close", unit: "h", min: 1, max: 24, step: 1 },
 ];
 
