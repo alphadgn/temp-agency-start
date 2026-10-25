@@ -12,7 +12,7 @@ const rule = (extra: Record<string, unknown> = {}): StrategyRule =>
   strategyRuleSchema.parse({
     asset: "BTC", direction: "any", min_days: 1, max_days: 30, min_liquidity_usd: 0, min_volume24h_usd: 0,
     edge_floor_points: 6, max_stake_usd: 6, max_shares: 200, outcome: "auto", max_open_positions: 3,
-    daily_cap_usd: 150, slippage_points: 3, notes: "", spot_edge_floor_points: 1.5, stop_loss_pct: 5,
+    daily_cap_usd: 150, slippage_points: 3, notes: "", spot_edge_floor_points: 1.5, stop_loss_pct: 5, trailing_stop_pct: 5,
     ...extra,
   });
 
@@ -48,8 +48,8 @@ describe("RSI defaults", () => {
     expect(rsiSellAboveOf(rule({ rsi_sell_above: 100 }))).toBeNull();
   });
   it("the RSI sell puts a rule on the exits engine", () => {
-    expect(ruleHasExits(rule({ stop_loss_pct: null }))).toBe(true);
-    expect(ruleHasExits(rule({ stop_loss_pct: null, rsi_sell_above: 100 }))).toBe(false);
+    expect(ruleHasExits(rule({ stop_loss_pct: null, trailing_stop_pct: null }))).toBe(true);
+    expect(ruleHasExits(rule({ stop_loss_pct: null, trailing_stop_pct: null, rsi_sell_above: 100 }))).toBe(false);
   });
 });
 

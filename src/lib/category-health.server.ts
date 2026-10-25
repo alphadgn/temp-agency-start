@@ -85,15 +85,30 @@ async function newestBarAgeMinutes(db: Db, series: readonly { pair: string; inte
   return Math.max(0, worst);
 }
 
+/** The holder's entire Kraken account value (cash plus priced holdings), USD; null when it cannot be read. */
+async function accountValueUsd(userId: string): Promise<number | null> {
+  try {
+    const { loadKraken } = await import("@/lib/kraken-credentials.server");
+    const { readKrakenBook } = await import("@/lib/kraken-book.server");
+    const stored = await loadKraken(userId);
+    if (!stored?.key) return null;
+    const book = await readKrakenBook(stored.key);
+    return book.ok && Number.isFinite(book.totalUsd) ? book.totalUsd : null;
+  } catch {
+    return null;
+  }
+}
+
 export async function runCategoryHealth(now = Date.now()): Promise<{ reviewed: number; failing: number }> {
   const db = await admin();
-  const { assessHealth } = await import("@/domain/category-health");
+  const { assessHealth, HEALTH_LIMITS } = await import("@/domain/category-health");
   const { categoryUsesStops } = await import("@/domain/category-rules");
   const { monteCarlo } = await import("@/domain/probability");
   const since24 = new Date(now - 24 * 3_600_000).toISOString();
   const since30 = now - 30 * 86_400_000;
   const { data: sysErr } = await db.from("system_events").select("source").eq("ok", false).gte("at", since24);
   const ageCache = new Map<string, number | null>();
+  const accountCache = new Map<string, number | null>();
   const rows: { run_at: string; category: string; user_id: string; strategy_ref: string; strategy_name: string; status: HealthStatus; numbers: never; reasons: never }[] = [];
   const runAt = new Date(now).toISOString();
   for (const t of await targets(db)) {
@@ -124,7 +139,12 @@ export async function runCategoryHealth(now = Date.now()): Promise<{ reviewed: n
         }
       }
     }
-    const mc = monteCarlo(trades, { startEquityUsd: 1000, floorUsd: 0, resamples: 2000, seed: 7 });
+    if (!accountCache.has(t.userId)) accountCache.set(t.userId, await accountValueUsd(t.userId));
+    const accountUsd = accountCache.get(t.userId) ?? null;
+    // Chance of losing 8.5%+ of the entire account value, only when that value is known.
+    const mc = accountUsd !== null && accountUsd > 0
+      ? monteCarlo(trades, { startEquityUsd: accountUsd, floorUsd: accountUsd * (1 - HEALTH_LIMITS.accountLossShare), resamples: 2000, seed: 7 })
+      : null;
     const key = JSON.stringify(t.series);
     if (!ageCache.has(key)) ageCache.set(key, await newestBarAgeMinutes(db, t.series, now));
     const dataAge = ageCache.get(key) ?? null;
@@ -139,8 +159,9 @@ export async function runCategoryHealth(now = Date.now()): Promise<{ reviewed: n
       closed30,
       realised30Usd: Math.round(realised30 * 100) / 100,
       wins30,
-      mcLoss30: mc.pLoss30,
-      mcSample: mc.sampleTrades,
+      accountUsd: accountUsd === null ? null : Math.round(accountUsd * 100) / 100,
+      mcAccountLoss: mc?.pFloor90 ?? null,
+      mcSample: trades.length,
       dataAgeMinutes: dataAge === null ? null : Math.round(dataAge),
       needsData: true,
       venueErrors24h: venueErrors,
