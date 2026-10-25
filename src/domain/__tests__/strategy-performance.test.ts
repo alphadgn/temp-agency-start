@@ -28,7 +28,7 @@ describe("owner chart: one line per strategy", () => {
     expect([...g.keys()]).toEqual(["re"]);
     expect(g.get("re")).toHaveLength(6);
     const win = { startMs: Date.parse("2026-10-20T00:00:00Z"), endMs: Date.parse("2026-10-25T00:00:00Z"), bucketMs: 3_600_000 };
-    const line = foldTotalLine("mine_live", g.get("re")!, win, {}, 0.004);
+    const line = foldTotalLine("mine_live", g.get("re")!, win, new Map() as never, 0.004);
     expect(line.current.realisedUsd).toBeCloseTo(-1.14, 2);
   });
   it("a fill no strategy matches stays on its own line", () => {
