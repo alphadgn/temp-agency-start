@@ -5,6 +5,7 @@ export interface PlanVsResultRow {
   readonly id: string;
   readonly tempId: number;
   readonly pair: string;
+  readonly venue: string;
   readonly mode: string;
   readonly side: "long" | "short";
   readonly entry: number | null;
@@ -86,7 +87,7 @@ export const planVsResult = createServerFn({ method: "GET" })
         recordedAtMs: recordedLate, crossings, lastNote: p.last_note, venueName: p.venue === "kraken" ? "Kraken" : p.venue,
       });
       out.push({
-        id: p.id, tempId: p.temp_id, pair: p.pair, mode: p.mode, side, entry: p.entry_price === null ? null : Number(p.entry_price), openedAt: p.opened_at,
+        id: p.id, tempId: p.temp_id, pair: p.pair, venue: p.venue, mode: p.mode, side, entry: p.entry_price === null ? null : Number(p.entry_price), openedAt: p.opened_at,
         stop, target,
         stopHitAt: crossings.stopHitAtMs === null ? null : new Date(crossings.stopHitAtMs).toISOString(),
         targetHitAt: crossings.targetHitAtMs === null ? null : new Date(crossings.targetHitAtMs).toISOString(),

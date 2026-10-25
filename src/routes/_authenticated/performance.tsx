@@ -23,6 +23,7 @@ import { OpenPositionsPanel } from "@/components/OpenPositionsPanel";
 import { PlanVsResultTable } from "@/components/PlanVsResultTable";
 import { WhatsWorkingPanel } from "@/components/WhatsWorkingPanel";
 import { PnlChart, PnlSparkline } from "@/components/PnlChart";
+import { VenueRecordSections } from "@/components/VenueRecordSections";
 
 export const Route = createFileRoute("/_authenticated/performance")({
   head: () => ({
@@ -401,6 +402,7 @@ function PerformancePage() {
 
       </section>
 
+      <VenueRecordSections />
       <TradesBook closed={rows.filter((t) => !total.open.includes(t))} />
       <OpenPositionsPanel id="app-positions" />
       <section className="mt-8" aria-label="Plan vs result"><h2 className="text-xl">Plan vs result</h2><PlanVsResultTable /></section>
