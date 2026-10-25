@@ -108,6 +108,14 @@ export const Route = createFileRoute("/api/public/cron/run-desks")({
           }
         }
 
+        // Category health agent: at most every 6 hours, never blocks the desks.
+        try {
+          const { runCategoryHealthIfDue } = await import("@/lib/category-health.server");
+          await runCategoryHealthIfDue(now);
+        } catch (e) {
+          console.error("[category-health]", e instanceof Error ? e.message : e);
+        }
+
         {
           const failedRuns = results.filter((r) => (r as { error?: unknown }).error).length;
           const { logSystemEvent } = await import("@/lib/admin.server");

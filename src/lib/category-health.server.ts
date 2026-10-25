@@ -168,14 +168,14 @@ export interface HealthRow {
 }
 
 /** The newest report per strategy; `userId` limits it to one holder, null = every holder (staff only). */
-export async function latestHealth(userId: string | null, category: string | null): Promise<{ rows: HealthRow[]; nextRunAt: string | null }> {
+export async function latestHealth(userId: string | null, categories: readonly string[] | null): Promise<{ rows: HealthRow[]; nextRunAt: string | null }> {
   const db = await admin();
   const { data: newest } = await db.from("category_health_reports").select("run_at").order("run_at", { ascending: false }).limit(1);
   const runAt = newest?.[0]?.run_at ?? null;
   if (!runAt) return { rows: [], nextRunAt: null };
   let q = db.from("category_health_reports").select("run_at,category,user_id,strategy_name,status,numbers,reasons").eq("run_at", runAt);
   if (userId) q = q.eq("user_id", userId);
-  if (category) q = q.eq("category", category);
+  if (categories) q = q.in("category", [...categories]);
   const { data, error } = await q.limit(2000);
   if (error) throw new Error(error.message);
   return {
