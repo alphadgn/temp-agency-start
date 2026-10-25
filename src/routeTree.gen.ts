@@ -48,7 +48,6 @@ import { Route as AuthenticatedStrategyIndexRouteImport } from './routes/_authen
 import { Route as AuthenticatedTempsIdRouteImport } from './routes/_authenticated/temps.$id'
 import { Route as AuthenticatedStrategyVenueIndexRouteImport } from './routes/_authenticated/strategy.$venue.index'
 import { Route as AuthenticatedStrategyVenueCategoryRouteImport } from './routes/_authenticated/strategy.$venue.$category'
-import { Route as ApiPublicCronCategoryHealthRouteImport } from './routes/api/public/cron/category-health'
 import { Route as ApiPublicCronReconcileOrdersRouteImport } from './routes/api/public/cron/reconcile-orders'
 import { Route as ApiPublicCronRunDesksRouteImport } from './routes/api/public/cron/run-desks'
 import { Route as ApiPublicTempImageIdRouteImport } from './routes/api/public/temp-image/$id'
@@ -256,12 +255,6 @@ const AuthenticatedStrategyVenueCategoryRoute =
     path: '/strategy/$venue/$category',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
-const ApiPublicCronCategoryHealthRoute =
-  ApiPublicCronCategoryHealthRouteImport.update({
-    id: '/api/public/cron/category-health',
-    path: '/api/public/cron/category-health',
-    getParentRoute: () => rootRouteImport,
-  } as any)
 const ApiPublicCronReconcileOrdersRoute =
   ApiPublicCronReconcileOrdersRouteImport.update({
     id: '/api/public/cron/reconcile-orders',
@@ -322,7 +315,6 @@ export interface FileRoutesByFullPath {
   '/temps/$id': typeof AuthenticatedTempsIdRoute
   '/strategy/': typeof AuthenticatedStrategyIndexRoute
   '/strategy/$venue/$category': typeof AuthenticatedStrategyVenueCategoryRoute
-  '/api/public/cron/category-health': typeof ApiPublicCronCategoryHealthRoute
   '/api/public/cron/reconcile-orders': typeof ApiPublicCronReconcileOrdersRoute
   '/api/public/cron/run-desks': typeof ApiPublicCronRunDesksRoute
   '/api/public/temp-image/$id': typeof ApiPublicTempImageIdRoute
@@ -367,7 +359,6 @@ export interface FileRoutesByTo {
   '/temps/$id': typeof AuthenticatedTempsIdRoute
   '/strategy': typeof AuthenticatedStrategyIndexRoute
   '/strategy/$venue/$category': typeof AuthenticatedStrategyVenueCategoryRoute
-  '/api/public/cron/category-health': typeof ApiPublicCronCategoryHealthRoute
   '/api/public/cron/reconcile-orders': typeof ApiPublicCronReconcileOrdersRoute
   '/api/public/cron/run-desks': typeof ApiPublicCronRunDesksRoute
   '/api/public/temp-image/$id': typeof ApiPublicTempImageIdRoute
@@ -414,7 +405,6 @@ export interface FileRoutesById {
   '/_authenticated/temps/$id': typeof AuthenticatedTempsIdRoute
   '/_authenticated/strategy/': typeof AuthenticatedStrategyIndexRoute
   '/_authenticated/strategy/$venue/$category': typeof AuthenticatedStrategyVenueCategoryRoute
-  '/api/public/cron/category-health': typeof ApiPublicCronCategoryHealthRoute
   '/api/public/cron/reconcile-orders': typeof ApiPublicCronReconcileOrdersRoute
   '/api/public/cron/run-desks': typeof ApiPublicCronRunDesksRoute
   '/api/public/temp-image/$id': typeof ApiPublicTempImageIdRoute
@@ -461,7 +451,6 @@ export interface FileRouteTypes {
     | '/temps/$id'
     | '/strategy/'
     | '/strategy/$venue/$category'
-    | '/api/public/cron/category-health'
     | '/api/public/cron/reconcile-orders'
     | '/api/public/cron/run-desks'
     | '/api/public/temp-image/$id'
@@ -506,7 +495,6 @@ export interface FileRouteTypes {
     | '/temps/$id'
     | '/strategy'
     | '/strategy/$venue/$category'
-    | '/api/public/cron/category-health'
     | '/api/public/cron/reconcile-orders'
     | '/api/public/cron/run-desks'
     | '/api/public/temp-image/$id'
@@ -552,7 +540,6 @@ export interface FileRouteTypes {
     | '/_authenticated/temps/$id'
     | '/_authenticated/strategy/'
     | '/_authenticated/strategy/$venue/$category'
-    | '/api/public/cron/category-health'
     | '/api/public/cron/reconcile-orders'
     | '/api/public/cron/run-desks'
     | '/api/public/temp-image/$id'
@@ -575,7 +562,6 @@ export interface RootRouteChildren {
   ApproveTokenRoute: typeof ApproveTokenRoute
   RejectTokenRoute: typeof RejectTokenRoute
   DotlovableOauthConsentRoute: typeof DotlovableOauthConsentRoute
-  ApiPublicCronCategoryHealthRoute: typeof ApiPublicCronCategoryHealthRoute
   ApiPublicCronReconcileOrdersRoute: typeof ApiPublicCronReconcileOrdersRoute
   ApiPublicCronRunDesksRoute: typeof ApiPublicCronRunDesksRoute
   ApiPublicTempImageIdRoute: typeof ApiPublicTempImageIdRoute
@@ -857,13 +843,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedStrategyVenueCategoryRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
-    '/api/public/cron/category-health': {
-      id: '/api/public/cron/category-health'
-      path: '/api/public/cron/category-health'
-      fullPath: '/api/public/cron/category-health'
-      preLoaderRoute: typeof ApiPublicCronCategoryHealthRouteImport
-      parentRoute: typeof rootRouteImport
-    }
     '/api/public/cron/reconcile-orders': {
       id: '/api/public/cron/reconcile-orders'
       path: '/api/public/cron/reconcile-orders'
@@ -971,7 +950,6 @@ const rootRouteChildren: RootRouteChildren = {
   ApproveTokenRoute: ApproveTokenRoute,
   RejectTokenRoute: RejectTokenRoute,
   DotlovableOauthConsentRoute: DotlovableOauthConsentRoute,
-  ApiPublicCronCategoryHealthRoute: ApiPublicCronCategoryHealthRoute,
   ApiPublicCronReconcileOrdersRoute: ApiPublicCronReconcileOrdersRoute,
   ApiPublicCronRunDesksRoute: ApiPublicCronRunDesksRoute,
   ApiPublicTempImageIdRoute: ApiPublicTempImageIdRoute,
