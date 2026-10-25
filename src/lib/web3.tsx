@@ -891,9 +891,12 @@ export function Web3Root() {
   /** One WalletConnect provider per page; it restores a stored session after iOS reloads the app. */
   const ensureWc = useCallback(
     async (rdns: string, label: string) => {
-      const links = pairing?.[rdns];
-      const projectId = pairingCfg?.projectId;
-      if (!links || !projectId) throw new Error(`WalletConnect pairing for ${label} is not available on this site right now.`);
+      const cfg = pairingCfg?.projectId ? pairingCfg : await loadPairing();
+      const links = cfg.projectId ? cfg.links[rdns] : undefined;
+      const projectId = cfg.projectId;
+      if (!links || !projectId) {
+        throw new Error(`WalletConnect pairing for ${label} could not be set up: the site's WalletConnect project setting was not readable. Nothing was opened or signed. Try again in a moment.`);
+      }
       if (wcRef.current && wcRef.current.rdns === rdns) return wcRef.current;
       if (wcInit.current) return wcInit.current;
       const build = async () => {
