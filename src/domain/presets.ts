@@ -191,7 +191,7 @@ export function presetRules(id: PresetId, limits?: PresetLimits): StrategyRule[]
     notes: `${PRESETS[id].name}: ${asset}`,
     max_symbol_exposure_usd: null,
     take_profit_pct: null,
-    // Every rule needs a stop. 5% below the fill, the founder's chosen stop.
+    // Every rule needs a stop: the house stop, 3.5% below the fill (set by the holder 2026-10-25).
     stop_loss_pct: HOUSE_STOP_LOSS_PCT,
     trailing_stop_pct: null,
     max_hold_hours: null,

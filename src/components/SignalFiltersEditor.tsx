@@ -61,7 +61,7 @@ export function SignalFiltersEditor({ strategyId, current }: { strategyId: strin
           <option value="ETH/USDC">ETH/USDC</option>
           <option value="SOL/USDC">SOL/USDC</option>
         </select>
-        <span className="text-ink-muted">(refreshed every minute; analogue values use a 5% stop, 3% target, 72 h)</span>
+        <span className="text-ink-muted">(refreshed every minute; analogue values use the 3.5% house stop, 3% target, 72 h)</span>
       </label>
       <ul className="mt-2 space-y-2">
         {SIGNALS.map((s) => {
