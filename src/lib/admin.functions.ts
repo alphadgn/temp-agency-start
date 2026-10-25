@@ -441,3 +441,21 @@ export const listStaff = createServerFn({ method: "GET" })
   });
 
 export type { Ctx };
+
+/** Every holder's latest Category health reports (staff only; strategy names and numbers, no keys). */
+export const adminCategoryHealth = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    await requireStaff(context);
+    const { latestHealth } = await import("@/lib/category-health.server");
+    return latestHealth(null, null);
+  });
+
+/** Staff: run the Category health review now (read-only; places and changes nothing). */
+export const adminRunCategoryHealth = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    await requireStaff(context);
+    const { runCategoryHealth } = await import("@/lib/category-health.server");
+    return runCategoryHealth(Date.now());
+  });

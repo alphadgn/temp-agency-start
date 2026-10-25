@@ -257,6 +257,7 @@ export function StrategySourcePage({ source }: { source: StrategySource }) {
           rawCsv: draft.rawCsv,
           rawText: draft.rawText,
           rules: [...draft.rules],
+          category: source.group,
         },
       });
       setDraft(null);

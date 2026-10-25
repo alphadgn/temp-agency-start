@@ -78,3 +78,18 @@ describe("curveSince", () => {
     ]);
   });
 });
+
+import { foldFinancial as foldFinancialSpot } from "@/domain/financial";
+describe("spot positions never become prediction contracts", () => {
+  it("a later row that labels a spot position YES with no mark is ignored", () => {
+    const base = { tempId: 25, type: "financial_result" as const, positionId: "p1", market: "Buy ETH/USDC spot on Kraken", shares: 0.00238515, settled: false };
+    const events = [
+      { ...base, id: "a", at: 1, outcome: null, costCents: 251551, markCents: 251591, mode: "live" },
+      { ...base, id: "b", at: 2, outcome: "yes", costCents: 251551, markCents: null },
+    ] as never;
+    const f = foldFinancialSpot(25, events);
+    expect(f.positions).toHaveLength(1);
+    expect(f.positions[0]!.outcome).toBeNull();
+    expect(f.positions[0]!.markCents).toBe(251591);
+  });
+});

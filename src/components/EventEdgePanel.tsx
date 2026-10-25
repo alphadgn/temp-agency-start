@@ -32,8 +32,6 @@ const FIELDS: { key: keyof EventEdgeParams; label: string; unit: string; min: nu
   { key: "min_price_cents", label: "Cheapest contract", unit: "c", min: 1, max: 50, step: 1 },
   { key: "max_price_cents", label: "Dearest contract", unit: "c", min: 50, max: 99, step: 1 },
   { key: "max_spread_cents", label: "Widest spread", unit: "c", min: 1, max: 50, step: 1 },
-  { key: "slippage_cents", label: "Slippage allowance", unit: "c per contract", min: 0, max: 10, step: 0.5 },
-  { key: "stop_loss_pct", label: "App-managed stop (sells YES; max loss = cost)", unit: "% below entry", min: 1, max: 90, step: 1 },
   { key: "backtest_lead_hours", label: "Backtest entry before the close", unit: "h", min: 1, max: 24, step: 1 },
 ];
 
@@ -76,9 +74,9 @@ export function EventEdgePanel() {
         what it cost. Implied volatility is not used yet: Deribit has no Solana options, and stored Deribit snapshots do not reach back far enough to backtest it.
       </p>
       <p className="mt-2 max-w-3xl text-sm">
-        <span className="stencil">Stops:</span> Kalshi's order API for event contracts has no stop or trigger order (only limit orders that fill-or-kill, rest or cancel). A stop
-        here would be app-managed: checked every minute and sold with an immediate-or-cancel reduce-only order, which can fill lower than the stop or not at all in a fast
-        market. The default holds to settlement.
+        <span className="stencil">No stop-loss:</span> prediction markets never use one. A YES/NO contract bought at 1 to 99c pays $1 if the outcome happens and $0 if not,
+        settled by the source its rules name, so the most it can lose is the premium paid. It can be sold on the book before settlement, but nothing sells it on price.
+        Edge = model probability minus price, fee and bid-ask spread; stakes are capped fractional Kelly; entries only on markets still open, with time left to resolution.
       </p>
       <p className="mt-2 max-w-3xl border-2 border-line bg-paper p-2 text-sm">
         <span className="stencil">Go live: off.</span> Event Edge does not place Kalshi orders yet. Live orders need the same decision step every other venue uses (re-price,
@@ -168,7 +166,6 @@ export function EventEdgePanel() {
             Priced {rep.summary.priced.toLocaleString()} of {rep.summary.markets.toLocaleString()} markets. <Term name="Calibration">Brier score</Term> (lower is better): model{" "}
             {rep.summary.brierModel ?? "n/a"}, Kalshi mid-price {rep.summary.brierMarket ?? "n/a"}.{" "}
             {rep.summary.brierModel !== null && rep.summary.brierMarket !== null && (rep.summary.brierModel > rep.summary.brierMarket ? "The market priced these better than the model." : "The model priced these at least as well as the market.")}
-            {rep.summary.stops > 0 ? ` ${rep.summary.stops} trades exited at the stop.` : ""}
           </p>
           <p className="mt-1 font-mono text-[11px] text-ink-muted">
             Stood aside: {Object.entries(rep.summary.standAside).sort((x, y) => y[1] - x[1]).slice(0, 5).map(([k, v]) => `${k} (${v})`).join(", ") || "never"}.

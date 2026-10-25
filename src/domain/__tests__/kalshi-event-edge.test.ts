@@ -42,11 +42,11 @@ describe("model probability", () => {
 
 describe("decision", () => {
   const base = { hoursLeft: 2, feeMultiplier: 1, params: P, roomUsd: 24 };
-  it("buys YES when the model beats ask + fee + slippage by the floor, sized by capped quarter Kelly", () => {
+  it("buys YES when the model beats ask + fee + spread by the floor, sized by capped quarter Kelly", () => {
     const d = decideEventMarket({ ...base, pYes: 0.7, yesAsk: 0.5, yesBid: 0.48 });
     expect(d.action).toBe("buy_yes");
-    // all-in 0.5175 + 1c slippage: edge 17.25 pts; full Kelly (0.7-0.5175)/(1-0.5175) = 0.378; quarter of $100 = $9.46, capped at $6.
-    expect(d.edgePts).toBe(17.25);
+    // edge = 0.70 - 0.50 price - 0.0175 fee - 0.02 spread = 16.25 pts; full Kelly (0.7-0.5175)/(1-0.5175) = 0.378; quarter of $100 = $9.46, capped at $6.
+    expect(d.edgePts).toBe(16.25);
     expect(d.kellyFull!).toBeCloseTo(0.3782, 3);
     expect(d.contracts).toBe(11);
     expect(d.costUsd).toBeLessThanOrEqual(6);
@@ -66,10 +66,15 @@ describe("decision", () => {
   it("skips contracts outside the price band", () => {
     expect(decideEventMarket({ ...base, pYes: 0.2, yesAsk: 0.02, yesBid: 0.01 }).action).toBe("stand_aside");
   });
-  it("a higher edge floor or slippage turns a trade into a stand-aside", () => {
+  it("a higher edge floor or a wider spread turns a trade into a stand-aside", () => {
     expect(decideEventMarket({ ...base, params: { ...P, edge_floor_pts: 20 }, pYes: 0.7, yesAsk: 0.5, yesBid: 0.48 }).action).toBe("stand_aside");
-    expect(decideEventMarket({ ...base, pYes: 0.58, yesAsk: 0.5, yesBid: 0.48 }).action).toBe("buy_yes");
-    expect(decideEventMarket({ ...base, params: { ...P, slippage_cents: 3 }, pYes: 0.58, yesAsk: 0.5, yesBid: 0.48 }).action).toBe("stand_aside");
+    // 0.60 - 0.50 - 0.0175 - 0.02 = 6.25 pts: clears the 5 pt floor.
+    expect(decideEventMarket({ ...base, pYes: 0.6, yesAsk: 0.5, yesBid: 0.48 }).action).toBe("buy_yes");
+    // Same price, 4c spread: 4.25 pts, below the floor.
+    expect(decideEventMarket({ ...base, pYes: 0.6, yesAsk: 0.5, yesBid: 0.46 }).action).toBe("stand_aside");
+  });
+  it("needs a two-sided book: without a bid the spread is unknown", () => {
+    expect(decideEventMarket({ ...base, pYes: 0.9, yesAsk: 0.5, yesBid: null }).reason).toMatch(/spread is unknown/);
   });
   it("settings are validated on the server", () => {
     expect(eventEdgeParamsSchema.safeParse({ kelly_fraction: 0.9 }).success).toBe(false);
@@ -107,14 +112,11 @@ describe("settled-contract backtest", () => {
     const b = backtestEventEdge([sample("A", 99_000, "yes", 0.5, 0.48)], spiky, P);
     expect(b.trades).toEqual(a.trades);
   });
-  it("the stop sells at the bid when set, and the daily cap limits spend", () => {
+  it("never stops out: a contract is held to settlement and loses at most its premium; the daily cap limits spend", () => {
     const s = sample("A", 99_000, "no", 0.5, 0.48, [0.2, 0.22]);
-    // stop_loss_pct 0 only exists in the replay now: saving it is refused (stop-required.test.ts).
-    const held = backtestEventEdge([s], bars, { ...P, stop_loss_pct: 0 }).trades[0]!;
-    const stopped = backtestEventEdge([s], bars, { ...P, stop_loss_pct: 50 }).trades[0]!;
+    const held = backtestEventEdge([s], bars, P).trades[0]!;
     expect(held.exit).toBe("settled");
-    expect(stopped.exit).toBe("stop");
-    expect(stopped.pnlUsd).toBeGreaterThan(held.pnlUsd);
+    expect(held.pnlUsd).toBeCloseTo(-held.costUsd, 4);
     const many = Array.from({ length: 10 }, (_, i) => sample(`M${i}`, 99_000, "yes", 0.5, 0.48));
     const spent = backtestEventEdge(many, bars, P).trades.reduce((x, t) => x + t.costUsd, 0);
     expect(spent).toBeLessThanOrEqual(24);

@@ -1,8 +1,9 @@
 import { describe, expect, it } from "vitest";
 
-import { eventEdgeStopProblem, nativeTrailingPct, positionStopProblem, ruleHasStop, rulesStopProblem } from "@/domain/stop-required";
+import { nativeTrailingPct, positionStopProblem, ruleHasStop, rulesStopProblem } from "@/domain/stop-required";
 import { evaluateSpotRule } from "@/domain/rule-check";
 import { presetRules } from "@/domain/presets";
+import { EVENT_EDGE_DEFAULTS, eventEdgeParamsSchema } from "@/domain/kalshi-event-edge";
 
 const base = presetRules("balanced")[0]!;
 const facts = {
@@ -22,9 +23,9 @@ describe("every strategy and trade has a stop", () => {
     expect(rulesStopProblem([{ stop_loss_pct: null, trailing_stop_pct: 2 }])).toBeNull();
   });
 
-  it("house strategies carry a 5% stop", () => {
+  it("house strategies carry the 3.5% house stop", () => {
     for (const id of ["cautious", "balanced", "aggressive"] as const) {
-      for (const r of presetRules(id)) expect(r.stop_loss_pct).toBe(5);
+      for (const r of presetRules(id)) expect(r.stop_loss_pct).toBe(3.5);
     }
   });
 
@@ -57,8 +58,8 @@ describe("every strategy and trade has a stop", () => {
     expect(nativeTrailingPct({ stop_loss_pct: 5, trailing_stop_pct: null })).toBeNull();
   });
 
-  it("Kalshi event contracts need the app-managed stop on", () => {
-    expect(eventEdgeStopProblem({ stop_loss_pct: 0 })).toMatch(/app-managed stop/);
-    expect(eventEdgeStopProblem({ stop_loss_pct: 50 })).toBeNull();
+  it("Kalshi event contracts have no stop setting at all", () => {
+    expect("stop_loss_pct" in EVENT_EDGE_DEFAULTS).toBe(false);
+    expect(eventEdgeParamsSchema.parse({ stop_loss_pct: 50 })).not.toHaveProperty("stop_loss_pct");
   });
 });

@@ -14,14 +14,16 @@ export const userStrategyInput = z.object({
   rawCsv: z.string().max(200_000),
   rawText: z.string().max(20_000).nullable().default(null),
   rules: z.array(strategyRuleSchema).min(1),
+  /** Strategy menu category; its rule set decides the checks (see category-rules.ts). */
+  category: z.enum(["crypto", "metals", "energy", "indices", "prediction"]).default("crypto"),
 });
 
 export type UserStrategyInput = z.input<typeof userStrategyInput>;
 
 export async function insertUserStrategy(userId: string, input: UserStrategyInput): Promise<{ id: string; rules: StrategyRule[] }> {
   const data = userStrategyInput.parse(input);
-  const { rulesStopProblem } = await import("@/domain/stop-required");
-  const noStop = rulesStopProblem(data.rules);
+  const { categoryRulesProblem, categoryForGroup } = await import("@/domain/category-rules");
+  const noStop = categoryRulesProblem(categoryForGroup(data.category), data.rules);
   if (noStop) throw new Error(noStop);
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
   const { data: row, error } = await supabaseAdmin
@@ -32,7 +34,7 @@ export async function insertUserStrategy(userId: string, input: UserStrategyInpu
       source: data.source,
       raw_csv: data.rawCsv,
       raw_text: data.rawText,
-      params: { rules: data.rules } as never,
+      params: { rules: data.rules, category: data.category } as never,
       armed: false,
       mode: "live",
     })
@@ -79,9 +81,12 @@ export async function saveReentryValues(
     if (rule.max_stake_usd > rule.daily_cap_usd) return { ok: false, reason: `$${rule.max_stake_usd} a trade is more than the $${rule.daily_cap_usd} daily cap.` };
     const tp = takeProfitShortfall(rule.take_profit_pct, slippageBps(rule));
     if (tp) return { ok: false, reason: `Not saved: the ${tp}. Raise the take-profit or lower the slippage tolerance.` };
-    const { ruleHasStop, NO_STOP_TEXT } = await import("@/domain/stop-required");
-    if (!ruleHasStop(rule)) return { ok: false, reason: `Not saved: ${NO_STOP_TEXT}.` };
     next.push(rule);
+  }
+  {
+    const { categoryRulesProblem, categoryOfStrategy } = await import("@/domain/category-rules");
+    const problem = categoryRulesProblem(categoryOfStrategy(row.kind, row.params), next);
+    if (problem) return { ok: false, reason: problem };
   }
   const changes: Record<string, { from: (number | string | null)[]; to: (number | string | null)[] }> = {};
   const keys = new Set([...rules.flatMap((r) => Object.keys(r)), ...next.flatMap((r) => Object.keys(r))]);

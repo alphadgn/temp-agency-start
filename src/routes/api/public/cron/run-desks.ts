@@ -108,6 +108,22 @@ export const Route = createFileRoute("/api/public/cron/run-desks")({
           }
         }
 
+        // 24-hour risk review: holders whose newest review is a day old, two per tick.
+        try {
+          const { runDailyRiskReviews } = await import("@/lib/risk-review-daily.server");
+          await runDailyRiskReviews(now);
+        } catch (e) {
+          console.error("[risk-review-daily]", e instanceof Error ? e.message : e);
+        }
+
+        // Category health agent: at most every 6 hours, never blocks the desks.
+        try {
+          const { runCategoryHealthIfDue } = await import("@/lib/category-health.server");
+          await runCategoryHealthIfDue(now);
+        } catch (e) {
+          console.error("[category-health]", e instanceof Error ? e.message : e);
+        }
+
         {
           const failedRuns = results.filter((r) => (r as { error?: unknown }).error).length;
           const { logSystemEvent } = await import("@/lib/admin.server");

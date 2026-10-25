@@ -23,9 +23,6 @@ export const saveEventEdgeSettings = createServerFn({ method: "POST" })
     const { eventEdgeParamsSchema } = await import("@/domain/kalshi-event-edge");
     const parsed = eventEdgeParamsSchema.safeParse(data.params);
     if (!parsed.success) return { ok: false as const, error: parsed.error.issues.map((i) => `${i.path.join(".") || "settings"}: ${i.message}`).join("; ") };
-    const { eventEdgeStopProblem } = await import("@/domain/stop-required");
-    const noStop = eventEdgeStopProblem(parsed.data);
-    if (noStop) return { ok: false as const, error: noStop };
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { error } = await supabaseAdmin
       .from("event_edge_settings")

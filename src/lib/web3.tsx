@@ -177,7 +177,10 @@ function RecommendedRow({
           {label}
           <span className="stencil shrink-0 text-ink-faint">Get it ↗</span>
         </a>
-      ) : standalone && paired ? (
+      ) : standalone && (paired || entry.rdns === "io.rabby") ? (
+        // Saved app: Rabby always pairs over WalletConnect (rabby://wc?uri=...).
+        // Its open-this-site link would sign the holder in inside Rabby's own
+        // browser tab and leave the saved app signed out, so it is never used here.
         <button type="button" disabled={disabled} onClick={() => onPair(entry.rdns, entry.name)} className={rowCls}>
           {label}
           <span className="stencil shrink-0 text-ink-faint">Open in {entry.name.replace(/ Wallet$/, "")} ↗</span>
@@ -852,16 +855,30 @@ export function Web3Root() {
    * so the session lands in its own storage.
    */
   const pairingFn = useServerFn(reownPairing);
-  const [pairingCfg, setPairingCfg] = useState<{ projectId: string | null; links: PairingLinks } | null>(null);
+  type PairingCfg = { projectId: string | null; links: PairingLinks };
+  const [pairingCfg, setPairingCfg] = useState<PairingCfg | null>(null);
+  const pairingLoad = useRef<Promise<PairingCfg> | null>(null);
+  /** The pairing settings, fetched once; a tap that comes before they arrive waits for them. */
+  const loadPairing = useCallback((): Promise<PairingCfg> => {
+    if (!pairingLoad.current) {
+      pairingLoad.current = pairingFn()
+        .then((cfg): PairingCfg => (cfg.projectId ? { projectId: cfg.projectId, links: { "io.rabby": RABBY_WC_LINKS, ...cfg.links } } : { projectId: null, links: {} }))
+        .catch((): PairingCfg => ({ projectId: null, links: {} }))
+        .then((cfg) => {
+          setPairingCfg(cfg);
+          if (!cfg.projectId) pairingLoad.current = null;
+          return cfg;
+        });
+    }
+    return pairingLoad.current;
+  }, [pairingFn]);
   const [hasPending, setHasPending] = useState(false);
   useEffect(() => setHasPending(readPending() !== null), []);
   useEffect(() => {
     if (pairingCfg) return;
     if (!((open && (handheld || standalone)) || hasPending)) return;
-    void pairingFn()
-      .then((cfg) => setPairingCfg(cfg.projectId ? { projectId: cfg.projectId, links: { "io.rabby": RABBY_WC_LINKS, ...cfg.links } } : cfg))
-      .catch(() => setPairingCfg({ projectId: null, links: {} }));
-  }, [open, handheld, standalone, hasPending, pairingCfg, pairingFn]);
+    void loadPairing();
+  }, [open, handheld, standalone, hasPending, pairingCfg, loadPairing]);
   const pairing = pairingCfg?.projectId ? pairingCfg.links : null;
 
   type WcProvider = Awaited<ReturnType<(typeof import("@walletconnect/ethereum-provider"))["EthereumProvider"]["init"]>>;
@@ -877,9 +894,12 @@ export function Web3Root() {
   /** One WalletConnect provider per page; it restores a stored session after iOS reloads the app. */
   const ensureWc = useCallback(
     async (rdns: string, label: string) => {
-      const links = pairing?.[rdns];
-      const projectId = pairingCfg?.projectId;
-      if (!links || !projectId) throw new Error(`WalletConnect pairing for ${label} is not available on this site right now.`);
+      const cfg = pairingCfg?.projectId ? pairingCfg : await loadPairing();
+      const links = cfg.projectId ? cfg.links[rdns] : undefined;
+      const projectId = cfg.projectId;
+      if (!links || !projectId) {
+        throw new Error(`WalletConnect pairing for ${label} could not be set up: the site's WalletConnect project setting was not readable. Nothing was opened or signed. Try again in a moment.`);
+      }
       if (wcRef.current && wcRef.current.rdns === rdns) return wcRef.current;
       if (wcInit.current) return wcInit.current;
       const build = async () => {
@@ -966,7 +986,7 @@ export function Web3Root() {
       });
       return wcInit.current;
     },
-    [pairing, pairingCfg],
+    [pairingCfg, loadPairing],
   );
 
   const pairWith = useCallback(
@@ -1446,8 +1466,9 @@ function Dialog({
   const reopen = pairedBusy ? (phase === "connecting" ? pairUri : busyLinks ? walletForegroundLink(busyLinks) : null) : null;
 
   // A way into the wallet being waited on, unless it is already in this browser.
+  // Never in the saved app: a wallet's own browser would hold the session, not this app.
   const outsideLink =
-    busyRdns !== null && byRdns.has(busyRdns)
+    standalone || (busyRdns !== null && byRdns.has(busyRdns))
       ? null
       : walletBrowserLink(busyRdns ?? "io.metamask", here);
 

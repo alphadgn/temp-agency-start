@@ -8,8 +8,9 @@
  * - Kalshi Perps: an ATR stop (schema minimum 0.1 ATR) that must sit well
  *   inside the liquidation price (entries refused within 2x the stop distance).
  * - The Hedge Point: structure + ATR, ATR-only or fixed % (always set).
- * - Kalshi event contracts: an app-managed stop that sells YES when its bid
- *   falls the set % below the entry; the most a contract can lose is its cost.
+ * - Prediction markets (Kalshi event contracts, Polymarket): exempt. They
+ *   never use a stop-loss; the most a contract can lose is the premium paid
+ *   (see src/domain/category-rules.ts).
  */
 
 export interface RuleStopFields {
@@ -54,11 +55,6 @@ export function nativeTrailingPct(rule: Partial<RuleStopFields> | null | undefin
   if (!on(trail)) return null;
   if (on(fixed) && fixed < trail) return null;
   return trail;
-}
-
-/** Kalshi event contracts: the app-managed stop must be on. */
-export function eventEdgeStopProblem(p: { readonly stop_loss_pct: number }): string | null {
-  return on(p.stop_loss_pct) ? null : "Not saved: set the app-managed stop above 0%. It sells YES when its bid falls that far below the entry; the most a contract can lose is what it cost.";
 }
 
 /** A position (paper or live) may only be opened with a stop price above zero. */

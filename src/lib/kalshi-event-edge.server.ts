@@ -262,7 +262,7 @@ export interface EventEdgeBacktestReport {
   readonly computedAt: string;
   readonly params: EventEdgeParams;
   readonly coverage: SettledCoverage[];
-  readonly summary: Omit<EventBacktest, "trades"> & { readonly stats: TradeStats; readonly byAsset: Record<string, TradeStats>; readonly stops: number };
+  readonly summary: Omit<EventBacktest, "trades"> & { readonly stats: TradeStats; readonly byAsset: Record<string, TradeStats> };
   readonly recent: EventBacktest["trades"];
 }
 
@@ -300,7 +300,7 @@ export async function eventEdgeBacktest(p: EventEdgeParams, now = Date.now()): P
     computedAt: new Date(now).toISOString(),
     params: p,
     coverage,
-    summary: { ...rest, stats: tradeStats(asTrades), byAsset, stops: trades.filter((t) => t.exit === "stop").length },
+    summary: { ...rest, stats: tradeStats(asTrades), byAsset },
     recent: trades.slice(-12).reverse(),
   };
   await d.from("backtests").upsert(

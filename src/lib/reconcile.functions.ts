@@ -210,7 +210,11 @@ export const reconcilePositions = createServerFn({ method: "POST" })
       .eq("user_id", context.userId)
       .in("state", ["filled", "placed", "resting"]);
 
-    const positions = (rows ?? []).filter((r) => (r.filled_size ?? 0) > 0);
+    // Prediction-market positions only (they carry a Polymarket token or
+    // condition). Kraken and Robinhood spot positions are valued from the
+    // positions table with live marks; treating them as YES contracts wrote
+    // "Outcome YES, cost 251551c, mark unpriced" rows for closed spot trades.
+    const positions = (rows ?? []).filter((r) => (r.filled_size ?? 0) > 0 && r.venue !== "kraken" && r.venue !== "robinhood" && (r.token_id !== null || r.condition_id !== null));
     if (positions.length === 0) {
       return { checked: 0, settled: 0, marked: 0, unreadable: 0, notes: ["No filled position to value."] };
     }

@@ -51,7 +51,27 @@ export interface VenueRules {
   readonly stopNote: string;
   readonly source: string;
   readonly readAtMs: number | null;
+  /** Kalshi: the venue's category for the series (Crypto, Commodities, Financials). */
+  readonly category?: string | null;
+  /** Position or order limits, or a plain note that the venue does not publish them in this data. */
+  readonly limitsNote?: string | null;
+  /** Links to the venue's own pages the fee text comes from. */
+  readonly feeSources?: readonly string[];
 }
+
+/**
+ * Robinhood's published crypto fees, quoted from its own support pages
+ * (read 2026-10-25). The fee schedule table itself could not be read, so no
+ * tier rates are stated here.
+ */
+export const ROBINHOOD_PUBLISHED_FEES = {
+  apiV1:
+    "No separate fee on API v1 (the version this app uses): orders go through market-maker routing and fill at the ask or bid; Robinhood Crypto receives $0.95 per $100 of order volume from its market maker, included in the spread (published as of June 15, 2026).",
+  apiV2:
+    "API v2 / exchange routing: fee tiers from 0.00% to 0.95% by 30-day volume; v2 API orders are charged the taker rate until maker/taker is fully rolled out. The tier table is on Robinhood's fee schedule, which this app could not read, so no tier rate is shown.",
+  inSpreadPct: 0.95,
+  sources: ["https://robinhood.com/us/en/support/articles/crypto-order-routing/", "https://robinhood.com/us/en/support/articles/crypto-fee-tiers/"],
+} as const;
 
 const EMPTY = {
   lotDecimals: null, sizeStep: null, priceTick: null, priceDecimals: null, orderMin: null, costMin: null, orderMax: null,
@@ -60,6 +80,10 @@ const EMPTY = {
 } as const;
 
 export function unavailableRules(venue: RulesVenue, instrument: RulesInstrument, symbol: string, reason: string, source: string): VenueRules {
+  if (venue === "robinhood") {
+    // The published fee text does not depend on a key, so it shows even when not connected.
+    return { venue, instrument, symbol, available: false, reason, ...EMPTY, feeFormula: `${ROBINHOOD_PUBLISHED_FEES.apiV1} ${ROBINHOOD_PUBLISHED_FEES.apiV2}`, feeSources: ROBINHOOD_PUBLISHED_FEES.sources, stopNote: "not available", source };
+  }
   return { venue, instrument, symbol, available: false, reason, ...EMPTY, feeFormula: "not available", stopNote: "not available", source };
 }
 
@@ -115,7 +139,8 @@ export function robinhoodSpotRules(pair: RhTradingPair, readAtMs: number): Venue
     orderMax: pair.maxOrderSize,
     makerFeePct: null,
     takerFeePct: null,
-    feeFormula: "no separate fee on the v1 API: the quoted ask includes Robinhood's spread",
+    feeFormula: `${ROBINHOOD_PUBLISHED_FEES.apiV1} ${ROBINHOOD_PUBLISHED_FEES.apiV2}`,
+    feeSources: ROBINHOOD_PUBLISHED_FEES.sources,
     feeMultiplier: null,
     leverageCap: 1,
     venueLeverageMax: null,
@@ -128,7 +153,7 @@ export function robinhoodSpotRules(pair: RhTradingPair, readAtMs: number): Venue
 }
 
 /** Kalshi event contracts for one series, from its series and market data. */
-export function kalshiEventRules(args: { series: string; feeType: string | null; feeMultiplier: number | null; priceStep: number | null; readAtMs: number }): VenueRules {
+export function kalshiEventRules(args: { series: string; feeType: string | null; feeMultiplier: number | null; priceStep: number | null; readAtMs: number; category?: string | null; title?: string | null }): VenueRules {
   const m = args.feeMultiplier;
   return {
     venue: "kalshi",
@@ -154,9 +179,12 @@ export function kalshiEventRules(args: { series: string; feeType: string | null;
     venueLeverageMax: null,
     marginMode: "none",
     nativeStops: false,
-    stopNote: "app-managed: sells YES when its bid falls the set % below entry; max loss = cost",
-    source: `Kalshi series ${args.series} and its open markets (public)`,
+    stopNote: "no stop-loss (prediction market): held to settlement or sold on the book; max loss = premium paid",
+    source: `Kalshi series ${args.series}${args.title ? ` (${args.title})` : ""} and its open markets (public)`,
     readAtMs: args.readAtMs,
+    category: args.category ?? null,
+    limitsNote: "1 contract minimum, $1 notional per contract; position limits are not in Kalshi's public market data",
+    feeSources: ["https://kalshi.com/docs/kalshi-fee-schedule.pdf"],
   };
 }
 
@@ -210,7 +238,7 @@ export function sizeVenueOrder(
   // Kalshi event contracts: whole contracts at a cent price; the fee comes out of the stake.
   if (rules.instrument !== "event_contract") return { ok: false, reason: `${rules.symbol}: sizing for ${rules.instrument} is not available` };
   const tick = rules.priceTick ?? 0.01;
-  const price = Math.ceil(args.price / tick - 1e-9) * tick;
+  const price = Number((Math.ceil(args.price / tick - 1e-9) * tick).toFixed(decimalsOf(tick)));
   if (!(price > 0 && price < 1)) return { ok: false, reason: "a contract price must be between 0 and 1 dollar" };
   const perContract = price + kalshiTakerFee(price, 1, rules.feeMultiplier ?? 1);
   let contracts = Math.floor(args.stakeUsd / perContract + 1e-9);

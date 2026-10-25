@@ -192,7 +192,9 @@ export async function runDeskFor(input: RunDeskInput): Promise<DeskRunOutcome> {
     // Approval emails only when a human decides. With Automatic on, a notice
     // goes out after the outcome instead. Without a mail sender, proposals
     // still wait in the app.
-    const emailing = !automatic && Boolean(process.env["RESEND_API_KEY"]) && Boolean(approvalEmail);
+    const { prefsFor } = await import("@/lib/notify.server");
+    const prefs = await prefsFor(userId);
+    const emailing = !automatic && prefs.proposalsEmail && Boolean(process.env["RESEND_API_KEY"]) && Boolean(approvalEmail);
 
     const { data: strategyRows, error: strategyError } = await supabase
       .from("strategies")
@@ -661,6 +663,10 @@ export async function runDeskFor(input: RunDeskInput): Promise<DeskRunOutcome> {
           .select("id")
           .single();
         if (insertError) throw new Error(insertError.message);
+        {
+          const { notifyProposal } = await import("@/lib/notify.server");
+          await notifyProposal(userId, { proposalId: row.id, mode: "live", title: market.question.text, automatic });
+        }
 
         // Everything proposed in this run counts against the caps for the
         // rest of it. A run that checked each order against the same opening

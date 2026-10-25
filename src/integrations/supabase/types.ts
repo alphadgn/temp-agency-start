@@ -308,6 +308,42 @@ export type Database = {
         }
         Relationships: []
       }
+      category_health_reports: {
+        Row: {
+          category: string
+          id: string
+          numbers: Json
+          reasons: Json
+          run_at: string
+          status: string
+          strategy_name: string
+          strategy_ref: string
+          user_id: string
+        }
+        Insert: {
+          category: string
+          id?: string
+          numbers?: Json
+          reasons?: Json
+          run_at?: string
+          status: string
+          strategy_name: string
+          strategy_ref: string
+          user_id: string
+        }
+        Update: {
+          category?: string
+          id?: string
+          numbers?: Json
+          reasons?: Json
+          run_at?: string
+          status?: string
+          strategy_name?: string
+          strategy_ref?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       dealer_gamma_snapshots: {
         Row: {
           call_wall: number | null
@@ -785,6 +821,69 @@ export type Database = {
           token_id?: string | null
           user_id?: string
           venue_yes_cents?: number | null
+        }
+        Relationships: []
+      }
+      notification_prefs: {
+        Row: {
+          proposals_email: boolean
+          proposals_push: boolean
+          show_floating_button: boolean
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          proposals_email?: boolean
+          proposals_push?: boolean
+          show_floating_button?: boolean
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          proposals_email?: boolean
+          proposals_push?: boolean
+          show_floating_button?: boolean
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      notifications: {
+        Row: {
+          body: string
+          created_at: string
+          dedupe_key: string
+          id: string
+          kind: string
+          link: string | null
+          read_at: string | null
+          severity: string
+          title: string
+          user_id: string
+        }
+        Insert: {
+          body?: string
+          created_at?: string
+          dedupe_key: string
+          id?: string
+          kind: string
+          link?: string | null
+          read_at?: string | null
+          severity: string
+          title: string
+          user_id: string
+        }
+        Update: {
+          body?: string
+          created_at?: string
+          dedupe_key?: string
+          id?: string
+          kind?: string
+          link?: string | null
+          read_at?: string | null
+          severity?: string
+          title?: string
+          user_id?: string
         }
         Relationships: []
       }

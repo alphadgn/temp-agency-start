@@ -267,13 +267,6 @@ function TheFloor() {
 
       <section className="mt-8">
         <h2 className="text-xl">The board right now</h2>
-        <p className="mt-1 max-w-2xl text-sm text-ink-muted">
-          Live Polymarket markets, priced from Coinbase spot and realised volatility at the instant
-          they were read. Edge is measured against the midpoint, but a trade is only actionable on
-          the edge that survives crossing to the ask, so both are shown. A market the model cannot
-          price, or whose book is not a market, is refused underneath with the reason and can never
-          produce an order.
-        </p>
         {board.isLoading && (
           <p className="mt-2 font-mono text-xs text-ink-muted">Reading the venue.</p>
         )}
@@ -282,20 +275,7 @@ function TheFloor() {
             The venue read failed: {board.error instanceof Error ? board.error.message : "unknown"}
           </p>
         )}
-        {armed ? (
-          <p className="mt-2 font-mono text-xs">
-            Filtered through the armed strategy <span className="underline">{armed.name}</span> -{" "}
-            {armed.rules.length} rule(s), read in file order.
-          </p>
-        ) : (
-          <p className="mt-2 font-mono text-xs text-ink-muted">
-            No strategy is armed, so the whole priceable board is shown and no rule governs any
-            market.
-          </p>
-        )}
-        <p className="mt-1 font-mono text-xs text-ink-muted">
-          Calibrated floor {formatPoints(calibrated.points)}: {calibrated.rationale}
-        </p>
+        {/* The armed-strategy filter and the calibrated floor still apply to every row; their explanatory lines are hidden at the holder's request. */}
         {board.data && board.data.priceable.length === 0 && (
           <p className="mt-2 font-mono text-xs text-ink-muted">{EMPTY_BOARD}</p>
         )}

@@ -17,6 +17,12 @@ import { modelProbability, normalCdf, realisedVolatility } from "./pricing";
  *
  * Sizing: capped fractional Kelly for a contract that pays $1: f* = (p - c) / (1 - c),
  * c = price plus fee per contract. Never more than the per-trade stake.
+ *
+ * Prediction-market rules (src/domain/category-rules.ts): a binary YES/NO
+ * contract bought at 1-99c pays $1 or $0 at settlement, so the most it can
+ * lose is the premium paid. There is no stop-loss: a contract may be sold on
+ * the book before settlement, but nothing sells it automatically on price.
+ * Edge = model probability - price - fee - bid-ask spread.
  */
 
 export const KALSHI_TAKER_FEE_RATE = 0.07;
@@ -44,14 +50,6 @@ export const eventEdgeParamsSchema = z
     max_price_cents: z.number().int().min(50).max(99).default(95),
     /** Most bid-ask spread accepted, cents. */
     max_spread_cents: z.number().int().min(1).max(50).default(5),
-    /** Slippage allowance subtracted from the edge, cents per contract. */
-    slippage_cents: z.number().min(0).max(10).default(1),
-    /**
-     * App-managed stop: sell YES if its bid falls this % below the entry price.
-     * Required (above 0) on save: every trade has a stop. The most a contract
-     * can lose is its cost. Default 50% until the holder sets their own.
-     */
-    stop_loss_pct: z.number().min(0).max(90).default(50),
     /** Backtest only: hours before the close the replay enters. */
     backtest_lead_hours: z.number().int().min(1).max(24).default(2),
   })
@@ -144,24 +142,28 @@ export function decideEventMarket(args: {
   if (yesAsk !== null && yesBid !== null && yesAsk > 0 && yesBid > 0 && Math.round((yesAsk - yesBid) * 100) > p.max_spread_cents) {
     return aside(`spread ${Math.round((yesAsk - yesBid) * 100)}c is above ${p.max_spread_cents}c`, { pYes });
   }
+  // Edge subtracts the bid-ask spread, so both sides must be quoted.
+  if (yesAsk === null || yesBid === null || !(yesAsk > 0) || !(yesBid > 0) || yesAsk <= yesBid) {
+    return aside("no two-sided book: the spread is unknown", { pYes });
+  }
+  const spread = yesAsk - yesBid;
   const sides: { action: "buy_yes" | "buy_no"; p: number; price: number }[] = [];
   if (yesAsk !== null && yesAsk > 0 && yesAsk < 1) sides.push({ action: "buy_yes", p: pYes, price: yesAsk });
   if (yesBid !== null && yesBid > 0 && yesBid < 1) sides.push({ action: "buy_no", p: 1 - pYes, price: 1 - yesBid });
   if (sides.length === 0) return aside("no quote on either side", { pYes });
-  const slip = p.slippage_cents / 100;
   const scored = sides
     .filter((s) => s.price * 100 >= p.min_price_cents && s.price * 100 <= p.max_price_cents)
     .map((s) => {
       const fee = kalshiTakerFee(s.price, 1, feeMultiplier);
       const cost = s.price + fee;
-      return { ...s, fee, cost, edge: s.p - cost - slip };
+      return { ...s, fee, cost, edge: s.p - cost - spread };
     })
     .sort((a, b) => b.edge - a.edge);
   const best = scored[0];
   if (!best) return aside(`price outside ${p.min_price_cents}-${p.max_price_cents}c`, { pYes });
   const edgePts = Math.round(best.edge * 10_000) / 100;
   const base = { pYes, price: best.price, feePerContract: best.fee, edgePts };
-  if (edgePts < p.edge_floor_pts) return aside(`edge ${edgePts} pts after fees is below the ${p.edge_floor_pts} pt floor`, base);
+  if (edgePts < p.edge_floor_pts) return aside(`edge ${edgePts} pts after fee and spread is below the ${p.edge_floor_pts} pt floor`, base);
   const kellyFull = (best.p - best.cost) / (1 - best.cost);
   const stake = Math.min(p.kelly_fraction * kellyFull * p.bankroll_usd, p.max_stake_usd, roomUsd);
   // The fee is charged on the whole order; re-check the count with the exact order fee.
@@ -169,7 +171,7 @@ export function decideEventMarket(args: {
   while (contracts > 0 && contracts * best.price + kalshiTakerFee(best.price, contracts, feeMultiplier) > stake + 1e-9) contracts--;
   if (contracts < 1) return aside(roomUsd < best.cost ? "daily cap used up" : `Kelly stake $${stake.toFixed(2)} buys less than one contract`, { ...base, kellyFull });
   const costUsd = Math.round((contracts * best.price + kalshiTakerFee(best.price, contracts, feeMultiplier)) * 10_000) / 10_000;
-  return { action: best.action, reason: `edge ${edgePts} pts after fees`, ...base, kellyFull, contracts, costUsd };
+  return { action: best.action, reason: `edge ${edgePts} pts after fee and spread`, ...base, kellyFull, contracts, costUsd };
 }
 
 /** One settled market with its hourly quotes before the close: [end_ms, yes_bid, yes_ask]. */
@@ -198,7 +200,7 @@ export interface EventBacktestTrade {
   readonly contracts: number;
   readonly costUsd: number;
   readonly pnlUsd: number;
-  readonly exit: "settled" | "stop";
+  readonly exit: "settled";
 }
 
 export interface EventBacktest {
@@ -276,23 +278,10 @@ export function backtestEventEdge(samples: readonly SettledSample[], bars: Recor
     }
     spentByDay.set(day, (spentByDay.get(day) ?? 0) + d.costUsd);
     const side = d.action === "buy_yes" ? "yes" : "no";
-    let exit: "settled" | "stop" = "settled";
-    let proceeds = (side === s.result ? 1 : 0) * d.contracts;
-    let closedAt = s.closeMs;
-    if (p.stop_loss_pct > 0) {
-      const stopAt = d.price! * (1 - p.stop_loss_pct / 100);
-      for (const [t, b, a] of s.quotes) {
-        if (t <= entryAt) continue;
-        // What our side sells for: YES at the yes bid, NO at 1 - yes ask.
-        const sellPx = side === "yes" ? b : a === null ? null : 1 - a;
-        if (sellPx !== null && sellPx <= stopAt) {
-          exit = "stop";
-          closedAt = t;
-          proceeds = d.contracts * sellPx - kalshiTakerFee(sellPx, d.contracts, s.feeMultiplier);
-          break;
-        }
-      }
-    }
+    // Held to settlement: no stop-loss on prediction markets; max loss = premium paid.
+    const exit = "settled" as const;
+    const proceeds = (side === s.result ? 1 : 0) * d.contracts;
+    const closedAt = s.closeMs;
     trades.push({
       ticker: s.ticker,
       asset: s.asset,

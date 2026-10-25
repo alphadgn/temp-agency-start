@@ -56,9 +56,16 @@ export function foldFinancial(
     .sort((a, b) => a.at - b.at);
 
 
+  // A spot position has no outcome. A later row that gives it one is a
+  // mislabelled prediction-market valuation (written by an older valuation
+  // pass) and is ignored; the ledger is append-only, so it stays on the record.
+  const spotIds = new Set(rows.filter((r) => r.outcome === null).map((r) => r.positionId));
   // Latest event per position wins; earlier ones stay on the record.
   const latest = new Map<string, FinancialResultEvent>();
-  for (const row of rows) latest.set(row.positionId, row);
+  for (const row of rows) {
+    if (spotIds.has(row.positionId) && row.outcome !== null) continue;
+    latest.set(row.positionId, row);
+  }
 
   let costBasisUsd = 0;
   let markedValueUsd = 0;

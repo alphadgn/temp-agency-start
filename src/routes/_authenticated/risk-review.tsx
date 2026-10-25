@@ -10,6 +10,7 @@ import { useLedger } from "@/lib/ledger";
 import { useStrategies } from "@/lib/strategies";
 import {
   listRiskReviews,
+  nextRiskReview,
   riskReviewAccess,
   runRiskReview,
   type ReviewRecord,
@@ -21,9 +22,9 @@ import { useWalletIdentity } from "@/lib/wallet-slots";
 export const Route = createFileRoute("/_authenticated/risk-review")({
   head: () => ({
     meta: [
-      { title: "Risk review: TEMP Agency" },
-      { name: "description", content: "An AI-generated review of one TEMP's exposure, built only from your own records. Not financial advice." },
-      { property: "og:title", content: "Risk review: TEMP Agency" },
+      { title: "Daily risk review: TEMP Agency" },
+      { name: "description", content: "An AI-generated review of your TEMPs' exposure, run every 24 hours from your own records. Not financial advice." },
+      { property: "og:title", content: "Daily risk review: TEMP Agency" },
       { property: "og:description", content: "Exposure, risks with the numbers behind them, and suggested setting changes you confirm yourself." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
@@ -144,6 +145,8 @@ function RiskReviewPage() {
   const run = useServerFn(runRiskReview);
   const access = useQuery({ queryKey: ["risk-access", user?.id, walletIdentity], queryFn: () => getAccess(), refetchOnWindowFocus: "always", refetchInterval: (query) => query.state.data?.allowed ? false : 30_000 });
   const past = useQuery({ queryKey: ["risk-reviews"], queryFn: () => getList() });
+  const getNext = useServerFn(nextRiskReview);
+  const next = useQuery({ queryKey: ["risk-review-next"], queryFn: () => getNext(), refetchInterval: 60_000 });
   const temps = useMemo(() => foldRoster(events), [events]);
   const [tempId, setTempId] = useState<string>("all");
   const [strategyId, setStrategyId] = useState<string>("armed");
@@ -174,6 +177,7 @@ function RiskReviewPage() {
       if (res.ok) {
         setCurrent(res.record);
         void qc.invalidateQueries({ queryKey: ["risk-reviews"] });
+        void qc.invalidateQueries({ queryKey: ["risk-review-next"] });
         void qc.invalidateQueries({ queryKey: ["risk-access"] });
       } else setError(res.error);
     } catch {
@@ -186,11 +190,13 @@ function RiskReviewPage() {
   return (
     <main className="mx-auto max-w-6xl px-4 py-6">
       <SectionTabs section="agency" />
-      <h1 className="text-2xl">Risk review</h1>
+      <h1 className="text-2xl">Daily risk review</h1>
       <p className="mt-2 max-w-3xl text-sm">
-        An AI reads one TEMP's strategy settings and its last 30 days on your own record, then names the risks with the
-        numbers behind them. Wallet addresses, emails, keys and order ids are removed before anything is sent.
+        Every 24 hours an AI reads your armed strategy's settings and the last 30 days on your own record, then names the
+        risks with the numbers behind them. Only the latest review is shown; a new one replaces it. Wallet addresses,
+        emails, keys and order ids are removed before anything is sent.
       </p>
+      <Countdown nextAt={next.data?.nextAt ?? null} lastAt={next.data?.lastAt ?? null} />
 
       {access.isLoading ? (
         <p className="mt-4 font-mono text-xs">Checking your wallet on-chain...</p>
@@ -235,7 +241,7 @@ function RiskReviewPage() {
           </label>
           <div className="flex flex-wrap items-center gap-3 sm:col-span-2">
             <button type="button" disabled={busy} onClick={() => void submit()} className="stencil border-2 border-line bg-lime px-3 py-2 disabled:opacity-60">
-              {busy ? "Reviewing..." : "Run risk review"}
+              {busy ? "Reviewing..." : "Run now (override)"}
             </button>
             <span className="font-mono text-[11px] text-ink-muted">
               {access.data.usedThisHour} of {access.data.perHour} used this hour
@@ -245,14 +251,42 @@ function RiskReviewPage() {
         </div>
       )}
 
-      {current && <ReviewView rec={current} baseText={baseText} />}
-
-      <h2 className="mt-8 text-xl">Past reviews</h2>
-      {past.isError && <p className="font-mono text-xs text-tie">Past reviews could not be read.</p>}
-      {past.data?.length === 0 && <p className="text-sm text-ink-muted">None yet.</p>}
-      {(past.data ?? []).filter((r) => r.id !== current?.id).map((r) => (
-        <ReviewView key={r.id} rec={r} baseText={baseText} />
-      ))}
+      <h2 className="mt-8 text-xl">Latest review</h2>
+      {past.isError && <p className="font-mono text-xs text-tie">The latest review could not be read.</p>}
+      {!current && past.data?.length === 0 && <p className="text-sm text-ink-muted">None yet. The first automatic review runs within a few minutes of the schedule picking you up, or press Run now (override).</p>}
+      {(() => {
+        const latest = current ?? past.data?.[0] ?? null;
+        return latest ? <ReviewView rec={latest} baseText={baseText} /> : null;
+      })()}
     </main>
+  );
+}
+
+/** Time left to the next automatic review, ticking every second. */
+function Countdown({ nextAt, lastAt }: { nextAt: string | null; lastAt: string | null }) {
+  const [now, setNow] = useState<number | null>(null);
+  useEffect(() => {
+    setNow(Date.now());
+    const t = window.setInterval(() => setNow(Date.now()), 1000);
+    return () => window.clearInterval(t);
+  }, []);
+  if (now === null) return null;
+  let text: string;
+  if (!nextAt) text = "Next automatic review: as soon as the schedule picks you up (it checks every minute).";
+  else {
+    const left = Date.parse(nextAt) - now;
+    if (left <= 0) text = "Next automatic review: due now; the schedule runs it within a few minutes.";
+    else {
+      const h = Math.floor(left / 3_600_000);
+      const m = Math.floor((left % 3_600_000) / 60_000);
+      const sec = Math.floor((left % 60_000) / 1000);
+      text = `Next automatic review in ${h}h ${String(m).padStart(2, "0")}m ${String(sec).padStart(2, "0")}s (${new Date(nextAt).toISOString().slice(0, 16).replace("T", " ")} UTC).`;
+    }
+  }
+  return (
+    <p role="timer" aria-live="off" className="mt-2 font-mono text-xs">
+      {text}
+      {lastAt ? ` Last review ${new Date(lastAt).toISOString().slice(0, 16).replace("T", " ")} UTC.` : ""} Run now (override) replaces the review and restarts the 24 hours.
+    </p>
   );
 }

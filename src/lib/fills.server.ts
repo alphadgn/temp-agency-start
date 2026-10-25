@@ -116,6 +116,20 @@ export async function recordFills(
           // logged inside notifyFillPush
         }
       }
+      // In-app feed: every recorded fill, paper and live, once per trade id.
+      {
+        const { notify } = await import("@/lib/notify.server");
+        const reasonText = String(hint?.exitReason ?? "");
+        const why: "stop" | "target" | "other" = /stop/.test(reasonText) ? "stop" : /target/.test(reasonText) ? "target" : "other";
+        const mode = payload.mode === "paper" ? "paper" : "live";
+        await notify(userId, {
+          event: payload.side === "buy" ? { kind: "fill_buy", mode } : { kind: "fill_sell", mode, reason: why },
+          title: `${mode === "paper" ? "PAPER " : ""}${payload.side === "buy" ? "Bought" : "Sold"} ${payload.size} ${payload.symbol}`,
+          body: `TEMP #${tempId} on ${payload.venue}, at ${payload.price}${payload.side === "sell" && why !== "other" ? ` (${why === "stop" ? "stop-loss" : "take-profit"})` : ""}.`,
+          link: "/dashboard#open-positions",
+          dedupeKey: `fill:${payload.venue}:${payload.tradeId}`,
+        });
+      }
     }
   }
   return written;

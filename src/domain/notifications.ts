@@ -1,0 +1,50 @@
+/**
+ * Notification severities and the mapping from trading events. Pure.
+ *
+ * paper       green   anything on paper
+ * live_low    yellow  live, low priority (a buy filled, a take-profit, a proposal, a risk review)
+ * live_severe orange  live, severe (a stop-loss sold, a category turned Failing)
+ * critical    red     an unprotected live position, or an exit that failed 3+ times
+ */
+
+export type Severity = "paper" | "live_low" | "live_severe" | "critical";
+export const SEVERITY_ORDER: readonly Severity[] = ["critical", "live_severe", "live_low", "paper"];
+export const SEVERITY_LABEL: Record<Severity, string> = {
+  critical: "Critical",
+  live_severe: "Live, severe",
+  live_low: "Live",
+  paper: "Paper",
+};
+
+export type NotifyEvent =
+  | { kind: "fill_buy"; mode: "live" | "paper" }
+  | { kind: "fill_sell"; mode: "live" | "paper"; reason: "stop" | "target" | "other" }
+  | { kind: "exit_failed"; failures: number }
+  | { kind: "unprotected" }
+  | { kind: "proposal"; mode: "live" | "paper" }
+  | { kind: "risk_review" }
+  | { kind: "category_failing" };
+
+export function severityOf(e: NotifyEvent): Severity {
+  switch (e.kind) {
+    case "fill_buy":
+      return e.mode === "paper" ? "paper" : "live_low";
+    case "fill_sell":
+      return e.mode === "paper" ? "paper" : e.reason === "stop" ? "live_severe" : "live_low";
+    case "exit_failed":
+      return e.failures >= 3 ? "critical" : "live_severe";
+    case "unprotected":
+      return "critical";
+    case "proposal":
+      return e.mode === "paper" ? "paper" : "live_low";
+    case "risk_review":
+      return "live_low";
+    case "category_failing":
+      return "live_severe";
+  }
+}
+
+/** Unread counts per severity, in display order, only levels with unread items. */
+export function unreadBadges(rows: readonly { severity: Severity; read: boolean }[]): { severity: Severity; count: number }[] {
+  return SEVERITY_ORDER.map((severity) => ({ severity, count: rows.filter((r) => !r.read && r.severity === severity).length })).filter((b) => b.count > 0);
+}
