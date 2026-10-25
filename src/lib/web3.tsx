@@ -177,7 +177,10 @@ function RecommendedRow({
           {label}
           <span className="stencil shrink-0 text-ink-faint">Get it ↗</span>
         </a>
-      ) : standalone && paired ? (
+      ) : standalone && (paired || entry.rdns === "io.rabby") ? (
+        // Saved app: Rabby always pairs over WalletConnect (rabby://wc?uri=...).
+        // Its open-this-site link would sign the holder in inside Rabby's own
+        // browser tab and leave the saved app signed out, so it is never used here.
         <button type="button" disabled={disabled} onClick={() => onPair(entry.rdns, entry.name)} className={rowCls}>
           {label}
           <span className="stencil shrink-0 text-ink-faint">Open in {entry.name.replace(/ Wallet$/, "")} ↗</span>
@@ -983,7 +986,7 @@ export function Web3Root() {
       });
       return wcInit.current;
     },
-    [pairing, pairingCfg],
+    [pairingCfg, loadPairing],
   );
 
   const pairWith = useCallback(
