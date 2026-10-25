@@ -127,13 +127,6 @@
       "when": 1792944421722,
       "tag": "0017_revoke_new_server_only_tables",
       "breakpoints": true
-    },
-    {
-      "idx": 18,
-      "version": "7",
-      "when": 1792990000000,
-      "tag": "0018_both_stops_3_5",
-      "breakpoints": true
     }
   ]
 }
