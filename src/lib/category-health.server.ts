@@ -162,7 +162,7 @@ export interface HealthRow {
   readonly category: string;
   readonly strategyName: string;
   readonly status: HealthStatus;
-  readonly numbers: Record<string, unknown>;
+  readonly numbers: Record<string, number | string | boolean | null>;
   readonly reasons: readonly string[];
   readonly mine: boolean;
 }
@@ -184,7 +184,7 @@ export async function latestHealth(userId: string | null, categories: readonly s
       category: r.category,
       strategyName: r.strategy_name,
       status: r.status as HealthStatus,
-      numbers: (r.numbers ?? {}) as Record<string, unknown>,
+      numbers: (r.numbers ?? {}) as Record<string, number | string | boolean | null>,
       reasons: (r.reasons ?? []) as string[],
       mine: userId !== null && r.user_id === userId,
     })),

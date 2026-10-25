@@ -11,7 +11,7 @@ type Row = {
   category: string;
   strategyName: string;
   status: "healthy" | "watch" | "failing";
-  numbers: Record<string, unknown>;
+  numbers: Record<string, number | string | boolean | null>;
   reasons: readonly string[];
 };
 
