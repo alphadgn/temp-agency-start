@@ -1,4 +1,5 @@
 import { useRef, useState } from "react";
+import { VenueRulesTable } from "@/components/VenueRulesTable";
 import { VenueChip } from "@/components/VenueSurface";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -35,7 +36,7 @@ export const Route = createFileRoute("/_authenticated/admin")({
   component: AdminPage,
 });
 
-type Tab = "overview" | "users" | "health" | "controls" | "audit";
+type Tab = "overview" | "users" | "health" | "controls" | "audit" | "venue rules";
 
 function NotFoundLike() {
   return (
@@ -53,7 +54,7 @@ function AdminPage() {
   const [tab, setTab] = useState<Tab>("overview");
   if (isLoading) return <main className="mx-auto max-w-6xl px-4 py-6 font-mono text-xs text-ink-muted">Reading.</main>;
   if (!staff?.isStaff) return <NotFoundLike />;
-  const tabs: Tab[] = ["overview", "users", "health", ...(staff.role === "super_admin" ? (["controls"] as Tab[]) : []), ...(staff.role !== "support" ? (["audit"] as Tab[]) : [])];
+  const tabs: Tab[] = ["overview", "users", "health", "venue rules", ...(staff.role === "super_admin" ? (["controls"] as Tab[]) : []), ...(staff.role !== "support" ? (["audit"] as Tab[]) : [])];
   return (
     <main className="mx-auto max-w-6xl px-4 py-6">
       <h1 className="text-[clamp(1.5rem,7vw,1.875rem)]">Admin</h1>
@@ -71,6 +72,7 @@ function AdminPage() {
         {tab === "overview" && <Overview />}
         {tab === "users" && <Users />}
         {tab === "health" && <Health />}
+        {tab === "venue rules" && <VenueRulesTable venue={null} title="Venue rules" />}
         {tab === "controls" && <Controls />}
         {tab === "audit" && <Audit />}
       </div>
