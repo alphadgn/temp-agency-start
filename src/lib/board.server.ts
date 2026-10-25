@@ -315,6 +315,11 @@ export async function buildBoard(now: number): Promise<DeskBoard> {
     const fail = (code: RefusalCode, reason: string) =>
       unpriceable.push({ marketId, conditionId, question: text || marketId, code, reason });
 
+    // Decided or expired markets are history: they leave the board and the
+    // refusal list entirely instead of being listed as "expired".
+    const endMs = m.endDate ? Date.parse(m.endDate) : Number.NaN;
+    if (m.closed === true || (Number.isFinite(endMs) && endMs <= now)) continue;
+
     if (m.enableOrderBook === false) {
       fail("no_book", "the venue has no order book on this market");
       continue;
@@ -341,10 +346,7 @@ export async function buildBoard(now: number): Promise<DeskBoard> {
       continue;
     }
     const question = parsed.question;
-    if (question.expiryMs <= now) {
-      fail("expired", "the question has already expired");
-      continue;
-    }
+    if (question.expiryMs <= now) continue; // expired by its own wording ("in October" after October): history, not shown
     const hours = (question.expiryMs - now) / 3_600_000;
     if (hours < MIN_HOURS_TO_EXPIRY) {
       fail(
