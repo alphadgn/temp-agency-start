@@ -5,6 +5,7 @@ import { StrategySourcePage } from "@/components/StrategySourcePage";
 import { GroupStrategyPage } from "@/components/GroupStrategyPage";
 import { HedgePointSection } from "@/components/HedgePointSection";
 import { VenueSurface } from "@/components/VenueSurface";
+import { VenueRulesTable } from "@/components/VenueRulesTable";
 import {
   strategiesFor,
   strategyCategoryById,
@@ -45,6 +46,7 @@ export function StrategyPairPage({ venueId, categoryId }: { venueId: string; cat
               <StrategySourcePage key={s.id} source={s} />
             ),
           )}
+          {(venue.id === "kraken" || venue.id === "robinhood" || venue.id === "kalshi") && <VenueRulesTable venue={venue.id} />}
         </>
       )}
     </main>

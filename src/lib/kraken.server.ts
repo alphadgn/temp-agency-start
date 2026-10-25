@@ -656,3 +656,30 @@ export async function closedOrdersSince(key: KrakenKey, startSec: number, maxPag
   }
   return out;
 }
+
+/** The account's own trade history since `startSec` (Kraken TradesHistory, up to `maxPages` pages of 50). Read only. */
+export async function tradesHistorySince(key: KrakenKey, startSec: number, maxPages = 4): Promise<KrakenTrade[]> {
+  const out: KrakenTrade[] = [];
+  for (let page = 0; page < maxPages; page++) {
+    const res = await privatePost<{
+      trades?: Record<string, { ordertxid: string; pair: string; time: number; type: string; price: string; cost: string; fee: string; vol: string }>;
+      count?: number;
+    }>("TradesHistory", { start: String(Math.floor(startSec)), ofs: String(page * 50) }, key);
+    const entries = Object.entries(res.trades ?? {});
+    for (const [tradeId, t] of entries) {
+      out.push({
+        tradeId,
+        orderId: t.ordertxid,
+        pair: t.pair,
+        side: t.type === "sell" ? "sell" : "buy",
+        price: Number(t.price),
+        volume: Number(t.vol),
+        cost: Number(t.cost),
+        fee: Number(t.fee) || 0,
+        timeMs: Math.round(Number(t.time) * 1000),
+      });
+    }
+    if (entries.length < 50 || out.length >= (res.count ?? 0)) break;
+  }
+  return out;
+}
