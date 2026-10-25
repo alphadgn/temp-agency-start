@@ -486,7 +486,7 @@ export async function runRobinhoodPass(input: RobinhoodPassInput): Promise<Robin
     if (insertError) throw new Error(insertError.message);
     {
       const { notifyProposal } = await import("@/lib/notify.server");
-      await notifyProposal(userId, { proposalId: row.id, mode: mode === "paper" ? "paper" : "live", title: `Buy ${symbol} spot on Robinhood`, automatic: input.automatic });
+      await notifyProposal(userId, { proposalId: row.id, mode: "live", title: `Buy ${symbol} spot on Robinhood`, automatic: input.automatic });
     }
     commitToBudget(budget, asset, bucket, costCents);
 

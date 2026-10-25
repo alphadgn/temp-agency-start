@@ -665,7 +665,7 @@ export async function runDeskFor(input: RunDeskInput): Promise<DeskRunOutcome> {
         if (insertError) throw new Error(insertError.message);
         {
           const { notifyProposal } = await import("@/lib/notify.server");
-          await notifyProposal(userId, { proposalId: row.id, mode: mode === "paper" ? "paper" : "live", title: market.question.text, automatic });
+          await notifyProposal(userId, { proposalId: row.id, mode: "live", title: market.question.text, automatic });
         }
 
         // Everything proposed in this run counts against the caps for the
