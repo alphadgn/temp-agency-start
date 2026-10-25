@@ -191,7 +191,7 @@ export function evaluateSpotRule(rule: StrategyRule, f: SpotFacts): SpotEvaluati
     stopOk,
     ownStop !== undefined
       ? stopOk ? `stop at ${ownStop} ✓` : "stop: none on this entry ✗ (every trade needs a stop)"
-      : stopOk ? `stop: ${ruleStopText(rule)} ✓` : "stop: none set ✗ (every trade needs a stop-loss or trailing stop)",
+      : stopOk ? `stop: ${ruleStopText(rule)} of the trade amount ✓` : `stop: ${ruleStopText(rule)} ✗ (every trade needs both a stop-loss and a trailing stop)`,
   );
 
   const openOk = rule.max_open_positions === null || f.openPositions < rule.max_open_positions;

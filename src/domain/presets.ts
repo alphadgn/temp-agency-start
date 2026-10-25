@@ -193,7 +193,7 @@ export function presetRules(id: PresetId, limits?: PresetLimits): StrategyRule[]
     take_profit_pct: null,
     // Every rule needs a stop: the house stop, 3.5% below the fill (set by the holder 2026-10-25).
     stop_loss_pct: HOUSE_STOP_LOSS_PCT,
-    trailing_stop_pct: null,
+    trailing_stop_pct: HOUSE_STOP_LOSS_PCT,
     max_hold_hours: null,
     venue: null,
     spot_entry: "both",
