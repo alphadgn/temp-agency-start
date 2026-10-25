@@ -32,7 +32,14 @@ const SPOT_SERIES = ["XBT/USDC", "ETH/USDC", "SOL/USDC"].map((pair) => ({ pair, 
 
 async function targets(db: Db): Promise<Target[]> {
   const { categoryOfStrategy, categoryForGroup } = await import("@/domain/category-rules");
-  const { readRules } = await import("@/domain/strategy");
+  const { strategyRuleSchema } = await import("@/domain/strategy");
+  const readRules = (params: unknown) => {
+    const raw = (params as { rules?: unknown } | null)?.rules;
+    return (Array.isArray(raw) ? raw : []).flatMap((r) => {
+      const p = strategyRuleSchema.safeParse(r);
+      return p.success ? [p.data] : [];
+    });
+  };
   const { ruleHasStop } = await import("@/domain/stop-required");
   const out: Target[] = [];
   const { data: armed } = await db.from("strategies").select("id,user_id,name,kind,params").eq("armed", true);
@@ -91,11 +98,11 @@ export async function runCategoryHealth(now = Date.now()): Promise<{ reviewed: n
   const runAt = new Date(now).toISOString();
   for (const t of await targets(db)) {
     let open = 0, unprotected = 0, closed30 = 0, realised30 = 0, wins30 = 0, exitErrors = 0;
-    const trades: { pnlUsd: number; openedAt: number; closedAt: number }[] = [];
+    const trades: { pair: string; pnlUsd: number; openedAt: number; closedAt: number }[] = [];
     if (t.strategyId) {
       const { data: pos } = await db
         .from("positions")
-        .select("status,mode,protective_order_id,realised_usd,opened_at,closed_at,exit_failures,protection_failures")
+        .select("pair,status,mode,protective_order_id,realised_usd,opened_at,closed_at,exit_failures,protection_failures")
         .eq("user_id", t.userId)
         .eq("strategy_id", t.strategyId)
         .order("created_at", { ascending: false })
@@ -108,7 +115,7 @@ export async function runCategoryHealth(now = Date.now()): Promise<{ reviewed: n
         } else if (p.closed_at && p.realised_usd !== null) {
           const closedAt = Date.parse(p.closed_at);
           const pnl = Number(p.realised_usd);
-          trades.push({ pnlUsd: pnl, openedAt: p.opened_at ? Date.parse(p.opened_at) : closedAt, closedAt });
+          trades.push({ pair: p.pair, pnlUsd: pnl, openedAt: p.opened_at ? Date.parse(p.opened_at) : closedAt, closedAt });
           if (closedAt >= since30) {
             closed30++;
             realised30 += pnl;
