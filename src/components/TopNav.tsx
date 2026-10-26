@@ -129,7 +129,7 @@ export function TopNav() {
   }, [menu]);
 
   return (
-    <header className="sticky top-0 z-40 border-b-2 border-line bg-paper">
+    <header data-site-header className="sticky top-0 z-40 border-b-2 border-line bg-paper">
       <div className="relative isolate overflow-hidden">
         {/* The TEMP Agency banner, faded behind the top bar on every page. */}
         <div
