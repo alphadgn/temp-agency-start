@@ -17,6 +17,7 @@ import { HelpDesk } from "@/components/HelpDesk";
 import { FloatingNotifications } from "@/components/FloatingNotifications";
 import { StackTableLabels } from "@/components/StackTableLabels";
 import { KillSwitchBanner } from "@/components/KillSwitchBanner";
+import { KillSwitchButton } from "@/components/KillSwitchButton";
 import { BackBar } from "@/components/BackBar";
 import { RouteProgress, reloadOnceForNewVersion } from "@/components/RouteStates";
 import { AutomationStrip } from "@/components/AutomationStrip";
@@ -189,6 +190,7 @@ function RootComponent() {
             <RouteProgress />
             <TopNav />
             <KillSwitchBanner />
+            <KillSwitchButton />
             <GlobalStrip />
             <BackBar />
             {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
