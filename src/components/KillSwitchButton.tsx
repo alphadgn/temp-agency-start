@@ -105,7 +105,7 @@ export function KillSwitchButton() {
       </button>
 
       <AlertDialog open={open} onOpenChange={(o) => { if (!busy) setOpen(o); }}>
-        <AlertDialogContent className="z-[80] max-h-[calc(100dvh-2rem-env(safe-area-inset-top)-env(safe-area-inset-bottom))] w-[calc(100%-2rem)] overflow-y-auto rounded-none border-2 border-line bg-bg-raised">
+        <AlertDialogContent className="z-[80] max-h-[calc(100dvh-2rem-env(safe-area-inset-top)-env(safe-area-inset-bottom))] w-[calc(100%-2rem)] overflow-y-auto rounded-none border-2 border-line bg-paper">
           <AlertDialogHeader>
             <AlertDialogTitle className="text-left">Kill switch</AlertDialogTitle>
             <AlertDialogDescription asChild>
