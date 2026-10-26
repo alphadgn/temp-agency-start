@@ -16,6 +16,7 @@
 - Every function in `src/lib/admin.functions.ts` re-checks the role itself; a caller with no role gets "Not found". Support is read-only; controls are super_admin only and need a reason.
 - Staff never place, approve or cancel trades, edit strategies, move funds, or see keys, secrets or full emails (`maskEmail`).
 - Every admin action and every user-detail view is appended to `admin_audit` (server writes only, append-only trigger).
+- The holder's Pause/Stop has one server path, `applyTradingState` (via `setTradingState`), used by the trading bar and the floating `KillSwitchButton`; it routes cancels per venue with `cancelRouteOf` (`src/domain/kill-switch.ts`) and writes one `trading_state` record entry, plus a critical notice on Stop: two buttons can never disagree.
 - The global kill switch (`app_controls.live_kill_switch`) is read fresh by `confirmCore` and `runDeskFor` and fails closed; it stops live placement only.
 
 ## Client write lockdown

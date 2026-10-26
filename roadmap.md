@@ -137,3 +137,13 @@
 - [x] 9 Floating notifications button (severity colours, badges, panel, Profile setting, feed)
 - [x] 10 My Agent's Performance chart: owner history, one line per strategy, paper dashed / live solid
 - [x] Build, tests, security scan, grants check
+
+## 2026-10-26: founder content batch (in order, verify each)
+- [x] 1 How it works desk order: Research, Research Desk II, Training, Copilot, The Floor
+- [x] 2 "What the work actually is" replaced with the founder's paragraph
+- [x] 3 Deleted "Risk Supervisor and the order flow" and "No leverage and no shorting"; code contradictions reported
+- [x] 4 "Your TEMP trades in a sandbox." added; paragraph accuracy reported
+- [x] 5 Risk paragraph deleted; Pause/Stop verified with tests (Robinhood cancel added); floating Kill switch; Help Desk question
+- [x] 6 Glossary signals table hidden; formula comparison reported
+- [x] 7 Badge "NOT FINANCIAL ADVICE"; "an AI" -> "an agent"
+- [ ] 7b Founder decisions: live Kalshi perps blocker, stale "only your signature" desk copy, "no API key" paragraph, glossary formula consolidation
