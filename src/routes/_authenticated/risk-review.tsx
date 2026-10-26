@@ -44,7 +44,7 @@ function ReviewView({ rec, baseText }: { rec: ReviewRecord; baseText: string | n
     <div className="panel mt-4 p-4">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <h2 className="text-lg">Review {new Date(rec.createdAt).toLocaleString()}</h2>
-        <span className="stencil border-2 border-tie px-2 py-0.5 text-tie">AI-generated: not financial advice</span>
+        <span className="stencil border-2 border-tie px-2 py-0.5 text-tie">Not financial advice</span>
       </div>
       <p className="mt-1 font-mono text-[11px] text-ink-muted">
         Model {rec.model} · TEMP {rec.tempId === null ? "all" : padTokenId(rec.tempId)}
@@ -192,7 +192,7 @@ function RiskReviewPage() {
       <SectionTabs section="agency" />
       <h1 className="text-2xl">Daily risk review</h1>
       <p className="mt-2 max-w-3xl text-sm">
-        Every 24 hours an AI reads your armed strategy's settings and the last 30 days on your own record, then names the
+        Every 24 hours an agent reads your armed strategy's settings and the last 30 days on your own record, then names the
         risks with the numbers behind them. Only the latest review is shown; a new one replaces it. Wallet addresses,
         emails, keys and order ids are removed before anything is sent.
       </p>
