@@ -81,7 +81,8 @@ function GlossaryPage() {
         </section>
       ))}
       {!q && (
-        <section className="mt-8">
+        // Hidden from display by the founder; the table and the signals module stay in the build.
+        <section hidden className="mt-8">
           <h2 className="text-xl">Signals the app could compute today</h2>
           <div className="mt-2 overflow-x-auto">
             <table className="w-full min-w-[36rem] font-mono text-[11px]">
