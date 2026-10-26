@@ -1,7 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { DESK_BRIEF, DESK_RANK_FLOOR } from "@/domain/desks";
 import { DESK_TITLE, RANK_ORDER, RANK_TITLE, type Desk } from "@/domain/events";
-import { BASE_EDGE_FLOOR_POINTS } from "@/domain/pricing";
 import { SectionTabs } from "@/components/SectionTabs";
 
 export const Route = createFileRoute("/how-it-works")({
@@ -11,13 +10,13 @@ export const Route = createFileRoute("/how-it-works")({
       {
         name: "description",
         content:
-          "What is a TEMP? The six ranks and five desks, how XP is earned, the append-only record, the Risk Supervisor, and why the app can never move funds.",
+          "What is a TEMP? The six ranks and five desks, how XP is earned, the append-only record, what the work is, and why the app can never move funds.",
       },
       { property: "og:title", content: "How it works: TEMP Agency" },
       {
         property: "og:description",
         content:
-          "The long explanation: career, the record, the order flow, and the limits of this venue.",
+          "The long explanation: career, the record, the work, and what stops a bad trade.",
       },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
@@ -26,7 +25,7 @@ export const Route = createFileRoute("/how-it-works")({
   component: HowItWorksPage,
 });
 
-const DESKS: readonly Desk[] = ["research", "research_ii", "copilot", "floor", "training"];
+const DESKS: readonly Desk[] = ["research", "research_ii", "training", "copilot", "floor"];
 
 function Section({
   id,
@@ -63,8 +62,6 @@ function HowItWorksPage() {
             ["xp", "How XP is earned"],
             ["record", "The append-only record"],
             ["desk", "What the work actually is"],
-            ["supervisor", "The Risk Supervisor and order flow"],
-            ["no-leverage", "Why there is no leverage or shorting"],
             ["no-funds", "Why the app cannot move funds"],
             ["risk", "Risk: what stops a bad trade"],
           ].map(([id, label]) => (
@@ -171,53 +168,14 @@ function HowItWorksPage() {
 
       <Section id="desk" title="What the work actually is">
         <p>
-          The venue is Polymarket. A question: "Will BTC be above $80,000 on Friday?": is priced
-          from spot, realised volatility and the time remaining, giving the TEMP its own number in
-          cents. A share pays $1 if the question resolves your way, so prices are always shown in
-          cents: 62c, not 62%.
-        </p>
-        <p>
-          The model price minus the venue price is the edge. Below roughly {BASE_EDGE_FLOOR_POINTS}{" "}
-          points of edge the TEMP stands aside. That floor is calibrated from its own closed
-          positions: a losing book demands a bigger edge before acting, a winning one accepts a
-          smaller one, never the other way round.
-        </p>
-      </Section>
-
-      <Section id="supervisor" title="The Risk Supervisor and the order flow">
-        <p>Every order takes the same path, and there is no route around it:</p>
-        <pre className="overflow-x-auto border-2 border-line bg-sunk p-3 font-mono text-xs">
-          {`assessment -> typed intent -> schema parse -> adjudicate -> fill | proposal`}
-        </pre>
-        <p>
-          An intent can only be buy, sell or stand aside; the type has no withdrawal and no transfer
-          in it. Adjudication checks rank and desk, the mandate turnover ceiling, the mandate
-          drawdown ceiling, the calibrated edge floor, price sanity between 1c and 99c, and that a
-          sell is covered by shares actually held. Every verdict is appended to the record, refusals
-          included: a refusal is evidence the supervisor is working.
-        </p>
-        <p>
-          At the Copilot desk the supervisor can only clear a proposal. The proposal waits for your
-          signature and the TEMP cannot complete it. On The Floor a cleared order fills inside the
-          standing mandate you set. On the Research Desk II the decision is recorded and is marked as not placed
-          everywhere it appears. Read the rules and the recent verdicts on{" "}
-          <Link to="/risk" className="underline">
-            the Risk Centre
-          </Link>
-          .
-        </p>
-      </Section>
-
-      <Section id="no-leverage" title="Why there is no leverage and no shorting">
-        <p>
-          This is the venue, not a house rule. A prediction share cannot be borrowed, so there is
-          nothing to short and nothing to margin. Taking the other side of a question means buying
-          the opposite outcome.
-        </p>
-        <p>
-          One consequence matters more than any other: the most a position can lose is exactly what
-          it cost. That is a fact you can check against the order, not a risk estimate, and the
-          supervisor states it as an exact number on every verdict.
+          TEMP Agency puts your digital workers to work researching markets, identifying potential
+          opportunities, and managing trades within your chosen permissions and risk limits. The
+          platform supports Kraken trading, a limited connected-wallet trading route on Robinhood
+          Chain, and a separate Polymarket prediction desk. TEMPs can practice with simulated funds
+          or trade real funds when properly connected and authorized, with automatic execution
+          available on supported routes and wallet approval required for current Polymarket orders.
+          Activity and results are recorded so you can review each TEMP&apos;s work, monitor
+          performance, and pause or stop trading.
         </p>
       </Section>
 
@@ -226,7 +184,7 @@ function HowItWorksPage() {
           There is no API key, no private key and no credential anywhere in this codebase, and no
           withdrawal or transfer path exists to call. An order is an EIP-712 typed-data struct
           authorising one order, at one price, for one size. Your own wallet signs it and you see
-          the whole struct before you do.
+          the whole struct before you do. Your TEMP trades in a sandbox.
         </p>
         <p>
           That is also why a promotion changes what a TEMP may propose, never what it may move.
@@ -268,14 +226,6 @@ function HowItWorksPage() {
             It is at the top of every page and lands mid-run.
           </li>
         </ul>
-        <p>
-          The worst case on any position is what it cost: there is no leverage and no shorting. Your
-          live exposure, the rules and every refusal are on the{" "}
-          <Link to="/risk" className="underline">
-            Risk tab
-          </Link>
-          .
-        </p>
       </Section>
     </main>
   );
