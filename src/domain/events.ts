@@ -363,6 +363,21 @@ export interface StrategyUpdatedEvent extends EventBase {
   readonly detail: string;
 }
 
+/**
+ * The holder's trading switch changed (Running, Paused or Stopped), from the
+ * trading bar or the floating Kill switch. Written by the server under the
+ * holder's lowest hired TEMP: the switch is account-wide, the record is per TEMP.
+ */
+export interface TradingStateEvent extends EventBase {
+  readonly type: "trading_state";
+  readonly state: "running" | "paused" | "stopped";
+  readonly via: "kill_switch" | "trading_bar";
+  readonly expired: number;
+  readonly cancelled: number;
+  readonly cancelFailures: readonly string[];
+  readonly detail: string;
+}
+
 /** BUY for every long; SHORT (PAPER) for a paper short's proposal events. */
 export function proposalVerb(e: { readonly market: string }): string {
   return / short \(PAPER/.test(e.market) ? "SHORT (PAPER)" : "BUY";
@@ -387,7 +402,8 @@ export type EmploymentEvent =
   | ProposalLifecycleEvent
   | FinancialResultEvent
   | PositionUpdatedEvent
-  | StrategyUpdatedEvent;
+  | StrategyUpdatedEvent
+  | TradingStateEvent;
 
 
 /** A per-TEMP ledger. Append with appendEvent; never splice, never patch. */

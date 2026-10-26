@@ -4,7 +4,7 @@
  * paper       green   anything on paper
  * live_low    yellow  live, low priority (a buy filled, a take-profit, a proposal, a risk review)
  * live_severe orange  live, severe (a stop-loss sold, a category turned Failing)
- * critical    red     an unprotected live position, or an exit that failed 3+ times
+ * critical    red     an unprotected live position, an exit that failed 3+ times, or trading stopped (kill switch)
  */
 
 export type Severity = "paper" | "live_low" | "live_severe" | "critical";
@@ -23,7 +23,8 @@ export type NotifyEvent =
   | { kind: "unprotected" }
   | { kind: "proposal"; mode: "live" | "paper" }
   | { kind: "risk_review" }
-  | { kind: "category_failing" };
+  | { kind: "category_failing" }
+  | { kind: "trading_stopped" };
 
 export function severityOf(e: NotifyEvent): Severity {
   switch (e.kind) {
@@ -41,6 +42,8 @@ export function severityOf(e: NotifyEvent): Severity {
       return "live_low";
     case "category_failing":
       return "live_severe";
+    case "trading_stopped":
+      return "critical";
   }
 }
 
