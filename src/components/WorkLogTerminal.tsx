@@ -124,6 +124,8 @@ function line(event: EmploymentEvent): {
       return { text: `position updated: ${event.pair}: ${event.detail}`, tone: "normal" };
     case "strategy_updated":
       return { text: `strategy updated: ${event.strategyName}: ${event.detail}`, tone: "normal" };
+    case "trading_state":
+      return { text: event.detail, tone: event.state === "running" ? "normal" : "refusal" };
   }
 
 }
