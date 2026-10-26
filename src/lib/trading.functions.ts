@@ -13,12 +13,15 @@ export const getTradingControl = createServerFn({ method: "GET" })
     return readTradingControl(context.userId);
   });
 
+/** The trading bar and the floating Kill switch both call this; `via` only labels the record entry. */
 export const setTradingState = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: unknown) => z.object({ state: z.enum(["running", "paused", "stopped"]) }).parse(d))
+  .inputValidator((d: unknown) =>
+    z.object({ state: z.enum(["running", "paused", "stopped"]), via: z.enum(["kill_switch", "trading_bar"]).optional() }).parse(d),
+  )
   .handler(async ({ data, context }): Promise<StateChangeResult> => {
     const { applyTradingState } = await import("@/lib/trading-state.server");
-    return applyTradingState(context.userId, data.state);
+    return applyTradingState(context.userId, data.state, data.via ?? "trading_bar");
   });
 
 export const setAutomatic = createServerFn({ method: "POST" })
