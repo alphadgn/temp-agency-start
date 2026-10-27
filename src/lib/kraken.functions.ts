@@ -344,8 +344,11 @@ export interface VenueMinimum {
 export const krakenMinimums = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: unknown) => z.object({ assets: z.array(z.string().min(1).max(12)).max(20) }).parse(d))
-  .handler(async ({ data }): Promise<VenueMinimum[]> => {
+  .handler(async ({ data, context }): Promise<VenueMinimum[]> => {
     const { assetPairs, ticker } = await import("@/lib/kraken.server");
+    const { krakenFeeTier } = await import("@/lib/fee-tier.server");
+    const { takerRateFor } = await import("@/domain/fee-tier");
+    const tier = await krakenFeeTier(context.userId).catch(() => null);
     const { pairForAsset } = await import("@/lib/kraken-board.server");
     const { assetOf } = await import("@/domain/rule-check");
     let specs: Awaited<ReturnType<typeof assetPairs>>;
@@ -370,7 +373,7 @@ export const krakenMinimums = createServerFn({ method: "POST" })
           // ordermin x price or costmin, whichever is larger, plus a fee buffer: the same rule the desk applies.
           const { minimumOrderUsd } = await import("@/domain/exit-guard");
           const { DEFAULT_TAKER_RATE } = await import("@/domain/fees");
-          minOrderUsd = minimumOrderUsd({ orderMin: spec.orderMin, costMin: spec.costMin ?? null, price: top.ask, usdRate: 1, feeRate: DEFAULT_TAKER_RATE });
+          minOrderUsd = minimumOrderUsd({ orderMin: spec.orderMin, costMin: spec.costMin ?? null, price: top.ask, usdRate: 1, feeRate: takerRateFor(tier, spec.krakenName) ?? DEFAULT_TAKER_RATE });
         }
       } catch {
         minOrderUsd = null;
@@ -378,4 +381,21 @@ export const krakenMinimums = createServerFn({ method: "POST" })
       out.push({ asset: raw, pair, minOrderUsd });
     }
     return out;
+  });
+
+/** The holder's own Kraken fee tier (TradeVolume), or the published estimate when it cannot be read. */
+export const holderFeeRate = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }): Promise<{ takerPct: number; makerPct: number | null; source: "kraken_tier" | "published_estimate"; readAtIso: string | null; volume30dUsd: number | null }> => {
+    const { holderTakerRate } = await import("@/lib/fee-tier.server");
+    const { makerRateFor } = await import("@/domain/fee-tier");
+    const r = await holderTakerRate(context.userId);
+    const maker = makerRateFor(r.tier, null);
+    return {
+      takerPct: Math.round(r.rate * 10_000) / 100,
+      makerPct: maker === null ? null : Math.round(maker * 10_000) / 100,
+      source: r.source,
+      readAtIso: r.tier?.readAtIso ?? null,
+      volume30dUsd: r.tier?.volume30d ?? null,
+    };
   });
