@@ -42,7 +42,7 @@ const r4 = (x: number) => Math.round(x * 10_000) / 10_000;
 export async function reentryDryRun(userId: string): Promise<DryRun> {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
   const { sizeVenueOrder } = await import("@/domain/venue-rules");
-  const { krakenRules, robinhoodRules, kalshiRules } = await import("@/lib/venue-rules.server");
+  const { venueRulesFor, robinhoodRules, kalshiRules } = await import("@/lib/venue-rules.server");
   const { DEFAULT_TAKER_RATE } = await import("@/domain/fees");
 
   // The holder's own Re-entry stake: armed first, else their newest Re-entry, else the house preset.
@@ -60,7 +60,8 @@ export async function reentryDryRun(userId: string): Promise<DryRun> {
     stakeSource = "house Re-entry preset (you have no Re-entry strategy)";
   }
 
-  const [kRules, rRules, xRules] = await Promise.all([krakenRules(), robinhoodRules(userId), kalshiRules()]);
+  // Kraken rows carry the holder's own fee tier when it can be read.
+  const [kRules, rRules, xRules] = await Promise.all([venueRulesFor(userId, "kraken"), robinhoodRules(userId), kalshiRules()]);
   const out: DryRunRow[] = [];
 
   // Kraken: live AssetPairs spec + live ask.
@@ -80,7 +81,7 @@ export async function reentryDryRun(userId: string): Promise<DryRun> {
       continue;
     }
     const z = sizeVenueOrder(rules, { stakeUsd, price: ask, side: "buy", spec, feeRateEstimate: DEFAULT_TAKER_RATE });
-    out.push(row("kraken", c.coin, c.kraken, "Spot", ask, z, rules, rules.takerFeePct === null ? `${(DEFAULT_TAKER_RATE * 100).toFixed(2)}% per side (agreed estimate; AssetPairs lists no fee)` : `${rules.takerFeePct}% taker`, `size floored to ${rules.sizeStep} (lot ${rules.lotDecimals} decimals); limit rounded up to tick ${rules.priceTick}`));
+    out.push(row("kraken", c.coin, c.kraken, "Spot", ask, z, rules, rules.takerFeePct === null ? `${(DEFAULT_TAKER_RATE * 100).toFixed(2)}% per side (agreed estimate; AssetPairs lists no fee)` : `${rules.takerFeePct}% taker (${rules.feeFormula.replace(/^fee = [^(]*\(/, "").replace(/\)$/, "")})`, `size floored to ${rules.sizeStep} (lot ${rules.lotDecimals} decimals); limit rounded up to tick ${rules.priceTick}`));
   }
 
   // Robinhood: needs the holder's key for trading-pair rules and the ask.
