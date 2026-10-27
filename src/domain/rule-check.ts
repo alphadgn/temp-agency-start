@@ -311,20 +311,29 @@ export function minimumRefusals(details: readonly string[]): { venue: string; pa
 }
 
 /**
- * The My Desk banner when the stake cannot open any trade at a venue:
- * "Stake $4 is below Kraken's minimum ($5.61) for BTC/ETH/SOL; no Kraken trades can open."
- * Only pairs whose minimum is still above the current stake count; null when none.
+ * The My Desk banner when a stake cannot open trades at a venue:
+ * "Stake $4 is below Kraken's minimum ($5.12 to $5.61) for BTC/ETH/SOL; no Kraken trades can open."
+ * `rows` pairs each refused pair with the stake its governing rule uses now;
+ * a pair whose minimum the stake already meets is not counted. `wantedPairs`
+ * is every pair the armed strategy trades at that venue. null when none is blocked.
  */
-export function minimumBannerText(stakeUsd: number | null, refusals: readonly { venue: string; pair: string; neededUsd: number }[], venue = "Kraken"): string | null {
-  if (stakeUsd === null || !(stakeUsd > 0)) return null;
-  const blocked = refusals.filter((r) => r.venue === venue && r.neededUsd > stakeUsd);
+export function minimumBannerText(
+  rows: readonly { readonly pair: string; readonly neededUsd: number; readonly stakeUsd: number }[],
+  wantedPairs: readonly string[],
+  venue = "Kraken",
+): string | null {
+  const blocked = rows.filter((r) => r.stakeUsd > 0 && r.neededUsd > r.stakeUsd);
   if (blocked.length === 0) return null;
-  const coins = [...new Set(blocked.map((r) => r.pair.split("/")[0]!.replace(/^XBT$/, "BTC")))];
+  const coin = (pair: string) => pair.split("/")[0]!.replace(/^XBT$/, "BTC");
+  const coins = [...new Set(blocked.map((r) => coin(r.pair)))];
+  const money = (n: number) => `$${Number.isInteger(n) ? n.toString() : n.toFixed(2)}`;
   const most = Math.max(...blocked.map((r) => r.neededUsd));
   const least = Math.min(...blocked.map((r) => r.neededUsd));
-  const money = (n: number) => `$${Number.isInteger(n) ? n.toString() : n.toFixed(2)}`;
   const range = least === most ? money(most) : `${money(least)} to ${money(most)}`;
-  return `Stake ${money(stakeUsd)} is below ${venue}'s minimum (${range}) for ${coins.join("/")}; no ${venue} trades can open.`;
+  const stakes = [...new Set(blocked.map((r) => r.stakeUsd))];
+  const stake = stakes.length === 1 ? `Stake ${money(stakes[0]!)} is` : `Stakes ${stakes.map(money).join("/")} are`;
+  const all = wantedPairs.length > 0 && wantedPairs.every((p) => blocked.some((b) => b.pair === p));
+  return `${stake} below ${venue}'s minimum (${range}) for ${coins.join("/")}; no ${venue} trades can open${all ? "" : ` for ${coins.join("/")}`}.`;
 }
 
 /** Spread in bp of mid; null when the book is not two-sided. */
