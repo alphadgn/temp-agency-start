@@ -128,16 +128,16 @@ interface KindPlan {
   readonly exits: (bars: readonly Candle[]) => { stopPct: number; targetPct: number; horizonBars: number } | null;
 }
 
-function planFor(kind: Exclude<ProbabilityKind, "hedge_point_flow">, raw?: Record<string, unknown>): KindPlan {
+function planFor(kind: Exclude<ProbabilityKind, "hedge_point_flow">, raw?: Record<string, unknown>, feeRate: number = DEFAULT_TAKER_RATE): KindPlan {
   if (kind === "reentry") {
     const p: ReentrySim = { ...REENTRY_SIM_DEFAULTS, ...(raw as Partial<ReentrySim> | undefined) };
     return {
       params: p,
       side: "long",
       variants: (pair, bars) => ({
-        [`entry ${p.entry_pct}%`]: simulateReentry(pair, bars, p, DEFAULT_TAKER_RATE),
-        [`entry ${(p.entry_pct * 0.75).toFixed(2)}%`]: simulateReentry(pair, bars, { ...p, entry_pct: p.entry_pct * 0.75 }, DEFAULT_TAKER_RATE),
-        [`entry ${(p.entry_pct * 1.5).toFixed(2)}%`]: simulateReentry(pair, bars, { ...p, entry_pct: p.entry_pct * 1.5 }, DEFAULT_TAKER_RATE),
+        [`entry ${p.entry_pct}%`]: simulateReentry(pair, bars, p, feeRate),
+        [`entry ${(p.entry_pct * 0.75).toFixed(2)}%`]: simulateReentry(pair, bars, { ...p, entry_pct: p.entry_pct * 0.75 }, feeRate),
+        [`entry ${(p.entry_pct * 1.5).toFixed(2)}%`]: simulateReentry(pair, bars, { ...p, entry_pct: p.entry_pct * 1.5 }, feeRate),
       }),
       exits: () => ({ stopPct: p.stop_loss_pct, targetPct: p.take_profit_pct, horizonBars: Math.round(p.max_hold_hours ?? 72) }),
     };
@@ -148,9 +148,9 @@ function planFor(kind: Exclude<ProbabilityKind, "hedge_point_flow">, raw?: Recor
       params: p,
       side: "short",
       variants: (pair, bars) => ({
-        [`entry ${p.entry_pct}%`]: simulateShort(pair, bars, p, DEFAULT_TAKER_RATE),
-        [`entry ${(p.entry_pct * 0.75).toFixed(2)}%`]: simulateShort(pair, bars, { ...p, entry_pct: p.entry_pct * 0.75 }, DEFAULT_TAKER_RATE),
-        [`entry ${(p.entry_pct * 1.5).toFixed(2)}%`]: simulateShort(pair, bars, { ...p, entry_pct: p.entry_pct * 1.5 }, DEFAULT_TAKER_RATE),
+        [`entry ${p.entry_pct}%`]: simulateShort(pair, bars, p, feeRate),
+        [`entry ${(p.entry_pct * 0.75).toFixed(2)}%`]: simulateShort(pair, bars, { ...p, entry_pct: p.entry_pct * 0.75 }, feeRate),
+        [`entry ${(p.entry_pct * 1.5).toFixed(2)}%`]: simulateShort(pair, bars, { ...p, entry_pct: p.entry_pct * 1.5 }, feeRate),
       }),
       exits: () => ({ stopPct: p.stop_loss_pct, targetPct: p.take_profit_pct, horizonBars: Math.round(p.max_hold_hours ?? 72) }),
     };
@@ -161,9 +161,9 @@ function planFor(kind: Exclude<ProbabilityKind, "hedge_point_flow">, raw?: Recor
       params: p,
       side: "long",
       variants: (pair, bars) => ({
-        [`R:R ${p.min_reward_risk}`]: simulatePullback(pair, bars, p, DEFAULT_TAKER_RATE),
-        [`R:R ${(p.min_reward_risk * 0.75).toFixed(2)}`]: simulatePullback(pair, bars, { ...p, min_reward_risk: Math.max(0.5, p.min_reward_risk * 0.75) }, DEFAULT_TAKER_RATE),
-        [`R:R ${(p.min_reward_risk * 1.5).toFixed(2)}`]: simulatePullback(pair, bars, { ...p, min_reward_risk: p.min_reward_risk * 1.5 }, DEFAULT_TAKER_RATE),
+        [`R:R ${p.min_reward_risk}`]: simulatePullback(pair, bars, p, feeRate),
+        [`R:R ${(p.min_reward_risk * 0.75).toFixed(2)}`]: simulatePullback(pair, bars, { ...p, min_reward_risk: Math.max(0.5, p.min_reward_risk * 0.75) }, feeRate),
+        [`R:R ${(p.min_reward_risk * 1.5).toFixed(2)}`]: simulatePullback(pair, bars, { ...p, min_reward_risk: p.min_reward_risk * 1.5 }, feeRate),
       }),
       exits: (bars) => {
         const last = bars.slice(-5);
@@ -220,17 +220,19 @@ async function gammaRegimeLookup(): Promise<((pair: string, t: number) => string
 }
 
 /** Computes (or reads the stored) report. Never throws for missing history: the report says what is missing. */
-export async function probabilityFor(kind: ProbabilityKind, raw?: Record<string, unknown>, now = Date.now()): Promise<ProbabilityReport> {
+export async function probabilityFor(kind: ProbabilityKind, raw?: Record<string, unknown>, now = Date.now(), feeRate: number = DEFAULT_TAKER_RATE): Promise<ProbabilityReport> {
   const d = await db();
-  const plan = kind === "hedge_point_flow" ? null : planFor(kind, raw);
+  const plan = kind === "hedge_point_flow" ? null : planFor(kind, raw, feeRate);
   const params = plan?.params ?? raw ?? {};
   const scope = `${kind}:crypto:1h`;
-  const params_hash = hashParams(params);
+  // A holder's own fee tier is part of the cache key; the published estimate keeps the old key.
+  const params_hash = feeRate === DEFAULT_TAKER_RATE ? hashParams(params) : hashParams({ params, feeRate });
   const { data: cached } = await d.from("backtests").select("result,computed_at").eq("kind", "probability").eq("scope", scope).eq("params_hash", params_hash).maybeSingle();
   if (cached && now - Date.parse(cached.computed_at) < STALE_MS) return cached.result as unknown as ProbabilityReport;
 
   const notes: string[] = [
     "A statistical model of past behaviour, not a forecast and not a guarantee. Every figure shows its sample size.",
+    `Fees: ${(feeRate * 100).toFixed(2)}% per side${feeRate === DEFAULT_TAKER_RATE ? " (published estimate)" : " (your Kraken fee tier)"}.`,
   ];
   const histories: { pair: string; bars: Candle[] }[] = [];
   for (const a of ["BTC", "ETH", "SOL"] as const) histories.push(await hourlyHistory(a));

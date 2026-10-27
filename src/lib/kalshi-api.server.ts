@@ -1,9 +1,10 @@
 import { importKalshiKey, kalshiHeaders, type KalshiSigner } from "@/lib/kalshi-sign";
 
 /**
- * Kalshi transport. Read-only calls only: balance, perps access, perps
- * balance and the funding estimate. There is no order, transfer or withdrawal
- * call in this file. Hosts and paths from docs.kalshi.com.
+ * Kalshi transport. Reads (balance, perps access, perps balance, funding
+ * estimate, resting orders) and cancels only: the kill switch's cancel of
+ * resting orders. There is no order-creating, transfer or withdrawal call in
+ * this file. Hosts and paths from docs.kalshi.com.
  */
 
 const EVENT_BASE = "https://api.elections.kalshi.com";
@@ -89,4 +90,80 @@ export async function kalshiFundingEstimatePct(ticker: string): Promise<number |
   } catch {
     return null;
   }
+}
+
+/* ------------------------------------------------------- kill switch: cancel */
+
+async function send(base: string, method: "GET" | "DELETE", path: string, key: KalshiKey, body?: unknown): Promise<{ status: number; json: unknown; error: string | null }> {
+  const full = `${PREFIX}${path}`;
+  const headers: Record<string, string> = { accept: "application/json" };
+  Object.assign(headers, await kalshiHeaders(await signerOf(key), key.keyId, method, full, Date.now()));
+  if (body !== undefined) headers["content-type"] = "application/json";
+  const res = await fetch(`${base}${full}`, { method, headers, ...(body !== undefined ? { body: JSON.stringify(body) } : {}), signal: AbortSignal.timeout(12_000) });
+  const text = await res.text();
+  let json: unknown = null;
+  try {
+    json = text ? JSON.parse(text) : null;
+  } catch {
+    json = null;
+  }
+  if (!res.ok) {
+    const j = json as { error?: { message?: string }; message?: string } | null;
+    return { status: res.status, json, error: `Kalshi ${res.status}: ${j?.error?.message ?? j?.message ?? text.slice(0, 200)}` };
+  }
+  return { status: res.status, json, error: null };
+}
+
+/**
+ * Resting orders. Event contracts: GET /portfolio/orders?status=resting.
+ * Perps: GET /margin/orders (status values are endpoint-specific, so resting is
+ * decided by remaining count when the filter is refused). Paged by cursor.
+ */
+export async function kalshiRestingOrders(key: KalshiKey, book: "event" | "perps"): Promise<import("@/domain/venue-stop").KalshiOrderRow[]> {
+  const { parseKalshiOrders } = await import("@/domain/venue-stop");
+  const base = book === "event" ? EVENT_BASE : PERPS_BASE;
+  const root = book === "event" ? "/portfolio/orders?status=resting&limit=200" : "/margin/orders?status=resting";
+  const out: import("@/domain/venue-stop").KalshiOrderRow[] = [];
+  let cursor: string | null = null;
+  let path = root;
+  for (let page = 0; page < 10; page++) {
+    const q: string = cursor ? `${path}&cursor=${encodeURIComponent(cursor)}` : path;
+    const r = await send(base, "GET", q, key);
+    if (r.error) {
+      if (book === "perps" && r.status === 400 && path === root && page === 0) {
+        path = "/margin/orders?limit=1000";
+        page = -1;
+        continue;
+      }
+      throw new Error(r.error);
+    }
+    const parsed = parseKalshiOrders(r.json);
+    out.push(...parsed.rows);
+    cursor = parsed.cursor;
+    if (!cursor) break;
+  }
+  return out;
+}
+
+/** Event contracts: DELETE /portfolio/events/orders/batched (Batch Cancel Orders V2), auto-routed by market_ticker. */
+export async function kalshiCancelEventOrders(key: KalshiKey, orders: readonly { id: string; ticker: string }[]): Promise<import("@/domain/venue-stop").CancelOutcome[]> {
+  const { parseKalshiBatchCancel } = await import("@/domain/venue-stop");
+  const out: import("@/domain/venue-stop").CancelOutcome[] = [];
+  for (let i = 0; i < orders.length; i += 20) {
+    const chunk = orders.slice(i, i + 20);
+    const r = await send(EVENT_BASE, "DELETE", "/portfolio/events/orders/batched", key, {
+      orders: chunk.map((o) => ({ order_id: o.id, market_ticker: o.ticker })),
+    });
+    if (r.error) out.push(...chunk.map((o) => ({ id: o.id, ok: false, error: r.error })));
+    else out.push(...parseKalshiBatchCancel(r.json, chunk.map((o) => o.id)));
+  }
+  return out;
+}
+
+/** Perps: DELETE /margin/orders/{order_id} (Cancel Order). There is no documented perps batch cancel. */
+export async function kalshiCancelPerpsOrder(key: KalshiKey, id: string): Promise<import("@/domain/venue-stop").CancelOutcome> {
+  const { kalshiCancelAccepted } = await import("@/domain/venue-stop");
+  const r = await send(PERPS_BASE, "DELETE", `/margin/orders/${encodeURIComponent(id)}`, key);
+  if (r.error) return { id, ok: false, error: r.error };
+  return kalshiCancelAccepted(r.json, id) ? { id, ok: true } : { id, ok: false, error: "Kalshi did not confirm the cancel" };
 }

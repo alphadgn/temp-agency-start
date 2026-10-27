@@ -695,6 +695,36 @@ export type Database = {
         }
         Relationships: []
       }
+      kill_switch_runs: {
+        Row: {
+          finished_at: string | null
+          id: string
+          overall: string | null
+          started_at: string
+          user_id: string
+          venues: Json
+          via: string
+        }
+        Insert: {
+          finished_at?: string | null
+          id?: string
+          overall?: string | null
+          started_at?: string
+          user_id: string
+          venues?: Json
+          via: string
+        }
+        Update: {
+          finished_at?: string | null
+          id?: string
+          overall?: string | null
+          started_at?: string
+          user_id?: string
+          venues?: Json
+          via?: string
+        }
+        Relationships: []
+      }
       kraken_book_cache: {
         Row: {
           book: Json | null
@@ -755,6 +785,30 @@ export type Database = {
           oauth_refresh_enc?: string | null
           pair_allowlist?: string[] | null
           user_id?: string
+        }
+        Relationships: []
+      }
+      kraken_fee_tiers: {
+        Row: {
+          maker_pct: Json
+          read_at: string
+          taker_pct: Json
+          user_id: string
+          volume_30d: number | null
+        }
+        Insert: {
+          maker_pct?: Json
+          read_at?: string
+          taker_pct?: Json
+          user_id: string
+          volume_30d?: number | null
+        }
+        Update: {
+          maker_pct?: Json
+          read_at?: string
+          taker_pct?: Json
+          user_id?: string
+          volume_30d?: number | null
         }
         Relationships: []
       }

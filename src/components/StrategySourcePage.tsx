@@ -34,6 +34,7 @@ import type { StoredStrategy } from "@/lib/strategy.functions";
 import { PriceHistory } from "@/components/PriceHistory";
 import { ReentrySettings, SavedPullbackSettings } from "@/components/StrategySettings";
 import { StakeMinimumNotice } from "@/components/StakeMinimumNotice";
+import { RewardRiskWarning } from "@/components/RewardRiskWarning";
 import { BacktestPanel } from "@/components/BacktestPanel";
 import { ProbabilityPanel } from "@/components/ProbabilityPanel";
 import { SavedShortCard, ShortStrategyCard } from "@/components/ShortStrategyCard";
@@ -610,6 +611,7 @@ function StrategyCard({
             <span>Markets: {s.rules.map((rule) => rule.asset).join(", ")}</span>
           </div>
           {tradesOn === "kraken" && <StakeMinimumNotice rules={s.rules} />}
+          {s.kind !== "pullback" && <RewardRiskWarning rules={s.rules} />}
         </>
       )}
       {r && s.kind === "reentry" && <ReentrySettings s={s} rule={r} />}

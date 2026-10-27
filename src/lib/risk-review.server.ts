@@ -19,8 +19,29 @@ export async function reviewFor(
   const strategyQ = input.strategyId
     ? supabase.from("strategies").select("name,params,armed,mode,source,kind").eq("user_id", userId).eq("id", input.strategyId).maybeSingle()
     : supabase.from("strategies").select("name,params,armed,mode,source,kind").eq("user_id", userId).eq("armed", true).limit(1).maybeSingle();
-  let evQ = supabase.from("employment_events").select("temp_id,at,type,payload").eq("user_id", userId).gte("at", from30).order("at", { ascending: false }).limit(1000);
+  // The record minus the two high-volume types (desk runs and cap refusals), so
+  // fills, placements and decisions are never pushed out by a 1,000-row cap.
+  // Those two are counted and paged separately below.
+  let evQ = supabase.from("employment_events").select("temp_id,at,type,payload").eq("user_id", userId).gte("at", from30).not("type", "in", "(desk_run,cap_refused)").order("at", { ascending: false }).limit(1000);
   if (input.tempId !== null) evQ = evQ.eq("temp_id", input.tempId);
+  let runQ = supabase.from("employment_events").select("id", { count: "exact", head: true }).eq("user_id", userId).gte("at", from30).eq("type", "desk_run");
+  if (input.tempId !== null) runQ = runQ.eq("temp_id", input.tempId);
+  const { fetchAllPages } = await import("@/lib/paged");
+  const refusalRowsP = fetchAllPages<{ payload: unknown }>((a, b) => {
+    let q = supabase.from("employment_events").select("payload").eq("user_id", userId).gte("at", from30).eq("type", "cap_refused").order("at", { ascending: false }).range(a, b);
+    if (input.tempId !== null) q = q.eq("temp_id", input.tempId);
+    return q;
+  }, 20_000).catch(() => [] as { payload: unknown }[]);
+  // Closed trades: the positions folded from the venue's own fills.
+  let closedQ = supabase
+    .from("positions")
+    .select("temp_id,venue,mode,side,pair,entry_price,opened_qty,realised_usd,close_reason,opened_at,closed_at")
+    .eq("user_id", userId)
+    .eq("status", "closed")
+    .gte("closed_at", from30)
+    .order("closed_at", { ascending: false })
+    .limit(500);
+  if (input.tempId !== null) closedQ = closedQ.eq("temp_id", input.tempId);
   let propQ = supabase
     .from("proposals")
     .select("temp_id,venue,pair,mode,state,limit_cents,size,filled_size,avg_fill_cents,fee_cents,edge_points,decided_via,created_at")
@@ -35,7 +56,7 @@ export async function reviewFor(
     .eq("user_id", userId)
     .in("status", ["pending_entry", "open"]);
   if (input.tempId !== null) posQ = posQ.eq("temp_id", input.tempId);
-  const [strategy, events, proposals, profile, auto, assignments, positions] = await Promise.all([
+  const [strategy, events, proposals, profile, auto, assignments, positions, deskRuns, refusalRows, closed] = await Promise.all([
     strategyQ,
     evQ,
     propQ,
@@ -43,9 +64,16 @@ export async function reviewFor(
     supabase.from("automation_settings").select("enabled,interval_minutes,mode,venue").eq("user_id", userId).maybeSingle(),
     supabase.from("assignments").select("temp_id,job,venue,mode,active").eq("user_id", userId).eq("active", true),
     posQ,
+    runQ,
+    refusalRowsP,
+    closedQ,
   ]);
 
-  const { PRODUCT_RULES, UNITS_GLOSSARY, FEE_SCHEDULE, refusalBreakdown } = await import("@/domain/risk-review");
+  const { PRODUCT_RULES, UNITS_GLOSSARY, feeScheduleFor, refusalBreakdown, roundForReview } = await import("@/domain/risk-review");
+  // The holder's own Kraken fee tier (TradeVolume); the published estimate when it cannot be read.
+  const { holderTakerRate } = await import("@/lib/fee-tier.server");
+  const { makerRateFor } = await import("@/domain/fee-tier");
+  const fee = await holderTakerRate(userId).catch(() => null);
   const { DEFAULT_TAKER_RATE, roundTripCostPct, takeProfitShortfall } = await import("@/domain/fees");
   const { unrealisedUsd, shortUnrealisedUsd } = await import("@/domain/exits");
   const { symbolCapUsd, bucketCapUsd, effectiveDailyCapUsd } = await import("@/domain/desk-run");
@@ -68,13 +96,25 @@ export async function reviewFor(
   const countType = (t: string) => evs.filter((e) => e.type === t).length;
   const fillBy = (k: "mode" | "venue" | "side") =>
     Object.fromEntries([...new Set(fills.map((f) => String((f as Record<string, unknown>)[k] ?? "unknown")))].map((v) => [v, fills.filter((f) => String((f as Record<string, unknown>)[k] ?? "unknown") === v).length]));
-  const refusals = evs
-    .filter((e) => e.type === "cap_refused")
+  const refusals = refusalRows
     .map((e) => {
       const p = (e.payload ?? {}) as { detail?: unknown; ruleIndex?: unknown };
       return { detail: typeof p.detail === "string" ? p.detail : "", ruleIndex: typeof p.ruleIndex === "number" ? p.ruleIndex : null };
     });
   const props = proposals.data ?? [];
+  const closedTrades = (closed.data ?? []).map((p) => ({
+    temp: p.temp_id,
+    venue: p.venue,
+    mode: p.mode,
+    side: p.side,
+    pair: p.pair,
+    entry: p.entry_price,
+    qty: p.opened_qty,
+    realisedUsd: p.realised_usd === null ? null : Number(p.realised_usd),
+    closeReason: p.close_reason,
+    openedAt: p.opened_at,
+    closedAt: p.closed_at,
+  }));
 
   // Open positions with a live mark (Kraken public bid); no price = excluded, never guessed.
   const { spotMarkCents } = await import("@/lib/kraken-board.server");
@@ -87,8 +127,8 @@ export async function reviewFor(
         entry === null
           ? null
           : p.side === "short"
-            ? shortUnrealisedUsd({ remainingQty: Number(p.remaining_qty), entry }, mark, DEFAULT_TAKER_RATE)
-            : unrealisedUsd({ remainingQty: Number(p.remaining_qty), entry }, mark, DEFAULT_TAKER_RATE);
+            ? shortUnrealisedUsd({ remainingQty: Number(p.remaining_qty), entry }, mark, fee?.rate ?? DEFAULT_TAKER_RATE)
+            : unrealisedUsd({ remainingQty: Number(p.remaining_qty), entry }, mark, fee?.rate ?? DEFAULT_TAKER_RATE);
       return {
         temp: p.temp_id,
         venue: p.venue,
@@ -138,7 +178,7 @@ export async function reviewFor(
       perPairCapUsd: bucketCapUsd(r),
       dailyCapUsd: day.limitedByBalance ? `${day.usd} (limited by balance; written cap ${r.daily_cap_usd})` : day.usd,
       maxSpreadBps: maxSpreadBpsOf(r),
-      roundTripCostPct: Math.round(roundTripCostPct(slippageBps(r)) * 100) / 100,
+      roundTripCostPct: Math.round(roundTripCostPct(slippageBps(r), fee?.rate) * 100) / 100,
       takeProfitClearsCosts: takeProfitShortfall(r.take_profit_pct, slippageBps(r)) === null,
       mean: `${ind.meanBars} candles of ${ind.intervalMinutes} minutes`,
       rsiPeriod: ind.rsiPeriod,
@@ -159,6 +199,12 @@ export async function reviewFor(
       fillsBy: { mode: fillBy("mode"), venue: fillBy("venue"), side: fillBy("side") },
       placedEvents: countType("placed"),
       proposalsWithFills: props.filter((p) => Number(p.filled_size ?? 0) > 0).length,
+      closedTrades: {
+        count: closedTrades.length,
+        realisedUsd: closedTrades.reduce((n, t) => n + (t.realisedUsd ?? 0), 0),
+        source: "positions closed in the last 30 days, folded from the venue's own fills",
+        trades: closedTrades,
+      },
       realisedUsd: Math.round(realised * 100) / 100,
       maxRealisedDrawdownUsd: Math.round(drawdown * 100) / 100,
       drawdownNote: "realised P&L only; open positions are listed in openPositions with their live mark",
@@ -166,8 +212,19 @@ export async function reviewFor(
       unrealisedNote: openPositions.some((p) => typeof p.unrealisedUsd !== "number") ? "some open positions have no live price and are excluded" : "every open position is marked at Kraken's public bid",
       capRefusals: refusals.length,
       capRefusalsByRuleAndReason: refusalBreakdown(refusals),
-      decisions: countType("decision") + countType("decision_logged"),
-      eventCounts: Object.fromEntries([...new Set(evs.map((e) => e.type))].map((t) => [t, countType(t)])),
+      deskRuns: deskRuns.count ?? 0,
+      decisions: {
+        proposalsDecided: props.filter((p) => p.decided_via !== null).length,
+        byWho: Object.fromEntries([...new Set(props.flatMap((p) => (p.decided_via ? [p.decided_via] : [])))].map((v) => [v, props.filter((p) => p.decided_via === v).length])),
+        approvedEvents: countType("approved"),
+        rejectedEvents: countType("rejected"),
+        decisionLogEvents: countType("decision") + countType("decision_logged"),
+      },
+      eventCounts: {
+        ...Object.fromEntries([...new Set(evs.map((e) => e.type))].map((t) => [t, countType(t)])),
+        desk_run: deskRuns.count ?? 0,
+        cap_refused: refusals.length,
+      },
       proposals: props.slice(0, 60),
       openProposals: props.filter((p) => ["pending", "approved", "placing", "placed", "resting"].includes(p.state)).length,
     },
@@ -176,11 +233,16 @@ export async function reviewFor(
       ...history,
     },
     productRules: PRODUCT_RULES,
-    feeSchedule: FEE_SCHEDULE,
+    feeSchedule: feeScheduleFor(
+      fee?.source === "kraken_tier" && fee.tier
+        ? { takerPct: Math.round(fee.rate * 10_000) / 100, makerPct: (() => { const m = makerRateFor(fee.tier, null); return m === null ? null : Math.round(m * 10_000) / 100; })(), readAtIso: fee.tier.readAtIso, volume30dUsd: fee.tier.volume30d }
+        : null,
+    ),
     unitsGlossary: UNITS_GLOSSARY,
     holderNotes: input.notes.trim() || null,
   };
-  const scrubbed = scrub(dataSeen) as Record<string, unknown>;
+  // Money to cents and other figures to 2 decimals before the agent reads them.
+  const scrubbed = roundForReview(scrub(dataSeen)) as Record<string, unknown>;
 
   const apiKey = process.env["LOVABLE_API_KEY"];
   if (!apiKey) return { ok: false, error: "The AI service is not configured on this project." };
@@ -188,6 +250,8 @@ export async function reviewFor(
   const system = [
     "You are a trading risk reviewer for a buy-only spot trading agent. Use ONLY the JSON data given.",
     "Cite the actual numbers from the data as evidence. Never invent figures. If something is missing, list it in dataGaps.",
+    "Write money in dollars to the cent ($27.94) and other numbers to 2 decimals; coin quantities may keep their digits.",
+    "closedTrades is the trade history: count closed trades from it, not from fills or tradeHistory.",
     "Read productRules, unitsGlossary, feeSchedule and effectiveCaps before judging: stops, take-profits and native stop orders exist; spot fields are % or bp, prediction fields are cents and do not apply to spot.",
     "Settings you may suggest changing are spot rule fields such as max_stake_usd, daily_cap_usd, max_open_positions, spot_edge_floor_points, stop_loss_pct, take_profit_pct, trailing_stop_pct, slippage_bps, max_spread_bps, min_liquidity_usd. Automatic mode was confirmed by the holder; do not suggest turning it off.",
     'Reply with a single JSON object, no prose, exactly: {"exposureSummary": string, "risks": [{"title": string, "severity": "low"|"medium"|"high", "evidence": string}], "adjustments": [{"setting": string, "current": string, "suggested": string, "why": string, "expectedEffect": string}], "dataGaps": [string]}',
@@ -252,5 +316,6 @@ export async function reviewFor(
   if (fromHistory && !parsed.adjustments.some((a) => a.setting.includes(fromHistory.setting))) {
     parsed = { ...parsed, adjustments: [...parsed.adjustments, { ...fromHistory, why: `From your trade history (deterministic, not the AI): ${fromHistory.why}`, label: "holder choice" }] };
   }
-  return { ok: true, scrubbed, review: parsed };
+  const { tidyReview } = await import("@/domain/risk-review");
+  return { ok: true, scrubbed, review: tidyReview(parsed) };
 }

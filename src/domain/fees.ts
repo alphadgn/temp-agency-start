@@ -57,3 +57,32 @@ export function takeProfitShortfall(takeProfitPct: number | null, slippageBps: n
   if (takeProfitPct > cost) return null;
   return `take-profit ${takeProfitPct}% is not above the round-trip cost of ${cost.toFixed(2)}% (${(feeRate * 100).toFixed(2)}% fee each side plus ${slippageBps}bp slippage), so a hit target would lose money`;
 }
+
+export interface RewardRisk {
+  readonly roundTripPct: number;
+  /** Take-profit minus the round-trip cost. */
+  readonly netRewardPct: number;
+  /** The stop distance (the wider of stop-loss and trailing stop) plus the round-trip cost. */
+  readonly netRiskPct: number;
+  /** netReward / netRisk; below 1 means a target pays less than a stop costs. */
+  readonly ratio: number;
+}
+
+/**
+ * Net reward against net risk for one rule, after fees on both sides and the
+ * allowed slippage. null when the rule has no target or no stop.
+ */
+export function netRewardRisk(args: {
+  readonly takeProfitPct: number | null;
+  readonly stopLossPct: number | null;
+  readonly trailingStopPct: number | null;
+  readonly slippageBps: number;
+  readonly feeRate: number;
+}): RewardRisk | null {
+  const stop = Math.max(args.stopLossPct ?? 0, args.trailingStopPct ?? 0);
+  if (args.takeProfitPct === null || !(args.takeProfitPct > 0) || !(stop > 0)) return null;
+  const roundTripPct = roundTripCostPct(args.slippageBps, args.feeRate);
+  const netRewardPct = args.takeProfitPct - roundTripPct;
+  const netRiskPct = stop + roundTripPct;
+  return { roundTripPct, netRewardPct, netRiskPct, ratio: netRewardPct / netRiskPct };
+}

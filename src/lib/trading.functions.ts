@@ -2,7 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-import type { StateChangeResult, TradingControl } from "@/lib/trading-state.server";
+import type { KillSwitchStatus, StateChangeResult, TradingControl } from "@/lib/trading-state.server";
 
 /** The trading control from the browser's side: read it, switch it. */
 
@@ -11,6 +11,14 @@ export const getTradingControl = createServerFn({ method: "GET" })
   .handler(async ({ context }): Promise<TradingControl> => {
     const { readTradingControl } = await import("@/lib/trading-state.server");
     return readTradingControl(context.userId);
+  });
+
+/** Venue connections and the newest Stop run, polled by the Kill switch panel while a Stop runs. */
+export const getKillSwitchStatus = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }): Promise<KillSwitchStatus> => {
+    const { readKillSwitchStatus } = await import("@/lib/trading-state.server");
+    return readKillSwitchStatus(context.userId);
   });
 
 /** The trading bar and the floating Kill switch both call this; `via` only labels the record entry. */

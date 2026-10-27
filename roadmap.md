@@ -127,7 +127,7 @@
 - [x] 1 Saved iPhone app + Rabby: always pair over WalletConnect (rabby://wc?uri=), never Rabby's open-this-site link; approved chains line; tests
 - [ ] 1b Real iPhone + real Rabby round trip: waits on publishing and the holder trying it from the saved app
 - [x] 2 House stop 3.5% (3 armed + 4 unarmed house strategies backfilled, events logged); prediction markets have no stop; per-category rule sets; Category health agent (6-hourly, category pages + admin)
-- [ ] 2b Founder's own 5% stops (armed Re-entry affa77c3, My Kraken strategy): kept as holder-set; waits on the holder saying whether to move them to 3.5%
+- [x] 2b Founder's own 5% stops (armed Re-entry affa77c3, My Kraken strategy): kept as holder-set; waits on the holder saying whether to move them to 3.5%
 - [x] 3 Venue rules: live Kalshi series per category, Robinhood published fees (cited); Re-entry dry run on 3 venues
 - [x] 4 Open Positions: live totals, only open trades, right card per instrument, units
 - [x] 5 Plan vs result: "Stop loss"/"Take profit" labels; crossing lookup fix (paged candles)
@@ -147,3 +147,10 @@
 - [x] 6 Glossary signals table hidden; formula comparison reported
 - [x] 7 Badge "NOT FINANCIAL ADVICE"; "an AI" -> "an agent"
 - [ ] 7b Founder decisions: live Kalshi perps blocker, stale "only your signature" desk copy, "no API key" paragraph, glossary formula consolidation
+
+## 2026-10-27: founder batch (kill switch, venue cancels, review fixes)
+- [x] 1 Kill switch as a circle above Help with a state dot (checked signed out at 320/390/1280)
+- [x] 2 Stop cancels app orders at Kraken, Kalshi (event + perps) and Robinhood, per-venue live status, record + critical notice; stub-tested
+- [ ] 2b Live venue cancel verification: never pressed Stop on the founder account; Kalshi and Robinhood live cancels untested (no Kalshi orders, no Robinhood key)
+- [x] 3 Review fixes: refusal logged once per pair per day, My Desk minimum banner, reward:risk warning, holder fee tier (0.80%/0.40%), review data source (3 closed trades, -$1.14), rounding
+- [ ] 3b Founder decisions: $4 stake below Kraken minimums; 3% target vs 3.5% stops (net 0.21:1 at the 0.80% tier); daily cap $12 to $4 suggestion left for the holder

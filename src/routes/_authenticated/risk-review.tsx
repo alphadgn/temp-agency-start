@@ -6,6 +6,7 @@ import { useEffect, useMemo, useState } from "react";
 import { SectionTabs } from "@/components/SectionTabs";
 import { foldRoster } from "@/domain/roster";
 import { padTokenId } from "@/domain/token";
+import { tidyReview } from "@/domain/risk-review";
 import { useLedger } from "@/lib/ledger";
 import { useStrategies } from "@/lib/strategies";
 import {
@@ -39,7 +40,8 @@ const SEV: Record<string, string> = { high: "bg-tie text-paper", medium: "bg-amb
 
 function ReviewView({ rec, baseText }: { rec: ReviewRecord; baseText: string | null }) {
   const navigate = useNavigate();
-  const r = rec.review;
+  // Older reviews were stored with raw floats; show money to the cent and other numbers to 2 decimals.
+  const r = useMemo(() => tidyReview(rec.review), [rec.review]);
   return (
     <div className="panel mt-4 p-4">
       <div className="flex flex-wrap items-baseline justify-between gap-2">

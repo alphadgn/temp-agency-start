@@ -7,7 +7,9 @@
  * `applyTradingState`: one path, one source of truth.
  */
 
-import { cancelRouteOf, stateChangeDetail, type StateChangeSource, type TradingState } from "@/domain/kill-switch";
+import { stateChangeDetail, type StateChangeSource, type TradingState } from "@/domain/kill-switch";
+import { overallStopLine, reportHasErrors, STOP_VENUE_LABEL, venueRecordLine, type VenueStopReport } from "@/domain/venue-stop";
+import type { TrackedProposal } from "@/lib/venue-stop.server";
 
 export type { TradingState } from "@/domain/kill-switch";
 
@@ -92,14 +94,15 @@ async function recordEvent(p: ProposalLite, type: "expired" | "cancelled" | "fai
 }
 
 /** One `trading_state` row on the holder's record, under their lowest hired TEMP (the record is per TEMP). */
-async function recordStateChange(userId: string, state: TradingState, via: StateChangeSource, detail: string, counts: { expired: number; cancelled: number; cancelFailures: readonly string[] }) {
+async function recordStateChange(userId: string, state: TradingState, via: StateChangeSource, detail: string, counts: { expired: number; cancelled: number; cancelFailures: readonly string[] }, venues: readonly VenueStopReport[] = []) {
   try {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { data: hired } = await supabaseAdmin.from("employment_events").select("temp_id").eq("user_id", userId).eq("type", "hired").order("temp_id").limit(1);
     const tempId = hired?.[0]?.temp_id;
     if (typeof tempId !== "number") return;
     const at = Date.now();
-    const payload = { id: `trading-state-${state}-${at}`, at, tempId, type: "trading_state" as const, state, via, ...counts, detail };
+    const venueResults = venues.map(({ cancelledIds: _ids, ...v }) => v);
+    const payload = { id: `trading-state-${state}-${at}`, at, tempId, type: "trading_state" as const, state, via, ...counts, venues: venueResults, detail };
     await supabaseAdmin.from("employment_events").insert({ user_id: userId, temp_id: tempId, at: new Date(at).toISOString(), type: "trading_state", payload: payload as never });
   } catch (e) {
     // The switch has already landed; a record write failure never undoes it.
@@ -109,6 +112,8 @@ async function recordStateChange(userId: string, state: TradingState, via: State
 
 export interface StateChangeResult {
   readonly control: TradingControl;
+  /** Per-venue cancel results (Stop only). */
+  readonly venues: readonly VenueStopReport[];
   readonly expired: number;
   readonly cancelled: number;
   readonly cancelFailures: readonly string[];
@@ -143,97 +148,41 @@ export async function applyTradingState(userId: string, state: TradingState, via
     }
   }
 
+  let venues: VenueStopReport[] = [];
   if (state === "stopped") {
-    const { data: open } = await supabaseAdmin
-      .from("proposals")
-      .select("*")
-      .eq("user_id", userId)
-      .in("state", ["placed", "resting"]);
-    const rows = (open ?? []) as ProposalLite[];
+    // The switch is already written above, so every desk loop and confirmCore
+    // refuse a new order from here on. Now cancel at each venue in parallel.
+    const { loadAppOrders, krakenAdapter, kalshiAdapter, robinhoodAdapter, polymarketAdapter, openRunLog, runAllVenueStops } = await import("@/lib/venue-stop.server");
+    const app = await loadAppOrders(userId);
+    const log = await openRunLog(userId, via);
+    const poly = polymarketAdapter(userId, app);
+    const adapters = [krakenAdapter(userId, app), kalshiAdapter(userId, app), robinhoodAdapter(userId, app), ...(poly ? [poly] : [])];
+    venues = await runAllVenueStops(adapters, log.update);
+    await log.close(overallStopLine(venues, `${new Date().toISOString().slice(11, 19)} UTC`));
 
-    const kraken = rows.filter((r) => cancelRouteOf(r) === "kraken");
-    const robinhood = rows.filter((r) => cancelRouteOf(r) === "robinhood");
-    const poly = rows.filter((r) => cancelRouteOf(r) === "polymarket");
-    for (const r of rows.filter((x) => cancelRouteOf(x) === "unsupported")) {
-      cancelFailures.push(`${r.question}: this app has no order path at ${r.venue}, so nothing was cancelled there`);
+    // Mark the proposals whose orders the venue confirmed cancelled.
+    const byOrder = new Map<string, TrackedProposal>();
+    for (const p of app.proposals) {
+      if (p.state !== "placed" && p.state !== "resting") continue;
+      if (p.venue_order_id) byOrder.set(p.venue_order_id, p);
+      if (p.order_id) byOrder.set(p.order_id, p);
     }
-
-    if (kraken.length > 0) {
-      const { loadKraken } = await import("@/lib/kraken-credentials.server");
-      const { cancelOwnOrder } = await import("@/lib/kraken.server");
-      const account = await loadKraken(userId);
-      for (const p of kraken) {
-        const txid = p.venue_order_id ?? p.order_id;
-        if (!account?.key || !txid) {
-          cancelFailures.push(`${p.question}: no Kraken key or order id to cancel with`);
-          continue;
-        }
-        const res = await cancelOwnOrder(txid, p.userref, account.key);
-        if (res.ok) {
-          cancelled += 1;
-          await supabaseAdmin.from("proposals").update({ state: "cancelled", error: null }).eq("id", p.id);
-          await recordEvent(p, "cancelled", `order ${txid} cancelled at Kraken because the holder stopped trading`);
-        } else {
-          cancelFailures.push(`${p.question}: ${res.detail}`);
-        }
-      }
-    }
-
-    if (robinhood.length > 0) {
-      const { loadRobinhood } = await import("@/lib/robinhood-credentials.server");
-      const { cancelOrder } = await import("@/lib/robinhood-api.server");
-      let account: Awaited<ReturnType<typeof loadRobinhood>> = null;
-      try {
-        account = await loadRobinhood(userId);
-      } catch {
-        account = null;
-      }
-      for (const p of robinhood) {
-        const orderId = p.venue_order_id ?? p.order_id;
-        if (!account?.key || !orderId) {
-          cancelFailures.push(`${p.question}: no Robinhood key or order id to cancel with`);
-          continue;
-        }
-        try {
-          await cancelOrder(account.key, orderId);
-          cancelled += 1;
-          await supabaseAdmin.from("proposals").update({ state: "cancelled", error: null }).eq("id", p.id);
-          await recordEvent(p, "cancelled", `order ${orderId} cancelled at Robinhood because the holder stopped trading`);
-        } catch (e) {
-          cancelFailures.push(`${p.question}: ${e instanceof Error ? e.message : "Robinhood did not confirm the cancel"}`);
-        }
-      }
-    }
-
-    if (poly.length > 0) {
-      const { loadCredentials } = await import("@/lib/credentials.server");
-      const { cancelOrder } = await import("@/lib/clob.server");
-      let stored: Awaited<ReturnType<typeof loadCredentials>> = null;
-      try {
-        stored = await loadCredentials(userId);
-      } catch {
-        stored = null;
-      }
-      for (const p of poly) {
-        if (!stored || !p.order_id) {
-          cancelFailures.push(`${p.question}: no prediction market key or order id to cancel with`);
-          continue;
-        }
-        const res = await cancelOrder({ creds: stored.creds, address: stored.address, orderId: p.order_id });
-        if (res.ok) {
-          cancelled += 1;
-          await supabaseAdmin.from("proposals").update({ state: "cancelled", error: null }).eq("id", p.id);
-          await recordEvent(p, "cancelled", `order ${p.order_id} cancelled at the prediction market because the holder stopped trading`);
-        } else {
-          cancelFailures.push(`${p.question}: ${res.detail}`);
-        }
+    for (const v of venues) {
+      cancelled += v.cancelled;
+      for (const f of v.failed) cancelFailures.push(`${STOP_VENUE_LABEL[v.venue]} ${f.orderId}: ${f.error}`);
+      for (const id of v.cancelledIds) {
+        const tracked = byOrder.get(id);
+        if (!tracked) continue;
+        const { data: full } = await supabaseAdmin.from("proposals").update({ state: "cancelled", error: null }).eq("id", tracked.id).select("*");
+        const row = (full ?? [])[0] as ProposalLite | undefined;
+        if (row) await recordEvent(row, "cancelled", `order ${id} cancelled at ${STOP_VENUE_LABEL[v.venue]} because the holder stopped trading`);
       }
     }
   }
 
   const counts = { expired, cancelled, cancelFailures };
-  const detail = stateChangeDetail({ state, via, ...counts });
-  await recordStateChange(userId, state, via, detail, counts);
+  const detail = [stateChangeDetail({ state, via, expired, cancelled, cancelFailures: venues.length > 0 ? [] : cancelFailures }), ...venues.map(venueRecordLine)].join(" ");
+  await recordStateChange(userId, state, via, detail, counts, venues);
   if (state === "stopped") {
     const { notify } = await import("@/lib/notify.server");
     await notify(userId, {
@@ -243,7 +192,47 @@ export async function applyTradingState(userId: string, state: TradingState, via
       link: "/dashboard",
       dedupeKey: `trading-stopped:${nowIso}`,
     });
+    for (const v of venues.filter(reportHasErrors)) {
+      await notify(userId, {
+        event: { kind: "trading_stopped" },
+        title: `Kill switch: cancel failed at ${STOP_VENUE_LABEL[v.venue]}`,
+        body: venueRecordLine(v),
+        link: "/dashboard",
+        dedupeKey: `kill-cancel-failed:${v.venue}:${nowIso}`,
+      });
+    }
   }
 
-  return { control: await readTradingControl(userId), expired, cancelled, cancelFailures };
+  return { control: await readTradingControl(userId), venues, expired, cancelled, cancelFailures };
+}
+
+export interface KillSwitchStatus {
+  /** Whether a key is stored per venue (no venue call is made to read this). */
+  readonly connections: { readonly kraken: boolean; readonly kalshi: boolean; readonly robinhood: boolean };
+  readonly lastRun: {
+    readonly startedAtIso: string;
+    readonly finishedAtIso: string | null;
+    readonly venues: readonly Omit<VenueStopReport, "cancelledIds">[];
+  } | null;
+}
+
+export async function readKillSwitchStatus(userId: string): Promise<KillSwitchStatus> {
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  const [k, ka, rh, run] = await Promise.all([
+    supabaseAdmin.from("kraken_credentials").select("api_key").eq("user_id", userId).maybeSingle(),
+    supabaseAdmin.from("kalshi_credentials").select("user_id").eq("user_id", userId).maybeSingle(),
+    supabaseAdmin.from("robinhood_credentials").select("user_id").eq("user_id", userId).maybeSingle(),
+    supabaseAdmin.from("kill_switch_runs").select("started_at,finished_at,venues").eq("user_id", userId).order("started_at", { ascending: false }).limit(1).maybeSingle(),
+  ]);
+  const r = run.data as { started_at: string; finished_at: string | null; venues: Record<string, VenueStopReport> | null } | null;
+  return {
+    connections: { kraken: !!(k.data as { api_key: string | null } | null)?.api_key, kalshi: !!ka.data, robinhood: !!rh.data },
+    lastRun: r
+      ? {
+          startedAtIso: r.started_at,
+          finishedAtIso: r.finished_at,
+          venues: Object.values(r.venues ?? {}).map(({ cancelledIds: _ids, ...v }) => v),
+        }
+      : null,
+  };
 }

@@ -146,10 +146,29 @@ export async function robinhoodRules(userId: string): Promise<VenueRules[]> {
   }
 }
 
+/** Kraken rows with the holder's own fee tier (TradeVolume) in place of AssetPairs' first tier. */
+async function krakenRulesForHolder(userId: string): Promise<VenueRules[]> {
+  const { krakenFeeTier } = await import("@/lib/fee-tier.server");
+  const tier = await krakenFeeTier(userId).catch(() => null);
+  if (!tier) return krakenRules();
+  try {
+    const { assetPairs } = await import("@/lib/kraken.server");
+    const { withHolderFees } = await import("@/domain/fee-tier");
+    const pairs = await assetPairs();
+    const at = Date.now();
+    return KRAKEN_RULE_PAIRS.map((id) => {
+      const spec = pairs.get(id);
+      return spec ? krakenSpotRules(withHolderFees(spec, tier), at) : unavailableRules("kraken", "spot", id, "Kraken AssetPairs does not list this pair as online", "Kraken AssetPairs (public)");
+    });
+  } catch {
+    return krakenRules();
+  }
+}
+
 export async function venueRulesFor(userId: string, venue: RulesVenue | null): Promise<VenueRules[]> {
   const want = (v: RulesVenue) => venue === null || venue === v;
   const [k, r, s] = await Promise.all([
-    want("kraken") ? krakenRules() : Promise.resolve([]),
+    want("kraken") ? krakenRulesForHolder(userId) : Promise.resolve([]),
     want("robinhood") ? robinhoodRules(userId) : Promise.resolve([]),
     want("kalshi") ? kalshiRules() : Promise.resolve([]),
   ]);

@@ -16,7 +16,7 @@
 - Every function in `src/lib/admin.functions.ts` re-checks the role itself; a caller with no role gets "Not found". Support is read-only; controls are super_admin only and need a reason.
 - Staff never place, approve or cancel trades, edit strategies, move funds, or see keys, secrets or full emails (`maskEmail`).
 - Every admin action and every user-detail view is appended to `admin_audit` (server writes only, append-only trigger).
-- The holder's Pause/Stop has one server path, `applyTradingState` (via `setTradingState`), used by the trading bar and the floating `KillSwitchButton`; it routes cancels per venue with `cancelRouteOf` (`src/domain/kill-switch.ts`) and writes one `trading_state` record entry, plus a critical notice on Stop: two buttons can never disagree.
+- The holder's Pause/Stop has one server path, `applyTradingState` (via `setTradingState`), used by the trading bar and the floating `KillSwitchButton`: it flips the state first, then cancels app-placed orders at each venue in parallel through `runAllVenueStops` (`src/domain/venue-stop.ts`, adapters in `src/lib/venue-stop.server.ts`) with per-venue timeout/retry, keeps protective sells, writes per-venue results to `kill_switch_runs` and the record, and notifies critically on Stop or any failed cancel: two buttons can never disagree.
 - The global kill switch (`app_controls.live_kill_switch`) is read fresh by `confirmCore` and `runDeskFor` and fails closed; it stops live placement only.
 
 ## Client write lockdown
@@ -58,3 +58,5 @@
 - Order flow comes only from `flow_bars` (Kraken public Trades with aggressor side, folded by trade id in `order-flow.server.ts`); never derive F or RV from OHLCV candles. Dealer gamma comes only from stored `dealer_gamma_snapshots` (`dealer-gamma.server.ts`, BTC/ETH); never substitute another underlying.
 - Entries run only inside `runDeskFor` (the per-minute cron calls it with `tick: "hedge"`), so every live gate applies; `hedge_point_state` plus the `last_bar_at` compare-and-set makes duplicate workers no-ops. Live entries end at adjudicate and confirmCore, long only; the Kalshi listing is paper only and shorts need `shortsPermitted`.
 - Settings are saved only via `hedge-point.functions.ts` as immutable `strategy_versions`; positions carry their entry version's plan (`kind: "hedge_exits"`), and exits never read the options feed.
+- Kraken fees come from the holder's own TradeVolume tier via `holderTakerRate`/`krakenFeeTier` (`src/lib/fee-tier.server.ts`, cached in `kraken_fee_tiers`), used by sizing, confirmCore, venue rules, the dry run, backtests and the risk review; the published estimate is a labelled fallback only: costs match what Kraken actually charges.
+- The risk review reads desk runs and cap refusals separately from the rest of the record and counts closed trades from closed positions: high-volume events must never push fills or decisions out of a capped read.

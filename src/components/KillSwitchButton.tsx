@@ -1,4 +1,5 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
+import { Power } from "lucide-react";
 import { useLocation } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -12,15 +13,20 @@ import {
 } from "@/components/ui/alert-dialog";
 import { useAuth } from "@/lib/auth";
 import { requestWalletDialog } from "@/lib/wallet-slots";
-import { getTradingControl, setTradingState } from "@/lib/trading.functions";
+import { getKillSwitchStatus, getTradingControl, setTradingState } from "@/lib/trading.functions";
+import type { KillSwitchStatus } from "@/lib/trading-state.server";
+import { overallStopLine, STOP_VENUE_LABEL, type StopVenue } from "@/domain/venue-stop";
 import { cn } from "@/lib/utils";
 
 type State = "running" | "paused" | "stopped";
 const LABEL: Record<State, string> = { running: "Running", paused: "Paused", stopped: "Stopped" };
+/** State dot: green Running, amber Paused, red Stopped. */
+const DOT: Record<State, string> = { running: "bg-on", paused: "bg-amber", stopped: "bg-tie" };
 
 /**
- * The floating Kill switch, on every page. It floats just below the sticky
- * header so it never covers the header controls. Confirming calls the same
+ * The floating Kill switch, on every page: a red circle the size of the Help
+ * button, stacked just above it (bottom right), clear of the header, the
+ * automation bar and the notifications button (bottom left). Confirming calls the same
  * server function as the trading bar's Stop (`setTradingState`), so there is
  * one switch and one source of truth.
  */
@@ -38,26 +44,15 @@ export function KillSwitchButton() {
   });
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
+  const readStatus = useServerFn(getKillSwitchStatus);
+  const status = useQuery({
+    queryKey: ["kill-switch-status"],
+    queryFn: () => readStatus({ data: undefined }),
+    enabled: !!user && open,
+    // Live while a Stop runs: the server writes each venue's progress as it goes.
+    refetchInterval: busy ? 1000 : false,
+  });
   const [notice, setNotice] = useState<string | null>(null);
-  const [top, setTop] = useState<number | null>(null);
-
-  // Sit just under the sticky header, whatever its height (the trading bar wraps on phones).
-  useEffect(() => {
-    const header = document.querySelector<HTMLElement>("[data-site-header]");
-    if (!header) return;
-    const place = () => setTop(Math.max(0, header.getBoundingClientRect().bottom) + 8);
-    place();
-    const ro = new ResizeObserver(place);
-    ro.observe(header);
-    window.addEventListener("scroll", place, { passive: true });
-    window.addEventListener("resize", place);
-    return () => {
-      ro.disconnect();
-      window.removeEventListener("scroll", place);
-      window.removeEventListener("resize", place);
-    };
-  }, [user?.id]);
-
   const state = control.data?.state ?? null;
 
   const change = async (next: State) => {
@@ -67,9 +62,9 @@ export function KillSwitchButton() {
       const r = await write({ data: { state: next, via: "kill_switch" } });
       const parts = [`Trading is ${LABEL[next].toLowerCase()}.`];
       if (r.expired > 0) parts.push(`${r.expired} waiting proposal(s) expired.`);
-      if (next === "stopped") parts.push(`${r.cancelled} open order(s) cancelled.`);
-      if (r.cancelFailures.length > 0) parts.push(`Not cancelled: ${r.cancelFailures.join("; ")}`);
+      if (next !== "stopped" && r.cancelFailures.length > 0) parts.push(`Not cancelled: ${r.cancelFailures.join("; ")}`);
       setNotice(parts.join(" "));
+      void qc.invalidateQueries({ queryKey: ["kill-switch-status"] });
       void qc.invalidateQueries({ queryKey: ["trading-control"] });
       void qc.invalidateQueries({ queryKey: ["proposals"] });
       void qc.invalidateQueries({ queryKey: ["notifications"] });
@@ -82,7 +77,7 @@ export function KillSwitchButton() {
     }
   };
 
-  if (!ready || top === null) return null;
+  if (!ready) return null;
 
   return (
     <>
@@ -92,15 +87,18 @@ export function KillSwitchButton() {
           setNotice(null);
           setOpen(true);
         }}
-        style={{ top }}
         aria-haspopup="dialog"
-        aria-label={state ? `Kill switch. Trading is ${LABEL[state]}` : "Kill switch"}
-        className="stencil fixed right-3 z-[45] flex min-h-11 items-center gap-2 border-2 border-line bg-tie px-3 text-xs text-background hard-sm sm:right-4"
+        aria-label={state ? `Kill switch: ${LABEL[state]}` : "Kill switch"}
+        title={state ? `Kill switch: ${LABEL[state]}` : "Kill switch"}
+        className="hard fixed bottom-[calc(80px+env(safe-area-inset-bottom))] right-4 z-[45] grid size-[52px] place-items-center rounded-full border-2 border-line bg-tie text-background sm:bottom-[calc(88px+env(safe-area-inset-bottom))] sm:right-6 sm:size-[60px]"
       >
-        <span aria-hidden className="inline-block h-2.5 w-2.5 rounded-full border-2 border-current bg-background" />
-        Kill switch
+        <Power aria-hidden className="size-6 sm:size-7" strokeWidth={2.75} />
         {state && (
-          <span className={cn("border-l-2 border-current pl-2 text-[10px]")}>{LABEL[state]}</span>
+          <span
+            aria-hidden
+            data-state={state}
+            className={cn("absolute -right-0.5 -top-0.5 size-4 rounded-full border-2 border-line ring-2 ring-background sm:size-[18px]", DOT[state])}
+          />
         )}
       </button>
 
@@ -121,7 +119,7 @@ export function KillSwitchButton() {
                     <ul className="list-disc space-y-1 pl-5">
                       <li>No new trades are proposed or placed, paper or live.</li>
                       <li>Proposals waiting for you expire.</li>
-                      <li>Every open order this app placed is cancelled at Kraken, Robinhood and the prediction market.</li>
+                      <li>Every open order this app placed is cancelled at Kraken, Kalshi, Robinhood and the prediction market, and each venue is re-read to confirm. Protective stop-losses and trailing stops stay in place and are counted. Orders you placed yourself at a venue are left alone.</li>
                       <li>It lands mid-run: a desk already working checks the switch before each order and stops.</li>
                       <li>It is written to your employment record and sent to you as a critical notification.</li>
                     </ul>
@@ -132,6 +130,7 @@ export function KillSwitchButton() {
                     <p>Pause only stops new trades; open orders stay open. Resume starts trading again.</p>
                   </>
                 )}
+                {user && (busy || status.data) && <VenueStatusList status={status.data ?? null} busy={busy} />}
                 {notice && (
                   <p role="status" className="border-2 border-line bg-paper p-2 text-ink">
                     {notice}
@@ -198,5 +197,71 @@ export function KillSwitchButton() {
         </AlertDialogContent>
       </AlertDialog>
     </>
+  );
+}
+
+const VENUES: readonly StopVenue[] = ["kraken", "kalshi", "robinhood"];
+
+function clock(iso: string | null): string {
+  if (!iso) return "not checked";
+  return new Date(iso).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: false });
+}
+
+/** Per-venue result of the newest Stop, live while it runs. */
+function VenueStatusList({ status, busy }: { status: KillSwitchStatus | null; busy: boolean }) {
+  const run = status?.lastRun ?? null;
+  const byVenue = new Map((run?.venues ?? []).map((v) => [v.venue, v]));
+  const shown: StopVenue[] = [...VENUES, ...(byVenue.has("polymarket") ? (["polymarket"] as const) : [])];
+  const finished = !busy && run?.finishedAtIso ? run.finishedAtIso : null;
+  const overall = finished
+    ? overallStopLine(
+        (run?.venues ?? []).map((v) => ({ ...v, cancelledIds: [] })),
+        clock(finished),
+      )
+    : busy
+      ? "Stopping: cancelling at each venue..."
+      : null;
+  const hasErrors = overall === "Stopped with errors, see below";
+  return (
+    <div className="space-y-2" aria-live="polite">
+      {overall && (
+        <p className={cn("border-2 border-line p-2 font-bold", hasErrors ? "bg-tie text-background" : finished ? "bg-lime text-ink" : "bg-paper text-ink")}>
+          {overall}
+          {run && !busy && <span className="block text-[11px] font-normal">Last Stop started {new Date(run.startedAtIso).toLocaleString()}</span>}
+        </p>
+      )}
+      <ul className="space-y-2">
+        {shown.map((venue) => {
+          const v = byVenue.get(venue);
+          const connected = v?.connected ?? (venue === "polymarket" ? null : status?.connections[venue as "kraken" | "kalshi" | "robinhood"] ?? null);
+          return (
+            <li key={venue} className="border-2 border-line bg-paper p-2 text-ink">
+              <div className="flex flex-wrap items-center justify-between gap-1">
+                <strong className="stencil text-xs">{STOP_VENUE_LABEL[venue]}</strong>
+                <span className="text-[11px]">{connected === null ? "reading..." : connected ? "connected" : "not connected"}</span>
+              </div>
+              {v && v.connected !== false && (
+                <dl className="mt-1 grid grid-cols-2 gap-x-3 text-[11px] sm:grid-cols-4">
+                  <div><dt className="text-ink-muted">Orders found</dt><dd>{v.found}</dd></div>
+                  <div><dt className="text-ink-muted">Cancelled</dt><dd>{v.cancelled}</dd></div>
+                  <div><dt className="text-ink-muted">Failed</dt><dd>{v.failed.length}</dd></div>
+                  <div><dt className="text-ink-muted">Protective stops kept</dt><dd>{v.protectiveKept}</dd></div>
+                </dl>
+              )}
+              {v && v.connected !== false && v.found === 0 && v.phase === "done" && v.failed.length === 0 && <p className="mt-1 text-[11px]">0 to cancel.</p>}
+              {v && v.otherLeft > 0 && <p className="mt-1 text-[11px]">{v.otherLeft} open order(s) not placed by this app were left alone.</p>}
+              {v?.failed.map((f) => (
+                <p key={f.orderId} className="mt-1 break-words text-[11px] text-tie">
+                  {f.orderId}: {f.error}
+                </p>
+              ))}
+              <p className="mt-1 text-[11px] text-ink-muted">
+                {v ? (v.phase === "done" ? `Last check ${clock(v.checkedAtIso)}` : `${v.phase}...`) : "No Stop run yet"}
+              </p>
+            </li>
+          );
+        })}
+      </ul>
+    </div>
   );
 }

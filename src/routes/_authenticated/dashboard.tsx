@@ -25,6 +25,7 @@ import { readFunds } from "@/lib/funds.functions";
 import { listOpenPositions } from "@/lib/positions.functions";
 import { positionAlerts } from "@/domain/exit-guard";
 import { ExitAlertBanner } from "@/components/ExitAlertBanner";
+import { KrakenMinimumBanner } from "@/components/KrakenMinimumBanner";
 import { myTemps } from "@/lib/chain.functions";
 import { pnlBook } from "@/domain/pnl";
 import { PnlChart } from "@/components/PnlChart";
@@ -202,6 +203,7 @@ function Dashboard() {
         </Link>
       </div>
       <ExitAlertBanner alerts={alerts} />
+      <KrakenMinimumBanner />
 
 
       <section className="-mx-4 bg-[#0b0f14] px-4 py-6 text-white sm:mx-0 sm:border-2 sm:border-line sm:px-6">

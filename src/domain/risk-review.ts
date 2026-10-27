@@ -237,3 +237,71 @@ export function scrub(v: unknown): unknown {
   return v;
 }
 
+
+/* ---------------------------------------------------- number formatting */
+
+const QTY_KEY = /(^|_)(size|qty|volume|shares)$|Qty$|Size$|Volume$|filled_size|remaining/i;
+
+/**
+ * Round every number the review sends or shows: money and other figures to 2
+ * decimals (cents), except coin quantities, which keep 6 significant digits so
+ * a 0.00007082 BTC position never reads as 0. Strings get the same treatment
+ * through `tidyNumbersInText`.
+ */
+export function roundForReview(v: unknown, key = ""): unknown {
+  if (Array.isArray(v)) return v.map((x) => roundForReview(x, key));
+  if (v && typeof v === "object") {
+    const out: Record<string, unknown> = {};
+    for (const [k, val] of Object.entries(v)) out[k] = roundForReview(val, k);
+    return out;
+  }
+  if (typeof v === "number" && Number.isFinite(v) && !Number.isInteger(v)) {
+    if (QTY_KEY.test(key) && Math.abs(v) < 1) return Number(v.toPrecision(6));
+    return Math.round(v * 100) / 100;
+  }
+  if (typeof v === "string") return tidyNumbersInText(v);
+  return v;
+}
+
+/**
+ * "$27.94422069242" -> "$27.94", "1.5082185435669735" -> "1.51". Numbers under
+ * 1 without a $ keep their digits (they are usually coin quantities); ids and
+ * dates are left alone because they have no long decimal tail.
+ */
+export function tidyNumbersInText(s: string): string {
+  return s.replace(/(\$)?(-?\d+)\.(\d{3,})\b(%?)/g, (m, dollar: string | undefined, int: string, frac: string, pct: string) => {
+    const n = Number(`${int}.${frac}`);
+    if (!Number.isFinite(n)) return m;
+    if (dollar) return `$${n.toFixed(2)}${pct}`;
+    if (pct || Math.abs(n) >= 1) return `${n.toFixed(2)}${pct}`;
+    return m;
+  });
+}
+
+/** Every text field of a review, tidied: used on new reviews and when an older one is shown. */
+export function tidyReview<T extends { exposureSummary: string; risks: { title: string; evidence: string }[]; adjustments: { current: string; suggested: string; why: string; expectedEffect: string }[]; dataGaps: string[]; dropped?: { current: string; suggested: string; why: string; expectedEffect: string; reason: string }[] }>(r: T): T {
+  const t = tidyNumbersInText;
+  return {
+    ...r,
+    exposureSummary: t(r.exposureSummary),
+    risks: r.risks.map((x) => ({ ...x, title: t(x.title), evidence: t(x.evidence) })),
+    adjustments: r.adjustments.map((x) => ({ ...x, current: t(x.current), suggested: t(x.suggested), why: t(x.why), expectedEffect: t(x.expectedEffect) })),
+    dataGaps: r.dataGaps.map(t),
+    ...(r.dropped ? { dropped: r.dropped.map((x) => ({ ...x, current: t(x.current), suggested: t(x.suggested), why: t(x.why), expectedEffect: t(x.expectedEffect), reason: t(x.reason) })) } : {}),
+  };
+}
+
+/** The fee schedule the review reads: the holder's own Kraken tier when it was read. */
+export function feeScheduleFor(tier: { takerPct: number; makerPct: number | null; readAtIso: string; volume30dUsd: number | null } | null) {
+  if (!tier) return FEE_SCHEDULE;
+  return {
+    ...FEE_SCHEDULE,
+    kraken: {
+      takerPerSidePct: tier.takerPct,
+      makerPerSidePct: tier.makerPct,
+      appEstimatePerSidePct: tier.takerPct,
+      thirtyDayVolumeUsd: tier.volume30dUsd,
+      note: `The holder's own Kraken fee tier, read from Kraken TradeVolume at ${tier.readAtIso}. A resting limit order that fills later pays the maker rate; an order that fills at once, and every triggered stop-loss (it executes as a market order), pays the taker rate. Fees are charged in the quote currency. Sizing, the take-profit check and the risk budget use the taker rate.`,
+    },
+  };
+}
