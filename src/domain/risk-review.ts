@@ -269,11 +269,11 @@ export function roundForReview(v: unknown, key = ""): unknown {
  * dates are left alone because they have no long decimal tail.
  */
 export function tidyNumbersInText(s: string): string {
-  return s.replace(/(\$)?(-?\d+)\.(\d{3,})\b/g, (m, dollar: string | undefined, int: string, frac: string) => {
+  return s.replace(/(\$)?(-?\d+)\.(\d{3,})\b(%?)/g, (m, dollar: string | undefined, int: string, frac: string, pct: string) => {
     const n = Number(`${int}.${frac}`);
     if (!Number.isFinite(n)) return m;
-    if (dollar) return `$${n.toFixed(2)}`;
-    if (Math.abs(n) >= 1) return n.toFixed(2);
+    if (dollar) return `$${n.toFixed(2)}${pct}`;
+    if (pct || Math.abs(n) >= 1) return `${n.toFixed(2)}${pct}`;
     return m;
   });
 }
