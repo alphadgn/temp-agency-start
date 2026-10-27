@@ -173,11 +173,20 @@ export async function cancelOrder(key: RobinhoodKey | null, id: string): Promise
 export async function listOpenOrders(key: RobinhoodKey | null): Promise<import("@/domain/venue-stop").RobinhoodOpenOrder[]> {
   const { parseRobinhoodOrders, robinhoodIsOpen } = await import("@/domain/venue-stop");
   const out: import("@/domain/venue-stop").RobinhoodOpenOrder[] = [];
-  let path: string | null = "/api/v1/crypto/trading/orders/?state=open";
-  for (let page = 0; page < 10 && path; page++) {
-    const parsed = parseRobinhoodOrders(await call(key, "GET", path));
-    out.push(...parsed.rows.filter(robinhoodIsOpen));
-    path = parsed.next ? new URL(parsed.next, ROBINHOOD_BASE).pathname + new URL(parsed.next, ROBINHOOD_BASE).search : null;
+  // v1 GET /orders/ documents state = open | canceled | partially_filled | filled | failed;
+  // a partially filled order still rests, so both open states are listed.
+  const seen = new Set<string>();
+  for (const state of ["open", "partially_filled"] as const) {
+    let path: string | null = `/api/v1/crypto/trading/orders/?state=${state}`;
+    for (let page = 0; page < 10 && path; page++) {
+      const parsed = parseRobinhoodOrders(await call(key, "GET", path));
+      for (const o of parsed.rows.filter(robinhoodIsOpen)) {
+        if (seen.has(o.id)) continue;
+        seen.add(o.id);
+        out.push(o);
+      }
+      path = parsed.next ? new URL(parsed.next, ROBINHOOD_BASE).pathname + new URL(parsed.next, ROBINHOOD_BASE).search : null;
+    }
   }
   return out;
 }
