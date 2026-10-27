@@ -460,6 +460,23 @@ export async function openOrderIds(key: KrakenKey): Promise<Set<string>> {
   return new Set(Object.keys(result.open ?? {}));
 }
 
+/** OpenOrders with the fields the kill switch needs (docs: get-open-orders). Read only. */
+export async function openOrdersDetailed(key: KrakenKey): Promise<import("@/domain/venue-stop").KrakenOpenOrder[]> {
+  const { parseKrakenOpenOrders } = await import("@/domain/venue-stop");
+  return parseKrakenOpenOrders(await privatePost<unknown>("OpenOrders", {}, key));
+}
+
+/** CancelOrder by txid; true when Kraken reports count >= 1 or pending (docs: cancel-order). */
+export async function cancelOrderAccepted(txid: string, key: KrakenKey): Promise<boolean> {
+  const { krakenCancelAccepted } = await import("@/domain/venue-stop");
+  return krakenCancelAccepted(await privatePost<unknown>("CancelOrder", { txid }, key));
+}
+
+/** Kraken's 30-day volume fee tier per pair, percent (docs: get-trade-volume). Read only. */
+export async function tradeVolumeFees(key: KrakenKey, pairs: readonly string[]): Promise<unknown> {
+  return privatePost<unknown>("TradeVolume", { pair: pairs.join(",") }, key);
+}
+
 /**
  * Cancel one open order by txid, and only when it carries this app's userref.
  * Cancel only: there is no sell, transfer or withdrawal path.
