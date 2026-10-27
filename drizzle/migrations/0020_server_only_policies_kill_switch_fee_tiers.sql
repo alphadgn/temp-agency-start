@@ -1,0 +1,2 @@
+CREATE POLICY kill_switch_runs_server_only ON public.kill_switch_runs AS RESTRICTIVE FOR ALL TO anon, authenticated USING (false) WITH CHECK (false);
+CREATE POLICY kraken_fee_tiers_server_only ON public.kraken_fee_tiers AS RESTRICTIVE FOR ALL TO anon, authenticated USING (false) WITH CHECK (false);
