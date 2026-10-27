@@ -205,3 +205,34 @@ export async function applyTradingState(userId: string, state: TradingState, via
 
   return { control: await readTradingControl(userId), venues, expired, cancelled, cancelFailures };
 }
+
+export interface KillSwitchStatus {
+  /** Whether a key is stored per venue (no venue call is made to read this). */
+  readonly connections: { readonly kraken: boolean; readonly kalshi: boolean; readonly robinhood: boolean };
+  readonly lastRun: {
+    readonly startedAtIso: string;
+    readonly finishedAtIso: string | null;
+    readonly venues: readonly Omit<VenueStopReport, "cancelledIds">[];
+  } | null;
+}
+
+export async function readKillSwitchStatus(userId: string): Promise<KillSwitchStatus> {
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  const [k, ka, rh, run] = await Promise.all([
+    supabaseAdmin.from("kraken_credentials").select("api_key").eq("user_id", userId).maybeSingle(),
+    supabaseAdmin.from("kalshi_credentials").select("user_id").eq("user_id", userId).maybeSingle(),
+    supabaseAdmin.from("robinhood_credentials").select("user_id").eq("user_id", userId).maybeSingle(),
+    supabaseAdmin.from("kill_switch_runs").select("started_at,finished_at,venues").eq("user_id", userId).order("started_at", { ascending: false }).limit(1).maybeSingle(),
+  ]);
+  const r = run.data as { started_at: string; finished_at: string | null; venues: Record<string, VenueStopReport> | null } | null;
+  return {
+    connections: { kraken: !!(k.data as { api_key: string | null } | null)?.api_key, kalshi: !!ka.data, robinhood: !!rh.data },
+    lastRun: r
+      ? {
+          startedAtIso: r.started_at,
+          finishedAtIso: r.finished_at,
+          venues: Object.values(r.venues ?? {}).map(({ cancelledIds: _ids, ...v }) => v),
+        }
+      : null,
+  };
+}
