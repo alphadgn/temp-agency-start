@@ -181,7 +181,7 @@ export async function applyTradingState(userId: string, state: TradingState, via
   }
 
   const counts = { expired, cancelled, cancelFailures };
-  const detail = [stateChangeDetail({ state, via, ...counts }), ...venues.map(venueRecordLine)].join(" ");
+  const detail = [stateChangeDetail({ state, via, expired, cancelled, cancelFailures: venues.length > 0 ? [] : cancelFailures }), ...venues.map(venueRecordLine)].join(" ");
   await recordStateChange(userId, state, via, detail, counts, venues);
   if (state === "stopped") {
     const { notify } = await import("@/lib/notify.server");
