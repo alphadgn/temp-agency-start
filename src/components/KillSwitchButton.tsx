@@ -1,4 +1,5 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
+import { Power } from "lucide-react";
 import { useLocation } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -17,10 +18,13 @@ import { cn } from "@/lib/utils";
 
 type State = "running" | "paused" | "stopped";
 const LABEL: Record<State, string> = { running: "Running", paused: "Paused", stopped: "Stopped" };
+/** State dot: green Running, amber Paused, red Stopped. */
+const DOT: Record<State, string> = { running: "bg-on", paused: "bg-amber", stopped: "bg-tie" };
 
 /**
- * The floating Kill switch, on every page. It floats just below the sticky
- * header so it never covers the header controls. Confirming calls the same
+ * The floating Kill switch, on every page: a red circle the size of the Help
+ * button, stacked just above it (bottom right), clear of the header, the
+ * automation bar and the notifications button (bottom left). Confirming calls the same
  * server function as the trading bar's Stop (`setTradingState`), so there is
  * one switch and one source of truth.
  */
@@ -39,25 +43,6 @@ export function KillSwitchButton() {
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
-  const [top, setTop] = useState<number | null>(null);
-
-  // Sit just under the sticky header, whatever its height (the trading bar wraps on phones).
-  useEffect(() => {
-    const header = document.querySelector<HTMLElement>("[data-site-header]");
-    if (!header) return;
-    const place = () => setTop(Math.max(0, header.getBoundingClientRect().bottom) + 8);
-    place();
-    const ro = new ResizeObserver(place);
-    ro.observe(header);
-    window.addEventListener("scroll", place, { passive: true });
-    window.addEventListener("resize", place);
-    return () => {
-      ro.disconnect();
-      window.removeEventListener("scroll", place);
-      window.removeEventListener("resize", place);
-    };
-  }, [user?.id]);
-
   const state = control.data?.state ?? null;
 
   const change = async (next: State) => {
@@ -82,7 +67,7 @@ export function KillSwitchButton() {
     }
   };
 
-  if (!ready || top === null) return null;
+  if (!ready) return null;
 
   return (
     <>
@@ -92,15 +77,18 @@ export function KillSwitchButton() {
           setNotice(null);
           setOpen(true);
         }}
-        style={{ top }}
         aria-haspopup="dialog"
-        aria-label={state ? `Kill switch. Trading is ${LABEL[state]}` : "Kill switch"}
-        className="stencil fixed right-3 z-[45] flex min-h-11 items-center gap-2 border-2 border-line bg-tie px-3 text-xs text-background hard-sm sm:right-4"
+        aria-label={state ? `Kill switch: ${LABEL[state]}` : "Kill switch"}
+        title={state ? `Kill switch: ${LABEL[state]}` : "Kill switch"}
+        className="hard fixed bottom-[calc(80px+env(safe-area-inset-bottom))] right-4 z-[45] grid size-[52px] place-items-center rounded-full border-2 border-line bg-tie text-background sm:bottom-[calc(88px+env(safe-area-inset-bottom))] sm:right-6 sm:size-[60px]"
       >
-        <span aria-hidden className="inline-block h-2.5 w-2.5 rounded-full border-2 border-current bg-background" />
-        Kill switch
+        <Power aria-hidden className="size-6 sm:size-7" strokeWidth={2.75} />
         {state && (
-          <span className={cn("border-l-2 border-current pl-2 text-[10px]")}>{LABEL[state]}</span>
+          <span
+            aria-hidden
+            data-state={state}
+            className={cn("absolute -right-0.5 -top-0.5 size-4 rounded-full border-2 border-line ring-2 ring-background sm:size-[18px]", DOT[state])}
+          />
         )}
       </button>
 
