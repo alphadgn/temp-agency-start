@@ -298,6 +298,35 @@ export function venueMinimumShortfall(args: {
   return `stake below ${args.venueName} minimum for ${args.pair}: $${needed.toFixed(2)} needed`;
 }
 
+/** Parse "stake below <Venue> minimum for <PAIR>: $X needed" refusal lines (newest first) into one entry per pair. */
+export function minimumRefusals(details: readonly string[]): { venue: string; pair: string; neededUsd: number }[] {
+  const out = new Map<string, { venue: string; pair: string; neededUsd: number }>();
+  for (const d of details) {
+    const m = /^stake below (\S+) minimum for ([A-Z0-9]+\/[A-Z0-9]+): \$([0-9]+(?:\.[0-9]+)?) needed/.exec(d);
+    if (!m) continue;
+    const key = `${m[1]}:${m[2]}`;
+    if (!out.has(key)) out.set(key, { venue: m[1]!, pair: m[2]!, neededUsd: Number(m[3]) });
+  }
+  return [...out.values()];
+}
+
+/**
+ * The My Desk banner when the stake cannot open any trade at a venue:
+ * "Stake $4 is below Kraken's minimum ($5.61) for BTC/ETH/SOL; no Kraken trades can open."
+ * Only pairs whose minimum is still above the current stake count; null when none.
+ */
+export function minimumBannerText(stakeUsd: number | null, refusals: readonly { venue: string; pair: string; neededUsd: number }[], venue = "Kraken"): string | null {
+  if (stakeUsd === null || !(stakeUsd > 0)) return null;
+  const blocked = refusals.filter((r) => r.venue === venue && r.neededUsd > stakeUsd);
+  if (blocked.length === 0) return null;
+  const coins = [...new Set(blocked.map((r) => r.pair.split("/")[0]!.replace(/^XBT$/, "BTC")))];
+  const most = Math.max(...blocked.map((r) => r.neededUsd));
+  const least = Math.min(...blocked.map((r) => r.neededUsd));
+  const money = (n: number) => `$${Number.isInteger(n) ? n.toString() : n.toFixed(2)}`;
+  const range = least === most ? money(most) : `${money(least)} to ${money(most)}`;
+  return `Stake ${money(stakeUsd)} is below ${venue}'s minimum (${range}) for ${coins.join("/")}; no ${venue} trades can open.`;
+}
+
 /** Spread in bp of mid; null when the book is not two-sided. */
 export function spreadBpsOf(bid: number | null, ask: number | null): number | null {
   if (bid === null || ask === null || !(bid > 0) || !(ask > bid)) return null;

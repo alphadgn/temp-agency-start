@@ -5,7 +5,7 @@ import type { Desk, EmploymentEvent } from "@/domain/events";
 import { ceilingFitLine, contextFor, ownerMandateContext, spotFloorFor } from "@/domain/desk";
 import { adjudicate, parseIntent, stakeThatFitsUsd, worstCaseCents } from "@/domain/supervisor";
 import { checkVenueFunds, readVenueFunds } from "@/lib/funds.server";
-import { assetOf, commitToBudget, entryRationaleOf, evaluateSpotRule, formatChecklist, governingSpotRule, spreadBpsOf, venueMinimumShortfall, type SpotBudget } from "@/domain/rule-check";
+import { assetOf, commitToBudget, entryRationaleOf, evaluateSpotRule, formatChecklist, governingSpotRule, minimumRefusals, spreadBpsOf, venueMinimumShortfall, type SpotBudget } from "@/domain/rule-check";
 import {
   type StrategyMode,
   type StrategyRule,
@@ -13,6 +13,8 @@ import {
 } from "@/domain/strategy";
 import { allowlistPermits } from "@/domain/kraken";
 import { DEFAULT_TAKER_RATE } from "@/domain/fees";
+import { takerRateFor, withHolderFees } from "@/domain/fee-tier";
+import { startOfUtcDay } from "@/domain/desk-run";
 import { buildSpotBoard, pairForAsset } from "@/lib/kraken-board.server";
 import { preflightOrder, type KrakenKey } from "@/lib/kraken.server";
 import type { PairAllowlist } from "@/domain/kraken";
