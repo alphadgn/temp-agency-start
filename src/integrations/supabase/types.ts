@@ -695,6 +695,36 @@ export type Database = {
         }
         Relationships: []
       }
+      kill_switch_runs: {
+        Row: {
+          finished_at: string | null
+          id: string
+          overall: string | null
+          started_at: string
+          user_id: string
+          venues: Json
+          via: string
+        }
+        Insert: {
+          finished_at?: string | null
+          id?: string
+          overall?: string | null
+          started_at?: string
+          user_id: string
+          venues?: Json
+          via: string
+        }
+        Update: {
+          finished_at?: string | null
+          id?: string
+          overall?: string | null
+          started_at?: string
+          user_id?: string
+          venues?: Json
+          via?: string
+        }
+        Relationships: []
+      }
       kraken_book_cache: {
         Row: {
           book: Json | null
