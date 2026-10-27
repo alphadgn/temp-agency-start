@@ -119,7 +119,7 @@ export function KillSwitchButton() {
                     <ul className="list-disc space-y-1 pl-5">
                       <li>No new trades are proposed or placed, paper or live.</li>
                       <li>Proposals waiting for you expire.</li>
-                      <li>Every open order this app placed is cancelled at Kraken, Robinhood and the prediction market.</li>
+                      <li>Every open order this app placed is cancelled at Kraken, Kalshi, Robinhood and the prediction market, and each venue is re-read to confirm. Protective stop-losses and trailing stops stay in place and are counted. Orders you placed yourself at a venue are left alone.</li>
                       <li>It lands mid-run: a desk already working checks the switch before each order and stops.</li>
                       <li>It is written to your employment record and sent to you as a critical notification.</li>
                     </ul>
