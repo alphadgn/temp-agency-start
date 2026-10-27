@@ -121,8 +121,13 @@ export async function runKrakenPass(input: KrakenPassInput): Promise<KrakenPassO
     quote = book.quote;
     equityUsd = book.totalUsd;
   }
+  // The holder's own Kraken fee tier (TradeVolume), live only; the published
+  // estimate is used only when it cannot be read.
+  const { krakenFeeTier } = await import("@/lib/fee-tier.server");
+  const feeTier = paper ? null : await krakenFeeTier(userId, { key: account.key }).catch(() => null);
+  const accountFeeRate = takerRateFor(feeTier, null) ?? DEFAULT_TAKER_RATE;
   // The account risk budget (live only): worst cases already open or resting.
-  const openWorstAtStart = paper ? 0 : await (await import("@/lib/risk-budget.server")).openWorstCaseUsd(userId, "kraken", "live", DEFAULT_TAKER_RATE);
+  const openWorstAtStart = paper ? 0 : await (await import("@/lib/risk-budget.server")).openWorstCaseUsd(userId, "kraken", "live", accountFeeRate);
   let runWorstUsd = 0;
 
   const { mintTokens, buildProposalEmail, sendProposalEmail, proposalEvent, ledgerRow, TOKEN_TTL_MS } =
@@ -181,10 +186,27 @@ export async function runKrakenPass(input: KrakenPassInput): Promise<KrakenPassO
 
   const notes: string[] = [];
 
+  // Pairs already refused today for being under Kraken's minimum: the refusal is
+  // written once per pair per UTC day, not on every run.
+  const minimumRefusedToday = new Set<string>();
+  {
+    const { data: todays } = await supabase
+      .from("employment_events")
+      .select("payload")
+      .eq("user_id", userId)
+      .eq("type", "cap_refused")
+      .gte("at", new Date(startOfUtcDay(Date.now())).toISOString())
+      .like("payload->>detail", "stake below Kraken minimum for %")
+      .limit(200);
+    for (const d of minimumRefusals((todays ?? []).map((r) => String((r.payload as { detail?: unknown } | null)?.detail ?? "")))) minimumRefusedToday.add(d.pair);
+  }
+
   for (const market of board.priceable) {
     const entry = wanted.get(market.pairId);
     if (!entry) continue;
     const { rule, index } = entry;
+    const feeRate = takerRateFor(feeTier, market.spec.krakenName) ?? DEFAULT_TAKER_RATE;
+    const spec = withHolderFees(market.spec, feeTier);
     // Spot is measured against a mean, not a share price: its own floor applies.
     const floor = spotFloorFor(rule, input.calibratedPoints);
 
@@ -245,23 +267,26 @@ export async function runKrakenPass(input: KrakenPassInput): Promise<KrakenPassO
       venueName: "Kraken",
       pair: market.pairId,
       stakeUsd: rule.max_stake_usd,
-      minOrderUsd: minimumOrderUsd({ orderMin: market.spec.orderMin, costMin: market.spec.costMin ?? null, price: market.assessment.costPrice, usdRate: quote.usdRate, feeRate: DEFAULT_TAKER_RATE }),
+      minOrderUsd: minimumOrderUsd({ orderMin: market.spec.orderMin, costMin: market.spec.costMin ?? null, price: market.assessment.costPrice, usdRate: quote.usdRate, feeRate: feeRate }),
     });
     if (minShort) {
       tooSmall += 1;
-      input.checklist.push(`${market.pairId} Kraken skipped: ${minShort}`);
-      record("cap_refused", minShort, null, 0, 0);
+      input.checklist.push(`${market.pairId} Kraken skipped: ${minShort}${minimumRefusedToday.has(market.pairId) ? " (already on today's record)" : ""}`);
+      if (!minimumRefusedToday.has(market.pairId)) {
+        record("cap_refused", minShort, null, 0, 0);
+        minimumRefusedToday.add(market.pairId);
+      }
       continue;
     }
     const affordable =
-      quote.free === null ? ruleStake : Math.max(0, (quote.free - committedThisRunCents / 100 / quote.usdRate) / (1 + DEFAULT_TAKER_RATE));
+      quote.free === null ? ruleStake : Math.max(0, (quote.free - committedThisRunCents / 100 / quote.usdRate) / (1 + feeRate));
     // Sized through the venue-rules module: Kraken's lot, tick, ordermin and costmin.
-    const vs = sizeVenueOrder(krakenSpotRules(market.spec, Date.now()), {
+    const vs = sizeVenueOrder(krakenSpotRules(spec, Date.now()), {
       stakeUsd: Math.min(ruleStake, affordable),
       price: market.assessment.costPrice,
       side: "buy",
       spec: market.spec,
-      feeRateEstimate: DEFAULT_TAKER_RATE,
+      feeRateEstimate: feeRate,
     });
     const sized = vs.ok ? { ok: true as const, volume: vs.qty, limitPrice: vs.limitPrice, costUsd: vs.costUsd } : vs;
     if (!sized.ok) {
@@ -301,7 +326,7 @@ export async function runKrakenPass(input: KrakenPassInput): Promise<KrakenPassO
             freeCashUsd: quote.free === null ? null : Math.max(0, quote.free * quote.usdRate - committedThisRunCents / 100),
             openWorstUsd: openWorstAtStart + runWorstUsd,
             stopPrice: rule.stop_loss_pct !== null ? sized.limitPrice * quote.usdRate * (1 - rule.stop_loss_pct / 100) : null,
-            feeRate: DEFAULT_TAKER_RATE,
+            feeRate: feeRate,
           },
     });
     const line = `${market.pairId} Kraken ${formatChecklist(index, evaluation.checks)}`;
@@ -328,7 +353,7 @@ export async function runKrakenPass(input: KrakenPassInput): Promise<KrakenPassO
         spreadBps: spreadBpsOf(market.liquidity.bid, market.liquidity.ask),
         volume24hUsd: market.liquidity.volume24hQuote === null ? null : market.liquidity.volume24hQuote * quote.usdRate,
         depthUsd: market.liquidity.depthQuote === null ? null : market.liquidity.depthQuote * quote.usdRate,
-        feeRate: DEFAULT_TAKER_RATE,
+        feeRate: feeRate,
         stakeUsd: costCents / 100,
         stop: levels.stop > 0 ? levels.stop : null,
         target: levels.target,
@@ -351,7 +376,7 @@ export async function runKrakenPass(input: KrakenPassInput): Promise<KrakenPassO
         : {}),
       // A rule with a stop carries a protective stop: the worst case is the stop distance.
       ...(rule.stop_loss_pct !== null
-        ? { stopCents: limitCents * (1 - rule.stop_loss_pct / 100), feeRate: DEFAULT_TAKER_RATE }
+        ? { stopCents: limitCents * (1 - rule.stop_loss_pct / 100), feeRate: feeRate }
         : {}),
     });
     if (!parsed.ok) {
@@ -375,7 +400,7 @@ export async function runKrakenPass(input: KrakenPassInput): Promise<KrakenPassO
             worstCaseUsd: worstCaseCents(parsed.intent) / 100,
             fitStakeUsd: stakeThatFitsUsd(parsed.intent, ctx),
             ctx,
-            minOrderUsd: minimumOrderUsd({ orderMin: market.spec.orderMin, costMin: market.spec.costMin ?? null, price: market.assessment.costPrice, usdRate: quote.usdRate, feeRate: DEFAULT_TAKER_RATE }),
+            minOrderUsd: minimumOrderUsd({ orderMin: market.spec.orderMin, costMin: market.spec.costMin ?? null, price: market.assessment.costPrice, usdRate: quote.usdRate, feeRate: feeRate }),
           }),
         );
       } else {
@@ -556,7 +581,7 @@ export async function runKrakenPass(input: KrakenPassInput): Promise<KrakenPassO
       qty: sized.volume,
       entry: sized.limitPrice * quote.usdRate,
       stop: rule.stop_loss_pct !== null ? sized.limitPrice * quote.usdRate * (1 - rule.stop_loss_pct / 100) : null,
-      feeRate: DEFAULT_TAKER_RATE,
+      feeRate: feeRate,
     });
     commitToBudget(budget, rule.asset, bucket, costCents);
     committedThisRunCents += Math.round(costCents);
