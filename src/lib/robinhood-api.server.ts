@@ -169,6 +169,19 @@ export async function cancelOrder(key: RobinhoodKey | null, id: string): Promise
   await call(key, "POST", `/api/v1/crypto/trading/orders/${encodeURIComponent(id)}/cancel/`);
 }
 
+/** Open orders (Get Crypto Orders, `state=open`), paged by `next`. Read only. */
+export async function listOpenOrders(key: RobinhoodKey | null): Promise<import("@/domain/venue-stop").RobinhoodOpenOrder[]> {
+  const { parseRobinhoodOrders, robinhoodIsOpen } = await import("@/domain/venue-stop");
+  const out: import("@/domain/venue-stop").RobinhoodOpenOrder[] = [];
+  let path: string | null = "/api/v1/crypto/trading/orders/?state=open";
+  for (let page = 0; page < 10 && path; page++) {
+    const parsed = parseRobinhoodOrders(await call(key, "GET", path));
+    out.push(...parsed.rows.filter(robinhoodIsOpen));
+    path = parsed.next ? new URL(parsed.next, ROBINHOOD_BASE).pathname + new URL(parsed.next, ROBINHOOD_BASE).search : null;
+  }
+  return out;
+}
+
 /** The pairs Robinhood lists for trading, optionally filtered by symbol. */
 export async function getTradingPairs(key: RobinhoodKey | null, symbols: readonly string[] = []): Promise<RhTradingPair[]> {
   const q = symbols.map((s) => `symbol=${encodeURIComponent(s.toUpperCase())}`).join("&");
