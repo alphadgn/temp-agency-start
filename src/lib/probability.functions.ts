@@ -10,9 +10,12 @@ const kinds = z.enum(["reentry", "pullback", "short", "kalshi_perps", "hedge_poi
 export const readProbability = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: unknown) => z.object({ kind: kinds }).parse(d))
-  .handler(async ({ data }): Promise<ProbabilityReport> => {
+  .handler(async ({ data, context }): Promise<ProbabilityReport> => {
     const { probabilityFor } = await import("@/lib/probability.server");
-    return probabilityFor(data.kind);
+    // Backtests charge the holder's own Kraken fee tier when it can be read.
+    const { holderTakerRate } = await import("@/lib/fee-tier.server");
+    const fee = await holderTakerRate(context.userId).catch(() => null);
+    return probabilityFor(data.kind, undefined, Date.now(), fee?.rate);
   });
 
 /** Switch a saved strategy's optional signal filters on or off. Re-validated on the server; off by default. */
