@@ -6,7 +6,7 @@ import { krakenMinimumBanner } from "@/lib/desk-banners.functions";
 /** Amber banner on My Desk when the armed stake is under Kraken's minimum order. */
 export function KrakenMinimumBanner() {
   const read = useServerFn(krakenMinimumBanner);
-  const q = useQuery({ queryKey: ["kraken-minimum-banner"], queryFn: () => read(), refetchInterval: 5 * 60_000 });
+  const q = useQuery({ queryKey: ["kraken-minimum-banner"], queryFn: () => read({ data: undefined }), refetchInterval: 5 * 60_000 });
   if (!q.data?.text) return null;
   return (
     <div role="alert" className="mb-4 border-2 border-line bg-amber p-3 font-mono text-xs text-ink shadow-[4px_4px_0_0_var(--line)]">
