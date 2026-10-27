@@ -438,12 +438,15 @@ async function decisionTimeRuleFailure(
       const { data: pos } = await supabaseAdmin.from("positions").select("stop_price").eq("user_id", p.user_id).eq("proposal_id", p.id).maybeSingle();
       const entry = p.limit_cents / 100;
       const stopPrice = pos && Number(pos.stop_price) > 0 ? Number(pos.stop_price) : rule.stop_loss_pct !== null ? entry * (1 - rule.stop_loss_pct / 100) : null;
+      // The holder's own Kraken fee tier; the published estimate only when it cannot be read.
+      const { holderTakerRate } = await import("@/lib/fee-tier.server");
+      const feeRate = (await holderTakerRate(p.user_id, null, stored?.key ?? null).catch(() => ({ rate: DEFAULT_TAKER_RATE }))).rate;
       risk = {
         equityUsd: book?.ok ? book.totalUsd : null,
         freeCashUsd: book?.ok ? book.freeCashUsd : null,
-        openWorstUsd: await openWorstCaseUsd(p.user_id, "kraken", "live", DEFAULT_TAKER_RATE, p.id),
+        openWorstUsd: await openWorstCaseUsd(p.user_id, "kraken", "live", feeRate, p.id),
         stopPrice,
-        feeRate: DEFAULT_TAKER_RATE,
+        feeRate,
       };
     }
     const ev = evaluateSpotRule(rule, {
@@ -719,11 +722,15 @@ async function confirmCore(
     const { readVenueFunds, checkVenueFunds } = await import("@/lib/funds.server");
     const funds = await readVenueFunds(supabaseAdmin, proposal.user_id, venueOf(proposal), proposal.id);
     const costCents = proposal.limit_cents * proposal.size;
+    const feeRateForFunds =
+      venueOf(proposal) === "kraken" && proposal.mode === "live"
+        ? (await (await import("@/lib/fee-tier.server")).holderTakerRate(proposal.user_id).catch(() => ({ rate: DEFAULT_TAKER_RATE }))).rate
+        : DEFAULT_TAKER_RATE;
     const estimatedFeeCents = feeForFill({
       venue: venueOf(proposal),
       size: proposal.size,
       priceCents: proposal.limit_cents,
-      rate: DEFAULT_TAKER_RATE,
+      rate: feeRateForFunds,
     });
     const requiredCents = Math.round(costCents + estimatedFeeCents);
     const short = checkVenueFunds(funds, requiredCents);
