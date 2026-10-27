@@ -134,6 +134,13 @@
       "when": 1793107713090,
       "tag": "0018_kill_switch_runs",
       "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1793108196295,
+      "tag": "0019_kraken_fee_tiers",
+      "breakpoints": true
     }
   ]
 }

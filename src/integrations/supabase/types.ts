@@ -788,6 +788,30 @@ export type Database = {
         }
         Relationships: []
       }
+      kraken_fee_tiers: {
+        Row: {
+          maker_pct: Json
+          read_at: string
+          taker_pct: Json
+          user_id: string
+          volume_30d: number | null
+        }
+        Insert: {
+          maker_pct?: Json
+          read_at?: string
+          taker_pct?: Json
+          user_id: string
+          volume_30d?: number | null
+        }
+        Update: {
+          maker_pct?: Json
+          read_at?: string
+          taker_pct?: Json
+          user_id?: string
+          volume_30d?: number | null
+        }
+        Relationships: []
+      }
       mail_test_limits: {
         Row: {
           key_hash: string
