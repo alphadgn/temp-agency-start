@@ -63,11 +63,16 @@ export function makerRateFor(tier: FeeTier | null, krakenName: string | null): n
 }
 
 /** The spec with the holder's own fees in place of AssetPairs' first-tier fees, when the tier was read. */
-export function withHolderFees<T extends PairSpec>(spec: T, tier: FeeTier | null): T {
+export function withHolderFees<T extends PairSpec>(spec: T, tier: FeeTier | null): T & { readonly feeSource?: string } {
   if (!tier) return spec;
   const taker = takerRateFor(tier, spec.krakenName);
   const maker = makerRateFor(tier, spec.krakenName);
-  return { ...spec, takerFeePct: taker === null ? spec.takerFeePct ?? null : round4(taker * 100), makerFeePct: maker === null ? spec.makerFeePct ?? null : round4(maker * 100) };
+  return {
+    ...spec,
+    takerFeePct: taker === null ? spec.takerFeePct ?? null : round4(taker * 100),
+    makerFeePct: maker === null ? spec.makerFeePct ?? null : round4(maker * 100),
+    feeSource: `your 30-day tier, Kraken TradeVolume read ${tier.readAtIso.slice(0, 16).replace("T", " ")} UTC`,
+  };
 }
 
 const round4 = (n: number) => Math.round(n * 10_000) / 10_000;

@@ -88,7 +88,7 @@ export function unavailableRules(venue: RulesVenue, instrument: RulesInstrument,
 }
 
 /** Kraken spot, from one AssetPairs entry. */
-export function krakenSpotRules(spec: PairSpec & { readonly takerFeePct?: number | null; readonly makerFeePct?: number | null; readonly leverageBuyMax?: number | null }, readAtMs: number): VenueRules {
+export function krakenSpotRules(spec: PairSpec & { readonly takerFeePct?: number | null; readonly makerFeePct?: number | null; readonly leverageBuyMax?: number | null; readonly feeSource?: string }, readAtMs: number): VenueRules {
   const taker = spec.takerFeePct ?? null;
   return {
     venue: "kraken",
@@ -108,7 +108,7 @@ export function krakenSpotRules(spec: PairSpec & { readonly takerFeePct?: number
     feeFormula:
       taker === null
         ? "fee = rate x notional per side; AssetPairs lists no fee schedule for this pair, so checks use the agreed 0.40% per-side estimate"
-        : `fee = ${taker}% x notional per side (AssetPairs first tier)`,
+        : `fee = ${taker}% x notional per side (${spec.feeSource ?? "AssetPairs first tier"})`,
     feeMultiplier: null,
     leverageCap: 1,
     venueLeverageMax: spec.leverageBuyMax ?? null,
