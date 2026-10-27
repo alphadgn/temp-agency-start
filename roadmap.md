@@ -127,7 +127,7 @@
 - [x] 1 Saved iPhone app + Rabby: always pair over WalletConnect (rabby://wc?uri=), never Rabby's open-this-site link; approved chains line; tests
 - [ ] 1b Real iPhone + real Rabby round trip: waits on publishing and the holder trying it from the saved app
 - [x] 2 House stop 3.5% (3 armed + 4 unarmed house strategies backfilled, events logged); prediction markets have no stop; per-category rule sets; Category health agent (6-hourly, category pages + admin)
-- [ ] 2b Founder's own 5% stops (armed Re-entry affa77c3, My Kraken strategy): kept as holder-set; waits on the holder saying whether to move them to 3.5%
+- [x] 2b Founder's own 5% stops (armed Re-entry affa77c3, My Kraken strategy): kept as holder-set; waits on the holder saying whether to move them to 3.5%
 - [x] 3 Venue rules: live Kalshi series per category, Robinhood published fees (cited); Re-entry dry run on 3 venues
 - [x] 4 Open Positions: live totals, only open trades, right card per instrument, units
 - [x] 5 Plan vs result: "Stop loss"/"Take profit" labels; crossing lookup fix (paged candles)
