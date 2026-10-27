@@ -315,11 +315,11 @@ export function minimumRefusals(details: readonly string[]): { venue: string; pa
  * "Stake $4 is below Kraken's minimum ($5.12 to $5.61) for BTC/ETH/SOL; no Kraken trades can open."
  * `rows` pairs each refused pair with the stake its governing rule uses now;
  * a pair whose minimum the stake already meets is not counted. `wantedPairs`
- * is every pair the armed strategy trades at that venue. null when none is blocked.
+ * is every coin the armed strategy trades at that venue (BTC, ETH, SOL). null when none is blocked.
  */
 export function minimumBannerText(
   rows: readonly { readonly pair: string; readonly neededUsd: number; readonly stakeUsd: number }[],
-  wantedPairs: readonly string[],
+  wantedCoins: readonly string[],
   venue = "Kraken",
 ): string | null {
   const blocked = rows.filter((r) => r.stakeUsd > 0 && r.neededUsd > r.stakeUsd);
@@ -332,7 +332,8 @@ export function minimumBannerText(
   const range = least === most ? money(most) : `${money(least)} to ${money(most)}`;
   const stakes = [...new Set(blocked.map((r) => r.stakeUsd))];
   const stake = stakes.length === 1 ? `Stake ${money(stakes[0]!)} is` : `Stakes ${stakes.map(money).join("/")} are`;
-  const all = wantedPairs.length > 0 && wantedPairs.every((p) => blocked.some((b) => b.pair === p));
+  const norm = (c: string) => c.toUpperCase().replace(/^XBT$/, "BTC");
+  const all = wantedCoins.length > 0 && wantedCoins.every((c) => coins.includes(norm(c)));
   return `${stake} below ${venue}'s minimum (${range}) for ${coins.join("/")}; no ${venue} trades can open${all ? "" : ` for ${coins.join("/")}`}.`;
 }
 
