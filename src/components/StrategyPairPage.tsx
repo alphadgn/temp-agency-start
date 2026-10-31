@@ -61,7 +61,7 @@ export function StrategyPairPage({ venueId, categoryId }: { venueId: string; cat
               </div>
             ),
           )}
-          {venue.id === "kraken" && category.id === "crypto" && <BacktestChart />}
+          <BacktestChart defaultVenue={venue.id} />
           <CategoryRulesCard group={category.id} />
           {(venue.id === "kraken" || venue.id === "robinhood" || venue.id === "kalshi") && <VenueRulesTable venue={venue.id} />}
           <CategoryHealthPanel group={category.id} />
