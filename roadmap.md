@@ -158,3 +158,10 @@
 ## 2026-10-31: founder exit-config backtest (backtest only)
 - [x] Current (3%/3.5%/3.5%, $4 and $6) vs proposed (7.5%/2%/2%, $6) on Re-entry, Pullback, Hedge Point flow; 24 rows saved as founder-review-2026-10-31-*; nothing applied
 - [ ] Founder decision on exits/stake after reviewing the results
+
+## 2026-10-31 (pm): profitability batch
+- [x] 1 Exit and fee sweep (backtest only): 5,950 configurations, walk-forward picker, gate, PBO/DSR; rows `founder-sweep-2026-10-31-*`. None passed.
+- [ ] 2 "Back 2 the Future" panel on Kraken spot strategy pages (Apply live only on passing, paper for failing, versions + revert)
+- [ ] 3 Backtest chart on the Strategies page (filters, ranges, venue colours, legend)
+- [ ] 4 Kill switch mid-run stop test per venue (Kraken real OpenOrders, RH stub, Kalshi, every desk loop)
+- [ ] Build, tests, security scan, grants check
