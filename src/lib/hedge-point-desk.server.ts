@@ -409,7 +409,8 @@ export async function runHedgePointPass(input: HedgePassInput): Promise<HedgePas
     const { preflightOrder } = await import("@/lib/kraken.server");
     // Idempotency: the userref is derived from the signal bar, so a retry of the same bar maps to the same order reference.
     const userref = Math.floor(signal.barT / 1000) % 2_000_000_000;
-    const pre = await preflightOrder({ spec, volume: size.qty, limitPrice: plan.entry, userref, accountLabel: account!.accountLabel }, account!.key);
+    const maker = p.entry_order_type === "limit_post_only";
+    const pre = await preflightOrder({ spec, volume: size.qty, limitPrice: plan.entry, userref, accountLabel: account!.accountLabel, postOnly: maker }, account!.key);
     if (!pre.ok) { await refuse(`pre-flight rejected: ${pre.detail}`); continue; }
     const { mintTokens, buildProposalEmail, sendProposalEmail, TOKEN_TTL_MS } = await import("@/lib/proposals.server");
     const tokens = mintTokens();
@@ -421,6 +422,8 @@ export async function runHedgePointPass(input: HedgePassInput): Promise<HedgePas
       model_cents: plan.target * 100, venue_cents: plan.entry * 100, edge_points: ((plan.target - plan.entry) / plan.entry) * 100,
       rationale: `${rationale} Exits are automatic.`, state: "pending", approve_token_hash: tokens.approveHash, reject_token_hash: tokens.rejectHash,
       token_expires_at: expiresAt.toISOString(), symbol: spec.base, bucket: `kraken:${pair}`, mode: "live",
+      entry_order: maker ? "limit_post_only" : null,
+      cancel_after_ms: maker ? p.cancel_after_bars * MINUTE_MS : null,
     }).select("id").single();
     if (error) throw new Error(error.message);
     const id = await createPendingPositionReturningId(createPendingPosition, {

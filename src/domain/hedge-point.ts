@@ -84,6 +84,10 @@ export const hedgeParamsSchema = z
     daily_cap_usd: pos(1_000_000).default(100),
     min_account_balance_usd: z.number().finite().min(0).max(100_000_000).nullable().default(null),
     slippage_bps: z.number().finite().min(0).max(500).default(10),
+    /** Live entry order: "market" (limit at the signal close, as before) or the same limit post-only. */
+    entry_order_type: z.enum(["market", "limit_post_only"]).default("market"),
+    /** Bars an unfilled post-only limit rests before it is cancelled ("missed"). */
+    cancel_after_bars: int(1, 50).default(3),
     version: int(1, 1_000_000).default(1),
   })
   .strict()
