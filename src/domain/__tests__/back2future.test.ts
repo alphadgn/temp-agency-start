@@ -56,3 +56,11 @@ describe("backtest chart", () => {
     expect(filterSeries([s("a", "kraken"), s("b", "kalshi", "live")], { strategies: null, venues: ["kalshi"], assets: null, sources: ["live"], includeExtra: false }).map((x) => x.id)).toEqual(["b"]);
   });
 });
+
+describe("a paper-only copy can never trade real funds", () => {
+  const read = (f: string) => require("node:fs").readFileSync(new URL(`../../lib/${f}`, import.meta.url), "utf8") as string;
+  it("Go live refuses it and a live desk run downgrades it to paper", () => {
+    expect(read("go-live.server.ts")).toMatch(/paper_only/);
+    expect(read("desk-run.server.ts")).toMatch(/paper_only[\s\S]{0,200}forcePaper: true/);
+  });
+});
