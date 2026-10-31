@@ -155,6 +155,13 @@
       "when": 1793468528791,
       "tag": "0021_proposals_placed_requires_running",
       "breakpoints": true
+    },
+    {
+      "idx": 22,
+      "version": "7",
+      "when": 1793469226492,
+      "tag": "0022_proposals_maker_entry_columns",
+      "breakpoints": true
     }
   ]
 }
