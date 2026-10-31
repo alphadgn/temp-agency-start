@@ -393,7 +393,7 @@ export interface GateResult {
 
 const money = (v: number) => `$${v.toFixed(2)}`;
 
-export function profitabilityGate(m: GateInput, accountUsd: number | null, stakeUsd: number): GateResult {
+export function profitabilityGate(m: GateInput, accountUsd: number | null, stakeUsd: number, minStakeUsd: number | null = null): GateResult {
   const reasons: string[] = [];
   if (!(m.netPnlUsd > 0)) reasons.push(`out-of-sample net ${money(m.netPnlUsd)} is not above $0`);
   if (m.profitFactor === null || m.profitFactor < PROFIT_GATE.minProfitFactor) reasons.push(`profit factor ${m.profitFactor === null ? "n/a" : m.profitFactor.toFixed(2)} is below 1.2`);
@@ -406,7 +406,7 @@ export function profitabilityGate(m: GateInput, accountUsd: number | null, stake
   const fitsAccountUsd = m.maxDrawdownUsd > 0 ? Math.round((m.maxDrawdownUsd / PROFIT_GATE.maxDrawdownShareOfAccount) * 100) / 100 : 0;
   const fitsStakeUsd = limit === null ? null : m.maxDrawdownUsd > 0 ? Math.round(((stakeUsd * limit) / m.maxDrawdownUsd) * 100) / 100 : stakeUsd;
   if (limit === null) reasons.push("account value unknown, drawdown limit cannot be checked");
-  else if (m.maxDrawdownUsd > limit + 1e-9) reasons.push(`max drawdown ${money(m.maxDrawdownUsd)} exceeds 8.5% of the account (${money(limit)}); fits a ${money(fitsAccountUsd)} account, or a ${money(fitsStakeUsd!)} stake`);
+  else if (m.maxDrawdownUsd > limit + 1e-9) reasons.push(`max drawdown ${money(m.maxDrawdownUsd)} exceeds 8.5% of the account (${money(limit)}); fits a ${money(fitsAccountUsd)} account, or a ${money(fitsStakeUsd!)} stake${minStakeUsd !== null && fitsStakeUsd! < minStakeUsd ? ` (below Kraken's ${money(minStakeUsd)} minimum, so only a larger account fits)` : ""}`);
   return { pass: reasons.length === 0, reasons, failed: reasons.length, fitsAccountUsd, fitsStakeUsd };
 }
 

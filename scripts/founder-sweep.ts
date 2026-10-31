@@ -19,6 +19,7 @@ import {
   TRAIN_MONTHS, type MonthBook, type SweepBars, type SweepCandidate, type SweepConfig, type SweepTrade,
 } from "../src/domain/exit-sweep";
 import { DEFAULT_TAKER_RATE } from "../src/domain/fees";
+import { minimumOrderUsd } from "../src/domain/exit-guard";
 import { hedgeDefaults } from "../src/domain/hedge-point";
 import { fillGaps, MINUTE_MS, type FlowBar } from "../src/domain/order-flow";
 import { monteCarlo } from "../src/domain/probability";
@@ -124,6 +125,7 @@ async function main() {
   const ap = (await (await fetch("https://api.kraken.com/0/public/AssetPairs?pair=XBTUSDC,ETHUSDC,SOLUSDC")).json()) as { result: Record<string, { altname: string; ordermin: string; costmin?: string; tick_size?: string; pair_decimals: number }> };
   const meta = new Map(Object.values(ap.result).map((v) => [v.altname, { orderMin: Number(v.ordermin), costMin: v.costmin ? Number(v.costmin) : null, tick: v.tick_size ? Number(v.tick_size) : 10 ** -v.pair_decimals }]));
 
+  let MIN_STAKE = 0;
   const TF: Record<StratKey, number[]> = { reentry: [spotIndicatorsOf(reRules[0]!).intervalMinutes, 240, 1440], pullback: [pbParams.timeframe_minutes, 240, 1440], hedge: [1] };
   const bars = new Map<string, SweepBars>();
   const cands = new Map<string, SweepCandidate[]>(); // `${strategy}|${tf}`
@@ -140,6 +142,7 @@ async function main() {
     fromAll = Math.min(fromAll, from); toAll = Math.max(toAll, to);
     coverage.push({ pair: p.pair, from: iso(from), to: iso(to), bars: c.t.length, tick: m.tick, orderMin: m.orderMin });
     const daily = aggregate(c, 1440);
+    MIN_STAKE = Math.max(MIN_STAKE, minimumOrderUsd({ orderMin: m.orderMin, costMin: m.costMin, price: c.c[c.c.length - 1]!, usdRate: 1, feeRate: COSTS.takerFee }) ?? 0);
 
     const rule = reRules.find((r) => r.asset === p.asset);
     if (rule) {
@@ -224,7 +227,7 @@ async function main() {
     r.monteCarlo = { resamples: mc.resamples, sampleTrades: mc.sampleTrades, tradesPerDay: mc.tradesPerDay, pLoss90: mc.pLoss90, pLoss30: mc.pLoss30, maxDrawdown: mc.maxDrawdown };
   }
   for (const r of all) {
-    r.gate = profitabilityGate({ netPnlUsd: r.oosMetrics.netPnlUsd, profitFactor: r.oosMetrics.profitFactor, trades: r.oosMetrics.trades, positiveWindows: r.positiveWindows, windows: tw.length, pLoss90: r.pLoss90, maxDrawdownUsd: r.oosMetrics.maxDrawdownUsd }, ACCOUNT_USD, COSTS.stakeUsd);
+    r.gate = profitabilityGate({ netPnlUsd: r.oosMetrics.netPnlUsd, profitFactor: r.oosMetrics.profitFactor, trades: r.oosMetrics.trades, positiveWindows: r.positiveWindows, windows: tw.length, pLoss90: r.pLoss90, maxDrawdownUsd: r.oosMetrics.maxDrawdownUsd }, ACCOUNT_USD, COSTS.stakeUsd, MIN_STAKE);
   }
 
   // Walk-forward picker: per strategy, and across all three.
@@ -245,7 +248,7 @@ async function main() {
     const m = metricsOf(stitched);
     const mc = monteCarlo(stitched, { startEquityUsd: 100, floorUsd: 30, resamples: 5000, seed: 7 });
     const positive = windows.filter((w) => w.testNetUsd > 0).length;
-    const gate = profitabilityGate({ netPnlUsd: m.netPnlUsd, profitFactor: m.profitFactor, trades: m.trades, positiveWindows: positive, windows: windows.length, pLoss90: mc.pLoss90, maxDrawdownUsd: m.maxDrawdownUsd }, ACCOUNT_USD, COSTS.stakeUsd);
+    const gate = profitabilityGate({ netPnlUsd: m.netPnlUsd, profitFactor: m.profitFactor, trades: m.trades, positiveWindows: positive, windows: windows.length, pLoss90: mc.pLoss90, maxDrawdownUsd: m.maxDrawdownUsd }, ACCOUNT_USD, COSTS.stakeUsd, MIN_STAKE);
     const cur = current ? idx.get(current.key)! : null;
     return {
       name, metrics: m, positiveWindows: positive, windowsCount: windows.length, windows, gate,
@@ -255,7 +258,7 @@ async function main() {
       equity: equityDaily(stitched as unknown as ConfigTrade[], oosStart, toAll),
     };
   };
-  const describe = (r: ConfigResult) => `${r.tf >= 60 ? `${r.tf / 60}h` : `${r.tf}m`} · ${orderLabel(r.cfg.order, r.cfg.cancelBars)} · stop ${stopLabel(r.cfg.stop)} · trail ${trailLabel(r.cfg.trail)} · TP ${r.cfg.tpPct === null ? "none" : `${r.cfg.tpPct}%`}`;
+  const describe = (r: ConfigResult) => `${r.tf === 1440 ? "1d" : r.tf >= 60 ? `${r.tf / 60}h` : `${r.tf}m`} · ${orderLabel(r.cfg.order, r.cfg.cancelBars)} · stop ${stopLabel(r.cfg.stop)} · trail ${trailLabel(r.cfg.trail)} · TP ${r.cfg.tpPct === null ? "none" : `${r.cfg.tpPct}%`}`;
   const pickers = {
     reentry: pickerOf(all.filter((r) => r.strategy === "reentry"), "reentry"),
     pullback: pickerOf(all.filter((r) => r.strategy === "pullback"), "pullback"),
@@ -331,7 +334,7 @@ async function main() {
     log("saved rows", ids.size);
   }
   const out = {
-    configurations: all.length, grid: grid.length, timeframes: TF, coverage, months, windows: tw.length,
+    configurations: all.length, minStakeUsd: MIN_STAKE, grid: grid.length, timeframes: TF, coverage, months, windows: tw.length,
     passing: passing.map((r) => ({ ...summ(r), id: ids.get(`${PREFIX}${r.strategy === "hedge" ? "hedge-flow" : r.strategy}-tf${r.tf}-${r.key}`) })),
     closestMisses: misses.map((r) => ({ ...summ(r), id: ids.get(`${PREFIX}${r.strategy === "hedge" ? "hedge-flow" : r.strategy}-tf${r.tf}-${r.key}`) })),
     top10: byNet.slice(0, 10).map((r) => ({ ...summ(r), id: ids.get(`${PREFIX}${r.strategy === "hedge" ? "hedge-flow" : r.strategy}-tf${r.tf}-${r.key}`) })),
