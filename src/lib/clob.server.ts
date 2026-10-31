@@ -175,6 +175,8 @@ export async function placeLimitBuy(args: {
   shares: number;
   signatureType: number;
   funderAddress: string | null;
+  /** Kill switch, re-read immediately before POST /order. Throws TradingHaltedError. */
+  beforeSend: () => Promise<void>;
 }): Promise<PlacementResult> {
   const acct = account(args.privateKey);
   const maker = args.funderAddress ?? acct.address;
@@ -258,6 +260,8 @@ export async function placeLimitBuy(args: {
     orderType: "GTC",
   });
 
+  // Kill switch: re-read after signing, immediately before the request leaves.
+  await args.beforeSend();
   let res: Response;
   try {
     res = await fetch(`${CLOB}/order`, {

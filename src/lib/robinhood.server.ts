@@ -87,7 +87,7 @@ export const robinhoodAdapter: VenueAdapter = {
       symbol: req.symbol,
       quantity: req.volume,
       limitPrice: req.limitPrice,
-    });
+    }, (await import("@/lib/trading-state.server")).switchGate(userId));
     return { orderId: o.id };
   },
 
