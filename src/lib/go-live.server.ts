@@ -38,12 +38,15 @@ export async function readGoLive(userId: string, strategyId: string, venue: GoLi
   const kind = strategyKindOf(row?.kind);
   const { SHORT_PAPER_ONLY_REASON } = await import("@/domain/short");
   const hedge = kind === "hedge_point" ? (await import("@/domain/hedge-point")).readHedgeParams((row?.params as { hedge?: unknown } | null)?.hedge) : null;
+  const markedPaperOnly = (row?.params as { paper_only?: unknown } | null)?.paper_only;
   const paperOnly =
     kind === "short"
       ? SHORT_PAPER_ONLY_REASON
       : kind === "hedge_point" && hedge?.venue !== "kraken"
         ? "The Hedge Point on Kalshi CLI is paper only: Kalshi perps are not live in this app. Use the Kraken CLI listing for live (long only)."
-        : null;
+        : typeof markedPaperOnly === "string" && markedPaperOnly.length > 0
+          ? markedPaperOnly
+          : null;
   // The Hedge Point always places a stop and has its own exits.
   const hasStops = kind === "pullback" || kind === "hedge_point" || rules.some((r) => r.stop_loss_pct !== null || r.trailing_stop_pct !== null);
   const hasExits = kind === "pullback" || kind === "hedge_point" || rules.some(ruleHasExits);
