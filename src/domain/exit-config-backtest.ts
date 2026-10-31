@@ -331,7 +331,7 @@ export function rsiSeries(closes: readonly number[], period = 14): (number | nul
  * at or below `rsiBuyBelow` is an extra way in (OR). A gap above 10 points is
  * refused as a data fault, as live.
  */
-export function reentryCandidates(pair: string, hourly: readonly Candle[], rule: { floorPoints: number; meanBars: number; rsiPeriod: number; rsiBuyBelow: number | null; spotEntry: "dip" | "breakout" | "both"; logic: "or" | "and" }): Candidate[] {
+export function reentryCandidates(pair: string, hourly: readonly Candle[], rule: { floorPoints: number; meanBars: number; rsiPeriod: number; rsiBuyBelow: number | null; spotEntry: "dip" | "breakout" | "both"; logic: "or" | "and"; barMs?: number }): Candidate[] {
   const closes = hourly.map((b) => b.c);
   const rsis = rsiSeries(closes, rule.rsiPeriod);
   const out: Candidate[] = [];
@@ -350,7 +350,7 @@ export function reentryCandidates(pair: string, hourly: readonly Candle[], rule:
     const rsiLevel = rule.spotEntry === "breakout" ? null : rule.rsiBuyBelow;
     const rsiOk = rsiLevel !== null && r !== null && r !== undefined && r <= rsiLevel;
     const enter = rule.logic === "and" && rsiLevel !== null ? meanOk && rsiOk : meanOk || rsiOk;
-    if (enter) out.push({ pair, t: hourly[i]!.t + 3_600_000 });
+    if (enter) out.push({ pair, t: hourly[i]!.t + (rule.barMs ?? 3_600_000) });
   }
   return out;
 }
