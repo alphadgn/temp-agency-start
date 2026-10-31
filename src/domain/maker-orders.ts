@@ -59,11 +59,19 @@ export type LimitExpiry =
  * = "missed" (logged, nothing bought). Partly filled = cancel the rest and keep
  * what filled as the position.
  */
-export function limitExpiry(args: { readonly now: number; readonly cancelAt: number; readonly volume: number; readonly executed: number; readonly bars: number }): LimitExpiry {
+export function limitExpiry(args: { readonly now: number; readonly cancelAt: number; readonly volume: number; readonly executed: number; readonly windowMs: number }): LimitExpiry {
   if (args.executed >= args.volume - 1e-12) return { kind: "filled" };
   if (args.now < args.cancelAt) return { kind: "resting" };
-  if (!(args.executed > 0)) return { kind: "missed", detail: `missed: the limit was not filled within ${args.bars} bar${args.bars === 1 ? "" : "s"}, so it was cancelled and nothing was bought` };
-  return { kind: "partial", filled: args.executed, detail: `partly filled (${args.executed} of ${args.volume}) within ${args.bars} bar${args.bars === 1 ? "" : "s"}; the rest was cancelled and the filled part is the position` };
+  const w = windowLabel(args.windowMs);
+  if (!(args.executed > 0)) return { kind: "missed", detail: `missed: the limit was not filled within ${w}, so it was cancelled and nothing was bought` };
+  return { kind: "partial", filled: args.executed, detail: `partly filled (${args.executed} of ${args.volume}) within ${w}; the rest was cancelled and the filled part is the position` };
+}
+
+export function windowLabel(ms: number): string {
+  const min = Math.round(ms / 60_000);
+  if (min < 60) return `${min} minute${min === 1 ? "" : "s"}`;
+  const h = Math.round((min / 60) * 10) / 10;
+  return `${h} hour${h === 1 ? "" : "s"}`;
 }
 
 /* ------------------------------------------------------------- exit legs */

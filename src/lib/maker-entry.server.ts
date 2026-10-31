@@ -26,13 +26,12 @@ export async function expireMakerEntriesWith(rows: readonly Record<string, unkno
     const txid = (row["venue_order_id"] ?? row["order_id"]) as string | null;
     const cancelAt = Date.parse(String(row["cancel_after_at"]));
     if (!txid || !Number.isFinite(cancelAt)) continue;
-    const bars = Math.max(1, Math.round(Number(row["cancel_after_ms"] ?? 0) / 60_000)) || 1;
     const before = await deps.query(txid).catch(() => null);
     if (!before) {
       notes.push(`${id.slice(0, 8)}: the limit's state could not be read; the cancel waits for the next pass.`);
       continue;
     }
-    const step = limitExpiry({ now: deps.now(), cancelAt, volume: Number(row["size"] ?? before.volume), executed: before.volumeExecuted, bars: barsOf(row) ?? bars });
+    const step = limitExpiry({ now: deps.now(), cancelAt, volume: Number(row["size"] ?? before.volume), executed: before.volumeExecuted, windowMs: Number(row["cancel_after_ms"] ?? 0) });
     if (step.kind === "resting" || step.kind === "filled") continue;
     try {
       await deps.cancel(txid);
@@ -59,11 +58,6 @@ export async function expireMakerEntriesWith(rows: readonly Record<string, unkno
     notes.push(`${id.slice(0, 8)}: post-only limit missed; cancelled, nothing bought.`);
   }
   return { missedIds, notes };
-}
-
-function barsOf(row: Record<string, unknown>): number | null {
-  const v = row["cancel_after_bars"];
-  return typeof v === "number" && v > 0 ? v : null;
 }
 
 export async function expireMakerEntries(userId: string, rows: readonly Record<string, unknown>[]): Promise<{ missedIds: string[]; notes: string[] }> {
