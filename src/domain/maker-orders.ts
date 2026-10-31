@@ -18,14 +18,14 @@
 export type EntryOrderType = "market" | "limit_post_only";
 
 export interface MakerRuleFields {
-  readonly entry_order_type?: EntryOrderType | null;
-  readonly cancel_after_bars?: number | null;
-  readonly trail_mode?: "pct" | "atr" | null;
-  readonly trail_atr_mult?: number | null;
-  readonly trail_start_after_r?: boolean | null;
-  readonly stop_mode?: "pct" | "atr" | null;
-  readonly stop_atr_mult?: number | null;
-  readonly take_profit_post_only?: boolean | null;
+  readonly entry_order_type?: EntryOrderType | null | undefined;
+  readonly cancel_after_bars?: number | null | undefined;
+  readonly trail_mode?: "pct" | "atr" | null | undefined;
+  readonly trail_atr_mult?: number | null | undefined;
+  readonly trail_start_after_r?: boolean | null | undefined;
+  readonly stop_mode?: "pct" | "atr" | null | undefined;
+  readonly stop_atr_mult?: number | null | undefined;
+  readonly take_profit_post_only?: boolean | null | undefined;
 }
 
 export const DEFAULT_CANCEL_AFTER_BARS = 3;
@@ -83,7 +83,7 @@ export interface StopPlan {
 }
 
 /** The stationary stop from a % or ×ATR(14). Null when ATR is needed but unknown: the entry must not open. */
-export function stationaryStop(rule: MakerRuleFields & { readonly stop_loss_pct?: number | null }, entry: number, atrPct: number | null): StopPlan | null {
+export function stationaryStop(rule: MakerRuleFields & { readonly stop_loss_pct?: number | null | undefined }, entry: number, atrPct: number | null): StopPlan | null {
   const pct = rule.stop_mode === "atr"
     ? (atrPct !== null && rule.stop_atr_mult ? rule.stop_atr_mult * atrPct : null)
     : rule.stop_loss_pct ?? null;
@@ -103,7 +103,7 @@ export interface TrailPlan {
  * Kraken trails by a fixed offset. "Start after +1R": placed once the high
  * reaches entry + one stationary-stop distance.
  */
-export function trailPlan(rule: MakerRuleFields & { readonly trailing_stop_pct?: number | null }, entry: number, stop: StopPlan, atrPct: number | null): TrailPlan | null {
+export function trailPlan(rule: MakerRuleFields & { readonly trailing_stop_pct?: number | null | undefined }, entry: number, stop: StopPlan, atrPct: number | null): TrailPlan | null {
   const pct = rule.trail_mode === "atr"
     ? (atrPct !== null && rule.trail_atr_mult ? rule.trail_atr_mult * atrPct : null)
     : rule.trailing_stop_pct ?? null;

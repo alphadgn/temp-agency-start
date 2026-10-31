@@ -239,7 +239,7 @@ export function isRuleExitParams(v: unknown): v is RuleExitParams {
 }
 
 /** Stop and target from the entry price. */
-export function ruleExitLevels(entry: number, p: Pick<RuleExitParams, "stop_loss_pct" | "take_profit_pct" | "trailing_stop_pct"> & { readonly trail_start_after_r?: boolean | null }): { stop: number; target: number | null } {
+export function ruleExitLevels(entry: number, p: Pick<RuleExitParams, "stop_loss_pct" | "take_profit_pct" | "trailing_stop_pct"> & { readonly trail_start_after_r?: boolean | null | undefined }): { stop: number; target: number | null } {
   // A trailing stop that waits for +1R does not set the opening stop: the stationary stop does.
   const trail = p.trail_start_after_r === true && p.stop_loss_pct !== null && p.stop_loss_pct > 0 ? null : p.trailing_stop_pct;
   const stops = [p.stop_loss_pct, trail].filter((x): x is number => x !== null && x > 0);
