@@ -8,8 +8,7 @@
  *
  * Run: bun scripts/kill-switch-check.ts <user-id>
  */
-import { runAllVenueStops } from "../src/domain/venue-stop";
-import { kalshiAdapter, krakenAdapter, loadAppOrders, openRunLog, robinhoodAdapter } from "../src/lib/venue-stop.server";
+import { kalshiAdapter, krakenAdapter, loadAppOrders, openRunLog, robinhoodAdapter, runAllVenueStops } from "../src/lib/venue-stop.server";
 
 async function main() {
   const userId = process.argv[2];
