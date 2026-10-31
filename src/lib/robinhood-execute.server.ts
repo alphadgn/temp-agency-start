@@ -1,3 +1,4 @@
+import { isHaltedWrite, isTradingHalted } from "@/domain/kill-switch";
 import type { RhOrder } from "@/domain/robinhood";
 import type { RobinhoodKey } from "@/lib/robinhood-api.server";
 
@@ -24,7 +25,12 @@ export interface RhExecDeps {
   placeLimitBuy(
     key: RobinhoodKey,
     req: { clientOrderId: string; symbol: string; quantity: number; limitPrice: number },
+    beforeSend: () => Promise<void>,
   ): Promise<RhOrder>;
+  /** Kill switch, re-read immediately before the order request leaves. */
+  beforeSend: () => Promise<void>;
+  /** Cancel an order Robinhood accepted after the switch flipped (database guard refused "placed"). */
+  cancelOrder?: (key: RobinhoodKey, orderId: string) => Promise<void>;
   captureFills(args: { userId: string; tempId: number; orderId: string }): Promise<unknown>;
   markPlaced(proposalId: string, orderId: string): Promise<void>;
   markUnknown(proposalId: string, detail: string): Promise<void>;
@@ -33,6 +39,7 @@ export interface RhExecDeps {
 
 export type RhExecResult =
   | { kind: "stopped"; headline: string; detail: string }
+  | { kind: "halted"; headline: string; detail: string; orderId: string | null }
   | { kind: "placed"; orderId: string; detail: string }
   | { kind: "unknown"; detail: string };
 
@@ -51,8 +58,30 @@ export async function executeRobinhoodProposal(p: RhExecProposal, deps: RhExecDe
   const limit = p.limit_cents / 100;
   await deps.record("placing", `sending BUY ${p.size} ${symbol} at ${limit.toFixed(2)} to Robinhood`);
   try {
-    const order = await deps.placeLimitBuy(account.key, { clientOrderId: p.id, symbol, quantity: p.size, limitPrice: limit });
-    await deps.markPlaced(p.id, order.id);
+    const order = await deps.placeLimitBuy(account.key, { clientOrderId: p.id, symbol, quantity: p.size, limitPrice: limit }, deps.beforeSend);
+    try {
+      await deps.markPlaced(p.id, order.id);
+    } catch (err) {
+      if (!isHaltedWrite(err instanceof Error ? err : null)) throw err;
+      // The switch flipped while the request was in flight: cancel what Robinhood accepted.
+      let cancelled = false;
+      try {
+        if (deps.cancelOrder) {
+          await deps.cancelOrder(account.key, order.id);
+          cancelled = true;
+        }
+      } catch {
+        cancelled = false;
+      }
+      return {
+        kind: "halted",
+        headline: "Trading was stopped while the order was in flight",
+        detail: cancelled
+          ? `Robinhood accepted order ${order.id} as the switch flipped; it was cancelled at once.`
+          : `Robinhood accepted order ${order.id} as the switch flipped and the cancel did not confirm: check open orders on Robinhood.`,
+        orderId: order.id,
+      };
+    }
     const detail = `order ${order.id} accepted by Robinhood: BUY ${p.size} ${symbol} at ${limit.toFixed(2)}`;
     await deps.record("placed", detail);
     try {
@@ -62,6 +91,9 @@ export async function executeRobinhoodProposal(p: RhExecProposal, deps: RhExecDe
     }
     return { kind: "placed", orderId: order.id, detail };
   } catch (err) {
+    if (isTradingHalted(err)) {
+      return { kind: "stopped", headline: "Approved, but trading was paused", detail: "Trading was paused or stopped before the order left, so no order was sent to Robinhood." };
+    }
     const detail = err instanceof Error ? err.message : "the request to Robinhood did not complete";
     await deps.markUnknown(p.id, detail);
     await deps.record("unknown", detail);

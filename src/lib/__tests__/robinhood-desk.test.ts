@@ -92,7 +92,8 @@ describe("proposal -> confirm -> adapter", () => {
     return {
       calls,
       loadAccount: async () => ({ key: { apiKey: "k", privateKeyB64: "x" }, allowlist: null }),
-      placeLimitBuy: vi.fn(async () => ({ id: "rh-1", symbol: "BTC-USD", side: "buy" as const, state: "open", filledQuantity: 0, averagePrice: null, feeChargedUsd: null, executions: [] })),
+      beforeSend: async () => undefined,
+      placeLimitBuy: vi.fn(async (_k: unknown, _r: unknown, gate: () => Promise<void>) => { await gate(); return { id: "rh-1", symbol: "BTC-USD", side: "buy" as const, state: "open", filledQuantity: 0, averagePrice: null, feeChargedUsd: null, executions: [] }; }),
       captureFills: vi.fn(async () => undefined),
       markPlaced: async () => { calls.push("placed"); },
       markUnknown: async () => { calls.push("unknown"); },
@@ -104,7 +105,7 @@ describe("proposal -> confirm -> adapter", () => {
     const d = deps();
     const out = await executeRobinhoodProposal(proposal, d);
     expect(out.kind).toBe("placed");
-    expect(d.placeLimitBuy).toHaveBeenCalledWith({ apiKey: "k", privateKeyB64: "x" }, { clientOrderId: "prop-1", symbol: "BTC-USD", quantity: 0.001, limitPrice: 60000.01 });
+    expect(d.placeLimitBuy).toHaveBeenCalledWith({ apiKey: "k", privateKeyB64: "x" }, { clientOrderId: "prop-1", symbol: "BTC-USD", quantity: 0.001, limitPrice: 60000.01 }, expect.any(Function));
     expect(d.captureFills).toHaveBeenCalledWith({ userId: "u", tempId: 7, orderId: "rh-1" });
     expect(d.calls).toEqual(["ev:placing", "placed", "ev:placed"]);
   });

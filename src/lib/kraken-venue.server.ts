@@ -44,6 +44,7 @@ export const krakenAdapter: VenueAdapter = {
     const placed = await placeSpotOrder(
       { spec, volume: req.volume, limitPrice: req.limitPrice, userref: req.clientRef, accountLabel: stored.accountLabel },
       stored.key,
+      (await import("@/lib/trading-state.server")).switchGate(userId),
     );
     return { orderId: placed.txid };
   },

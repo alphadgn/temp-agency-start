@@ -49,3 +49,29 @@ export function stateChangeDetail(args: {
   if (args.cancelFailures.length > 0) parts.push(`Not cancelled: ${args.cancelFailures.join("; ")}`);
   return parts.join(" ");
 }
+
+/**
+ * Thrown by the last-moment gate, read inside each venue's send function
+ * immediately before the order request leaves (after Kraken's validate=true
+ * pre-check). Callers turn it into "no order was sent".
+ */
+export class TradingHaltedError extends Error {
+  readonly state: TradingState;
+  constructor(state: TradingState) {
+    super(`Trading is ${state}: the order was not sent`);
+    this.name = "TradingHaltedError";
+    this.state = state;
+  }
+}
+
+export function isTradingHalted(err: unknown): err is TradingHaltedError {
+  return err instanceof TradingHaltedError || (err instanceof Error && err.name === "TradingHaltedError");
+}
+
+/** The database guard's refusal (trigger proposals_placed_requires_running). */
+export function isHaltedWrite(err: { readonly message?: string } | null | undefined): boolean {
+  return !!err && typeof err.message === "string" && err.message.includes("trading_halted");
+}
+
+/** A function a venue send calls immediately before the request leaves. */
+export type BeforeSend = () => Promise<void>;
