@@ -6,6 +6,8 @@ import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { capBreach, concentrationBreach, slippageAgainst, startOfUtcDay } from "@/domain/desk-run";
 import { slippageBps, strategyRuleSchema, type StrategyRule } from "@/domain/strategy";
 import { assetOf } from "@/domain/rule-check";
+import { isHaltedWrite, isTradingHalted } from "@/domain/kill-switch";
+import { switchGate } from "@/lib/trading-state.server";
 import { DEFAULT_TAKER_RATE, feeForFill } from "@/domain/fees";
 
 /**
@@ -30,6 +32,7 @@ export type DecisionState =
   | "stale_price"
   | "cap_refused"
   | "expired"
+  | "cancelled"
   | "already_decided"
   | "unknown_token";
 
@@ -127,6 +130,7 @@ async function record(
     | "placing"
     | "placed"
     | "failed"
+    | "cancelled"
     | "unknown",
   at: number,
   detail: string,
@@ -870,7 +874,8 @@ async function confirmCore(
       if (isHaltedWrite(placedWrite.error)) {
         return haltedInFlight(proposal, "polymarket", result.orderId, async () => {
           const { cancelOrder } = await import("@/lib/clob.server");
-          await cancelOrder({ privateKey: stored.privateKey, creds: stored.creds, orderId: result.orderId });
+          const out = await cancelOrder({ creds: stored.creds, address: stored.funderAddress ?? stored.address, orderId: result.orderId });
+          if (!out.ok) throw new Error(out.detail);
         }, shape, liveCents);
       }
       const detail = `order ${result.orderId} accepted by the venue: BUY ${result.shares} ${proposal.outcome.toUpperCase()} at ${result.priceCents}c`;
