@@ -8,6 +8,8 @@ import { VenueSurface } from "@/components/VenueSurface";
 import { VenueRulesTable } from "@/components/VenueRulesTable";
 import { CategoryHealthPanel } from "@/components/CategoryHealthPanel";
 import { CategoryRulesCard } from "@/components/CategoryRulesCard";
+import { Back2TheFuturePanel } from "@/components/Back2TheFuturePanel";
+import { BacktestChart } from "@/components/BacktestChart";
 import {
   strategiesFor,
   strategyCategoryById,
@@ -41,13 +43,25 @@ export function StrategyPairPage({ venueId, categoryId }: { venueId: string; cat
           </p>
           {sources.map((s) =>
             s.template === "hedge" ? (
-              <HedgePointSection key={s.id} source={s} />
+              <div key={s.id}>
+                <HedgePointSection source={s} />
+                {s.id === "the-hedge-point-flow" && <Back2TheFuturePanel strategy="hedge" />}
+              </div>
             ) : s.template === "perps" || s.template === "prediction" ? (
               <GroupStrategyPage key={s.id} source={s} />
             ) : (
-              <StrategySourcePage key={s.id} source={s} />
+              <div key={s.id}>
+                <StrategySourcePage source={s} />
+                {s.id === "kraken" && (
+                  <>
+                    <Back2TheFuturePanel strategy="reentry" />
+                    <Back2TheFuturePanel strategy="pullback" />
+                  </>
+                )}
+              </div>
             ),
           )}
+          {venue.id === "kraken" && category.id === "crypto" && <BacktestChart />}
           <CategoryRulesCard group={category.id} />
           {(venue.id === "kraken" || venue.id === "robinhood" || venue.id === "kalshi") && <VenueRulesTable venue={venue.id} />}
           <CategoryHealthPanel group={category.id} />
