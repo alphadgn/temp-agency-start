@@ -82,6 +82,9 @@ export const REENTRY_PARAMS: readonly ParamSpec[] = [
   { key: "force_exit_at_max_hold", label: "Force exit at max hold even at a loss", group: "exit", section: "exit", use: "Off: at max hold it sells only in profit, otherwise keeps holding until the take-profit or a stop. On: sells at max hold whatever the price.", unit: "", kind: "toggle", defaultValue: false },
   { key: "entry_order_type", label: "Entry order type", group: "entry", section: "caps", use: "Market: a marketable limit, as before. Limit (maker, post-only): rests at the bid and is never allowed to take liquidity; Kraken spot only.", unit: "", kind: "select", options: [{ value: "market", label: "Market" }, { value: "limit_post_only", label: "Limit (maker, post-only)" }], defaultValue: "market" },
   { key: "cancel_after_bars", label: "Cancel unfilled limit after", group: "entry", section: "caps", use: "Limit entries only: an unfilled limit is cancelled after this many candles of the candle interval and logged as missed; a partial fill keeps what filled.", unit: "candles", kind: "number", min: 1, max: 50, step: 1, integer: true, defaultValue: 3 },
+  { key: "trail_mode", label: "Trailing stop by", group: "exit", section: "exit", use: "Percent: the trailing stop % above. ATR: a multiple of ATR(14) on the candle interval, turned into a % of the close at the moment the trailing stop is placed (Kraken trails by a fixed offset).", unit: "", kind: "select", options: [{ value: "pct", label: "Percent" }, { value: "atr", label: "× ATR(14)" }], defaultValue: "pct" },
+  { key: "trail_atr_mult", label: "Trailing ATR multiple", group: "exit", section: "exit", use: "Used when the trailing stop is by ATR: the stop trails the high by this many ATR(14).", unit: "× ATR", kind: "number", min: 0.5, max: 10, step: 0.1, defaultValue: 3 },
+  { key: "trail_start_after_r", label: "Start trailing after +1R", group: "exit", section: "exit", use: "Founder-approved exception to the both-stops rule: until the trade is up 1R (one stop-loss distance), only the stationary stop-loss protects it, in place from entry. At +1R the native Kraken trailing stop is placed and recorded; if that fails you are alerted and the stop-loss is kept. Off: the trailing stop is in place from entry.", unit: "", kind: "toggle", defaultValue: false },
   { key: "entry_score_min", label: "Minimum entry score", group: "entry", section: "signal", use: "The base signal must also score at least this on the walk-forward entry model (0 to 1). Enforced only while that model passes the profitability gate out of sample; until then the score is logged on every decision and never blocks.", unit: "", kind: "number", min: 0, max: 1, step: 0.01, blank: "blank = no threshold", defaultValue: null },
 ];
 
@@ -120,6 +123,9 @@ export function reentryValues(rule: StrategyRule): Record<string, ParamValue> {
     entry_order_type: rule.entry_order_type ?? "market",
     cancel_after_bars: rule.cancel_after_bars ?? 3,
     entry_score_min: rule.entry_score_min ?? null,
+    trail_mode: rule.trail_mode ?? "pct",
+    trail_atr_mult: rule.trail_atr_mult ?? 3,
+    trail_start_after_r: rule.trail_start_after_r ?? false,
   };
 }
 

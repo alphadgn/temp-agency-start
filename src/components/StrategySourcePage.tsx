@@ -578,7 +578,7 @@ function StrategyCard({
           ) : (
             <>
               <span>Stop {r.stop_loss_pct ?? "none"}%</span>
-              <span>Trailing {r.trailing_stop_pct ?? "none"}%</span>
+              <span>Trailing {r.trail_mode === "atr" ? `${r.trail_atr_mult ?? 3}× ATR(14)` : `${r.trailing_stop_pct ?? "none"}%`}{r.trail_start_after_r ? ", from +1R" : ""}</span>
               <span>Take-profit {r.take_profit_pct === null ? "none (let winners run)" : `${r.take_profit_pct}%`}</span>
             </>
           )}
