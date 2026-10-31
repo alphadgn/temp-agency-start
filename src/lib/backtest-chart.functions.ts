@@ -85,7 +85,7 @@ export const backtestChartSeries = createServerFn({ method: "GET" })
           series.push({
             id: `fill:${sid}:${k}`,
             label: `${name}: ${asset} ${mode === "live" ? "LIVE" : "PAPER"} (realised)`,
-            strategy: name,
+            strategy: strategyFilterName(name),
             venue,
             assets: [asset],
             source: mode,

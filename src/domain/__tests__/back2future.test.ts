@@ -64,3 +64,19 @@ describe("a paper-only copy can never trade real funds", () => {
     expect(read("desk-run.server.ts")).toMatch(/paper_only[\s\S]{0,200}forcePaper: true/);
   });
 });
+
+describe("backtest chart filter buttons", async () => {
+  const { assetOfSymbol, strategyFilterName } = await import("@/domain/backtest-chart");
+  it("same market, one asset button", () => {
+    for (const [sym, want] of [["XBT/USDC", "BTC"], ["XBTUSDC", "BTC"], ["XXBTZUSD", "BTC"], ["BTC-USD", "BTC"], ["ETH", "ETH"], ["ETHUSDC", "ETH"], ["XETHZUSD", "ETH"], ["SOL", "SOL"], ["SOLUSDC", "SOL"], ["SOL/USD", "SOL"]] as const) {
+      expect(assetOfSymbol(sym)).toBe(want);
+    }
+  });
+  it("the sweep's Re-entry and the saved Re-entry strategy share a button", () => {
+    expect(strategyFilterName("Re-entry")).toBe("Re-entry strategy");
+    expect(strategyFilterName("Re-entry strategy")).toBe("Re-entry strategy");
+    expect(strategyFilterName("Perfect Pullback strategy")).toBe("Perfect Pullback");
+    expect(strategyFilterName("The Hedge Point — Order Flow Only")).toBe("The Hedge Point (Order-flow)");
+    expect(strategyFilterName("My Kraken strategy")).toBe("My Kraken strategy");
+  });
+});
