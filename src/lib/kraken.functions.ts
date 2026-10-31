@@ -329,7 +329,6 @@ export const removeKrakenPair = createServerFn({ method: "POST" })
     return { ok: true, detail: `Removed ${canon.id} from your allowed pairs. Nothing was cancelled or sold.` };
   });
 
-export type { VenueMinimum } from "@/lib/kraken-minimums.server";
 
 /**
  * Kraken's minimum order in dollars for each asset at today's ask, from the
