@@ -26,6 +26,8 @@ export function isOptionalSpec(s: ParamSpec): boolean {
 
 export function stepOf(s: ParamSpec): WizardStepId {
   if (ORDER_KEYS.has(s.key)) return "order";
+  // Exits (stop, trailing, take-profit, max hold) stay together, optional or not.
+  if (s.section === "exit") return "exit";
   if (isOptionalSpec(s)) return "optional";
   return s.section;
 }

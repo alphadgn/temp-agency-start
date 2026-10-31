@@ -73,13 +73,15 @@ export const REENTRY_PARAMS: readonly ParamSpec[] = [
   { key: "min_volume24h_usd", label: "24h volume floor", group: "entry", section: "caps", use: "No buy when the venue's 24h volume is below this.", unit: "$", kind: "number", min: 0, max: 1_000_000_000_000, step: 1, off: { value: 0, label: "0 = no floor" }, defaultValue: 0 },
   { key: "min_liquidity_usd", label: "Book depth floor", group: "entry", section: "caps", use: "No buy when the top 25 book levels hold less than this.", unit: "$", kind: "number", min: 0, max: 1_000_000_000_000, step: 1, off: { value: 0, label: "0 = no floor" }, defaultValue: 0 },
   { key: "stop_loss_pct", label: "Stop-loss", group: "exit", section: "exit", use: "Percent of the trade amount you accept losing: sell everything when the trade is down this much from the fill. A native stop goes on at the venue too. Required, together with the trailing stop.", unit: "% of trade", kind: "number", min: 0.01, max: 50, step: 0.01, defaultValue: 3.5 },
-  { key: "take_profit_pct", label: "Take-profit", group: "exit", section: "exit", use: `Sell everything this far above the fill price. Must clear ${(KRAKEN_STARTER_TAKER_RATE * 200).toFixed(1)}% fees plus slippage.`, unit: "%", kind: "number", min: 0, max: 500, step: 0.01, off: { value: 0, label: "0 = off" }, defaultValue: null },
+  { key: "take_profit_pct", label: "Take-profit", group: "exit", section: "exit", use: `Sell everything this far above the fill price. Must clear ${(KRAKEN_STARTER_TAKER_RATE * 200).toFixed(1)}% fees plus slippage.`, unit: "%", kind: "number", min: 0, max: 500, step: 0.01, off: { value: 0, label: "0 = none (let winners run)" }, defaultValue: null },
   { key: "trailing_stop_pct", label: "Trailing stop", group: "exit", section: "exit", use: "Percent of the trade amount, measured from the trade's highest value since the fill; it never moves down. Required, together with the stop-loss. On Kraken it is placed as Kraken's own trailing-stop order when it is at least as tight as the stop-loss.", unit: "% of trade", kind: "number", min: 0.01, max: 50, step: 0.01, defaultValue: 3.5 },
   { key: "max_hold_hours", label: "Max hold", group: "exit", section: "exit", use: "Sell at market after this long.", unit: "h", kind: "number", min: 0, max: 8760, step: 0.25, off: { value: 0, label: "0 = off" }, defaultValue: null },
   { key: "rsi_sell_above", label: "RSI sell at or above", group: "exit", section: "exit", use: "RSI at or above this sells a position, only when it is in profit after fees.", unit: "RSI", kind: "number", min: 0, max: 100, step: 1, off: { value: 100, label: "100 = off" }, defaultValue: DEFAULT_RSI_SELL_ABOVE },
   { key: "exit_candle_minutes", label: "Exit candles", group: "exit", section: "exit", use: "Candles the per-minute exit check reads for the stop, target and trail.", unit: "min", kind: "select", options: [{ value: 1, label: "1 min" }, { value: 5, label: "5 min" }, { value: 15, label: "15 min" }], defaultValue: DEFAULT_EXIT_CANDLE_MINUTES },
   { key: "min_profit_pct", label: "Minimum profit to exit", group: "exit", section: "exit", use: "An RSI sell or a max-hold sale happens only if it nets at least this after both fees and slippage. The stop-loss and take-profit ignore it.", unit: "%", kind: "number", min: 0, max: 20, step: 0.01, defaultValue: DEFAULT_MIN_PROFIT_PCT },
   { key: "force_exit_at_max_hold", label: "Force exit at max hold even at a loss", group: "exit", section: "exit", use: "Off: at max hold it sells only in profit, otherwise keeps holding until the take-profit or a stop. On: sells at max hold whatever the price.", unit: "", kind: "toggle", defaultValue: false },
+  { key: "entry_order_type", label: "Entry order type", group: "entry", section: "caps", use: "Market: a marketable limit, as before. Limit (maker, post-only): rests at the bid and is never allowed to take liquidity; Kraken spot only.", unit: "", kind: "select", options: [{ value: "market", label: "Market" }, { value: "limit_post_only", label: "Limit (maker, post-only)" }], defaultValue: "market" },
+  { key: "cancel_after_bars", label: "Cancel unfilled limit after", group: "entry", section: "caps", use: "Limit entries only: an unfilled limit is cancelled after this many candles of the candle interval and logged as missed; a partial fill keeps what filled.", unit: "candles", kind: "number", min: 1, max: 50, step: 1, integer: true, defaultValue: 3 },
 ];
 
 /** Prediction-market fields: shown on spot pages as "n/a on spot" with their value, never edited there. */
@@ -114,6 +116,8 @@ export function reentryValues(rule: StrategyRule): Record<string, ParamValue> {
     exit_candle_minutes: rule.exit_candle_minutes ?? DEFAULT_EXIT_CANDLE_MINUTES,
     min_profit_pct: rule.min_profit_pct ?? DEFAULT_MIN_PROFIT_PCT,
     force_exit_at_max_hold: rule.force_exit_at_max_hold ?? false,
+    entry_order_type: rule.entry_order_type ?? "market",
+    cancel_after_bars: rule.cancel_after_bars ?? 3,
   };
 }
 
