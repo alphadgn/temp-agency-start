@@ -184,6 +184,10 @@ export const PULLBACK_PARAMS: readonly ParamSpec[] = [
   { key: "max_hold_hours", label: "Max hold", group: "exit", section: "exit", use: "After this long, sell if it nets the minimum profit (or always, with force exit on).", unit: "h", kind: "number", min: 0.25, max: 336, step: 0.25, defaultValue: PULLBACK_DEFAULTS.max_hold_hours },
   { key: "min_profit_pct", label: "Minimum profit to exit", group: "exit", section: "exit", use: "A topping-tail sale, a trim or a max-hold sale happens only if it nets at least this after both fees. The stop and the target ignore it.", unit: "%", kind: "number", min: 0, max: 20, step: 0.01, defaultValue: PULLBACK_DEFAULTS.min_profit_pct },
   { key: "force_exit_at_max_hold", label: "Force exit at max hold even at a loss", group: "exit", section: "exit", use: "Off: at max hold it sells only in profit. On: sells whatever the price.", unit: "", kind: "toggle", defaultValue: PULLBACK_DEFAULTS.force_exit_at_max_hold },
+  { key: "assets", label: "Markets", group: "entry", section: "signal", use: "Coins the checklist is read on, vs the quote below on Kraken.", unit: "", kind: "multi", options: [{ value: "BTC", label: "BTC" }, { value: "ETH", label: "ETH" }, { value: "SOL", label: "SOL" }], defaultValue: [...PULLBACK_DEFAULTS.assets] },
+  { key: "quote", label: "Quote", group: "entry", section: "signal", use: "USDC pairs, or USD pairs.", unit: "", kind: "select", options: [{ value: "USDC", label: "USDC" }, { value: "USD", label: "USD" }], defaultValue: PULLBACK_DEFAULTS.quote },
+  { key: "entry_order_type", label: "Entry order type", group: "entry", section: "caps", use: "Market: a marketable limit, as before. Limit (maker, post-only): rests at the trigger close and is never allowed to take liquidity.", unit: "", kind: "select", options: [{ value: "market", label: "Market" }, { value: "limit_post_only", label: "Limit (maker, post-only)" }], defaultValue: PULLBACK_DEFAULTS.entry_order_type },
+  { key: "cancel_after_bars", label: "Cancel unfilled limit after", group: "entry", section: "caps", use: "Limit entries only: an unfilled limit is cancelled after this many candles and logged as missed; a partial fill keeps what filled.", unit: "candles", kind: "number", min: 1, max: 50, step: 1, integer: true, defaultValue: PULLBACK_DEFAULTS.cancel_after_bars },
 ];
 
 /** Caps on a Pullback strategy: stored as its rules, checked by the shared spot rule checker. */
@@ -222,7 +226,7 @@ export function pullbackPatch(values: Record<string, unknown>, base: PullbackPar
   const params: Record<string, unknown> = { assets: base.assets, quote: base.quote };
   for (const s of PULLBACK_PARAMS) {
     const v = values[s.key];
-    params[s.key] = s.kind === "number" ? num(v, false) : s.kind === "toggle" ? v === true || v === "true" : s.key === "timeframe_minutes" ? Number(v) : v;
+    params[s.key] = s.kind === "number" ? num(v, false) : s.kind === "toggle" ? v === true || v === "true" : s.key === "timeframe_minutes" ? Number(v) : v === undefined ? params[s.key] : v;
   }
   const caps: Record<string, unknown> = {};
   for (const s of PULLBACK_CAP_PARAMS) caps[s.key] = num(values[s.key], !!s.blank);
