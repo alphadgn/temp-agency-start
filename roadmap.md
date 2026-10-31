@@ -154,3 +154,7 @@
 - [ ] 2b Live venue cancel verification: never pressed Stop on the founder account; Kalshi and Robinhood live cancels untested (no Kalshi orders, no Robinhood key)
 - [x] 3 Review fixes: refusal logged once per pair per day, My Desk minimum banner, reward:risk warning, holder fee tier (0.80%/0.40%), review data source (3 closed trades, -$1.14), rounding
 - [ ] 3b Founder decisions: $4 stake below Kraken minimums; 3% target vs 3.5% stops (net 0.21:1 at the 0.80% tier); daily cap $12 to $4 suggestion left for the holder
+
+## 2026-10-31: founder exit-config backtest (backtest only)
+- [x] Current (3%/3.5%/3.5%, $4 and $6) vs proposed (7.5%/2%/2%, $6) on Re-entry, Pullback, Hedge Point flow; 24 rows saved as founder-review-2026-10-31-*; nothing applied
+- [ ] Founder decision on exits/stake after reviewing the results
