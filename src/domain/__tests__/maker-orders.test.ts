@@ -90,10 +90,11 @@ describe("exits engine: take-profit none and trailing after +1R", () => {
   });
 });
 
-describe("inert until the founder decides", () => {
-  it("saving 'start trailing after +1R' is refused", () => {
-    expect(rulesStopProblem([{ stop_loss_pct: 2, trailing_stop_pct: 2, trail_start_after_r: true }])).toContain("not enabled");
-    expect(rulesStopProblem([{ stop_loss_pct: 2, trailing_stop_pct: 2 }])).toBeNull();
+describe("new fields stay off unless set", () => {
+  it("'start trailing after +1R' is the founder-approved exception: allowed, but both stops are still required", () => {
+    expect(rulesStopProblem([{ stop_loss_pct: 2, trailing_stop_pct: null, trail_mode: "atr", trail_atr_mult: 3, trail_start_after_r: true }])).toBeNull();
+    expect(rulesStopProblem([{ stop_loss_pct: 2, trailing_stop_pct: null, trail_start_after_r: true }])).toContain("trailing stop");
+    expect(rulesStopProblem([{ stop_loss_pct: null, trailing_stop_pct: null, trail_mode: "atr", trail_atr_mult: 3 }])).toContain("stop-loss");
   });
   it("the rule schema accepts the new optional fields and leaves them absent by default", () => {
     const r = strategyRuleSchema.parse({
