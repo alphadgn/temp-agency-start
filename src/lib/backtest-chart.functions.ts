@@ -4,7 +4,8 @@ import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import type { ChartSeries, ChartVenue } from "@/domain/backtest-chart";
 
 const STRATEGY_NAME: Record<string, string> = {
-  reentry: "Re-entry",
+  reentry: "Re-entry strategy",
+  mykraken: "My Kraken strategy",
   pullback: "Perfect Pullback",
   hedge: "The Hedge Point (Order-flow)",
   combined: "Combined",
@@ -19,7 +20,7 @@ const STRATEGY_NAME: Record<string, string> = {
 export const backtestChartSeries = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }): Promise<{ series: ChartSeries[]; nowMs: number }> => {
-    const { assetOfSymbol, realisedLine } = await import("@/domain/backtest-chart");
+    const { assetOfSymbol, realisedLine, strategyFilterName } = await import("@/domain/backtest-chart");
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const series: ChartSeries[] = [];
 
@@ -37,7 +38,7 @@ export const backtestChartSeries = createServerFn({ method: "GET" })
       const review = r.scope.startsWith("founder-review-");
       const picker = /-picker-/.exec(r.scope) !== null;
       const key = String(r.params?.["strategy"] ?? r.params?.["picker"] ?? "").replace("hedge-flow", "hedge");
-      const strategy = STRATEGY_NAME[key] ?? key;
+      const strategy = strategyFilterName(STRATEGY_NAME[key] ?? key);
       const pairs = Array.isArray(r.params?.["pairs"]) ? (r.params!["pairs"] as string[]) : ["XBT/USDC", "ETH/USDC", "SOL/USDC"];
       const tag = review ? r.scope.replace("founder-review-2026-10-31-", "review ") : picker ? "walk-forward picker, out of sample" : (r.label ?? r.scope);
       series.push({
