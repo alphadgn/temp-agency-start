@@ -148,6 +148,13 @@
       "when": 1793108790491,
       "tag": "0020_server_only_policies_kill_switch_fee_tiers",
       "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "7",
+      "when": 1793468528791,
+      "tag": "0021_proposals_placed_requires_running",
+      "breakpoints": true
     }
   ]
 }
