@@ -100,6 +100,9 @@ type ProposalRow = {
   venue: string | null;
   pair: string | null;
   userref: number | null;
+  /** "limit_post_only" when the rule asked for a maker entry; null = today's marketable limit. */
+  entry_order?: string | null;
+  cancel_after_ms?: number | null;
 };
 
 /** Which venue this proposal belongs to. Polymarket unless it says otherwise. */
