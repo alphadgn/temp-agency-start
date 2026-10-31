@@ -48,7 +48,7 @@ export function PlanVsResultView({ rows, loading, error }: { rows: readonly Plan
                   <td data-label={HEADS[0]} className="px-1 py-1">
                     <span>
                       {r.pair} · TEMP #{r.tempId}
-                      <span className={`stencil ml-1 whitespace-nowrap border border-line px-1 ${r.mode === "paper" ? "bg-paper" : "bg-amber"}`}>{r.mode === "paper" ? "PAPER" : "LIVE · real funds"}</span>
+                      <span className={`stencil ml-1 whitespace-nowrap border border-line px-1 ${r.mode === "paper" ? "bg-paper" : "accent-fill"}`}>{r.mode === "paper" ? "PAPER" : "LIVE · real funds"}</span>
                     </span>
                   </td>
                   <td data-label={HEADS[1]} className="px-1 py-1">{r.side} · {px(r.entry)}</td>

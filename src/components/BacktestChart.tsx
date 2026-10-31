@@ -24,7 +24,7 @@ const SOURCES: { id: ChartSource; label: string }[] = [
   { id: "paper", label: "Paper" },
   { id: "backtest", label: "Backtest" },
 ];
-const chip = (on: boolean) => `stencil min-h-11 border-2 border-line px-3 py-2 text-xs ${on ? "bg-ink text-paper" : "bg-paper"}`;
+const chip = (on: boolean) => `stencil min-h-11 border-2 border-line px-3 py-2 text-xs ${on ? "accent-fill" : "bg-paper"}`;
 
 function toggle<T>(list: readonly T[], v: T): T[] {
   return list.includes(v) ? list.filter((x) => x !== v) : [...list, v];

@@ -24,7 +24,7 @@ export function SectionTabs({ section }: { section: SectionKey }) {
           const shape =
             "stencil flex min-h-11 items-center whitespace-nowrap border-2 px-3 py-2 text-[11px] sm:min-h-0 sm:-mb-[2px] sm:border-b-0 sm:text-xs";
           const idle = "border-line-soft text-ink-muted hover:text-ink sm:border-transparent";
-          const className = cn(shape, active ? "border-line bg-lime text-ink" : idle);
+          const className = cn(shape, active ? "border-line accent-fill" : idle);
           return (
             <li key={tab.to}>
               {tab.menu === "strategy-sources" ? (

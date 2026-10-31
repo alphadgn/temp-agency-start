@@ -35,7 +35,7 @@ export function OpenPositionsPanel({ id = "open-positions" }: { id?: string }) {
             <VenueSurface as="article" key={p.id} venue={surfaceVenueOf(p.venue)} className="panel p-3 font-mono text-xs">
               <div className="flex flex-wrap items-baseline justify-between gap-2">
                 <span className="stencil">{p.pair}{p.side === "short" ? " · SHORT" : ""} · TEMP #{p.tempId}</span>
-                <span className={`stencil border-2 border-line px-2 py-0.5 ${p.mode === "paper" ? "bg-paper" : "bg-amber"}`}>
+                <span className={`stencil border-2 border-line px-2 py-0.5 ${p.mode === "paper" ? "bg-paper" : "accent-fill"}`}>
                   {p.mode === "paper" ? "PAPER" : "LIVE · real funds"}
                 </span>
               </div>

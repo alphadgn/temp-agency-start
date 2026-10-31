@@ -566,7 +566,7 @@ function StrategyCard({
         <h3 className="text-base">{s.name}</h3>
         <span className="flex flex-wrap gap-2">
           {venue === null && <VenueChip venue={own ?? "kraken"} />}
-          <span className={`stencil border-2 border-line px-2 py-1 ${s.armed ? "bg-lime" : "bg-paper"}`}>{status}</span>
+          <span className={`stencil border-2 border-line px-2 py-1 ${s.armed ? "accent-fill" : "bg-paper"}`}>{status}</span>
           {tradesOn === "kraken" && (s.kind === "reentry" || s.kind === "pullback") && <GateBadge strategy={s.kind} />}
         </span>
       </div>

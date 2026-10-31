@@ -218,7 +218,7 @@ export function StrategyParamsEditor({
               // Earlier steps can always be revisited; later ones only once every step before them is answered.
               disabled={i > step && steps.slice(0, i).some((x) => stepProblems(x, d).length > 0)}
               onClick={() => setStep(i)}
-              className={`border-2 border-line px-2 py-1 text-[10px] disabled:opacity-50 ${i === step ? "bg-ink text-paper" : "bg-paper"}`}
+              className={`border-2 border-line px-2 py-1 text-[10px] disabled:opacity-50 ${i === step ? "accent-fill" : "bg-paper"}`}
             >
               {i + 1}. {st.label}
             </button>

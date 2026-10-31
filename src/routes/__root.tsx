@@ -22,6 +22,7 @@ import { BackBar } from "@/components/BackBar";
 import { RouteProgress, reloadOnceForNewVersion } from "@/components/RouteStates";
 import { AutomationStrip } from "@/components/AutomationStrip";
 import { AuthProvider } from "@/lib/auth";
+import { AccentSync } from "@/lib/accent";
 import { WalletRuntime } from "@/components/WalletRuntime";
 import { THEME_BOOT_SCRIPT } from "@/lib/theme";
 import { LedgerProvider, useLedger } from "@/lib/ledger";
@@ -188,6 +189,7 @@ function RootComponent() {
         <LedgerProvider>
           <PlanProvider>
             <RouteProgress />
+            <AccentSync />
             <TopNav />
             <KillSwitchBanner />
             <KillSwitchButton />
