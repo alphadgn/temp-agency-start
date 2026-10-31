@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { applyBlockers, canApply, changeLines, reentryValuesFor } from "../back2future";
-import { lineStyles, windowSeries, filterSeries, type ChartSeries } from "../backtest-chart";
+import { assetOfSymbol, lineStyles, strategyFilterName, windowSeries, filterSeries, type ChartSeries } from "../backtest-chart";
 import type { SweepConfig } from "../exit-sweep";
 
 const cfg: SweepConfig = { order: "taker", cancelBars: 0, stop: { kind: "pct", pct: 3 }, trail: { kind: "pct", pct: 4 }, tpPct: 7.5 };
@@ -65,8 +65,7 @@ describe("a paper-only copy can never trade real funds", () => {
   });
 });
 
-describe("backtest chart filter buttons", async () => {
-  const { assetOfSymbol, strategyFilterName } = await import("@/domain/backtest-chart");
+describe("backtest chart filter buttons", () => {
   it("same market, one asset button", () => {
     for (const [sym, want] of [["XBT/USDC", "BTC"], ["XBTUSDC", "BTC"], ["XXBTZUSD", "BTC"], ["BTC-USD", "BTC"], ["ETH", "ETH"], ["ETHUSDC", "ETH"], ["XETHZUSD", "ETH"], ["SOL", "SOL"], ["SOLUSDC", "SOL"], ["SOL/USD", "SOL"]] as const) {
       expect(assetOfSymbol(sym)).toBe(want);
