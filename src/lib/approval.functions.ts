@@ -7,7 +7,6 @@ import { capBreach, concentrationBreach, slippageAgainst, startOfUtcDay } from "
 import { slippageBps, strategyRuleSchema, type StrategyRule } from "@/domain/strategy";
 import { assetOf } from "@/domain/rule-check";
 import { isHaltedWrite, isTradingHalted } from "@/domain/kill-switch";
-import { switchGate } from "@/lib/trading-state.server";
 import { DEFAULT_TAKER_RATE, feeForFill } from "@/domain/fees";
 
 /**
@@ -976,6 +975,14 @@ export const rejectOwnProposal = createServerFn({ method: "POST" })
     return decideAndNotify(proposal, () => rejectCore(proposal, Date.now(), "app", data.reason || undefined));
   });
 
+
+/** The kill switch's last-moment gate, loaded server-side when the send function calls it. */
+function switchGate(userId: string): () => Promise<void> {
+  return async () => {
+    const { switchGate: gate } = await import("@/lib/trading-state.server");
+    await gate(userId)();
+  };
+}
 
 /**
  * The venue accepted an order in the same instant the switch flipped, and the
