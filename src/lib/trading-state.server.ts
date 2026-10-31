@@ -7,7 +7,7 @@
  * `applyTradingState`: one path, one source of truth.
  */
 
-import { stateChangeDetail, type StateChangeSource, type TradingState } from "@/domain/kill-switch";
+import { stateChangeDetail, TradingHaltedError, type BeforeSend, type StateChangeSource, type TradingState } from "@/domain/kill-switch";
 import { overallStopLine, reportHasErrors, STOP_VENUE_LABEL, venueRecordLine, type VenueStopReport } from "@/domain/venue-stop";
 import type { TrackedProposal } from "@/lib/venue-stop.server";
 
@@ -42,6 +42,18 @@ export async function readTradingControl(userId: string): Promise<TradingControl
 
 export async function isRunning(userId: string): Promise<boolean> {
   return (await readTradingControl(userId)).state === "running";
+}
+
+/**
+ * The last-moment gate. Every venue send function calls this immediately
+ * before the order request leaves, so a Stop that lands after the earlier
+ * checks (and after Kraken's validate=true pre-check) still sends nothing.
+ */
+export function switchGate(userId: string): BeforeSend {
+  return async () => {
+    const { state } = await readTradingControl(userId);
+    if (state !== "running") throw new TradingHaltedError(state);
+  };
 }
 
 type ProposalLite = {

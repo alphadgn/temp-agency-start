@@ -144,6 +144,7 @@ export async function bestBidAsk(key: RobinhoodKey | null, symbols: readonly str
 export async function placeLimitBuy(
   key: RobinhoodKey | null,
   req: { clientOrderId: string; symbol: string; quantity: number; limitPrice: number },
+  beforeSend: () => Promise<void>,
 ): Promise<RhOrder> {
   const body = JSON.stringify({
     client_order_id: req.clientOrderId,
@@ -156,6 +157,8 @@ export async function placeLimitBuy(
       time_in_force: "gtc",
     },
   });
+  // Kill switch: re-read immediately before the request leaves.
+  await beforeSend();
   const o = parseOrder(await call(key, "POST", "/api/v1/crypto/trading/orders/", body));
   if (!o) throw new Error("Robinhood accepted the request but returned no order id");
   return o;

@@ -407,7 +407,13 @@ export interface PlacedOrder {
   readonly description: string;
 }
 
-export async function placeSpotOrder(req: SpotOrderRequest, key: KrakenKey): Promise<PlacedOrder> {
+/**
+ * `beforeSend` is the kill switch's last-moment gate: it runs after every
+ * other check and immediately before AddOrder leaves. It is required so no
+ * caller can send a buy without it.
+ */
+export async function placeSpotOrder(req: SpotOrderRequest, key: KrakenKey, beforeSend: () => Promise<void>): Promise<PlacedOrder> {
+  await beforeSend();
   const result = await privatePost<{ txid?: string[]; descr?: { order?: string } }>(
     "AddOrder",
     orderFields(req, false),
