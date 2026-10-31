@@ -148,3 +148,15 @@ On Strategy → Kraken CLI → Crypto, under Re-entry, Perfect Pullback and The 
 
 ## Backtests and results chart
 Every Strategy page has a "Backtests and results" chart: saved backtests (simulated cumulative net P&L) next to your own live and paper fills (realised P&L). Filter by venue (Kraken, Robinhood, Kalshi), live / paper / backtest, strategy and asset, with ranges 1h, 4h, 8h, 24h, 7d, 30d, 1y and All. Short ranges show the most recent part of each backtest (backtests end where their data ends) and your fills up to now; a line with too little data in a range is listed instead of drawn. Each line is its venue's colour (Kraken purple, Robinhood yellow, Kalshi green); lines on the same venue differ by dash pattern or shade. Backtest series are stored one point per week, so ranges under a week show no backtest line.
+
+## Strategy cards and Edit settings
+Each saved strategy on a Strategy page is a compact card: name, status (armed, paper only or off), stake, stop, trailing stop, take-profit ("none (let winners run)" when off), order type, the profitability gate badge and the main buttons. Warnings fold into one line ("2 warnings"); "More" and "Show raw rules" open the details and the rule table. "Edit settings" opens a guided flow: Entry signal, Size & caps, Exits, Order type, Optional filters, then Review & save. Required answers must be filled in before Next; each field's "?" explains it. Back 2 the Future shows the picker's current pick and the top 3; "Show all" lists the rest.
+
+## Order type and trailing from +1R
+Kraken spot strategies can enter with "Market" (a marketable limit, as before) or "Limit (maker, post-only)": the limit rests and is cancelled after the set number of candles if unfilled, logged as missed; a partial fill keeps what filled. "Start trailing after +1R" is a founder-approved exception to the both-stops rule: until the trade is up one stop-loss distance only the stop-loss protects it; at +1R the native Kraken trailing stop is placed (by % or by a multiple of ATR(14), worked out at that moment). If placing it fails, you are alerted and the stop-loss stays. The founder's "Re-entry: limit + trail (paper)" is a paper-only copy and can never trade real funds.
+
+## Entry score
+Strategy → Kraken CLI → Crypto has an "Entry score" box: a walk-forward model of which entries made money after fees. It is in shadow mode (recorded on every decision, never blocking) until it passes the profitability gate out of sample; only then does a strategy's "Minimum entry score" block entries below it. Kalshi CLI shows the prediction-market model the same way.
+
+## Accent colour
+Picking a venue in the Strategy menu sets the app's highlight colour (active tabs, selected chips, LIVE badges, focus rings): Kraken purple, Robinhood yellow-green, Kalshi green, User data grey. It is saved for you until you pick another venue. Chart lines keep their own venue colours.
