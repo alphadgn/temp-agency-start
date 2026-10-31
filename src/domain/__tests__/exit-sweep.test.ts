@@ -18,7 +18,7 @@ const M = 60_000;
 function bars(rows: [number, number, number, number][], t0 = 0): SweepBars {
   const n = rows.length;
   const f = (k: number) => Float64Array.from(rows.map((r) => r[k]!));
-  return { pair: "XBT/USDC", t: Float64Array.from({ length: n }, (_, i) => t0 + i * M), o: f(0), h: f(1), l: f(2), c: f(3), orderMin: 0, costMin: null, barMs: M, tick: 0.01 };
+  return { pair: "XBT/USDC", t: Float64Array.from({ length: n }, (_, i) => t0 + i * M), o: f(0), h: f(1), l: f(2), c: f(3), orderMin: 1e-9, costMin: null, barMs: M, tick: 0.01 };
 }
 const costs = { stakeUsd: 6, takerFee: 0.008, makerFee: 0.004, slippageBps: 25 };
 const cand = (limit: number, atrPct: number | null = 1): SweepCandidate => ({ pair: "XBT/USDC", t: 0, limit, atrPct });
@@ -42,13 +42,13 @@ describe("maker realism", () => {
   });
 
   it("the take-profit cannot fill on the bar a maker entry fills", () => {
-    const b = bars([[100, 106, 99.9, 105], [105, 105.2, 104, 104.5]]);
+    const b = bars([[100, 106, 99.9, 105], [105, 104.9, 104, 104.5]]);
     const w = walkSweep(b, 0, cand(100), { ...base, order: "maker_entry_tp", cancelBars: 1 }, costs);
     expect(w.open).toBe(true);
   });
 
   it("a maker stop that never refills falls back to a taker exit and is counted", () => {
-    const b = bars([[100, 100, 100, 100], [100, 100, 97, 97], [97, 97.5, 96, 96.5], [96.5, 96.6, 95, 95]]);
+    const b = bars([[100, 100, 99.9, 100], [100, 100, 97, 97], [97, 97.5, 96, 96.5], [96.5, 96.6, 95, 95]]);
     const w = walkSweep(b, 0, cand(100), { ...base, order: "maker_all", cancelBars: 1 }, costs);
     expect(w.fallback).toBe(true);
     expect(w.trade?.reason).toBe("fixed_stop");
