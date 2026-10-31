@@ -32,6 +32,12 @@ export interface EntryFeatures {
   readonly mean_lookback_hours: number | null;
   /** Thresholds in force: floor %, RSI levels, caps. */
   readonly thresholds: Readonly<Record<string, number | string | boolean | null>>;
+  /** Entry-score model inputs read at the decision (src/domain/entry-features.ts), for monthly walk-forward retraining. */
+  readonly model_features?: Readonly<Record<string, number | null>> | undefined;
+  /** The entry score at the decision, the model row it came from, and whether it was enforced (false = shadow). */
+  readonly entry_score?: number | null | undefined;
+  readonly entry_model_id?: string | null | undefined;
+  readonly entry_score_enforced?: boolean | undefined;
 }
 
 export interface ExitOutcome {

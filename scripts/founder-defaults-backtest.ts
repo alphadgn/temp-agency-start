@@ -28,7 +28,8 @@ import { entryLogicOf, rsiBuyBelowOf, spotEdgeFloorPoints, spotEntryOf, spotIndi
 
 const DIR = process.argv[2] ?? "/tmp/fr";
 const DRY = process.argv.includes("--dry");
-const PREFIX = "founder-defaults-2026-10-31-";
+const FINAL = process.argv.includes("--final");
+const PREFIX = FINAL ? "founder-final-2026-10-31-" : "founder-defaults-2026-10-31-";
 const REENTRY_ID = "affa77c3-53de-4894-9fca-6e06de39460e";
 const MYKRAKEN_ID = "49476c47-4547-4522-82c4-6626f2ac6598";
 const PULLBACK_ID = "5496ec01-b64b-4ba3-8435-0b1f17da2c2f";
@@ -36,7 +37,10 @@ const FEES = { takerFee: 0.008, makerFee: 0.004, slippageBps: 25 };
 const ACCOUNT_USD = 27.94;
 const BASE_YEAR = 2020;
 const DAY = 86_400_000;
-const CFG: SweepConfig = { order: "maker_entry_tp", cancelBars: 3, stop: { kind: "pct", pct: 2 }, trail: { kind: "after_1r" }, tpPct: null };
+// --final: the founder's final set (trail 3x ATR(14) of the signal timeframe, starting after +1R).
+const CFG: SweepConfig = FINAL
+  ? { order: "maker_entry_tp", cancelBars: 3, stop: { kind: "pct", pct: 2 }, trail: { kind: "atr_after_1r", mult: 3 }, tpPct: null }
+  : { order: "maker_entry_tp", cancelBars: 3, stop: { kind: "pct", pct: 2 }, trail: { kind: "after_1r" }, tpPct: null };
 const PAIRS = [
   { pair: "XBT/USDC", file: "XBT", kraken: "XBTUSDC", asset: "BTC" },
   { pair: "ETH/USDC", file: "ETH", kraken: "ETHUSDC", asset: "ETH" },
@@ -187,7 +191,7 @@ async function main() {
     const scope = `${PREFIX}${r.key}`;
     rows.push({
       kind: "strategy_compare", scope, params_hash: hashParams({ scope, cfg: CFG, stake: r.stake }),
-      params: { label: `Founder default set: ${r.label}`, strategy: r.key, timeframeMinutes: tfOf.get(r.key) ?? null, stakeUsd: r.stake, config: CFG, configKey: configKey(CFG), fees: FEES, accountUsd: ACCOUNT_USD, backtestOnly: true },
+      params: { label: `${FINAL ? "Founder final set" : "Founder default set"}: ${r.label}`, strategy: r.key, timeframeMinutes: tfOf.get(r.key) ?? null, stakeUsd: r.stake, config: CFG, configKey: configKey(CFG), fees: FEES, accountUsd: ACCOUNT_USD, backtestOnly: true },
       result: { ...summary, windowsDetail: windows, monteCarlo: { resamples: mc.resamples, pLoss90: mc.pLoss90, pLoss30: mc.pLoss30, maxDrawdown: mc.maxDrawdown }, equity_daily: equityDaily(oos as never, oosStart, toAll), coverage },
       candles_from: iso(fromAll), candles_to: iso(toAll),
     });

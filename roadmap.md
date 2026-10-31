@@ -170,10 +170,12 @@
 
 ## Batch 2026-10-31 (founder: maker orders, editable strategies, accent, entry model)
 - [x] 1. Kill switch last-moment gate inside each venue send + DB guard on "placed"; race test
-- [ ] 2. Limit/maker entries, native trailing after +1R, app stop, optional TP, defaults: default-set backtest done (fails gate); waits on founder decisions (trail-after-+1R vs both-stops-at-entry rule; whether to save defaults onto the armed strategy)
-- [ ] 3. Hedge Point and Pullback fully editable (after 2)
-- [ ] 4. Merge duplicate Re-entry / asset filter buttons (after 2)
-- [ ] 5. Declutter strategy pages (after 2)
-- [ ] 6. App-wide venue accent (after 2)
-- [ ] 7. Entry-signal prediction model (after 2)
-- [ ] 8. Entry-logic code audit (after 2)
+- [x] 2a. Plumbing: post-only entry + cancel-after-N, native trailing, app stop, TP none, OCO planner (inert)
+- [x] 2b. Founder answers: paper-only copy "Re-entry: limit + trail (paper)"; trail after +1R allowed (exception, alert on failure, AGENTS.md + "?" help); trail 3x ATR(14) on signal timeframe at placement; backtest final set on 4 strategies; never arm
+- [x] 3. Hedge Point and Pullback fully editable
+- [x] 4. Merge duplicate Re-entry / asset filter buttons
+- [x] 5. Declutter strategy pages (signed-in 320/390 check blocked: wallet-only login)
+- [x] 6. App-wide venue accent
+- [x] 7. Entry-signal prediction model (spot: shadow; prediction markets: shadow, fails drawdown only)
+- [x] 8. Entry-logic code audit
+- [ ] Signed-in screenshots and 320/390px checks of strategy pages: blocked, wallet-only login cannot be minted for the founder from this sandbox

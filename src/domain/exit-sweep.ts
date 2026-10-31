@@ -26,7 +26,9 @@ export type TrailSpec =
   | { readonly kind: "off" }
   | { readonly kind: "pct"; readonly pct: number }
   | { readonly kind: "atr"; readonly mult: number }
-  | { readonly kind: "after_1r" };
+  | { readonly kind: "after_1r" }
+  /** Trail by mult × ATR(14) of the signal timeframe, placed only once the high reaches entry + 1R. */
+  | { readonly kind: "atr_after_1r"; readonly mult: number };
 
 export interface SweepConfig {
   readonly order: OrderMode;
@@ -91,14 +93,14 @@ export function stopLabel(s: StopSpec): string {
   return s.kind === "pct" ? `${s.pct}%` : `${s.mult}x ATR`;
 }
 export function trailLabel(t: TrailSpec): string {
-  return t.kind === "off" ? "off" : t.kind === "pct" ? `${t.pct}%` : t.kind === "atr" ? `${t.mult}x ATR` : "after +1R";
+  return t.kind === "off" ? "off" : t.kind === "pct" ? `${t.pct}%` : t.kind === "atr" ? `${t.mult}x ATR` : t.kind === "atr_after_1r" ? `${t.mult}x ATR after +1R` : "after +1R";
 }
 export function orderLabel(o: OrderMode, n: number): string {
   return o === "taker" ? "taker entry and exits" : o === "maker_entry_tp" ? `maker entry + maker TP, taker stops (cancel after ${n} bar${n === 1 ? "" : "s"})` : `maker everything (cancel after ${n} bar${n === 1 ? "" : "s"})`;
 }
 export function configKey(c: SweepConfig): string {
   const st = c.stop.kind === "pct" ? `sl${c.stop.pct}` : `sl${c.stop.mult}atr`;
-  const tr = c.trail.kind === "off" ? "troff" : c.trail.kind === "pct" ? `tr${c.trail.pct}` : c.trail.kind === "atr" ? `tr${c.trail.mult}atr` : "tr1r";
+  const tr = c.trail.kind === "off" ? "troff" : c.trail.kind === "pct" ? `tr${c.trail.pct}` : c.trail.kind === "atr" ? `tr${c.trail.mult}atr` : c.trail.kind === "atr_after_1r" ? `tr${c.trail.mult}atr1r` : "tr1r";
   const tp = c.tpPct === null ? "tpnone" : `tp${c.tpPct}`;
   const ord = c.order === "taker" ? "taker" : `${c.order === "maker_all" ? "makerall" : "makertp"}-n${c.cancelBars}`;
   return `${ord}-${st}-${tr}-${tp}`;
@@ -162,7 +164,7 @@ export function walkSweep(b: SweepBars, i0: number, c: SweepCandidate, cfg: Swee
   const slip = k.slippageBps / 10_000;
   const len = b.t.length;
   const stopPct = cfg.stop.kind === "pct" ? cfg.stop.pct : c.atrPct === null ? null : cfg.stop.mult * c.atrPct;
-  const needsAtr = cfg.trail.kind === "atr";
+  const needsAtr = cfg.trail.kind === "atr" || cfg.trail.kind === "atr_after_1r";
   if (stopPct === null || stopPct <= 0 || (needsAtr && c.atrPct === null)) return { ...none, noAtr: true };
 
   let iStart = i0;
@@ -192,9 +194,9 @@ export function walkSweep(b: SweepBars, i0: number, c: SweepCandidate, cfg: Swee
   const target = cfg.tpPct === null ? Infinity : entry * (1 + cfg.tpPct / 100);
   const trailDist = cfg.trail.kind === "off" ? null
     : cfg.trail.kind === "pct" ? cfg.trail.pct / 100
-    : cfg.trail.kind === "atr" ? (cfg.trail.mult * c.atrPct!) / 100
+    : cfg.trail.kind === "atr" || cfg.trail.kind === "atr_after_1r" ? (cfg.trail.mult * c.atrPct!) / 100
     : stopPct / 100;
-  const activation = cfg.trail.kind === "after_1r" ? entry * (1 + stopPct / 100) : 0;
+  const activation = cfg.trail.kind === "after_1r" || cfg.trail.kind === "atr_after_1r" ? entry * (1 + stopPct / 100) : 0;
   let high = entry;
   const entryFee = entryFeeRate * k.stakeUsd;
   const close = (i: number, exit: number, feeRate: number, reason: SweepExitReason): WalkOut => {

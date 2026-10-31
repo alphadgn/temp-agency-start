@@ -225,6 +225,11 @@ export interface RuleExitParams {
   readonly trail_start_after_r?: boolean | null;
   /** Take-profit as a maker (post-only) limit; absent = taker. */
   readonly take_profit_post_only?: boolean | null;
+  /** Trailing by ×ATR(14) on the signal timeframe, converted to a % when the native trailing stop is placed. */
+  readonly trail_mode?: "pct" | "atr" | null;
+  readonly trail_atr_mult?: number | null;
+  /** The trailing % actually placed (ATR mode), so the app-side trail uses the same distance. */
+  readonly trail_pct_placed?: number | null;
 }
 
 /** Whether the trailing stop is live for this position yet (always, unless it waits for +1R). */
@@ -320,6 +325,8 @@ export function ruleExitParamsOf(
     readonly slippage_bps?: number | null | undefined;
     readonly trail_start_after_r?: boolean | null | undefined;
     readonly take_profit_post_only?: boolean | null | undefined;
+    readonly trail_mode?: "pct" | "atr" | null | undefined;
+    readonly trail_atr_mult?: number | null | undefined;
   },
   rsiSellAbove: number | null,
   timeframeMinutes?: number,
@@ -340,6 +347,7 @@ export function ruleExitParamsOf(
     // Only written when set, so positions from rules without them store exactly what they did before.
     ...(rule.trail_start_after_r === true ? { trail_start_after_r: true } : {}),
     ...(rule.take_profit_post_only === true ? { take_profit_post_only: true } : {}),
+    ...(rule.trail_mode === "atr" && rule.trail_atr_mult ? { trail_mode: "atr" as const, trail_atr_mult: rule.trail_atr_mult } : {}),
   };
 }
 

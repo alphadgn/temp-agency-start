@@ -1,0 +1,2 @@
+ALTER TABLE public.backtests DROP CONSTRAINT IF EXISTS backtests_kind_check;
+ALTER TABLE public.backtests ADD CONSTRAINT backtests_kind_check CHECK (kind = ANY (ARRAY['short'::text, 'kalshi_perps'::text, 'hedge_point_flow'::text, 'hedge_point_full'::text, 'hedge_point_flow_chunk'::text, 'hedge_point_full_chunk'::text, 'reentry'::text, 'pullback'::text, 'probability'::text, 'event_edge'::text, 'strategy_compare'::text, 'entry_model'::text]));

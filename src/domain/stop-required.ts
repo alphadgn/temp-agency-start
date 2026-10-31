@@ -16,7 +16,12 @@
 export interface RuleStopFields {
   readonly stop_loss_pct: number | null;
   readonly trailing_stop_pct: number | null;
+  /** A trailing stop by ×ATR(14) counts as the trailing stop. */
+  readonly trail_mode?: "pct" | "atr" | null | undefined;
+  readonly trail_atr_mult?: number | null | undefined;
 }
+
+const trailingOn = (r: RuleStopFields) => (typeof r.trailing_stop_pct === "number" && r.trailing_stop_pct > 0) || (r.trail_mode === "atr" && typeof r.trail_atr_mult === "number" && r.trail_atr_mult > 0);
 
 const on = (x: number | null | undefined): x is number => typeof x === "number" && Number.isFinite(x) && x > 0;
 
@@ -31,19 +36,20 @@ export const DEFAULT_TRAILING_STOP_PCT = 3.5;
 
 /** True only when the rule has BOTH a stop-loss and a trailing stop above 0. */
 export function ruleHasStop(rule: RuleStopFields): boolean {
-  return on(rule.stop_loss_pct) && on(rule.trailing_stop_pct);
+  return on(rule.stop_loss_pct) && trailingOn(rule);
 }
 
 export const NO_STOP_TEXT = "every rule needs both a stop-loss % and a trailing stop % above 0 (percent of the trade amount)";
 
 /** The first rule missing either stop, in words; null when every rule has both. */
 /**
- * "Start trailing after +1R" leaves only the stationary stop in place until
- * the trade gains 1R, which the both-stops-at-entry rule does not allow. The
- * exits engine supports it; saving it stays refused until the founder decides.
+ * "Start trailing after +1R" (founder-approved exception, 2026-10-31): until
+ * the trade is up one stationary-stop distance, only the stationary stop
+ * protects it (in place from entry); at +1R the native trailing stop is
+ * placed. Both stops are still required on the rule.
  */
-export const TRAIL_AFTER_R_ALLOWED = false;
-export const TRAIL_AFTER_R_TEXT = "Not saved: \"start trailing after +1R\" is not enabled yet. Every trade must open with both a stop-loss and a trailing stop in place.";
+export const TRAIL_AFTER_R_ALLOWED = true;
+export const TRAIL_AFTER_R_TEXT = "Not saved: \"start trailing after +1R\" is not enabled. Every trade must open with both a stop-loss and a trailing stop in place.";
 
 export function rulesStopProblem(rules: readonly (RuleStopFields & { readonly asset?: string; readonly trail_start_after_r?: boolean | null | undefined })[]): string | null {
   if (!TRAIL_AFTER_R_ALLOWED && rules.some((r) => r.trail_start_after_r === true)) return TRAIL_AFTER_R_TEXT;
@@ -51,7 +57,7 @@ export function rulesStopProblem(rules: readonly (RuleStopFields & { readonly as
   if (i < 0) return null;
   const r = rules[i]!;
   const asset = r.asset ? ` (${r.asset})` : "";
-  const missing = [!on(r.stop_loss_pct) ? "stop-loss" : null, !on(r.trailing_stop_pct) ? "trailing stop" : null].filter(Boolean).join(" and ");
+  const missing = [!on(r.stop_loss_pct) ? "stop-loss" : null, !trailingOn(r) ? "trailing stop" : null].filter(Boolean).join(" and ");
   return `Not saved: rule ${i + 1}${asset} has no ${missing}. Every rule needs both a stop-loss % and a trailing stop % above 0, as a percent of the trade amount.`;
 }
 
@@ -66,6 +72,7 @@ export function ruleStopText(rule: RuleStopFields): string {
   const parts: string[] = [];
   if (on(rule.stop_loss_pct)) parts.push(`stop-loss ${rule.stop_loss_pct}%`);
   if (on(rule.trailing_stop_pct)) parts.push(`trailing ${rule.trailing_stop_pct}%`);
+  else if (rule.trail_mode === "atr" && on(rule.trail_atr_mult)) parts.push(`trailing ${rule.trail_atr_mult}x ATR(14)`);
   return parts.length ? parts.join(", ") : "none";
 }
 
