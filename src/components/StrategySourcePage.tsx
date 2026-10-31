@@ -558,7 +558,7 @@ function StrategyCard({
   const tradesOn: "kraken" | "robinhood" | "paper" | null = venue ?? own;
   const exits = s.kind === "pullback" || s.rules.some(ruleHasExits);
   const r = s.rules[0];
-  const status = s.armed ? (s.mode === "paper" ? "armed · paper" : "armed · live") : "off";
+  const status = s.paperOnly ? (s.armed ? "armed · paper only" : "paper only · off") : s.armed ? "armed" : "off";
   const orderType = s.kind === "pullback" ? s.pullback?.entry_order_type : r?.entry_order_type;
   return (
     <VenueSurface venue={venue} as="article" className="panel p-4">
