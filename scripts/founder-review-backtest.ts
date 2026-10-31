@@ -178,7 +178,8 @@ async function main() {
   ];
 
   const results: { label: string; id: string | null; strategy: string; group: string; tag: string; summary: ReturnType<typeof reportOf>; oos: ReturnType<typeof reportOf>; pLoss90: number | null; skippedMinimum: number; skippedDailyCap: number; openAtEnd: number }[] = [];
-  const tradesBy = new Map<string, ConfigTrade[]>();
+  const runsBy = new Map<string, ReturnType<typeof runConfig>>();
+  const tradesOf = (k: string): ConfigTrade[] => runsBy.get(k)!.trades;
 
   async function save(label: string, params: Record<string, unknown>, result: Record<string, unknown>, from: number, to: number): Promise<string | null> {
     if (DRY) return null;
@@ -191,7 +192,7 @@ async function main() {
   for (const s of strategiesToRun) {
     for (const v of variants) {
       const r = runConfig({ bars, candidates: cands[s.key], cfg: v.cfg, dailyCapUsd: s.dailyCap, cooldownMs: s.cooldownMs });
-      tradesBy.set(`${s.key}|${v.group}|${v.tag}`, r.trades);
+      runsBy.set(`${s.key}|${v.group}|${v.tag}`, r);
     }
   }
 
@@ -200,12 +201,10 @@ async function main() {
   for (const s of strategyRows) {
     for (const v of variants) {
       const trades = s.key === "combined"
-        ? strategiesToRun.flatMap((x) => tradesBy.get(`${x.key}|${v.group}|${v.tag}`)!).sort((a, b) => a.closedAt - b.closedAt)
-        : tradesBy.get(`${s.key}|${v.group}|${v.tag}`)!;
-      const skips = s.key === "combined" ? null : runConfig({ bars, candidates: cands[s.key as "reentry"], cfg: v.cfg, dailyCapUsd: s.dailyCap, cooldownMs: s.key === "hedge" ? (hedgeParams.cooldown_bars + 1) * MINUTE_MS : 0 });
-      const sumSkips = s.key === "combined"
-        ? strategiesToRun.reduce((a, x) => { const rr = runConfig({ bars, candidates: cands[x.key], cfg: v.cfg, dailyCapUsd: x.dailyCap, cooldownMs: x.cooldownMs }); return { min: a.min + rr.skippedMinimum, cap: a.cap + rr.skippedDailyCap, open: a.open + rr.openAtEnd, busy: a.busy + rr.skippedBusy, n: a.n + rr.candidates }; }, { min: 0, cap: 0, open: 0, busy: 0, n: 0 })
-        : { min: skips!.skippedMinimum, cap: skips!.skippedDailyCap, open: skips!.openAtEnd, busy: skips!.skippedBusy, n: skips!.candidates };
+        ? strategiesToRun.flatMap((x) => tradesOf(`${x.key}|${v.group}|${v.tag}`)).sort((a, b) => a.closedAt - b.closedAt)
+        : tradesOf(`${s.key}|${v.group}|${v.tag}`);
+      const keys = s.key === "combined" ? strategiesToRun.map((x) => `${x.key}|${v.group}|${v.tag}`) : [`${s.key}|${v.group}|${v.tag}`];
+      const sumSkips = keys.reduce((acc, k) => { const rr = runsBy.get(k)!; return { min: acc.min + rr.skippedMinimum, cap: acc.cap + rr.skippedDailyCap, open: acc.open + rr.openAtEnd, busy: acc.busy + rr.skippedBusy, n: acc.n + rr.candidates }; }, { min: 0, cap: 0, open: 0, busy: 0, n: 0 });
       const summary = reportOf(trades);
       const wf = walkForwardSplit(trades, fromAll, toAll);
       const mc = monteCarloOf(trades);
@@ -213,7 +212,7 @@ async function main() {
       let selection: unknown = null;
       if (v.group === "proposed") {
         const tp = v.cfg.tpFill;
-        const pick = (g: string, tag: string) => s.key === "combined" ? strategiesToRun.flatMap((x) => tradesBy.get(`${x.key}|${g}|${tag}`)!) : tradesBy.get(`${s.key}|${g}|${tag}`)!;
+        const pick = (g: string, tag: string) => s.key === "combined" ? strategiesToRun.flatMap((x) => tradesOf(`${x.key}|${g}|${tag}`)) : tradesOf(`${s.key}|${g}|${tag}`);
         const w = walkForward({ current: pick("current", `stake6-tp-${tp}`), proposed: pick("proposed", `stake6-tp-${tp}`) }, { trainDays: 365, testDays: 90, fromMs: fromAll, toMs: toAll });
         selection = { note: "Existing walk-forward selector: each 90-day test window uses whichever of current ($6) and proposed had the better expectancy over the prior 365 days.", inSample: w.inSample, outOfSample: w.outOfSample, chosen: w.windows.map((x) => ({ testFrom: dayIso(x.testFrom), chosen: x.chosen, testTrades: x.testTrades })) };
       }
