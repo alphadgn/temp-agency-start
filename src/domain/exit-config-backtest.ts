@@ -70,7 +70,10 @@ export interface Candidate {
 
 export interface RunResult {
   readonly trades: ConfigTrade[];
+  /** Signal bars skipped because the stake was below the venue minimum. */
   readonly skippedMinimum: number;
+  /** Distinct pair-days with at least one such skip. */
+  readonly skippedMinimumPairDays: number;
   readonly skippedDailyCap: number;
   readonly skippedBusy: number;
   readonly openAtEnd: number;
@@ -152,6 +155,7 @@ export function runConfig(args: {
   const trades: ConfigTrade[] = [];
   let skippedMinimum = 0, skippedDailyCap = 0, skippedBusy = 0, openAtEnd = 0;
   const cooldown = args.cooldownMs ?? 0;
+  const minDays = new Set<string>();
   for (const c of sorted) {
     const b = args.bars.get(c.pair);
     if (!b) continue;
@@ -161,7 +165,7 @@ export function runConfig(args: {
     if (i0 >= b.t.length) continue;
     const price = b.o[i0]!;
     const min = minimumOrderUsd({ orderMin: b.orderMin, costMin: b.costMin, price, usdRate: 1, feeRate: args.cfg.takerFee });
-    if (min === null || args.cfg.stakeUsd < min) { skippedMinimum++; continue; }
+    if (min === null || args.cfg.stakeUsd < min) { skippedMinimum++; minDays.add(`${c.pair}|${dayOf(b.t[i0]!)}`); continue; }
     const day = dayOf(b.t[i0]!);
     if (args.dailyCapUsd != null && (spent.get(day) ?? 0) + args.cfg.stakeUsd > args.dailyCapUsd + 1e-9) { skippedDailyCap++; continue; }
     const tr = walkPosition(b, i0, args.cfg);
@@ -171,7 +175,7 @@ export function runConfig(args: {
     busyUntil.set(c.pair, tr.closedAt + cooldown);
   }
   trades.sort((a, b) => a.closedAt - b.closedAt);
-  return { trades, skippedMinimum, skippedDailyCap, skippedBusy, openAtEnd, candidates: sorted.length };
+  return { trades, skippedMinimum, skippedMinimumPairDays: minDays.size, skippedDailyCap, skippedBusy, openAtEnd, candidates: sorted.length };
 }
 
 /* ---------------------------------------------------------------- reports */

@@ -177,7 +177,7 @@ async function main() {
     "Walk-forward: nothing is fitted here, so the first 365 days are in-sample and every later 90-day window is out-of-sample.",
   ];
 
-  const results: { label: string; id: string | null; strategy: string; group: string; tag: string; summary: ReturnType<typeof reportOf>; oos: ReturnType<typeof reportOf>; pLoss90: number | null; skippedMinimum: number; skippedDailyCap: number; openAtEnd: number }[] = [];
+  const results: { label: string; id: string | null; strategy: string; group: string; tag: string; summary: ReturnType<typeof reportOf>; oos: ReturnType<typeof reportOf>; pLoss90: number | null; skippedMinimum: number; skippedMinimumPairDays: number; skippedDailyCap: number; openAtEnd: number }[] = [];
   const runsBy = new Map<string, ReturnType<typeof runConfig>>();
   const tradesOf = (k: string): ConfigTrade[] => runsBy.get(k)!.trades;
 
@@ -204,7 +204,7 @@ async function main() {
         ? strategiesToRun.flatMap((x) => tradesOf(`${x.key}|${v.group}|${v.tag}`)).sort((a, b) => a.closedAt - b.closedAt)
         : tradesOf(`${s.key}|${v.group}|${v.tag}`);
       const keys = s.key === "combined" ? strategiesToRun.map((x) => `${x.key}|${v.group}|${v.tag}`) : [`${s.key}|${v.group}|${v.tag}`];
-      const sumSkips = keys.reduce((acc, k) => { const rr = runsBy.get(k)!; return { min: acc.min + rr.skippedMinimum, cap: acc.cap + rr.skippedDailyCap, open: acc.open + rr.openAtEnd, busy: acc.busy + rr.skippedBusy, n: acc.n + rr.candidates }; }, { min: 0, cap: 0, open: 0, busy: 0, n: 0 });
+      const sumSkips = keys.reduce((acc, k) => { const rr = runsBy.get(k)!; return { minDays: acc.minDays + rr.skippedMinimumPairDays, min: acc.min + rr.skippedMinimum, cap: acc.cap + rr.skippedDailyCap, open: acc.open + rr.openAtEnd, busy: acc.busy + rr.skippedBusy, n: acc.n + rr.candidates }; }, { minDays: 0, min: 0, cap: 0, open: 0, busy: 0, n: 0 });
       const summary = reportOf(trades);
       const wf = walkForwardSplit(trades, fromAll, toAll);
       const mc = monteCarloOf(trades);
@@ -227,7 +227,7 @@ async function main() {
         selection_walk_forward: selection,
         monte_carlo: { resamples: mc.resamples, sampleTrades: mc.sampleTrades, tradesPerDay: mc.tradesPerDay, pLoss90: mc.pLoss90, pLoss30: mc.pLoss30, maxDrawdown: mc.maxDrawdown },
         by_pair: byPair,
-        skipped: { below_minimum: sumSkips.min, daily_cap: sumSkips.cap, pair_busy: sumSkips.busy, candidates: sumSkips.n },
+        skipped: { below_minimum_signal_bars: sumSkips.min, below_minimum_pair_days: sumSkips.minDays, daily_cap: sumSkips.cap, pair_busy: sumSkips.busy, candidates: sumSkips.n },
         open_at_end: sumSkips.open,
         date_range: { from: iso(fromAll), to: iso(toAll) },
         data_coverage: coverage,
@@ -235,7 +235,7 @@ async function main() {
         assumptions,
       };
       const id = await save(label, params, result, fromAll, toAll);
-      results.push({ label, id, strategy: s.key, group: v.group, tag: v.tag, summary, oos: wf.outOfSample, pLoss90: mc.pLoss90, skippedMinimum: sumSkips.min, skippedDailyCap: sumSkips.cap, openAtEnd: sumSkips.open });
+      results.push({ label, id, strategy: s.key, group: v.group, tag: v.tag, summary, oos: wf.outOfSample, pLoss90: mc.pLoss90, skippedMinimum: sumSkips.min, skippedMinimumPairDays: sumSkips.minDays, skippedDailyCap: sumSkips.cap, openAtEnd: sumSkips.open });
       log("saved", label, id, summary.trades, summary.netPnlUsd);
     }
   }
