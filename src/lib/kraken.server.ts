@@ -306,6 +306,8 @@ export interface SpotOrderRequest {
   readonly userref: number;
   /** The account this order is scoped to. Never implicit. */
   readonly accountLabel: string;
+  /** Kraken `oflags=post`: post-only, cancelled by Kraken rather than taking liquidity. Absent = off. */
+  readonly postOnly?: boolean;
 }
 
 function orderFields(req: SpotOrderRequest, validate: boolean): Record<string, string> {
@@ -321,6 +323,7 @@ function orderFields(req: SpotOrderRequest, validate: boolean): Record<string, s
     timeinforce: "GTC",
     userref: String(req.userref),
   };
+  if (req.postOnly === true) fields["oflags"] = "post";
   if (validate) fields["validate"] = "true";
   return fields;
 }
@@ -603,6 +606,8 @@ export interface ExitOrderRequest {
   readonly price: number | null;
   /** "trailing-stop" only: the trailing offset in percent (Kraken: price "+<pct>%", direction set by the sell). */
   readonly trailingPct?: number;
+  /** "limit" only: post-only (`oflags=post`), for a maker take-profit. */
+  readonly postOnly?: boolean;
   readonly userref: number;
 }
 
@@ -630,6 +635,7 @@ export async function placeExitOrder(req: ExitOrderRequest, key: KrakenKey): Pro
     fields["price"] = req.price.toFixed(req.spec.pairDecimals);
   }
   if (req.ordertype === "limit") fields["timeinforce"] = "GTC";
+  if (req.ordertype === "limit" && req.postOnly === true) fields["oflags"] = "post";
   const result = await privatePost<{ txid?: string[]; descr?: { order?: string } }>("AddOrder", fields, key);
   const txid = result.txid?.[0];
   if (!txid) throw new Error("Kraken accepted the sell but returned no transaction id");
