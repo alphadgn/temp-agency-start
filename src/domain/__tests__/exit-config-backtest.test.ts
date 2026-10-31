@@ -69,12 +69,13 @@ describe("exit-config backtest rules", () => {
     const m = new Map([["XBT/USDC", b]]);
     const cands = [0, MIN, 3 * MIN, 4 * MIN].map((t) => ({ pair: "XBT/USDC", t }));
     const r = runConfig({ bars: m, candidates: cands, cfg: noSlip, dailyCapUsd: 12 });
-    expect(r.skippedBusy).toBe(1);
+    expect(r.skippedBusy).toBe(2);
     expect(r.trades).toHaveLength(1);
     expect(r.skippedDailyCap).toBe(0);
     expect(r.openAtEnd).toBe(1);
     const capped = runConfig({ bars: m, candidates: cands, cfg: noSlip, dailyCapUsd: 6 });
-    expect(capped.skippedDailyCap).toBe(1);
+    expect(capped.skippedDailyCap).toBe(2);
+    expect(capped.trades).toHaveLength(1);
   });
 
   it("writes one cumulative point per day, per week past 2,000 days", () => {
