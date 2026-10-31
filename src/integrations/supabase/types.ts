@@ -1093,6 +1093,7 @@ export type Database = {
       }
       profiles: {
         Row: {
+          accent_venue: string | null
           approval_email: string
           approval_email_verified: boolean
           automatic: boolean
@@ -1106,6 +1107,7 @@ export type Database = {
           trading_state_changed_at: string
         }
         Insert: {
+          accent_venue?: string | null
           approval_email: string
           approval_email_verified?: boolean
           automatic?: boolean
@@ -1119,6 +1121,7 @@ export type Database = {
           trading_state_changed_at?: string
         }
         Update: {
+          accent_venue?: string | null
           approval_email?: string
           approval_email_verified?: boolean
           automatic?: boolean
