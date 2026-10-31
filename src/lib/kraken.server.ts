@@ -310,7 +310,7 @@ export interface SpotOrderRequest {
   readonly postOnly?: boolean;
 }
 
-function orderFields(req: SpotOrderRequest, validate: boolean): Record<string, string> {
+export function orderFields(req: SpotOrderRequest, validate: boolean): Record<string, string> {
   // Deliberately absent: `leverage`, `reduce_only`, `oflags=viqc`. Their
   // absence is what keeps "the most this can lose is what it cost" true, and
   // that sentence is in the approval email.

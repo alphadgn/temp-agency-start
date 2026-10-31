@@ -25,6 +25,7 @@ import { createPendingPosition } from "@/lib/positions.server";
 import { krakenSpotRules, sizeVenueOrder } from "@/domain/venue-rules";
 import { spotEntryFeatures } from "@/domain/trade-features";
 import { worstCaseUsd } from "@/domain/risk-budget";
+import { entryOrderOf } from "@/domain/maker-orders";
 
 /** The exit columns of a rule, as the positions engine stores them: stop, take-profit, trailing and max hold all carry over. */
 function ruleExitParams(rule: StrategyRule): RuleExitParams {
@@ -283,9 +284,17 @@ export async function runKrakenPass(input: KrakenPassInput): Promise<KrakenPassO
     const affordable =
       quote.free === null ? ruleStake : Math.max(0, (quote.free - committedThisRunCents / 100 / quote.usdRate) / (1 + feeRate));
     // Sized through the venue-rules module: Kraken's lot, tick, ordermin and costmin.
+    // Limit (maker, post-only) entries rest at the bid; absent = today's marketable limit.
+    const entryOrder = entryOrderOf(rule);
+    const makerBid = market.liquidity.bid;
+    if (entryOrder.type === "limit_post_only" && !(makerBid !== null && makerBid > 0)) {
+      input.checklist.push(`${market.pairId} Kraken skipped: no bid to rest a post-only limit at`);
+      record("cap_refused", "no bid to rest a post-only limit at", null, 0, 0);
+      continue;
+    }
     const vs = sizeVenueOrder(krakenSpotRules(spec, Date.now()), {
       stakeUsd: Math.min(ruleStake, affordable),
-      price: market.assessment.costPrice,
+      price: entryOrder.type === "limit_post_only" ? makerBid! : market.assessment.costPrice,
       side: "buy",
       spec: market.spec,
       feeRateEstimate: feeRate,
@@ -516,6 +525,7 @@ export async function runKrakenPass(input: KrakenPassInput): Promise<KrakenPassO
           limitPrice: sized.limitPrice,
           userref,
           accountLabel: account.accountLabel,
+          postOnly: entryOrder.type === "limit_post_only",
         },
         account.key,
       );
@@ -560,6 +570,8 @@ export async function runKrakenPass(input: KrakenPassInput): Promise<KrakenPassO
         symbol: market.spec.base,
         bucket,
         mode,
+        entry_order: entryOrder.type === "limit_post_only" ? "limit_post_only" : null,
+        cancel_after_ms: entryOrder.cancelAfterBars === null ? null : entryOrder.cancelAfterBars * spotIndicatorsOf(rule).intervalMinutes * 60_000,
       })
       .select("id")
       .single();
