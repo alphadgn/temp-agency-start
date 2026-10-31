@@ -179,3 +179,8 @@
 - [x] 7. Entry-signal prediction model (spot: shadow; prediction markets: shadow, fails drawdown only)
 - [x] 8. Entry-logic code audit
 - [ ] Signed-in screenshots and 320/390px checks of strategy pages: blocked, wallet-only login cannot be minted for the founder from this sandbox
+
+## 2026-10-31 (eve): founder batch, profitable-setups library + paper tournament
+- [ ] 1 Profitable setups library (auto-add on gate pass, daily re-check Active/Watch/Removed, filters, venue accents, "Auto-promote passing setups to live" off by default): waits on founder decisions (auto-promote target, live paths)
+- [ ] 2 Paper tournament on $10,000 (sub-budgets, real-book fills, Kalshi depth + fee, min sample, retire/reallocate, weekly walk-forward retune, dashboard): waits on founder decisions (no $10,000 paper ledger exists today; stake sizing; 50 vs 100 trade rule)
+- [ ] 3 Build, tests, security scan, grants check, report
