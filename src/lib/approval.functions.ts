@@ -850,8 +850,12 @@ async function confirmCore(
         shares: proposal.size,
         signatureType: stored.signatureType,
         funderAddress: stored.funderAddress,
+        beforeSend: switchGate(proposal.user_id),
       });
-    } catch {
+    } catch (err) {
+      if (isTradingHalted(err)) {
+        return stop("Approved, but trading was paused", "Trading was paused or stopped before the order left, so no order was sent.");
+      }
       result = {
         kind: "unknown",
         detail: "the request to the venue did not complete and its outcome cannot be read",
@@ -859,10 +863,16 @@ async function confirmCore(
     }
 
     if (result.kind === "placed") {
-      await supabaseAdmin
+      const placedWrite = await supabaseAdmin
         .from("proposals")
         .update({ state: "placed", order_id: result.orderId, error: null })
         .eq("id", proposal.id);
+      if (isHaltedWrite(placedWrite.error)) {
+        return haltedInFlight(proposal, "polymarket", result.orderId, async () => {
+          const { cancelOrder } = await import("@/lib/clob.server");
+          await cancelOrder({ privateKey: stored.privateKey, creds: stored.creds, orderId: result.orderId });
+        }, shape, liveCents);
+      }
       const detail = `order ${result.orderId} accepted by the venue: BUY ${result.shares} ${proposal.outcome.toUpperCase()} at ${result.priceCents}c`;
       await record(proposal, "placed", Date.now(), detail);
       // An accepted GTC order is not a fill. The position is written when the
@@ -962,6 +972,39 @@ export const rejectOwnProposal = createServerFn({ method: "POST" })
   });
 
 
+/**
+ * The venue accepted an order in the same instant the switch flipped, and the
+ * database guard refused to record it as placed. Cancel it at once and keep
+ * the order id on the row so the record and any later Stop can find it.
+ */
+async function haltedInFlight(
+  proposal: ProposalRow,
+  venue: "kraken" | "polymarket",
+  orderId: string,
+  cancel: () => Promise<void>,
+  shape: ReturnType<typeof shapeOf>,
+  liveCents: number,
+): Promise<DecisionResult> {
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  let cancelled = false;
+  try {
+    await cancel();
+    cancelled = true;
+  } catch {
+    cancelled = false;
+  }
+  const name = venue === "kraken" ? "Kraken" : "Polymarket";
+  const detail = cancelled
+    ? `${name} accepted order ${orderId} as the switch flipped; it was cancelled at once.`
+    : `${name} accepted order ${orderId} as the switch flipped and the cancel did not confirm: check open orders on ${name}.`;
+  await supabaseAdmin
+    .from("proposals")
+    .update({ state: cancelled ? "cancelled" : "unknown", order_id: orderId, venue_order_id: orderId, error: detail })
+    .eq("id", proposal.id);
+  await record(proposal, cancelled ? "cancelled" : "unknown", Date.now(), detail);
+  return { state: cancelled ? "cancelled" : "unknown", headline: "Trading was stopped while the order was in flight", detail, ...shape, liveCents };
+}
+
 /* ------------------------------------------------------------------ Kraken */
 
 /**
@@ -1010,11 +1053,19 @@ async function placeKrakenOrder(
   await record(proposal, "placing", Date.now(), `sending BUY ${proposal.size} ${proposal.pair} at ${(proposal.limit_cents / 100).toFixed(2)} to Kraken`);
 
   try {
-    const placed = await placeSpotOrder(req, account.key);
-    await supabaseAdmin
+    // Kill switch: re-read inside placeSpotOrder, after the pre-check and immediately before AddOrder.
+    const placed = await placeSpotOrder(req, account.key, switchGate(proposal.user_id));
+    const placedWrite = await supabaseAdmin
       .from("proposals")
       .update({ state: "placed", order_id: placed.txid, venue_order_id: placed.txid, error: null })
       .eq("id", proposal.id);
+    if (isHaltedWrite(placedWrite.error)) {
+      const key = account.key;
+      return haltedInFlight(proposal, "kraken", placed.txid, async () => {
+        const { cancelOrderById } = await import("@/lib/kraken.server");
+        await cancelOrderById(placed.txid, key);
+      }, shape, liveCents);
+    }
     const detail = `order ${placed.txid} accepted by Kraken: BUY ${proposal.size} ${proposal.pair} at ${(proposal.limit_cents / 100).toFixed(2)}`;
     await record(proposal, "placed", Date.now(), detail);
     // A marketable limit can fill at once: record any fill Kraken already reports.
@@ -1032,6 +1083,9 @@ async function placeKrakenOrder(
       liveCents,
     };
   } catch (err) {
+    if (isTradingHalted(err)) {
+      return stop("Approved, but trading was paused", "Trading was paused or stopped after Kraken's pre-check and before AddOrder, so no order was sent.");
+    }
     const detail = err instanceof Error ? err.message : "the request to Kraken did not complete";
     await supabaseAdmin.from("proposals").update({ state: "unknown", error: detail }).eq("id", proposal.id);
     await record(proposal, "unknown", Date.now(), detail);
@@ -1066,8 +1120,14 @@ async function placeRobinhoodOrder(
     loadAccount: loadRobinhood,
     placeLimitBuy,
     captureFills: captureRobinhoodFills,
+    beforeSend: switchGate(proposal.user_id),
+    cancelOrder: async (key, orderId) => {
+      const { cancelOrder } = await import("@/lib/robinhood-api.server");
+      await cancelOrder(key, orderId);
+    },
     markPlaced: async (id, orderId) => {
-      await supabaseAdmin.from("proposals").update({ state: "placed", order_id: orderId, venue_order_id: orderId, error: null }).eq("id", id);
+      const w = await supabaseAdmin.from("proposals").update({ state: "placed", order_id: orderId, venue_order_id: orderId, error: null }).eq("id", id);
+      if (w.error) throw new Error(w.error.message);
     },
     markUnknown: async (id, detail) => {
       await supabaseAdmin.from("proposals").update({ state: "unknown", error: detail }).eq("id", id);
@@ -1075,6 +1135,11 @@ async function placeRobinhoodOrder(
     record: (type, detail) => record(proposal, type, Date.now(), detail),
   });
   if (out.kind === "stopped") return stop(out.headline, out.detail);
+  if (out.kind === "halted") {
+    await supabaseAdmin.from("proposals").update({ state: "cancelled", order_id: out.orderId, venue_order_id: out.orderId, error: out.detail }).eq("id", proposal.id);
+    await record(proposal, "cancelled", Date.now(), out.detail);
+    return { state: "cancelled", headline: out.headline, detail: out.detail, ...shape, liveCents };
+  }
   if (out.kind === "placed") {
     return {
       state: "placed",
