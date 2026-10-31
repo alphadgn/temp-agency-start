@@ -161,7 +161,9 @@
 
 ## 2026-10-31 (pm): profitability batch
 - [x] 1 Exit and fee sweep (backtest only): 5,950 configurations, walk-forward picker, gate, PBO/DSR; rows `founder-sweep-2026-10-31-*`. None passed.
-- [ ] 2 "Back 2 the Future" panel on Kraken spot strategy pages (Apply live only on passing, paper for failing, versions + revert)
-- [ ] 3 Backtest chart on the Strategies page (filters, ranges, venue colours, legend)
-- [ ] 4 Kill switch mid-run stop test per venue (Kraken real OpenOrders, RH stub, Kalshi, every desk loop)
+- [x] 2 "Back 2 the Future" panel on Kraken spot strategy pages (Apply live only on passing, paper for failing, versions + revert)
+- [ ] 2b Signed-in screen check of the panel and chart: the minted test account has no linked wallet, so the app signs it out; needs the founder's session
+- [x] 3 Backtest chart on the Strategies page (filters, ranges, venue colours, legend)
+- [x] 4 Kill switch mid-run stop test per venue (Kraken real OpenOrders: 0 found; Kalshi and Robinhood not connected; desk loops tested)
+- [ ] 4b Live cancel at Kalshi/Robinhood: waits on a stored key and an open order
 - [ ] Build, tests, security scan, grants check
