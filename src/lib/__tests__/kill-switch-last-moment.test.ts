@@ -26,7 +26,7 @@ vi.mock("@/integrations/supabase/client.server", () => ({
   },
 }));
 
-const spec = { krakenName: "XXBTZUSD", canonicalId: "XBTUSD", pairDecimals: 1, lotDecimals: 8, orderMin: 0.00005, tickSize: 0.1 };
+const spec = { krakenName: "XXBTZUSD", canonicalId: "XBTUSD", base: "XBT", quote: "USD", pairDecimals: 1, lotDecimals: 8, orderMin: 0.00005, tickSize: 0.1 };
 const req = { spec, volume: 0.0001, limitPrice: 60000, userref: 42, accountLabel: "test" };
 const key = { apiKey: "k", apiSecret: Buffer.from("secret").toString("base64") };
 
