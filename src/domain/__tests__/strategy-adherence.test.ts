@@ -143,7 +143,8 @@ describe("exactly one armed strategy", () => {
     expect(out.notes.join(" ")).toContain("no strategy armed");
     expect(JSON.stringify(inserts)).toContain("no strategy armed");
     vi.doUnmock("@/lib/trading-state.server");
-  });
+    // A fresh module graph is imported here; on a loaded runner that alone can exceed 5s.
+  }, 30_000);
 });
 
 describe("Kraken and Robinhood share one rule evaluator", () => {
