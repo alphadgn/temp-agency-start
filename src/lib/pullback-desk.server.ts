@@ -150,7 +150,9 @@ export async function runPullbackPass(input: PullbackPassInput): Promise<Pullbac
       input.checklist.push(`${line}; a ${pairId} position is already open or waiting ✗`);
       continue;
     }
-    const entry = top.ask !== null && top.ask <= setup.entry * (1 + (rule.slippage_bps ?? 50) / 10_000) ? top.ask : setup.entry;
+    // Post-only limits rest at the trigger close; "market" keeps the marketable limit.
+    const maker = params.entry_order_type === "limit_post_only";
+    const entry = maker ? setup.entry : top.ask !== null && top.ask <= setup.entry * (1 + (rule.slippage_bps ?? 50) / 10_000) ? top.ask : setup.entry;
     const rawSize = pullbackSize({ entry, stop: setup.stop, maxStakeUsd: rule.max_stake_usd, riskUsd: params.risk_per_trade_usd });
     const vs = sizeVenueOrder(krakenSpotRules(spec, Date.now()), { stakeUsd: rawSize * entry, price: entry, side: "buy", spec, feeRateEstimate: DEFAULT_TAKER_RATE });
     const sized = vs.ok ? { ok: true as const, volume: vs.qty, limitPrice: vs.limitPrice, costUsd: vs.costUsd } : vs;
@@ -260,7 +262,7 @@ export async function runPullbackPass(input: PullbackPassInput): Promise<Pullbac
     if (short) { out.capRefused += 1; record("cap_refused", short.detail, null); continue; }
     if (!account!.canTrade || !account!.key) { out.refused += 1; record("cap_refused", "the Kraken key cannot create orders", null); continue; }
     const userref = Math.floor(now / 1000) % 2_000_000_000;
-    const pre = await preflightOrder({ spec, volume: sized.volume, limitPrice: sized.limitPrice, userref, accountLabel: account!.accountLabel }, account!.key);
+    const pre = await preflightOrder({ spec, volume: sized.volume, limitPrice: sized.limitPrice, userref, accountLabel: account!.accountLabel, postOnly: maker }, account!.key);
     if (!pre.ok) { out.refused += 1; record("cap_refused", `pre-flight rejected: ${pre.detail}`, null); continue; }
 
     const tokens = mintTokens();
@@ -273,6 +275,8 @@ export async function runPullbackPass(input: PullbackPassInput): Promise<Pullbac
       rationale: `Perfect Pullback: ${setup.line}. Stop ${setup.stop}, target ${setup.target ?? "none"}. Exits are automatic.`,
       state: "pending", approve_token_hash: tokens.approveHash, reject_token_hash: tokens.rejectHash,
       token_expires_at: expiresAt.toISOString(), symbol: spec.base, bucket, mode: "live",
+      entry_order: maker ? "limit_post_only" : null,
+      cancel_after_ms: maker ? params.cancel_after_bars * params.timeframe_minutes * 60_000 : null,
     }).select("id").single();
     if (error) throw new Error(error.message);
     await createPendingPosition({

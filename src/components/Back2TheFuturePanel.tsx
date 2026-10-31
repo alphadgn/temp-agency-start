@@ -89,14 +89,19 @@ export function Back2TheFuturePanel({ strategy }: { strategy: SweepStrategy }) {
   }
 
   const rows = panel?.rows ?? [];
-  const shown = showAll ? rows : rows.slice(0, 10);
+  // Default: the picker's current pick plus the top 3; "Show all" lists the rest.
+  const pickRow = rows.find((r) => r.id === panel?.currentPick?.id);
+  const shown = showAll ? rows : [...(pickRow ? [pickRow] : []), ...rows.filter((r) => r.id !== pickRow?.id).slice(0, 3)];
 
   return (
     <section className="panel mt-6 p-4" aria-labelledby={`b2f-${strategy}`}>
       <h2 id={`b2f-${strategy}`} className="text-xl">Back 2 the Future: {SWEEP_STRATEGY_LABEL[strategy]}</h2>
-      <p className="mt-1 max-w-3xl text-sm text-ink-muted">
-        Backtest, not a forecast. Each configuration is this strategy's own entry signals replayed on Kraken 1-minute data with 0.80% taker / 0.40% maker fees and 25 bps slippage, scored only on data the picker had not seen (12-month train, 3-month test). Apply live needs a pass on the profitability gate.
-      </p>
+      <details className="mt-1 max-w-3xl text-sm text-ink-muted">
+        <summary className="stencil cursor-pointer text-xs">More</summary>
+        <p className="mt-1">
+          Backtest, not a forecast. Each configuration is this strategy's own entry signals replayed on Kraken 1-minute data with 0.80% taker / 0.40% maker fees and 25 bps slippage, scored only on data the picker had not seen (12-month train, 3-month test). Apply live needs a pass on the profitability gate.
+        </p>
+      </details>
       {q.isLoading && <p className="mt-3 font-mono text-xs">Loading the sweep.</p>}
       {q.isError && <p className="mt-3 font-mono text-xs">The sweep could not be read: {(q.error as Error).message}</p>}
       {panel && !panel.available && <p className="mt-3 font-mono text-xs">No sweep has been run for this strategy yet.</p>}
@@ -167,9 +172,9 @@ export function Back2TheFuturePanel({ strategy }: { strategy: SweepStrategy }) {
               );
             })}
           </ul>
-          {rows.length > 10 && (
-            <button type="button" className={`${BTN} mt-3`} onClick={() => setShowAll((v) => !v)}>{showAll ? "Show the top 10" : `Show all ${rows.length} listed`}</button>
-          )}
+          {rows.length > shown.length || showAll ? (
+            <button type="button" className={`${BTN} mt-3`} onClick={() => setShowAll((v) => !v)}>{showAll ? "Show the pick and top 3" : `Show all ${rows.length} listed`}</button>
+          ) : null}
         </>
       )}
 

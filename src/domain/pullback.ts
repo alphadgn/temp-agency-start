@@ -56,6 +56,10 @@ export const pullbackParamsSchema = z.object({
   min_profit_pct: z.number().finite().min(0).max(20).default(0.3),
   /** Sell at max hold even at a loss. */
   force_exit_at_max_hold: z.boolean().default(false),
+  /** Live entry order: "market" (marketable limit, as before) or a post-only limit at the trigger close. */
+  entry_order_type: z.enum(["market", "limit_post_only"]).default("market"),
+  /** Signal bars an unfilled post-only limit rests before it is cancelled ("missed"). */
+  cancel_after_bars: z.number().int().min(1).max(50).default(3),
 }).refine((p) => p.ema_fast < p.ema_slow, { message: "ema_fast must be shorter than ema_slow" })
   .refine((p) => p.min_candles >= p.ema_slow && p.min_candles >= p.volume_lookback * 2 + 1, {
     message: "min_candles must cover the slow EMA and both volume windows",

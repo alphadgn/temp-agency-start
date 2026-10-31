@@ -160,6 +160,23 @@ export const strategyRuleSchema = z
     min_account_balance_usd: z.number().finite().min(0).max(10_000_000).nullish(),
     /** Sell at max hold even at a loss. Absent = off: it keeps holding until the take-profit or a stop. */
     force_exit_at_max_hold: z.boolean().nullish(),
+    /**
+     * Entry order type (src/domain/maker-orders.ts). Absent = "market" (today's
+     * marketable limit GTC). "limit_post_only" rests a post-only limit at the
+     * bid and cancels it unfilled after cancel_after_bars signal bars.
+     */
+    entry_order_type: z.enum(["market", "limit_post_only"]).nullish(),
+    cancel_after_bars: z.number().int().min(1).max(50).nullish(),
+    /** Stationary stop from a % (stop_loss_pct) or ×ATR(14). Absent = %. */
+    stop_mode: z.enum(["pct", "atr"]).nullish(),
+    stop_atr_mult: z.number().finite().min(0.5).max(10).nullish(),
+    /** Native Kraken trailing stop by % (trailing_stop_pct) or ×ATR(14). Absent = %. */
+    trail_mode: z.enum(["pct", "atr"]).nullish(),
+    trail_atr_mult: z.number().finite().min(0.5).max(10).nullish(),
+    /** Place the trailing stop only once the high reaches entry + 1R. Absent = at once. */
+    trail_start_after_r: z.boolean().nullish(),
+    /** Take-profit as a maker (post-only) limit. Absent = taker. take_profit_pct null = none (let winners run). */
+    take_profit_post_only: z.boolean().nullish(),
     /** Optional signal filters (see src/domain/signals.ts). Absent = none: the rule behaves as before. */
     signal_filters: z
       .record(z.string(), z.object({ op: z.enum(["gte", "lte"]), value: z.number().finite() }).strict())

@@ -291,6 +291,8 @@ export interface StoredStrategy {
   /** The Hedge Point settings (current version), or null for other kinds or settings that no longer validate. */
   readonly hedge: import("@/domain/hedge-point").HedgeParams | null;
   readonly autoExitAgreedAt: string | null;
+  /** A Back 2 the Future paper copy: it can never trade real funds. */
+  readonly paperOnly?: boolean;
 }
 
 function readRules(params: unknown): StrategyRule[] {
@@ -327,6 +329,7 @@ export const listStrategies = createServerFn({ method: "GET" })
       short: strategyKindOf(r.kind) === "short" ? readShortParams((r.params as { short?: unknown } | null)?.short) : null,
       hedge: strategyKindOf(r.kind) === "hedge_point" ? readHedgeParams((r.params as { hedge?: unknown } | null)?.hedge) : null,
       autoExitAgreedAt: r.auto_exit_agreed_at,
+      paperOnly: Boolean((r.params as { paper_only?: unknown } | null)?.paper_only),
     }));
   });
 

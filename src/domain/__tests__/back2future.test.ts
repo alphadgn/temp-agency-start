@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { applyBlockers, canApply, changeLines, reentryValuesFor } from "../back2future";
-import { lineStyles, windowSeries, filterSeries, type ChartSeries } from "../backtest-chart";
+import { assetOfSymbol, lineStyles, strategyFilterName, windowSeries, filterSeries, type ChartSeries } from "../backtest-chart";
 import type { SweepConfig } from "../exit-sweep";
 
 const cfg: SweepConfig = { order: "taker", cancelBars: 0, stop: { kind: "pct", pct: 3 }, trail: { kind: "pct", pct: 4 }, tpPct: 7.5 };
@@ -62,5 +62,20 @@ describe("a paper-only copy can never trade real funds", () => {
   it("Go live refuses it and a live desk run downgrades it to paper", () => {
     expect(read("go-live.server.ts")).toMatch(/paper_only/);
     expect(read("desk-run.server.ts")).toMatch(/paper_only[\s\S]{0,200}forcePaper: true/);
+  });
+});
+
+describe("backtest chart filter buttons", () => {
+  it("same market, one asset button", () => {
+    for (const [sym, want] of [["XBT/USDC", "BTC"], ["XBTUSDC", "BTC"], ["XXBTZUSD", "BTC"], ["BTC-USD", "BTC"], ["ETH", "ETH"], ["ETHUSDC", "ETH"], ["XETHZUSD", "ETH"], ["SOL", "SOL"], ["SOLUSDC", "SOL"], ["SOL/USD", "SOL"]] as const) {
+      expect(assetOfSymbol(sym)).toBe(want);
+    }
+  });
+  it("the sweep's Re-entry and the saved Re-entry strategy share a button", () => {
+    expect(strategyFilterName("Re-entry")).toBe("Re-entry strategy");
+    expect(strategyFilterName("Re-entry strategy")).toBe("Re-entry strategy");
+    expect(strategyFilterName("Perfect Pullback strategy")).toBe("Perfect Pullback");
+    expect(strategyFilterName("The Hedge Point — Order Flow Only")).toBe("The Hedge Point (Order-flow)");
+    expect(strategyFilterName("My Kraken strategy")).toBe("My Kraken strategy");
   });
 });

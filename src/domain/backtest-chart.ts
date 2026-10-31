@@ -111,11 +111,30 @@ export function windowSeries(s: ChartSeries, range: ChartRangeKey, nowMs: number
   return { ...s, points, tooLittle: inside.length < 2, windowFrom: from, windowTo: end };
 }
 
-/** Kraken/venue symbol to the asset the filter uses ("XBT/USDC" -> "BTC"). */
+/**
+ * Kraken/venue symbol to the asset the filter uses: "XBT/USDC", "XBTUSDC",
+ * "XXBTZUSD" and "BTC-USD" are all "BTC"; "ETHUSDC" is "ETH".
+ */
 export function assetOfSymbol(symbol: string): string {
-  const base = symbol.toUpperCase().split(/[/-]/)[0] ?? symbol;
+  let base = symbol.toUpperCase().split(/[/-]/)[0] ?? symbol;
+  // Glued pairs: drop a trailing quote (Kraken also prefixes Z to fiat quotes).
+  base = base.replace(/Z?(USDC|USDT|USD|EUR|GBP)$/, "") || base;
   const b = base.replace(/^X(?=XBT|ETH)/, "").replace(/^XX/, "X");
   return b === "XBT" ? "BTC" : b === "XETH" ? "ETH" : b;
+}
+
+/**
+ * One filter button per strategy. The sweep and review backtests ran the
+ * founder's saved Re-entry strategy (affa77c3) and the house Pullback and
+ * Hedge Point, so their short keys and the saved strategy names are the same
+ * strategy and share a button.
+ */
+export function strategyFilterName(name: string): string {
+  const n = name.trim();
+  if (/^re-?entry( strategy)?$/i.test(n)) return "Re-entry strategy";
+  if (/^perfect pullback( strategy)?$/i.test(n)) return "Perfect Pullback";
+  if (/hedge point/i.test(n) && /order[- ]?flow/i.test(n)) return "The Hedge Point (Order-flow)";
+  return n;
 }
 
 /** Cumulative realised P&L from closing fills, starting at 0 at the first fill. */

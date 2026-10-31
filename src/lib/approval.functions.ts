@@ -100,6 +100,9 @@ type ProposalRow = {
   venue: string | null;
   pair: string | null;
   userref: number | null;
+  /** "limit_post_only" when the rule asked for a maker entry; null = today's marketable limit. */
+  entry_order?: string | null;
+  cancel_after_ms?: number | null;
 };
 
 /** Which venue this proposal belongs to. Polymarket unless it says otherwise. */
@@ -1057,6 +1060,8 @@ async function placeKrakenOrder(
     limitPrice: proposal.limit_cents / 100,
     userref: proposal.userref ?? Math.floor(Date.now() / 1000) % 2_000_000_000,
     accountLabel: account.accountLabel,
+    // Post-only only when the desk wrote it on the proposal (rule entry_order_type); absent = today's order.
+    postOnly: proposal.entry_order === "limit_post_only",
   };
 
   const pre = await preflightOrder(req, account.key);
@@ -1069,7 +1074,10 @@ async function placeKrakenOrder(
     const placed = await placeSpotOrder(req, account.key, switchGate(proposal.user_id));
     const placedWrite = await supabaseAdmin
       .from("proposals")
-      .update({ state: "placed", order_id: placed.txid, venue_order_id: placed.txid, error: null })
+      .update({
+        state: "placed", order_id: placed.txid, venue_order_id: placed.txid, error: null,
+        ...(proposal.entry_order === "limit_post_only" && proposal.cancel_after_ms ? { cancel_after_at: new Date(Date.now() + proposal.cancel_after_ms).toISOString() } : {}),
+      })
       .eq("id", proposal.id);
     if (isHaltedWrite(placedWrite.error)) {
       const key = account.key;

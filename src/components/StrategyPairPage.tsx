@@ -10,6 +10,7 @@ import { CategoryHealthPanel } from "@/components/CategoryHealthPanel";
 import { CategoryRulesCard } from "@/components/CategoryRulesCard";
 import { Back2TheFuturePanel } from "@/components/Back2TheFuturePanel";
 import { BacktestChart } from "@/components/BacktestChart";
+import { useSelectAccent } from "@/lib/accent";
 import {
   strategiesFor,
   strategyCategoryById,
@@ -25,6 +26,8 @@ import {
 export function StrategyPairPage({ venueId, categoryId }: { venueId: string; categoryId: string }) {
   const venue = strategyVenueById(venueId);
   const category = strategyCategoryById(categoryId);
+  // Picking a venue in the Strategy menu sets the app-wide accent (saved for the holder).
+  useSelectAccent(venue?.id ?? "");
   if (!venue || !category) return null;
   const sources = strategiesFor(venue.id, category.id);
   return (

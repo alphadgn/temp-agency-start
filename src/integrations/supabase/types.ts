@@ -1093,6 +1093,7 @@ export type Database = {
       }
       profiles: {
         Row: {
+          accent_venue: string | null
           approval_email: string
           approval_email_verified: boolean
           automatic: boolean
@@ -1106,6 +1107,7 @@ export type Database = {
           trading_state_changed_at: string
         }
         Insert: {
+          accent_venue?: string | null
           approval_email: string
           approval_email_verified?: boolean
           automatic?: boolean
@@ -1119,6 +1121,7 @@ export type Database = {
           trading_state_changed_at?: string
         }
         Update: {
+          accent_venue?: string | null
           approval_email?: string
           approval_email_verified?: boolean
           automatic?: boolean
@@ -1138,6 +1141,8 @@ export type Database = {
           approve_token_hash: string | null
           avg_fill_cents: number | null
           bucket: string | null
+          cancel_after_at: string | null
+          cancel_after_ms: number | null
           condition_id: string | null
           created_at: string
           decided_at: string | null
@@ -1145,6 +1150,7 @@ export type Database = {
           decision_notice_claimed_at: string | null
           decision_notice_message_id: string | null
           edge_points: number | null
+          entry_order: string | null
           error: string | null
           expiry_at: string | null
           fee_cents: number
@@ -1181,6 +1187,8 @@ export type Database = {
           approve_token_hash?: string | null
           avg_fill_cents?: number | null
           bucket?: string | null
+          cancel_after_at?: string | null
+          cancel_after_ms?: number | null
           condition_id?: string | null
           created_at?: string
           decided_at?: string | null
@@ -1188,6 +1196,7 @@ export type Database = {
           decision_notice_claimed_at?: string | null
           decision_notice_message_id?: string | null
           edge_points?: number | null
+          entry_order?: string | null
           error?: string | null
           expiry_at?: string | null
           fee_cents?: number
@@ -1224,6 +1233,8 @@ export type Database = {
           approve_token_hash?: string | null
           avg_fill_cents?: number | null
           bucket?: string | null
+          cancel_after_at?: string | null
+          cancel_after_ms?: number | null
           condition_id?: string | null
           created_at?: string
           decided_at?: string | null
@@ -1231,6 +1242,7 @@ export type Database = {
           decision_notice_claimed_at?: string | null
           decision_notice_message_id?: string | null
           edge_points?: number | null
+          entry_order?: string | null
           error?: string | null
           expiry_at?: string | null
           fee_cents?: number

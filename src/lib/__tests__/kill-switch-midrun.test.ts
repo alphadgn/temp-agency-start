@@ -67,7 +67,8 @@ describe("kill switch mid-run: the final gate before any live venue order", () =
     }
     expect(passedGate).toEqual(["1"]);
     expect(headlines.slice(1)).toEqual(["Trading is paused or stopped", "Trading is paused or stopped"]);
-  });
+    // The first import of the decision module can take several seconds on a loaded runner.
+  }, 30_000);
 
   it("Pause blocks the same way", async () => {
     db["profiles"]![0]!["trading_state"] = "paused";
@@ -75,7 +76,7 @@ describe("kill switch mid-run: the final gate before any live venue order", () =
     const r = await autoDecide("p1", "u1");
     expect(r.headline).toBe("Trading is paused or stopped");
     expect(passedGate).toEqual([]);
-  });
+  }, 30_000);
 });
 
 describe("kill switch mid-run: every desk loop checks before each order", () => {

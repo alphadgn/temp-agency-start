@@ -37,7 +37,16 @@ export function ruleHasStop(rule: RuleStopFields): boolean {
 export const NO_STOP_TEXT = "every rule needs both a stop-loss % and a trailing stop % above 0 (percent of the trade amount)";
 
 /** The first rule missing either stop, in words; null when every rule has both. */
-export function rulesStopProblem(rules: readonly (RuleStopFields & { readonly asset?: string })[]): string | null {
+/**
+ * "Start trailing after +1R" leaves only the stationary stop in place until
+ * the trade gains 1R, which the both-stops-at-entry rule does not allow. The
+ * exits engine supports it; saving it stays refused until the founder decides.
+ */
+export const TRAIL_AFTER_R_ALLOWED = false;
+export const TRAIL_AFTER_R_TEXT = "Not saved: \"start trailing after +1R\" is not enabled yet. Every trade must open with both a stop-loss and a trailing stop in place.";
+
+export function rulesStopProblem(rules: readonly (RuleStopFields & { readonly asset?: string; readonly trail_start_after_r?: boolean | null | undefined })[]): string | null {
+  if (!TRAIL_AFTER_R_ALLOWED && rules.some((r) => r.trail_start_after_r === true)) return TRAIL_AFTER_R_TEXT;
   const i = rules.findIndex((r) => !ruleHasStop(r));
   if (i < 0) return null;
   const r = rules[i]!;

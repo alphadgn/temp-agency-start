@@ -53,13 +53,13 @@
   --color-secondary-foreground: var(--fg);
   --color-muted: var(--bg-sunk);
   --color-muted-foreground: var(--fg-muted);
-  --color-accent: var(--lime);
-  --color-accent-foreground: var(--fg);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-fg);
   --color-destructive: var(--tie);
   --color-destructive-foreground: oklch(1 0 0);
   --color-border: var(--line);
   --color-input: var(--line);
-  --color-ring: var(--fg);
+  --color-ring: var(--accent-ring);
 }
 
 :root {
@@ -218,9 +218,32 @@
   box-shadow: 4px 4px 0 0 var(--line);
 }
 
-/* Focus ring: lime on ink, visible in both themes, square like everything else. */
+/*
+ * App-wide accent: follows the venue the holder selected in the Strategy menu
+ * (saved per holder). UI highlights only; venue lines in charts keep their own
+ * colours. No selection = the original lime. Each pair is AA on its fill, and
+ * the ring is chosen to show against cream paper.
+ */
+:root {
+  --accent: var(--lime);
+  --accent-fg: oklch(0.2764 0.0239 264.07);
+  --accent-ring: var(--lime);
+}
+:root[data-accent="kraken"] { --accent: #7132f5; --accent-fg: #ffffff; --accent-ring: #7132f5; }
+:root[data-accent="robinhood"] { --accent: #ccff00; --accent-fg: #111111; --accent-ring: #111111; }
+:root[data-accent="kalshi"] { --accent: #00dd94; --accent-fg: #014737; --accent-ring: #014737; }
+:root[data-accent="user-data"] { --accent: #5d6470; --accent-fg: #ffffff; --accent-ring: #5d6470; }
+.dark:root[data-accent="robinhood"] { --accent-ring: #ccff00; }
+.dark:root[data-accent="kalshi"] { --accent-ring: #00dd94; }
+.dark:root[data-accent="user-data"] { --accent-ring: #cfc8b6; }
+.accent-fill {
+  background-color: var(--accent);
+  color: var(--accent-fg);
+}
+
+/* Focus ring: the accent, visible in both themes, square like everything else. */
 :where(a, button, input, select, textarea, [tabindex]):focus-visible {
-  outline: 3px solid var(--lime);
+  outline: 3px solid var(--accent-ring);
   outline-offset: 2px;
   border-radius: 0;
 }

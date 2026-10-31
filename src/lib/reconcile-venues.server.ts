@@ -80,7 +80,16 @@ export async function reconcileVenueOrdersFor(userId: string): Promise<VenueReco
     .eq("mode", "live")
     .in("venue", ["kraken", "robinhood"])
     .in("state", ["placed", "resting"]);
-  const all = (rows ?? []) as Record<string, unknown>[];
+  let all = (rows ?? []) as Record<string, unknown>[];
+  // Post-only limit entries past their cancel-after time: cancel, log "missed" or keep the partial fill.
+  const expiredNotes: string[] = [];
+  const due = all.filter((r) => r["venue"] === "kraken" && r["entry_order"] === "limit_post_only" && typeof r["cancel_after_at"] === "string" && Date.parse(r["cancel_after_at"] as string) <= Date.now());
+  if (due.length > 0) {
+    const { expireMakerEntries } = await import("@/lib/maker-entry.server");
+    const done = await expireMakerEntries(userId, due);
+    expiredNotes.push(...done.notes);
+    all = all.filter((r) => !done.missedIds.includes(String(r["id"])));
+  }
   const { reconcileKrakenOrders } = await import("@/lib/reconcile.functions");
   const k = await reconcileKrakenOrders(userId, all.filter((r) => r["venue"] === "kraken"));
   const r = await reconcileRobinhoodOrders(userId, all.filter((r) => r["venue"] === "robinhood"));
@@ -90,6 +99,6 @@ export async function reconcileVenueOrdersFor(userId: string): Promise<VenueReco
     resting: k.resting + r.resting,
     cancelled: k.cancelled + r.cancelled,
     unreadable: k.unreadable + r.unreadable,
-    notes: [...k.notes, ...r.notes],
+    notes: [...expiredNotes, ...k.notes, ...r.notes],
   };
 }
