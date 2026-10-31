@@ -213,7 +213,10 @@ function VenueStatusList({ status, busy }: { status: KillSwitchStatus | null; bu
   const byVenue = new Map((run?.venues ?? []).map((v) => [v.venue, v]));
   const shown: StopVenue[] = [...VENUES, ...(byVenue.has("polymarket") ? (["polymarket"] as const) : [])];
   const finished = !busy && run?.finishedAtIso ? run.finishedAtIso : null;
-  const overall = finished
+  const verification = run?.via === "verification";
+  const overall = finished && verification
+    ? `Stop path check at ${clock(finished)}: open orders listed at each venue, trading state not changed`
+    : finished
     ? overallStopLine(
         (run?.venues ?? []).map((v) => ({ ...v, cancelledIds: [] })),
         clock(finished),
@@ -227,7 +230,7 @@ function VenueStatusList({ status, busy }: { status: KillSwitchStatus | null; bu
       {overall && (
         <p className={cn("border-2 border-line p-2 font-bold", hasErrors ? "bg-tie text-background" : finished ? "bg-lime text-ink" : "bg-paper text-ink")}>
           {overall}
-          {run && !busy && <span className="block text-[11px] font-normal">Last Stop started {new Date(run.startedAtIso).toLocaleString()}</span>}
+          {run && !busy && <span className="block text-[11px] font-normal">{verification ? "Check started" : "Last Stop started"} {new Date(run.startedAtIso).toLocaleString()}</span>}
         </p>
       )}
       <ul className="space-y-2">

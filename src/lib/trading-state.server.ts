@@ -212,6 +212,8 @@ export interface KillSwitchStatus {
   readonly lastRun: {
     readonly startedAtIso: string;
     readonly finishedAtIso: string | null;
+    /** "verification" = a read-only check that listed open orders without changing the trading state. */
+    readonly via: string | null;
     readonly venues: readonly Omit<VenueStopReport, "cancelledIds">[];
   } | null;
 }
@@ -222,15 +224,16 @@ export async function readKillSwitchStatus(userId: string): Promise<KillSwitchSt
     supabaseAdmin.from("kraken_credentials").select("api_key").eq("user_id", userId).maybeSingle(),
     supabaseAdmin.from("kalshi_credentials").select("user_id").eq("user_id", userId).maybeSingle(),
     supabaseAdmin.from("robinhood_credentials").select("user_id").eq("user_id", userId).maybeSingle(),
-    supabaseAdmin.from("kill_switch_runs").select("started_at,finished_at,venues").eq("user_id", userId).order("started_at", { ascending: false }).limit(1).maybeSingle(),
+    supabaseAdmin.from("kill_switch_runs").select("started_at,finished_at,venues,via").eq("user_id", userId).order("started_at", { ascending: false }).limit(1).maybeSingle(),
   ]);
-  const r = run.data as { started_at: string; finished_at: string | null; venues: Record<string, VenueStopReport> | null } | null;
+  const r = run.data as { started_at: string; finished_at: string | null; venues: Record<string, VenueStopReport> | null; via: string | null } | null;
   return {
     connections: { kraken: !!(k.data as { api_key: string | null } | null)?.api_key, kalshi: !!ka.data, robinhood: !!rh.data },
     lastRun: r
       ? {
           startedAtIso: r.started_at,
           finishedAtIso: r.finished_at,
+          via: r.via ?? null,
           venues: Object.values(r.venues ?? {}).map(({ cancelledIds: _ids, ...v }) => v),
         }
       : null,
