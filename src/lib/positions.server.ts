@@ -1,4 +1,4 @@
-import { decideExit, decideRuleExit, decideShortExit, isRuleExitParams, trailingLive, capSellQty, positionExitPlan, ruleExitParamsOf, type PositionState } from "@/domain/exits";
+import { decideExit, decideRuleExit, decideShortExit, isRuleExitParams, trailingLive, type RuleExitParams, capSellQty, positionExitPlan, ruleExitParamsOf, type PositionState } from "@/domain/exits";
 import { readPullbackParams } from "@/domain/pullback";
 import type { Candle } from "@/domain/indicators";
 import type { VenueExitAdapter } from "@/domain/venue";
@@ -179,6 +179,7 @@ async function replaceProtectiveStop(p: Row, stop: number, qty: number, now = Da
     return;
   }
   const trailingPct = venueTrailingPct(p);
+  const afterR = isRuleExitParams(p.params) && p.params.trail_start_after_r === true && trailingPct !== null;
   let volume = capSellQty(qty, p.remaining_qty);
   if (venue.sellable) {
     const s = await venue.sellable(p.user_id, p.pair).catch(() => null);
@@ -194,11 +195,28 @@ async function replaceProtectiveStop(p: Row, stop: number, qty: number, now = Da
   const placed = await venue
     .placeStop(p.user_id, { symbol: p.pair, volume, stopPrice: stop, trailingPct, clientRef: clientRef(p.id, 900 + (p.exit_seq % 100)) })
     .catch((e) => ({ ok: false as const, configured: true, reason: errText(e) }));
+  if (!placed.ok && afterR) {
+    // The +1R trailing stop failed: alert, and keep the stationary stop natively.
+    const fallback = await venue
+      .placeStop(p.user_id, { symbol: p.pair, volume, stopPrice: stop, trailingPct: null, clientRef: clientRef(p.id, 950 + (p.exit_seq % 50)) })
+      .catch((e) => ({ ok: false as const, configured: true, reason: errText(e) }));
+    const { alertHolder } = await import("@/lib/exit-alerts.server");
+    await alertHolder({ userId: p.user_id, positionId: p.id, tempId: p.temp_id, pair: p.pair, venue: p.venue, kind: "protection", error: `the native trailing stop at +1R was not placed (${placed.reason}); the stop at ${stop} is kept`, failures: 1 }).catch(() => undefined);
+    if (!fallback.ok) {
+      await protectionFailure(p, `native trailing stop at +1R not placed (${placed.reason}) and the stop at ${stop} could not be re-placed (${fallback.reason})`, now);
+      return;
+    }
+    await note(p.id, `native trailing stop at +1R NOT placed (${placed.reason}); holder alerted; stop at ${stop} kept at ${venueName(p.venue)}; the trailing stop is retried on the next raise`, {
+      protective_order_id: fallback.value.orderId, protective_qty: volume, protective_price: stop,
+      protection_failures: 0, protection_error: `trailing stop at +1R not placed: ${placed.reason}`.slice(0, 300), protection_retry_at: null,
+    });
+    return;
+  }
   if (!placed.ok) {
     await protectionFailure(p, `native stop not placed: ${placed.reason}`, now);
     return;
   }
-  const what = trailingPct !== null ? `native trailing stop ${trailingPct}% below the high (starts near ${stop})` : `protective stop at ${stop}`;
+  const what = afterR ? `native trailing stop ${trailingPct}% below the high, placed at +1R (founder-approved exception)` : trailingPct !== null ? `native trailing stop ${trailingPct}% below the high (starts near ${stop})` : `protective stop at ${stop}`;
   // Confirm the order is really resting at the venue (Kraken: QueryOrders).
   const check = venue.orderOutcome ? await venue.orderOutcome(p.user_id, placed.value.orderId).catch((e) => ({ ok: false as const, configured: true, reason: errText(e) })) : null;
   const outcome = check?.ok ? protectiveStopOutcome(check.value) : "unknown";
@@ -216,11 +234,50 @@ async function replaceProtectiveStop(p: Row, stop: number, qty: number, now = Da
 /** The trailing offset to place natively now: null until a "+1R" trailing stop has gone live. */
 function venueTrailingPct(p: Pick<Row, "params" | "entry_price" | "last_breakout_high">): number | null {
   const params = isRuleExitParams(p.params) ? p.params : null;
-  const pct = nativeTrailingPct(params);
-  if (pct === null || !params) return pct;
+  if (params?.trail_start_after_r === true) {
+    // The +1R exception: placed once live, whatever its distance vs the stationary stop (the app keeps enforcing that stop).
+    const entry = Number(p.entry_price ?? 0);
+    const high = Math.max(entry, Number(p.last_breakout_high ?? 0));
+    if (!trailingLive(params, entry, high)) return null;
+    const pct = params.trail_mode === "atr" ? params.trail_pct_placed ?? null : params.trailing_stop_pct;
+    return pct !== null && pct > 0 ? Math.round(pct * 100) / 100 : null;
+  }
+  return nativeTrailingPct(params);
+}
+
+/**
+ * ×ATR(14) trailing: converted to a % of the close on the strategy's signal
+ * timeframe, recomputed at the moment the trailing stop goes live. Null when
+ * ATR cannot be read (the stationary stop stays in force).
+ */
+async function atrTrailPct(pair: string, minutes: number, mult: number, now: number): Promise<number | null> {
+  const closed = (await candlesFor(pair, minutes)).filter((c) => c.t + minutes * 60_000 <= now);
+  if (closed.length < 16) return null;
+  const { indicators } = await import("@/domain/entry-features");
+  const ind = indicators(closed, minutes * 60_000);
+  const atr = ind.atr[closed.length - 1]!;
+  const close = closed.at(-1)!.c;
+  if (!Number.isFinite(atr) || !(close > 0)) return null;
+  return Math.round(((mult * atr) / close) * 100 * 100) / 100;
+}
+
+/**
+ * ATR-mode trailing: once the trade reaches the point where trailing goes live,
+ * fix the % from ATR now and store it on the position, so the native order and
+ * the app-side trail use the same distance.
+ */
+async function resolveAtrTrail(p: Row, params: RuleExitParams, highNow: number, now: number): Promise<{ row: Row; params: RuleExitParams }> {
+  if (params.trail_mode !== "atr") return { row: p, params };
+  if (params.trail_pct_placed != null) return { row: p, params: { ...params, trailing_stop_pct: params.trail_pct_placed } };
   const entry = Number(p.entry_price ?? 0);
-  const high = Math.max(entry, Number(p.last_breakout_high ?? 0));
-  return trailingLive(params, entry, high) ? pct : null;
+  if (!trailingLive(params, entry, highNow)) return { row: p, params: { ...params, trailing_stop_pct: null } };
+  const pct = await atrTrailPct(p.pair, params.rsi_interval_minutes ?? 60, params.trail_atr_mult ?? 3, now);
+  if (pct === null) return { row: p, params: { ...params, trailing_stop_pct: null } };
+  const next: RuleExitParams = { ...params, trail_pct_placed: pct };
+  const d = await db();
+  await d.from("positions").update({ params: next as never }).eq("id", p.id);
+  await note(p.id, `trailing stop went live at +1R: ${params.trail_atr_mult ?? 3}x ATR(14) on ${params.rsi_interval_minutes ?? 60}-minute candles = ${pct}% of the close`);
+  return { row: { ...p, params: next }, params: { ...next, trailing_stop_pct: pct } };
 }
 
 /** A failed native stop: UNPROTECTED, alert once per streak, retry with back-off. */
@@ -458,6 +515,12 @@ export async function managePositionsFor(userId: string, now = Date.now()): Prom
         await note(p.id, "a short can only be paper; this position is left alone");
         continue;
       }
+      // ATR-mode trailing (+1R): fix the trailing % when it goes live; the row carries it to the native order.
+      const resolveRule = async () => {
+        const r = await resolveAtrTrail(p, ruleExits!, Math.max(state.lastBreakoutHigh ?? 0, closed.at(-1)?.h ?? 0), now);
+        p = r.row;
+        return r;
+      };
       // A user strategy's own exit columns, the Pullback exits, or the mirrored
       // paper-short exits: one engine either way.
       const action = hedgePlan
@@ -466,7 +529,7 @@ export async function managePositionsFor(userId: string, now = Date.now()): Prom
         : isShort
         ? decideShortExit({ position: state, candles: closed, params: ruleExits ?? ruleExitParamsOf({ stop_loss_pct: null, take_profit_pct: null, trailing_stop_pct: null, max_hold_hours: null }, null), now, feeRate: DEFAULT_TAKER_RATE })
         : ruleExits
-          ? decideRuleExit({ position: state, candles: closed, params: ruleExits, now, rsi: (exitRsi = await hourlyRsi(p.pair, ruleExits, now)), feeRate: DEFAULT_TAKER_RATE })
+          ? decideRuleExit({ position: state, candles: closed, params: (await resolveRule()).params, now, rsi: (exitRsi = await hourlyRsi(p.pair, ruleExits, now)), feeRate: DEFAULT_TAKER_RATE })
           : decideExit({ position: state, candles: closed, params, orderMin, now, feeRate: DEFAULT_TAKER_RATE });
       if (action.kind === "hold") {
         await note(p.id, action.detail);
