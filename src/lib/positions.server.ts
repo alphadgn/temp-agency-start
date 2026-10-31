@@ -178,7 +178,7 @@ async function replaceProtectiveStop(p: Row, stop: number, qty: number, now = Da
     await protectionFailure(p, "this position has no stop price, so no native stop can be placed", now);
     return;
   }
-  const trailingPct = nativeTrailingPct(isRuleExitParams(p.params) ? p.params : null);
+  const trailingPct = venueTrailingPct(p);
   let volume = capSellQty(qty, p.remaining_qty);
   if (venue.sellable) {
     const s = await venue.sellable(p.user_id, p.pair).catch(() => null);
@@ -211,6 +211,20 @@ async function replaceProtectiveStop(p: Row, stop: number, qty: number, now = Da
     protective_order_id: placed.value.orderId, protective_qty: volume, protective_price: stop,
     protection_failures: 0, protection_error: null, protection_retry_at: null, protection_alerted_at: null,
   });
+}
+
+/** The trailing offset to place natively now: null until a "+1R" trailing stop has gone live. */
+function venueTrailingPct(p: Pick<Row, "params" | "entry_price" | "last_breakout_high">): number | null {
+  const params = isRuleExitParams(p.params) ? p.params : null;
+  const pct = nativeTrailingPct(params);
+  if (pct === null || !params) return pct;
+  const entry = Number(p.entry_price ?? 0);
+  const high = Math.max(entry, Number(p.last_breakout_high ?? 0));
+  return trailingLive(params, entry, high) ? pct : null;
+}
+
+function waitsForR(p: Pick<Row, "params">): boolean {
+  return isRuleExitParams(p.params) && p.params.trail_start_after_r === true;
 }
 
 /** A failed native stop: UNPROTECTED, alert once per streak, retry with back-off. */
@@ -476,8 +490,10 @@ export async function managePositionsFor(userId: string, now = Date.now()): Prom
       if (action.kind === "raise_stop") {
         await d.from("positions").update({ stop_price: action.newStop, last_breakout_high: action.newBreakoutHigh }).eq("id", p.id);
         // A native trailing stop moves up at the venue by itself; a plain stop is replaced at the new level.
-        const venueTrails = nativeTrailingPct(isRuleExitParams(p.params) ? p.params : null) !== null && !!p.protective_order_id;
-        if (p.mode === "live" && action.newStop !== state.stop && !venueTrails) await replaceProtectiveStop(row, action.newStop, state.remainingQty);
+        const venueTrails = venueTrailingPct(p) !== null && !!p.protective_order_id && p.protective_price !== null && Number(p.protective_price) !== Number(p.stop_price) ? true : venueTrailingPct(p) !== null && !!p.protective_order_id && !waitsForR(p);
+        // A trailing stop that waited for +1R is placed natively the first time it goes live.
+        const trailJustWentLive = waitsForR(p) && venueTrailingPct({ ...p, last_breakout_high: action.newBreakoutHigh }) !== null && venueTrailingPct(p) === null;
+        if (p.mode === "live" && (trailJustWentLive || (action.newStop !== state.stop && !venueTrails))) await replaceProtectiveStop({ ...row, last_breakout_high: action.newBreakoutHigh }, action.newStop, state.remainingQty);
         await note(p.id, action.detail);
         notes.push(`${p.pair}: ${action.detail}`);
         continue;

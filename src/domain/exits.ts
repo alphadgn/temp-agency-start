@@ -221,6 +221,17 @@ export interface RuleExitParams {
   readonly force_exit_at_max_hold?: boolean | null;
   /** Slippage counted in the profit gate, bp; absent = 0. */
   readonly slippage_bps?: number | null;
+  /** Trailing stop waits until the high reaches entry + 1R (R = stop_loss_pct); absent = trails at once. */
+  readonly trail_start_after_r?: boolean | null;
+  /** Take-profit as a maker (post-only) limit; absent = taker. */
+  readonly take_profit_post_only?: boolean | null;
+}
+
+/** Whether the trailing stop is live for this position yet (always, unless it waits for +1R). */
+export function trailingLive(p: Pick<RuleExitParams, "trail_start_after_r" | "stop_loss_pct">, entry: number, high: number): boolean {
+  if (p.trail_start_after_r !== true) return true;
+  if (p.stop_loss_pct === null || !(p.stop_loss_pct > 0) || !(entry > 0)) return false;
+  return high >= entry * (1 + p.stop_loss_pct / 100);
 }
 
 export function isRuleExitParams(v: unknown): v is RuleExitParams {
@@ -228,8 +239,10 @@ export function isRuleExitParams(v: unknown): v is RuleExitParams {
 }
 
 /** Stop and target from the entry price. */
-export function ruleExitLevels(entry: number, p: Pick<RuleExitParams, "stop_loss_pct" | "take_profit_pct" | "trailing_stop_pct">): { stop: number; target: number | null } {
-  const stops = [p.stop_loss_pct, p.trailing_stop_pct].filter((x): x is number => x !== null && x > 0);
+export function ruleExitLevels(entry: number, p: Pick<RuleExitParams, "stop_loss_pct" | "take_profit_pct" | "trailing_stop_pct"> & { readonly trail_start_after_r?: boolean | null }): { stop: number; target: number | null } {
+  // A trailing stop that waits for +1R does not set the opening stop: the stationary stop does.
+  const trail = p.trail_start_after_r === true && p.stop_loss_pct !== null && p.stop_loss_pct > 0 ? null : p.trailing_stop_pct;
+  const stops = [p.stop_loss_pct, trail].filter((x): x is number => x !== null && x > 0);
   const stop = stops.length > 0 ? entry * (1 - Math.min(...stops) / 100) : 0;
   return { stop, target: p.take_profit_pct !== null ? entry * (1 + p.take_profit_pct / 100) : null };
 }
@@ -285,7 +298,7 @@ export function decideRuleExit(args: {
     if (g.ok) return all("rsi_overbought", `RSI ${rsiNow.toFixed(1)} ≥ ${rsiLevel} (overbought) and the close ${fp(last.c)} is in profit (${g.text}): sell`);
     notes.push(`RSI ${rsiNow.toFixed(1)} is overbought but ${g.text}, so it holds`);
   }
-  if (params.trailing_stop_pct !== null) {
+  if (params.trailing_stop_pct !== null && trailingLive(params, p.entry, Math.max(last.h, p.lastBreakoutHigh ?? 0))) {
     const trail = ratchetStop(p.stop, last.h * (1 - params.trailing_stop_pct / 100));
     if (trail > p.stop) {
       return { kind: "raise_stop", newStop: trail, newBreakoutHigh: last.h, detail: `trailing stop raised to ${fp(trail)} (${params.trailing_stop_pct}% under the high ${fp(last.h)})` };
@@ -305,6 +318,8 @@ export function ruleExitParamsOf(
     readonly min_profit_pct?: number | null | undefined;
     readonly force_exit_at_max_hold?: boolean | null | undefined;
     readonly slippage_bps?: number | null | undefined;
+    readonly trail_start_after_r?: boolean | null | undefined;
+    readonly take_profit_post_only?: boolean | null | undefined;
   },
   rsiSellAbove: number | null,
   timeframeMinutes?: number,
@@ -322,6 +337,9 @@ export function ruleExitParamsOf(
     min_profit_pct: rule.min_profit_pct ?? DEFAULT_MIN_PROFIT_PCT,
     force_exit_at_max_hold: rule.force_exit_at_max_hold ?? false,
     slippage_bps: rule.slippage_bps ?? null,
+    // Only written when set, so positions from rules without them store exactly what they did before.
+    ...(rule.trail_start_after_r === true ? { trail_start_after_r: true } : {}),
+    ...(rule.take_profit_post_only === true ? { take_profit_post_only: true } : {}),
   };
 }
 
