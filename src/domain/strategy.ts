@@ -175,6 +175,12 @@ export const strategyRuleSchema = z
     trail_atr_mult: z.number().finite().min(0.5).max(10).nullish(),
     /** Place the trailing stop only once the high reaches entry + 1R. Absent = at once. */
     trail_start_after_r: z.boolean().nullish(),
+    /**
+     * Minimum entry score (0-1) from the walk-forward entry model. Enforced only
+     * while the stored model passes the profitability gate; otherwise logged
+     * (shadow). Absent = no threshold.
+     */
+    entry_score_min: z.number().finite().min(0).max(1).nullish(),
     /** Take-profit as a maker (post-only) limit. Absent = taker. take_profit_pct null = none (let winners run). */
     take_profit_post_only: z.boolean().nullish(),
     /** Optional signal filters (see src/domain/signals.ts). Absent = none: the rule behaves as before. */

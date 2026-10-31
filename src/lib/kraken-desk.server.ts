@@ -26,6 +26,7 @@ import { krakenSpotRules, sizeVenueOrder } from "@/domain/venue-rules";
 import { spotEntryFeatures } from "@/domain/trade-features";
 import { worstCaseUsd } from "@/domain/risk-budget";
 import { entryOrderOf } from "@/domain/maker-orders";
+import { entryScoreDecision } from "@/domain/entry-model";
 
 /** The exit columns of a rule, as the positions engine stores them: stop, take-profit, trailing and max hold all carry over. */
 function ruleExitParams(rule: StrategyRule): RuleExitParams {
@@ -353,7 +354,30 @@ export async function runKrakenPass(input: KrakenPassInput): Promise<KrakenPassO
       continue;
     }
 
-    const featuresFor = (entryPx: number) => {
+    // Entry score (walk-forward model): enforced only when the stored model passed the gate; otherwise shadow, logged here.
+    let scored: Awaited<ReturnType<typeof import("@/lib/entry-score.server").entryScoreFor>> = null;
+    try {
+      const { entryScoreFor } = await import("@/lib/entry-score.server");
+      const btcSpec = board.priceable.find((m) => m.spec.base === "XBT" || m.spec.base === "XXBT")?.spec ?? null;
+      scored = await entryScoreFor({ spec: market.spec, btcSpec, kind: "reentry", now });
+    } catch {
+      scored = null;
+    }
+    const scoreDecision = entryScoreDecision({ score: scored?.score ?? null, threshold: rule.entry_score_min ?? null, modelPasses: scored?.passes === true });
+    input.checklist.push(`${market.pairId} Kraken ${scoreDecision.detail}`);
+    if (!scoreDecision.allow) {
+      capRefused += 1;
+      record("cap_refused", scoreDecision.detail, null, limitCents, sized.volume);
+      continue;
+    }
+    const featuresFor = (entryPx: number) => ({
+      ...baseFeaturesFor(entryPx),
+      model_features: (scored?.features ?? {}) as Record<string, number | null>,
+      entry_score: scored?.score ?? null,
+      entry_model_id: scored?.modelId ?? null,
+      entry_score_enforced: scoreDecision.enforced,
+    });
+    function baseFeaturesFor(entryPx: number) {
       const levels = ruleExitLevels(entryPx, rule);
       return spotEntryFeatures({
         price: market.assessment.costPrice,
@@ -371,7 +395,7 @@ export async function runKrakenPass(input: KrakenPassInput): Promise<KrakenPassO
         settings: spotIndicatorsOf(rule),
         rule: rule as unknown as Record<string, unknown>,
       });
-    };
+    }
     const parsed = parseIntent({
       kind: "spot_buy",
       tempId: worker.tempId,
