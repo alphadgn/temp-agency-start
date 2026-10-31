@@ -24,7 +24,7 @@ async function main() {
     ...r, entry_order_type: "limit_post_only", cancel_after_bars: 3, stop_loss_pct: 2, trailing_stop_pct: null,
     trail_mode: "atr", trail_atr_mult: 3, trail_start_after_r: true, take_profit_pct: null,
   }));
-  const problem = categoryRulesProblem("crypto", rules);
+  const problem = categoryRulesProblem("crypto_spot", rules);
   if (problem) throw new Error(problem);
   const nextParams = { ...params, rules, paper_only: REASON, founder_final: { backtests: "founder-final-2026-10-31-*", sourceStrategy: SOURCE_ID } };
   const { data: row, error: e1 } = await db.from("strategies").insert({
