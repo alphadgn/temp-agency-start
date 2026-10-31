@@ -1,4 +1,4 @@
-import { decideExit, decideRuleExit, decideShortExit, isRuleExitParams, capSellQty, positionExitPlan, ruleExitParamsOf, type PositionState } from "@/domain/exits";
+import { decideExit, decideRuleExit, decideShortExit, isRuleExitParams, trailingLive, capSellQty, positionExitPlan, ruleExitParamsOf, type PositionState } from "@/domain/exits";
 import { readPullbackParams } from "@/domain/pullback";
 import type { Candle } from "@/domain/indicators";
 import type { VenueExitAdapter } from "@/domain/venue";
@@ -221,10 +221,6 @@ function venueTrailingPct(p: Pick<Row, "params" | "entry_price" | "last_breakout
   const entry = Number(p.entry_price ?? 0);
   const high = Math.max(entry, Number(p.last_breakout_high ?? 0));
   return trailingLive(params, entry, high) ? pct : null;
-}
-
-function waitsForR(p: Pick<Row, "params">): boolean {
-  return isRuleExitParams(p.params) && p.params.trail_start_after_r === true;
 }
 
 /** A failed native stop: UNPROTECTED, alert once per streak, retry with back-off. */
@@ -490,10 +486,10 @@ export async function managePositionsFor(userId: string, now = Date.now()): Prom
       if (action.kind === "raise_stop") {
         await d.from("positions").update({ stop_price: action.newStop, last_breakout_high: action.newBreakoutHigh }).eq("id", p.id);
         // A native trailing stop moves up at the venue by itself; a plain stop is replaced at the new level.
-        const venueTrails = venueTrailingPct(p) !== null && !!p.protective_order_id && p.protective_price !== null && Number(p.protective_price) !== Number(p.stop_price) ? true : venueTrailingPct(p) !== null && !!p.protective_order_id && !waitsForR(p);
-        // A trailing stop that waited for +1R is placed natively the first time it goes live.
-        const trailJustWentLive = waitsForR(p) && venueTrailingPct({ ...p, last_breakout_high: action.newBreakoutHigh }) !== null && venueTrailingPct(p) === null;
-        if (p.mode === "live" && (trailJustWentLive || (action.newStop !== state.stop && !venueTrails))) await replaceProtectiveStop({ ...row, last_breakout_high: action.newBreakoutHigh }, action.newStop, state.remainingQty);
+        // Trailing live at the venue: it moves up by itself. A "+1R" trailing stop
+        // is not live until the high gets there, so its first raise places it natively.
+        const venueTrails = venueTrailingPct(p) !== null && !!p.protective_order_id;
+        if (p.mode === "live" && action.newStop !== state.stop && !venueTrails) await replaceProtectiveStop({ ...row, last_breakout_high: action.newBreakoutHigh }, action.newStop, state.remainingQty);
         await note(p.id, action.detail);
         notes.push(`${p.pair}: ${action.detail}`);
         continue;
