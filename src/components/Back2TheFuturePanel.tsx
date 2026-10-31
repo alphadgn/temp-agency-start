@@ -13,6 +13,7 @@ import { SWEEP_STRATEGY_LABEL, type ChangeLine, type SweepStrategy } from "@/dom
 import { applySweep, getSweepPanel, previewSweepApply, revertStrategyVersion } from "@/lib/back2future.functions";
 import { STRATEGIES_KEY } from "@/lib/strategies";
 
+const BTN = "stencil min-h-11 border-2 border-line bg-paper px-3 py-2 text-xs hard-sm disabled:opacity-50";
 const money = (v: number) => `${v < 0 ? "-" : ""}$${Math.abs(v).toFixed(2)}`;
 const pct = (v: number | null) => (v === null ? "n/a" : `${Math.round(v * 1000) / 10}%`);
 
@@ -122,7 +123,7 @@ export function Back2TheFuturePanel({ strategy }: { strategy: SweepStrategy }) {
                 ))}
               </select>
               {chosen && chosen.versions >= 2 && (
-                <button type="button" className="btn" disabled={busy} onClick={onRevert}>Revert to previous</button>
+                <button type="button" className={BTN} disabled={busy} onClick={onRevert}>Revert to previous</button>
               )}
             </div>
           ) : (
@@ -154,11 +155,11 @@ export function Back2TheFuturePanel({ strategy }: { strategy: SweepStrategy }) {
                   {!r.gate.pass && <p className="mt-2 break-words">Fails: {r.gate.reasons.join("; ")}.</p>}
                   {r.blockers.length > 0 && <p className="mt-1 break-words text-ink-muted">Cannot be applied: the desk does not run {r.blockers.join("; ")}.</p>}
                   <div className="mt-2 flex flex-wrap gap-2">
-                    <button type="button" className="btn" disabled={!liveOk || !chosen || chosen.paperOnly || busy} onClick={() => open({ backtestId: r.id, mode: "live", label: r.label })}
+                    <button type="button" className={BTN} disabled={!liveOk || !chosen || chosen.paperOnly || busy} onClick={() => open({ backtestId: r.id, mode: "live", label: r.label })}
                       title={liveOk ? undefined : r.gate.pass ? "The desk cannot run this configuration" : "Only configurations that pass the gate can go live"}>
                       Apply live
                     </button>
-                    <button type="button" className="btn" disabled={!paperOk || !chosen || busy} onClick={() => open({ backtestId: r.id, mode: "paper", label: r.label })}>
+                    <button type="button" className={BTN} disabled={!paperOk || !chosen || busy} onClick={() => open({ backtestId: r.id, mode: "paper", label: r.label })}>
                       Apply to paper
                     </button>
                   </div>
@@ -167,7 +168,7 @@ export function Back2TheFuturePanel({ strategy }: { strategy: SweepStrategy }) {
             })}
           </ul>
           {rows.length > 10 && (
-            <button type="button" className="btn mt-3" onClick={() => setShowAll((v) => !v)}>{showAll ? "Show the top 10" : `Show all ${rows.length} listed`}</button>
+            <button type="button" className={`${BTN} mt-3`} onClick={() => setShowAll((v) => !v)}>{showAll ? "Show the top 10" : `Show all ${rows.length} listed`}</button>
           )}
         </>
       )}
@@ -196,8 +197,8 @@ export function Back2TheFuturePanel({ strategy }: { strategy: SweepStrategy }) {
             </table>
           )}
           <div className="flex flex-wrap justify-end gap-2">
-            <button type="button" className="btn" disabled={busy} onClick={() => setPending(null)}>Cancel</button>
-            <button type="button" className="btn" disabled={busy || changes === null} onClick={confirm}>{busy ? "Saving." : pending?.mode === "live" ? "Apply live" : "Apply to paper"}</button>
+            <button type="button" className={BTN} disabled={busy} onClick={() => setPending(null)}>Cancel</button>
+            <button type="button" className={BTN} disabled={busy || changes === null} onClick={confirm}>{busy ? "Saving." : pending?.mode === "live" ? "Apply live" : "Apply to paper"}</button>
           </div>
         </AlertDialogContent>
       </AlertDialog>
