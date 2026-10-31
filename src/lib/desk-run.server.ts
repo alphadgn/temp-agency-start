@@ -203,6 +203,11 @@ export async function runDeskFor(input: RunDeskInput): Promise<DeskRunOutcome> {
       .eq("armed", true)
       .eq("mode", mode);
     if (strategyError) throw new Error(strategyError.message);
+    // A paper-only strategy (a Back 2 the Future copy that failed the gate) never trades real funds:
+    // with live on, the same run happens on paper instead.
+    if (execution === "live" && (strategyRows ?? []).some((r) => Boolean((r.params as { paper_only?: unknown } | null)?.paper_only))) {
+      return runDeskFor({ ...input, forcePaper: true });
+    }
     const strategies = (strategyRows ?? []).map((r) => ({
       id: r.id,
       name: r.name,
