@@ -127,7 +127,7 @@ export function CollectionChart() {
   if (q.isPending) status = "Loading...";
   else if (q.isError && !m) status = "Could not load the collection's market data. Retrying.";
   else if (m && !m.hasData && !m.configured) status = "Secondary-market data is not connected yet. It appears here once OpenSea access is set up.";
-  else if (m && !m.hasData) status = "Waiting for the first OpenSea read. It runs every 10 minutes.";
+  else if (m && !m.hasData) status = "Waiting for the first OpenSea read. It runs about every 10 minutes.";
 
   const vol = (k: "24h" | "7d" | "30d" | "all") => {
     const v = h?.volume[k];

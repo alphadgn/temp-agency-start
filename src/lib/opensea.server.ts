@@ -14,7 +14,7 @@ import {
 
 /**
  * The only reader of OpenSea API v2 (server secret OPENSEA_API_KEY). Called
- * by the scheduled job every 10 minutes; stores snapshots, floor points and
+ * from the 5-minute desk run, at most every 10 minutes; stores snapshots, floor points and
  * sales so history keeps building past what the API returns. Endpoints used,
  * all documented at docs.opensea.io:
  *   GET /api/v2/chain/{chain}/contract/{address}      slug from the contract
