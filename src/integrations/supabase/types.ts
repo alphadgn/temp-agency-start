@@ -344,6 +344,129 @@ export type Database = {
         }
         Relationships: []
       }
+      collection_floor_points: {
+        Row: {
+          at: string
+          price: number
+          slug: string
+          source: string
+          symbol: string | null
+          usd: number | null
+        }
+        Insert: {
+          at: string
+          price: number
+          slug: string
+          source?: string
+          symbol?: string | null
+          usd?: number | null
+        }
+        Update: {
+          at?: string
+          price?: number
+          slug?: string
+          source?: string
+          symbol?: string | null
+          usd?: number | null
+        }
+        Relationships: []
+      }
+      collection_market_sales: {
+        Row: {
+          chain: string
+          id: string
+          order_hash: string
+          price_amount: number
+          price_symbol: string
+          quantity: number
+          recorded_at: string
+          slug: string
+          sold_at: string
+          source: string
+          token_id: string
+          tx_hash: string
+          usd_value: number | null
+        }
+        Insert: {
+          chain: string
+          id?: string
+          order_hash?: string
+          price_amount: number
+          price_symbol: string
+          quantity?: number
+          recorded_at?: string
+          slug: string
+          sold_at: string
+          source?: string
+          token_id?: string
+          tx_hash: string
+          usd_value?: number | null
+        }
+        Update: {
+          chain?: string
+          id?: string
+          order_hash?: string
+          price_amount?: number
+          price_symbol?: string
+          quantity?: number
+          recorded_at?: string
+          slug?: string
+          sold_at?: string
+          source?: string
+          token_id?: string
+          tx_hash?: string
+          usd_value?: number | null
+        }
+        Relationships: []
+      }
+      collection_market_snapshots: {
+        Row: {
+          floor_price: number | null
+          floor_symbol: string | null
+          floor_usd: number | null
+          id: string
+          intervals: Json
+          listed_count: number | null
+          num_owners: number | null
+          opensea_url: string | null
+          slug: string
+          taken_at: string
+          total_sales: number | null
+          total_volume: number | null
+          volume_symbol: string | null
+        }
+        Insert: {
+          floor_price?: number | null
+          floor_symbol?: string | null
+          floor_usd?: number | null
+          id?: string
+          intervals?: Json
+          listed_count?: number | null
+          num_owners?: number | null
+          opensea_url?: string | null
+          slug: string
+          taken_at?: string
+          total_sales?: number | null
+          total_volume?: number | null
+          volume_symbol?: string | null
+        }
+        Update: {
+          floor_price?: number | null
+          floor_symbol?: string | null
+          floor_usd?: number | null
+          id?: string
+          intervals?: Json
+          listed_count?: number | null
+          num_owners?: number | null
+          opensea_url?: string | null
+          slug?: string
+          taken_at?: string
+          total_sales?: number | null
+          total_volume?: number | null
+          volume_symbol?: string | null
+        }
+        Relationships: []
+      }
       dealer_gamma_snapshots: {
         Row: {
           call_wall: number | null
