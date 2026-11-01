@@ -197,6 +197,7 @@ function Home() {
           )}
         </div>
       </section>
+      )}
 
       <section className="panel mt-8 max-w-2xl p-5">
         <h2 className="text-base">What is a TEMP?</h2>
