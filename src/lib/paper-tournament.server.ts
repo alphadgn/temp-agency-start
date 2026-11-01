@@ -10,7 +10,7 @@ import { entryLogicOf, rsiBuyBelowOf, spotEdgeFloorPoints, spotEntryOf, spotIndi
 import { reentryCandidates, pullbackCandidates } from "@/domain/exit-config-backtest";
 import { DEFAULT_TAKER_RATE } from "@/domain/fees";
 import {
-  INITIAL_RESERVE_USD, INITIAL_SLOTS, SPOT_STAKE_USD, KALSHI_MAX_STAKE_USD, CHALLENGER_BUDGET_USD,
+  INITIAL_RESERVE_USD, INITIAL_SLOTS, SPOT_STAKE_USD, agentMayTrade, nextReentryAgentName, KALSHI_MAX_STAKE_USD, CHALLENGER_BUDGET_USD,
   candidateStats, challengerFunding, freeCashUsd, gateStatus, hasStopAndTrail, kalshiNet, kalshiQuarterKelly,
   limitFillBar, resolveSpotPlan, retirementCheck, spotNet, stepSpotBar, walkBook,
   type ClosedTrade, type MinuteBar, type SpotPlan, type SpotPosState, type TournamentStrategy,
@@ -242,6 +242,13 @@ export async function tickAllTournaments(db: Db, now = Date.now()): Promise<{ ac
   return { accounts: accts?.length ?? 0, results };
 }
 
+/** The holder's prediction-market betting opt-in (profiles.prediction_markets_on). Unreadable = off: fails closed. */
+export async function predictionMarketsOn(db: Db, userId: string): Promise<boolean> {
+  const { data, error } = await db.from("profiles").select("prediction_markets_on").eq("id", userId).maybeSingle();
+  if (error || !data) return false;
+  return data.prediction_markets_on === true;
+}
+
 interface Ctx {
   readonly db: Db;
   readonly userId: string;
@@ -270,9 +277,11 @@ export async function tickAccount(db: Db, acct: AcctRow, now: number) {
     }
   }
 
-  // B. New entries for running, non-Playbook candidates (Playbook entries are matched on desk runs).
+  // B. New entries for running, non-Playbook research agents (Playbook entries are matched on desk runs).
+  // Prediction-market agents trade (even on paper) only after the holder opts in to prediction-market betting.
+  const predictionOn = await predictionMarketsOn(db, acct.user_id);
   const kalshiDue = !acct.last_kalshi_at || now - ms(acct.last_kalshi_at) >= KALSHI_EVERY_MS;
-  for (const c of all.filter((x) => x.status === "running" && x.origin !== "playbook")) {
+  for (const c of all.filter((x) => x.status === "running" && x.origin !== "playbook" && agentMayTrade(x.category, predictionOn))) {
     try {
       const cfg = c.config as unknown as CandidateConfig;
       if (cfg.type === "spot") await enterSpot(ctx, c, cfg);
@@ -365,7 +374,7 @@ async function manageSpot(ctx: Ctx, c: CandRow, t: TradeRow) {
   const plan0 = t.plan as unknown as StoredPlan;
   if (t.status === "pending") {
     if (c.status !== "running") {
-      await ctx.db.from("paper_tournament_trades").update({ status: "missed", exit_reason: "candidate retired before the limit filled", updated_at: iso(ctx.m.now) }).eq("id", t.id).eq("status", "pending");
+      await ctx.db.from("paper_tournament_trades").update({ status: "missed", exit_reason: "research agent retired before the limit filled", updated_at: iso(ctx.m.now) }).eq("id", t.id).eq("status", "pending");
       return;
     }
     const placed = ms(t.placed_at), cancelAt = ms(t.cancel_at);
@@ -605,8 +614,9 @@ export async function enterKalshi(ctx: Ctx, c: CandRow, cfg: KalshiConfig, hook:
 /* ------------------------------------------------- retire and replace */
 
 async function nextChallenger(ctx: Ctx, retired: CandRow): Promise<{ config: CandidateConfig; key: string; ref: string | null; strategy: TournamentStrategy; name: string; venue: "kraken" | "kalshi"; category: "crypto" | "prediction" } | null> {
-  const { data: tested } = await ctx.db.from("paper_tournament_candidates").select("strategy,config_key").eq("user_id", ctx.userId);
+  const { data: tested } = await ctx.db.from("paper_tournament_candidates").select("strategy,config_key,name").eq("user_id", ctx.userId);
   const used = new Set((tested ?? []).map((t) => `${t.strategy}|${t.config_key}`));
+  const names = (tested ?? []).map((t) => t.name);
   const cfg = retired.config as unknown as CandidateConfig;
   if (cfg.type === "kalshi") {
     for (let bump = cfg.thresholdBump + 0.02; bump <= 0.2 + 1e-9; bump += 0.02) {
@@ -621,8 +631,10 @@ async function nextChallenger(ctx: Ctx, retired: CandRow): Promise<{ config: Can
   for (const row of await rankedSweep(ctx.db, strategy)) {
     const key = `tf${row.tf}-${row.key}`;
     if (used.has(`${strategy}|${key}`)) continue;
-    const label = strategy === "reentry" ? "Re-entry" : strategy === "pullback" ? "Pullback" : "Hedge Point";
-    return { config: spotCfgFromSweep(row, signalFor(strategy, row.tf, re, pb)), key, ref: row.scope, strategy, name: `${label} challenger (${row.tf >= 1440 ? "daily" : `${row.tf}m`}, ${row.key})`, venue: "kraken", category: "crypto" };
+    const label = strategy === "pullback" ? "Pullback" : "Hedge Point";
+    // Re-entry agents continue the numbering (Re-entry7, ...); the configuration stays in config_key.
+    const name = strategy === "reentry" ? nextReentryAgentName(names) : `${label} challenger (${row.tf >= 1440 ? "daily" : `${row.tf}m`}, ${row.key})`;
+    return { config: spotCfgFromSweep(row, signalFor(strategy, row.tf, re, pb)), key, ref: row.scope, strategy, name, venue: "kraken", category: "crypto" };
   }
   return null;
 }
@@ -738,8 +750,9 @@ async function weeklyRetune(ctx: Ctx) {
   const costs = { stakeUsd: SPOT_STAKE_USD, takerFee: ctx.m.fees.taker("XBTUSDC"), makerFee: ctx.m.fees.maker("XBTUSDC"), slippageBps: 0 };
   const baseYear = new Date(from).getUTCFullYear();
   const months = (new Date(now).getUTCFullYear() - baseYear) * 12 + new Date(now).getUTCMonth() + 1;
-  const { data: tested } = await ctx.db.from("paper_tournament_candidates").select("strategy,config_key").eq("user_id", ctx.userId);
+  const { data: tested } = await ctx.db.from("paper_tournament_candidates").select("strategy,config_key,name").eq("user_id", ctx.userId);
   const used = new Set((tested ?? []).map((t) => `${t.strategy}|${t.config_key}`));
+  const names = (tested ?? []).map((t) => t.name);
   let reserve = num((await ctx.db.from("paper_accounts").select("reserve_usd").eq("user_id", ctx.userId).single()).data?.reserve_usd);
   for (const strategy of ["reentry", "pullback"] as const) {
     const cs = cands[strategy].sort((a, b) => a.t - b.t);
@@ -754,11 +767,12 @@ async function weeklyRetune(ctx: Ctx) {
     const signal = strategy === "reentry" ? reentrySignal(re, 60) : pb;
     const config: SpotConfig = { type: "spot", signal, exit: toMinuteExit(chosen.cfg, 60), sweep: null };
     const { data: made, error } = await ctx.db.from("paper_tournament_candidates").insert({
-      user_id: ctx.userId, slot: `retune-${strategy}-${now}`, name: `${strategy === "reentry" ? "Re-entry" : "Pullback"} weekly pick (hourly, ${pick.key})`, strategy, venue: "kraken", category: "crypto", origin: "retune",
+      user_id: ctx.userId, slot: `retune-${strategy}-${now}`, name: strategy === "reentry" ? nextReentryAgentName(names) : `Pullback weekly pick (hourly, ${pick.key})`, strategy, venue: "kraken", category: "crypto", origin: "retune",
       config: config as unknown as Json, config_key: key, source_ref: "weekly walk-forward on hourly prices", initial_budget_usd: CHALLENGER_BUDGET_USD, budget_usd: CHALLENGER_BUDGET_USD, stake_usd: SPOT_STAKE_USD, started_at: iso(now),
     }).select("id").single();
     if (error) { ctx.notes.push(`retune insert: ${error.message}`); continue; }
     reserve = r2(reserve - CHALLENGER_BUDGET_USD);
+    if (strategy === "reentry") names.push(nextReentryAgentName(names));
     await ctx.db.from("paper_accounts").update({ reserve_usd: reserve }).eq("user_id", ctx.userId);
     await log(ctx.db, ctx.userId, "retuned", `${strategy}: weekly pick ${pick.key} (train net $${pick.trainNet.toFixed(2)} over ${pick.trainTrades} trades) enters as a $250 challenger`, made.id);
   }
