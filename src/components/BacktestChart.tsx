@@ -152,7 +152,7 @@ export function BacktestChart({ defaultVenue = "kraken" }: { defaultVenue?: stri
           {drawable.map((s) => {
             const st = styles.get(s.id)!;
             return (
-              <li key={s.id} className="flex items-center gap-2 break-words">
+              <li key={s.id} className="flex items-center gap-2 break-words" data-venue={s.venue}>
                 <svg width="28" height="10" aria-hidden="true" className="shrink-0">
                   {st.halo && <line x1="0" y1="5" x2="28" y2="5" stroke="var(--fg)" strokeDasharray={st.dash} strokeOpacity={0.45} strokeWidth="5" />}
                   <line x1="0" y1="5" x2="28" y2="5" stroke={st.colour} strokeDasharray={st.dash} strokeOpacity={st.opacity} strokeWidth="3" />
