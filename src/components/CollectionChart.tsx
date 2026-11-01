@@ -41,7 +41,7 @@ function axisLabel(t: number, spanMs: number) {
   return d.toLocaleDateString(undefined, { year: "numeric", month: "short" });
 }
 
-function Stat({ label, value, note }: { label: string; value: string; note?: string }) {
+function Stat({ label, value, note }: { label: string; value: string; note?: string | undefined }) {
   return (
     <div className="bg-paper p-2 sm:p-3">
       <div className="stencil text-[10px] text-ink-muted">{label}</div>

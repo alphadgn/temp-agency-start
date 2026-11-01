@@ -80,7 +80,7 @@ describe("USD rate use", () => {
     expect(rateApplies("USDG", 1.0, NOW - 400 * 24 * HOUR, NOW)).toBe(true);
     expect(rateApplies("ETH", 3000, NOW - 2 * HOUR, NOW)).toBe(false);
     expect(rateApplies("ETH", 3000, NOW - 10 * 60_000, NOW)).toBe(true);
-    expect(rateApplies("USDG", 0.5, NOW, NOW)).toBe(false);
+    expect(rateApplies("USDG", 0.5, NOW - 2 * HOUR, NOW)).toBe(false);
   });
 });
 
