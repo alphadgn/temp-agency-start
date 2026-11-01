@@ -5,6 +5,9 @@ import { useServerFn } from "@tanstack/react-start";
 import { VenueChip, VenueSurface } from "@/components/VenueSurface";
 import { readPlaybook } from "@/lib/tournament.functions";
 import { surfaceVenueOf } from "@/lib/venue-style";
+import { playbookPaperOnlyReason } from "@/domain/playbook-live";
+
+const MODE_LABEL: Record<string, string> = { paper: "Paper", manual: "Manual", automatic: "Automatic" };
 
 const money = (v: number | null | undefined) => (v === null || v === undefined || !Number.isFinite(v) ? "n/a" : `${v < 0 ? "-" : ""}$${Math.abs(v).toFixed(2)}`);
 const when = (s: string | null | undefined) => (s ? new Date(s).toLocaleString(undefined, { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" }) : "never");
@@ -41,7 +44,7 @@ export function PlaybookPanel() {
         <span className="stencil border-2 border-line px-2 py-0.5 text-[10px]">Setups that passed the full gate</span>
       </div>
       <p className="mt-1 max-w-3xl text-sm">
-        A setup enters only after passing the full profitability gate (100 or more trades, net above $0, profit factor 1.2 or more, positive in 60% of test windows, 90-day loss chance below 40%, drawdown within 8.5%). Each desk run checks Active entries: a match is always taken on paper; for live it is sent to you as a proposal and you decide. It never changes your armed strategy or an open trade. Entries are re-checked daily: Active, Watch after a failed check, Removed after two in a row. Nothing is deleted.
+        A setup enters only after passing the full profitability gate (100 or more trades, net above $0, profit factor 1.2 or more, positive in 60% of test windows, 90-day loss chance below 40%, drawdown within 8.5%). Each desk run checks Active entries: a match is always taken on paper, and the live side follows your own mode. Paper: it stays paper. Manual: it is sent to you as a proposal and you decide. Automatic: it places one real order through the normal live path with every check. It never changes your armed strategy or an open trade. Entries are re-checked daily: Active, Watch after a failed check, Removed after two in a row. Nothing is deleted.
       </p>
       <div className="mt-3 flex flex-wrap items-end gap-2">
         <label className="flex flex-col text-[10px]">
@@ -76,6 +79,7 @@ export function PlaybookPanel() {
                   <span className="font-mono text-[10px]">v{e.version}</span>
                 </div>
                 {e.status_reason && <p className="mt-1 text-xs">Status: {e.status_reason}</p>}
+                {playbookPaperOnlyReason(e.venue) && <p className="mt-1 text-xs"><span className="stencil border border-line px-1 text-[9px]">PAPER ONLY</span> {playbookPaperOnlyReason(e.venue)}.</p>}
                 <dl className="mt-2 grid grid-cols-2 gap-x-2 gap-y-0.5 font-mono text-[11px]">
                   <dt>Signal</dt><dd>{c.signal ?? e.strategy}{c.timeframeMinutes ? ` on ${c.timeframeMinutes >= 1440 ? "daily" : `${c.timeframeMinutes}-minute`} bars` : ""}</dd>
                   <dt>Asset</dt><dd>{e.asset}</dd>
@@ -97,7 +101,7 @@ export function PlaybookPanel() {
                   <summary className="stencil cursor-pointer">Exits and sizing</summary>
                   <pre className="whitespace-pre-wrap break-words">{JSON.stringify({ exits: e.exits, sizing: e.sizing }, null, 1)}</pre>
                 </details>
-                {e.lastSignal && <p className="mt-1 text-[11px]">Last signal: paper {e.lastSignal.paper_detail}; live {e.lastSignal.live_detail}.</p>}
+                {e.lastSignal && <p className="mt-1 text-[11px]">Last signal{e.lastSignal.live_mode ? ` (mode: ${MODE_LABEL[e.lastSignal.live_mode] ?? e.lastSignal.live_mode})` : ""}: paper {e.lastSignal.paper_detail}; live {e.lastSignal.live_detail}.</p>}
               </VenueSurface>
             );
           })}
@@ -110,7 +114,7 @@ export function PlaybookPanel() {
           <span className="stencil border-2 border-line px-2 py-0.5 text-[10px]">LIVE · real funds</span>
         </div>
         <p className="mt-1 max-w-3xl text-xs">
-          A live match is sized by your armed strategy's rule for that coin: its stake, daily cap, open-position limit, stop, minimum balance and the venue's own check. It always waits for your approval, even with Automatic on. Approve it from Proposals on your dashboard.
+          A live match is sized by your armed strategy's rule for that coin: its stake, daily cap, open-position limit, stop, minimum balance and the venue's own check. With Manual it waits for your approval on Proposals on your dashboard; with Automatic the server decides it with the same checks, including the kill switch right before the order.
         </p>
         {(q.data?.liveProposals.length ?? 0) === 0 ? (
           <p className="mt-2 text-sm">None yet. No Playbook entry has matched on the live book.</p>

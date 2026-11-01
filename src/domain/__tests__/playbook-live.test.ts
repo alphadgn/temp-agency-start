@@ -107,3 +107,46 @@ describe("the Risk Supervisor accepts a Playbook entry only while Active", () =>
     expect(adjudicate(intent("removed"), ctx, now).kind).not.toBe("approved");
   });
 });
+
+import { playbookAutoOutcome, playbookModeOf, playbookPaperOnlyReason, playbookRoute } from "@/domain/playbook-live";
+import { readFileSync } from "node:fs";
+
+describe("a live Playbook match follows the holder's own mode", () => {
+  it("Paper: live off means it stays paper, even with Automatic set", () => {
+    expect(playbookModeOf({ liveEnabled: false, automatic: true })).toBe("paper");
+    const r = playbookRoute("paper", "kraken");
+    expect(r.live).toBe("paper_only");
+    expect(r.mode).toBe("paper");
+  });
+  it("Manual: live on, Automatic off sends a proposal for the holder", () => {
+    expect(playbookModeOf({ liveEnabled: true, automatic: false })).toBe("manual");
+    expect(playbookRoute("manual", "kraken")).toMatchObject({ mode: "manual", live: "propose" });
+  });
+  it("Automatic: live on, Automatic on places one order through the normal path", () => {
+    expect(playbookModeOf({ liveEnabled: true, automatic: true })).toBe("automatic");
+    expect(playbookRoute("automatic", "kraken")).toMatchObject({ mode: "automatic", live: "place" });
+  });
+  it("Kalshi stays paper only in every mode, and the entry says why", () => {
+    for (const m of ["paper", "manual", "automatic"] as const) {
+      expect(playbookRoute(m, "kalshi")).toMatchObject({ mode: "paper", live: "paper_only" });
+    }
+    expect(playbookPaperOnlyReason("kalshi")).toContain("Kalshi has no live order path");
+    expect(playbookPaperOnlyReason("kraken")).toBeNull();
+  });
+  it("an automatic decision settles as placed only when an order went out", () => {
+    expect(playbookAutoOutcome("placed", "Sent to Kraken").action).toBe("placed");
+    expect(playbookAutoOutcome("resting", "Resting").action).toBe("placed");
+    expect(playbookAutoOutcome("stale_price", "Price moved").action).toBe("skipped");
+    expect(playbookAutoOutcome("cap_refused", "Over the daily cap").action).toBe("skipped");
+    expect(playbookAutoOutcome("already_decided", "Trading is paused or stopped").action).toBe("skipped");
+  });
+  it("Automatic uses the shared decision path: no Playbook-only shortcut or refusal", () => {
+    const desk = readFileSync("src/lib/kraken-desk.server.ts", "utf8");
+    const approval = readFileSync("src/lib/approval.functions.ts", "utf8");
+    expect(desk).toContain("const decideAutomatically = input.automatic;");
+    expect(desk).not.toMatch(/automatic\s*&&\s*!pb/);
+    expect(approval).not.toMatch(/via === "auto" && proposal\.playbook_entry_id/);
+    // The entry must still be Active at decision time, on both paths.
+    expect(approval).toContain("Only an Active entry may place");
+  });
+});

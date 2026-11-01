@@ -74,3 +74,49 @@ export function planPlaybookLive(
   }
   return { take: new Map([...take].map(([k, v]) => [k, { signalId: v.signalId, entryId: v.entryId, entryName: v.entryName, status: v.status }])), settle };
 }
+
+/**
+ * The holder's own mode decides what a Playbook match does (founder,
+ * 2026-11-01). Paper: it stays paper. Manual: a proposal the holder approves
+ * or declines. Automatic: one real order through the normal live path, with
+ * every existing check (venue rules, stake, caps, daily cap, minimum balance,
+ * Go-live acknowledgement, kill switch and the last-moment check, stops).
+ */
+export type PlaybookMode = "paper" | "manual" | "automatic";
+
+export function playbookModeOf(h: { readonly liveEnabled: boolean; readonly automatic: boolean }): PlaybookMode {
+  if (!h.liveEnabled) return "paper";
+  return h.automatic ? "automatic" : "manual";
+}
+
+export interface PlaybookRoute {
+  /** The mode logged on the signal. A venue without a live path is always paper. */
+  readonly mode: PlaybookMode;
+  /** paper_only: taken on paper and nothing else; propose: waits for the holder; place: decided by the server. */
+  readonly live: "paper_only" | "propose" | "place";
+  readonly detail: string;
+}
+
+/** Why an entry on this venue can never go live, or null when it can. */
+export function playbookPaperOnlyReason(venue: string): string | null {
+  if (PLAYBOOK_LIVE_VENUES.includes(venue)) return null;
+  const name = venue === "kalshi" ? "Kalshi" : venue;
+  return `${name} has no live order path in this app yet, so this entry stays paper only`;
+}
+
+export function playbookRoute(mode: PlaybookMode, venue: string): PlaybookRoute {
+  const paperOnly = playbookPaperOnlyReason(venue);
+  if (paperOnly) return { mode: "paper", live: "paper_only", detail: paperOnly };
+  if (mode === "paper") return { mode, live: "paper_only", detail: "your mode is Paper, so it stayed paper" };
+  if (mode === "manual") return { mode, live: "propose", detail: "your mode is Manual: sent to you as a proposal; you approve or decline" };
+  return { mode, live: "place", detail: "your mode is Automatic: one real order through the normal live path and all its checks" };
+}
+
+export type PlaybookSettleAction = "proposed" | "placed" | "skipped";
+
+/** What an automatic decision on a Playbook proposal settles the signal as. */
+export function playbookAutoOutcome(state: string, headline: string): { action: PlaybookSettleAction; detail: string } {
+  if (state === "placed" || state === "resting") return { action: "placed", detail: `placed automatically: ${headline}` };
+  if (state === "unknown") return { action: "placed", detail: `sent automatically, result not confirmed yet (order reconciliation settles it): ${headline}` };
+  return { action: "skipped", detail: `decided automatically and not placed: ${headline}` };
+}

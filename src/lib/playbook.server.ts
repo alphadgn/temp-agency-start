@@ -2,6 +2,7 @@ import type { Database, Json } from "@/integrations/supabase/types";
 import { candidateStats, SPOT_STAKE_USD, CHALLENGER_BUDGET_USD, type CandidateStats } from "@/domain/paper-tournament";
 import { conditionsFromTrades, matchConditions, nextStatus, recheckVerdict, type PlaybookConditions } from "@/domain/playbook";
 import { monteCarlo } from "@/domain/probability";
+import { playbookModeOf, playbookRoute, type PlaybookMode } from "@/domain/playbook-live";
 import type { GateResult } from "@/domain/exit-sweep";
 import { assetOfPair, TOURNAMENT_PAIRS, paperFees, type Db } from "@/lib/paper-market.server";
 import { candidateSignals, enterKalshi, openSpotEntry, tournamentMarket, type CandidateConfig, type SpotConfig, type KalshiConfig, type TournamentCtx } from "@/lib/paper-tournament.server";
@@ -118,14 +119,13 @@ export async function dailyPlaybookRecheck(db: Db, userId: string, now: number):
 }
 
 /**
- * The live side of a match. It is queued for the next desk run, which sizes
- * it with the armed strategy's rule for that coin and sends it as a proposal
- * that waits for the holder (never decided automatically). The quick gates
- * here are read again by the desk run and again at approval.
+ * The live side of a match follows the holder's own mode. Paper: it stays
+ * paper. Manual or Automatic: it is queued for the next desk run, which sizes
+ * it with the armed strategy's rule for that coin through the normal live
+ * path; Manual sends a proposal, Automatic places one order. The quick gates
+ * here are read again by the desk run and again in confirmCore.
  */
-async function liveDecision(db: Db, userId: string, entry: EntryRow): Promise<{ action: "queued" | "skipped"; detail: string }> {
-  const { PLAYBOOK_LIVE_VENUES } = await import("@/domain/playbook-live");
-  if (!PLAYBOOK_LIVE_VENUES.includes(entry.venue)) return { action: "skipped", detail: `${entry.venue} has no live order path in this app yet, so no live proposal was made` };
+async function liveDecision(db: Db, userId: string, entry: EntryRow): Promise<{ action: "queued" | "skipped"; detail: string; mode: PlaybookMode }> {
   const { readTradingControl } = await import("@/lib/trading-state.server");
   const { killSwitchActive } = await import("@/lib/admin.server");
   const [control, killed, profile] = await Promise.all([
@@ -133,10 +133,17 @@ async function liveDecision(db: Db, userId: string, entry: EntryRow): Promise<{ 
     killSwitchActive(),
     db.from("profiles").select("live_enabled").eq("id", userId).maybeSingle(),
   ]);
-  if (killed) return { action: "skipped", detail: "the live kill switch is on" };
-  if (control.state !== "running") return { action: "skipped", detail: `your trading is ${control.state}` };
-  if (profile.data?.live_enabled !== true) return { action: "skipped", detail: "live trading is off, so it was taken on paper only" };
-  return { action: "queued", detail: "queued for the next desk run, which sizes it within your armed strategy's caps and sends it to you for approval" };
+  const route = playbookRoute(playbookModeOf({ liveEnabled: profile.data?.live_enabled === true, automatic: control.automatic }), entry.venue);
+  if (route.live === "paper_only") return { action: "skipped", detail: route.detail, mode: route.mode };
+  if (killed) return { action: "skipped", detail: "the live kill switch is on", mode: route.mode };
+  if (control.state !== "running") return { action: "skipped", detail: `your trading is ${control.state}`, mode: route.mode };
+  return {
+    action: "queued",
+    detail: route.live === "place"
+      ? "queued for the next desk run; your mode is Automatic, so it places one order within your armed strategy's caps"
+      : "queued for the next desk run; your mode is Manual, so it is sized within your armed strategy's caps and sent to you for approval",
+    mode: route.mode,
+  };
 }
 
 /** Every desk run: current conditions against each Active entry. */
@@ -155,7 +162,7 @@ export async function matchPlaybook(db: Db, userId: string, now = Date.now()): P
     const conditions = e.conditions as unknown as PlaybookConditions;
     const record = async (signalAt: number, why: string[], features: Record<string, unknown>, tradeId: string | null, reason: string | null, _price: string) => {
       const live = await liveDecision(db, userId, e);
-      await db.from("playbook_signals").upsert({ user_id: userId, entry_id: e.id, at: iso(now), signal_at: iso(signalAt), asset: e.asset, venue: e.venue, why: why as Json, conditions: features as Json, paper_trade_id: tradeId, paper_detail: tradeId ? "taken on paper" : `not taken on paper: ${reason}`, live_action: live.action, live_detail: live.detail }, { onConflict: "entry_id,signal_at,asset", ignoreDuplicates: true });
+      await db.from("playbook_signals").upsert({ user_id: userId, entry_id: e.id, at: iso(now), signal_at: iso(signalAt), asset: e.asset, venue: e.venue, why: why as Json, conditions: features as Json, paper_trade_id: tradeId, paper_detail: tradeId ? "taken on paper" : `not taken on paper: ${reason}`, live_action: live.action, live_detail: live.detail, live_mode: live.mode }, { onConflict: "entry_id,signal_at,asset", ignoreDuplicates: true });
       await db.from("playbook_entries").update({ last_match_at: iso(now) }).eq("id", e.id);
       matched++;
     };
