@@ -43,7 +43,7 @@ export function kalshiSample(q: KalshiQuoteInput): KalshiSample | null {
   const feeY = kalshiTakerFee(q.ask, 1, q.feeMultiplier), feeN = kalshiTakerFee(1 - q.bid, 1, q.feeMultiplier);
   const eY = pYes - q.ask - feeY, eN = 1 - pYes - (1 - q.bid) - feeN;
   const yes = eY >= eN;
-  const price = yes ? q.ask : 1 - q.bid;
+  const price = Math.round((yes ? q.ask : 1 - q.bid) * 10_000) / 10_000;
   const strike = q.strikeType === "less" ? q.cap : q.floor;
   const d = new Date(q.ts);
   return {
