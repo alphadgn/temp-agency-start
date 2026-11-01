@@ -98,6 +98,8 @@ type ProposalRow = {
   expiry_at: string | null;
   mode: string | null;
   venue: string | null;
+  /** Set when the proposal came from a Playbook match: it is only ever decided by the holder. */
+  playbook_entry_id?: string | null;
   pair: string | null;
   userref: number | null;
   /** "limit_post_only" when the rule asked for a maker entry; null = today's marketable limit. */
@@ -455,9 +457,16 @@ async function decisionTimeRuleFailure(
         feeRate,
       };
     }
+    // A Playbook proposal: its entry is the Playbook setup, re-read now. Only an Active entry may place.
+    let playbookEntry: { name: string; status: string } | null = null;
+    if (p.playbook_entry_id) {
+      const { data: pbe } = await posDb.from("playbook_entries").select("name,status").eq("id", p.playbook_entry_id).eq("user_id", p.user_id).maybeSingle();
+      playbookEntry = pbe ? { name: pbe.name, status: pbe.status } : { name: "unknown entry", status: "missing" };
+    }
     const ev = evaluateSpotRule(rule, {
       asset: sym,
       signals: await (await import("@/lib/signals.server")).readSignalsFor(rule, sym), nowMs: Date.now(),
+      ...(playbookEntry ? { playbookEntry } : {}),
       edgePoints: edge,
       calibratedPmPoints: 6,
       costUsd: (p.limit_cents * p.size) / 100,
@@ -556,6 +565,15 @@ async function confirmCore(
           state: "already_decided",
           headline: "This TEMP's role does not place orders",
           detail: `Nothing was sent: ${role.reason}. Change its role on Agency Settings to let it trade.`,
+          ...shape,
+          liveCents: null,
+        };
+      }
+      if (via === "auto" && proposal.playbook_entry_id) {
+        return {
+          state: "already_decided",
+          headline: "Waiting for your approval",
+          detail: "This came from a Playbook match. Playbook proposals are always your decision, so the server did not decide it.",
           ...shape,
           liveCents: null,
         };
