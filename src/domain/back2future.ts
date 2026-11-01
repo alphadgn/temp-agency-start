@@ -1,3 +1,4 @@
+import { STRATEGY_NAMES } from "@/domain/strategy-names";
 import type { StrategyRule } from "./strategy";
 import { stopLabel, trailLabel, orderLabel, type SweepConfig } from "./exit-sweep";
 
@@ -16,9 +17,9 @@ export const SWEEP_PREFIX = "founder-sweep-2026-10-31-";
 export type SweepStrategy = "reentry" | "pullback" | "hedge";
 
 export const SWEEP_STRATEGY_LABEL: Record<SweepStrategy, string> = {
-  reentry: "Re-entry",
-  pullback: "Perfect Pullback",
-  hedge: "The Hedge Point (Order-flow)",
+  reentry: STRATEGY_NAMES.reentry,
+  pullback: STRATEGY_NAMES.pullback,
+  hedge: STRATEGY_NAMES.hedgeFlow,
 };
 
 export function scopePrefixFor(s: SweepStrategy): string {

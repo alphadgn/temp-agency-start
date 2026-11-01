@@ -2,12 +2,13 @@ import { createServerFn } from "@tanstack/react-start";
 
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import type { ChartSeries, ChartVenue } from "@/domain/backtest-chart";
+import { STRATEGY_NAMES } from "@/domain/strategy-names";
 
 const STRATEGY_NAME: Record<string, string> = {
-  reentry: "Re-entry strategy",
-  mykraken: "My Kraken strategy",
-  pullback: "Perfect Pullback",
-  hedge: "The Hedge Point (Order-flow)",
+  reentry: STRATEGY_NAMES.reentry,
+  mykraken: STRATEGY_NAMES.myKraken,
+  pullback: STRATEGY_NAMES.pullback,
+  hedge: STRATEGY_NAMES.hedgeFlow,
   combined: "Combined",
   all: "All three (picker)",
 };

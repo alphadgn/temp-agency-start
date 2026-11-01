@@ -7,6 +7,8 @@
  * another venue's colour.
  */
 
+import { strategyDisplayName } from "@/domain/strategy-names";
+
 export type ChartVenue = "kraken" | "robinhood" | "kalshi";
 export type ChartSource = "live" | "paper" | "backtest";
 
@@ -130,11 +132,7 @@ export function assetOfSymbol(symbol: string): string {
  * strategy and share a button.
  */
 export function strategyFilterName(name: string): string {
-  const n = name.trim();
-  if (/^re-?entry( strategy)?$/i.test(n)) return "Re-entry strategy";
-  if (/^perfect pullback( strategy)?$/i.test(n)) return "Perfect Pullback";
-  if (/hedge point/i.test(n) && /order[- ]?flow/i.test(n)) return "The Hedge Point (Order-flow)";
-  return n;
+  return strategyDisplayName(name);
 }
 
 /** Cumulative realised P&L from closing fills, starting at 0 at the first fill. */
