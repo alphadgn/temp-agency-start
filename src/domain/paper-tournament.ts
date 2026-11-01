@@ -111,7 +111,7 @@ export function candidateStats(trades: readonly ClosedTrade[], budgetUsd: number
     wins,
     losses,
     netUsd: r2(eq),
-    profitFactor: gl > 0 ? r2(gw / gl) : gw > 0 ? null : null,
+    profitFactor: gl > 0 ? r2(gw / gl) : gw > 0 ? 99 : null,
     winRate: n ? r4(wins / n) : null,
     maxDrawdownUsd: r2(dd),
     drawdownShare: budgetUsd > 0 ? r4(dd / budgetUsd) : null,
