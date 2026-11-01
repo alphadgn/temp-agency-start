@@ -86,6 +86,13 @@ export interface SpotFacts {
     readonly stopPrice: number | null;
     readonly feeRate: number;
   };
+  /**
+   * Present only for a live proposal made from a Playbook match: the entry is
+   * the Playbook setup's own (it passed the full gate), so the armed rule's
+   * mean/RSI entry check is replaced by "the entry is Active". Every cap,
+   * the stop and the risk budget are checked exactly as on any other entry.
+   */
+  readonly playbookEntry?: { readonly name: string; readonly status: string } | null;
 }
 
 const usd = (n: number) => `$${n.toLocaleString("en-US", { maximumFractionDigits: 2 })}`;
@@ -161,7 +168,18 @@ export function evaluateSpotRule(rule: StrategyRule, f: SpotFacts): SpotEvaluati
       : rsiNow === null
         ? `RSI unknown vs ${rsiCheck.level} oversold ✗`
         : `RSI ${rsiNow.toFixed(1)} ${rsiCheck.ok ? "≤" : ">"} ${rsiCheck.level} oversold ${mark(rsiCheck.ok)}`;
-  add(
+  if (f.playbookEntry) {
+    // A Playbook match supplies the entry: the setup's own gate-passed
+    // conditions. Only an Active entry counts. Every cap below still applies.
+    const ok = f.playbookEntry.status === "active";
+    add(
+      "spot_edge_floor_points",
+      ok,
+      ok
+        ? `entry: Playbook match "${f.playbookEntry.name}" (Active) ✓; the armed rule's caps, stop and risk budget apply below`
+        : `entry: Playbook entry "${f.playbookEntry.name}" is ${f.playbookEntry.status}, not Active ✗`,
+    );
+  } else add(
     "spot_edge_floor_points",
     edgeOk,
     `${entry.kind === "dip" ? "dip" : "breakout"} ${entry.points.toFixed(2)}% ${entry.kind === "dip" ? "below" : "above"} the mean (entry ${spotEntryOf(rule)}) ${meanOk ? "≥" : "<"} ${floor.points}% floor ${mark(meanOk)} ${logic === "and" && rsiCheck.level !== null ? "and" : "or"} ${rsiText}`,
