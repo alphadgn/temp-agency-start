@@ -35,14 +35,12 @@ describe("owner chart: one line per strategy", () => {
     const g = attributeFills([f({ symbol: "SOLUSDC", orderId: "X", filledAt: "2026-09-01T00:00:00Z" })], byOrder, positions);
     expect([...g.keys()]).toEqual([UNATTRIBUTED]);
   });
-  it("native colours: venue colour for house Re-entry, neutral for User data, own colour per kind, stable spare for new kinds", () => {
+  it("line colours follow the venue: house strategies take their venue's colour, User data is grey, Kalshi kinds are green", () => {
     expect(strategyColour({ kind: "reentry", source: "house", venue: "kraken" })).toBe("var(--venue-kraken)");
     expect(strategyColour({ kind: "reentry", source: "house", venue: "robinhood" })).toBe("var(--venue-robinhood)");
     expect(strategyColour({ kind: "reentry", source: "csv", venue: "kraken" })).toBe("var(--venue-user)");
     expect(strategyColour({ kind: "pullback", source: "house", venue: "kraken" })).toBe("var(--venue-kraken)");
     expect(strategyColour({ kind: "perps", source: "house", venue: null })).toBe("var(--venue-kalshi)");
-    const a = strategyColour({ kind: "future_kind", source: null, venue: null });
-    expect(a).toBe(strategyColour({ kind: "future_kind", source: null, venue: null }));
-    expect(a).toMatch(/strat-spare/);
+    expect(strategyColour({ kind: "future_kind", source: null, venue: null })).toBe("var(--venue-kraken)");
   });
 });
