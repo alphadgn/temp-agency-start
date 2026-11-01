@@ -137,7 +137,7 @@ export function MyAgentPerformance() {
         </ul>
       )}
       <p className="mt-1 font-mono text-[10px] text-ink-faint">
-        Colour = venue{venuesShown.length > 0 ? ` (${venuesShown.map((v) => v.label).join(", ")})` : ""}; strategies on the same venue differ by dash or shade. Live lines are solid or long-dashed, paper lines always short-dashed. Lighter band = open positions at the latest venue price, estimated. Your own records only.
+        Colour = venue{venuesShown.length > 0 ? ` (${venuesShown.map((v) => v.label).join(", ")})` : ""}; strategies on the same venue differ by dash pattern or shade, and each label says LIVE or PAPER. Lighter band = open positions at the latest venue price, estimated. Your own records only.
       </p>
 
       <PlanVsResultTable />
