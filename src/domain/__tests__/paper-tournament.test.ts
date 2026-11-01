@@ -57,12 +57,35 @@ describe("retirement (Q2)", () => {
 });
 
 describe("gate status", () => {
-  it("says not enough trades yet before 50 trades and 30 days", () => {
-    const t = trades(Array(60).fill(1), 0, 0.1);
-    const s = candidateStats(t, 600, 0, 10 * DAY);
-    const g = gateStatus({ stats: s, trades: t, budgetUsd: 600, stakeUsd: 10, startedAt: 0, now: 10 * DAY, pLoss90: null });
+  it("says not enough trades yet before the 7-day screen", () => {
+    const t = trades(Array(60).fill(1), 0, 0.05);
+    const s = candidateStats(t, 600, 0, 5 * DAY);
+    const g = gateStatus({ stats: s, trades: t, budgetUsd: 600, stakeUsd: 10, startedAt: 0, now: 5 * DAY, pLoss90: null });
     expect(g.state).toBe("not_enough");
     expect(g.label).toContain("Not enough trades yet");
+  });
+  it("needs 12 trades as well as 7 days for the screen", () => {
+    const t = trades(Array(11).fill(1), 0, 0.5);
+    const s = candidateStats(t, 600, 0, 8 * DAY);
+    expect(gateStatus({ stats: s, trades: t, budgetUsd: 600, stakeUsd: 10, startedAt: 0, now: 8 * DAY, pLoss90: null }).state).toBe("not_enough");
+  });
+  it("marks a winner provisional after 7 days and 12 trades, never Playbook", () => {
+    const t = trades([...Array(10).fill(2), -1, -1], 0, 0.5);
+    const s = candidateStats(t, 600, 0, 7 * DAY);
+    const g = gateStatus({ stats: s, trades: t, budgetUsd: 600, stakeUsd: 10, startedAt: 0, now: 7 * DAY, pLoss90: 0.1 });
+    expect(g.state).toBe("provisional");
+    expect(g.full).toBeNull();
+  });
+  it("fails the screen when net is not above $0", () => {
+    const t = trades([...Array(6).fill(1), ...Array(6).fill(-1.5)], 0, 0.5);
+    const s = candidateStats(t, 600, 0, 7 * DAY);
+    const g = gateStatus({ stats: s, trades: t, budgetUsd: 600, stakeUsd: 10, startedAt: 0, now: 7 * DAY, pLoss90: null });
+    expect(g.state).toBe("screen_failing");
+  });
+  it("fails the screen when profit factor is below 1.2", () => {
+    const t = trades([...Array(6).fill(1.1), ...Array(6).fill(-1)], 0, 0.5);
+    const s = candidateStats(t, 600, 0, 7 * DAY);
+    expect(gateStatus({ stats: s, trades: t, budgetUsd: 600, stakeUsd: 10, startedAt: 0, now: 7 * DAY, pLoss90: null }).state).toBe("screen_failing");
   });
   it("judges drawdown against 8.5% of the candidate's own sub-budget", () => {
     const t = trades([...Array(30).fill(2), -60, ...Array(30).fill(2)], 0, 0.5);
