@@ -208,9 +208,10 @@ export async function runDeskFor(input: RunDeskInput): Promise<DeskRunOutcome> {
     if (execution === "live" && (strategyRows ?? []).some((r) => Boolean((r.params as { paper_only?: unknown } | null)?.paper_only))) {
       return runDeskFor({ ...input, forcePaper: true });
     }
+    const { strategyDisplayName } = await import("@/domain/strategy-names");
     const strategies = (strategyRows ?? []).map((r) => ({
       id: r.id,
-      name: r.name,
+      name: strategyDisplayName(r.name),
       rules: rulesOf(r.params),
       kind: strategyKindOf(r.kind),
       pullback: readPullbackParams((r.params as { pullback?: unknown } | null)?.pullback),
