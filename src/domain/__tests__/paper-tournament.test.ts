@@ -95,8 +95,8 @@ describe("gate status", () => {
     expect(g.state).toBe("failing");
     expect(g.reasons.join(" ")).toContain("8.5%");
   });
-  it("shows the real-account view scaled to the $4 stake against 8.5% of $27.94", () => {
-    expect(realAccountView(10, 10)).toEqual({ scaledDrawdownUsd: 4, limitUsd: 2.37, fits: false });
+  it("shows the real-account view scaled to the $6 live stake against 8.5% of $27.94", () => {
+    expect(realAccountView(10, 10)).toEqual({ scaledDrawdownUsd: 6, limitUsd: 2.37, fits: false });
   });
 });
 
