@@ -1,3 +1,4 @@
+import { agentName, nextAgentName, type AgentFamily } from "@/domain/strategy-names";
 import { kalshiTakerFee } from "./kalshi-event-edge";
 import { profitabilityGate, PROFIT_GATE, type GateResult, type SweepConfig } from "./exit-sweep";
 
@@ -45,9 +46,9 @@ export interface InitialSlot {
   readonly source: InitialSource;
 }
 
-const sweepSlot = (strategy: "reentry" | "pullback" | "hedge", rank: number, budgetUsd: number, label: string): InitialSlot => ({
+const sweepSlot = (strategy: "reentry" | "pullback" | "hedge", rank: number, budgetUsd: number, family: AgentFamily): InitialSlot => ({
   slot: `${strategy}-sweep-${rank}`,
-  name: `${label} sweep #${rank}`,
+  name: agentName(family, rank),
   strategy,
   venue: "kraken",
   category: "crypto",
@@ -57,18 +58,20 @@ const sweepSlot = (strategy: "reentry" | "pullback" | "hedge", rank: number, bud
 
 /* ------------------------------------------------------------- naming */
 
-/** Research agents (the tournament's entrants). Re-entry agents are numbered: Re-entry1..5 = sweep order, Re-entry6 = limit + trail. */
-export const reentryAgentName = (n: number): string => `Re-entry${n}`;
+/**
+ * Research agents (the tournament's entrants) are numbered per family by the
+ * naming source (`src/domain/strategy-names.ts`): Re-entry1..5 = sweep order,
+ * Re-entry6 = limit + trail, Pullback1-2, Hedge Point1-2, Kalshi1.
+ */
+export const reentryAgentName = (n: number): string => agentName("Re-entry", n);
 
 /** The next Re-entry number after every one already used (retired agents included), so numbers are never reused. */
 export function nextReentryAgentName(names: readonly string[]): string {
-  let max = 0;
-  for (const n of names) {
-    const m = /^Re-entry(\d+)$/.exec(n.trim());
-    if (m) max = Math.max(max, Number(m[1]));
-  }
-  return reentryAgentName(max + 1);
+  return nextAgentName("Re-entry", names);
 }
+
+/** The family a tournament strategy's agents are numbered in. */
+export const AGENT_FAMILY: Record<TournamentStrategy, AgentFamily> = { reentry: "Re-entry", pullback: "Pullback", hedge: "Hedge Point", kalshi_model: "Kalshi" };
 
 /* ---------------------------------------------- prediction-market opt-in */
 
@@ -81,11 +84,11 @@ export function agentMayTrade(category: string, predictionMarketsOn: boolean): b
 
 /** The founder's accepted starting split (Q6). */
 export const INITIAL_SLOTS: readonly InitialSlot[] = [
-  ...[1, 2, 3, 4, 5].map((r) => ({ ...sweepSlot("reentry", r, 600, "Re-entry (daily)"), name: reentryAgentName(r) })),
+  ...[1, 2, 3, 4, 5].map((r) => sweepSlot("reentry", r, 600, "Re-entry")),
   { slot: "reentry-limit-trail-paper", name: reentryAgentName(6), strategy: "reentry", venue: "kraken", category: "crypto", budgetUsd: 1_000, source: { kind: "paper_copy" } },
   ...[1, 2].map((r) => sweepSlot("hedge", r, 500, "Hedge Point")),
   ...[1, 2].map((r) => sweepSlot("pullback", r, 500, "Pullback")),
-  { slot: "kalshi-model", name: "Kalshi prediction-market model", strategy: "kalshi_model", venue: "kalshi", category: "prediction", budgetUsd: 2_500, source: { kind: "kalshi_model" } },
+  { slot: "kalshi-model", name: agentName("Kalshi", 1), strategy: "kalshi_model", venue: "kalshi", category: "prediction", budgetUsd: 2_500, source: { kind: "kalshi_model" } },
 ];
 
 export function allocationTotal(slots: readonly InitialSlot[] = INITIAL_SLOTS, reserveUsd = INITIAL_RESERVE_USD): number {
