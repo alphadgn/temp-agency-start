@@ -9,7 +9,7 @@ import { foldRoster } from "@/domain/roster";
 import { padTokenId } from "@/domain/token";
 import { tidyReview } from "@/domain/risk-review";
 import { useLedger } from "@/lib/ledger";
-import { useStrategies } from "@/lib/strategies";
+import { distinctStrategies, useStrategies } from "@/lib/strategies";
 import {
   listRiskReviews,
   nextRiskReview,
@@ -152,7 +152,8 @@ function RiskReviewPage() {
   const next = useQuery({ queryKey: ["risk-review-next"], queryFn: () => getNext(), refetchInterval: 60_000 });
   const temps = useMemo(() => foldRoster(events), [events]);
   const [tempId, setTempId] = useState<string>("all");
-  const [strategyId, setStrategyId] = useState<string>("armed");
+  /** "" = the armed strategy (shown once, marked "(armed)"). */
+  const [strategyId, setStrategyId] = useState<string>("");
   const [notes, setNotes] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -162,8 +163,10 @@ function RiskReviewPage() {
     void qc.invalidateQueries({ queryKey: ["risk-access"] });
   }, [walletIdentity, user?.id, qc]);
 
-  const chosen =
-    strategyId === "armed" ? (strategies.data ?? []).find((s) => s.armed) : (strategies.data ?? []).find((s) => s.id === strategyId);
+  const options = useMemo(() => distinctStrategies(strategies.data ?? []), [strategies.data]);
+  const armedId = options.find((s) => s.armed)?.id ?? "";
+  const selectedId = strategyId || armedId;
+  const chosen = options.find((s) => s.id === selectedId);
   const baseText = chosen ? (chosen.rawText ?? chosen.rawCsv ?? null) : null;
 
   const submit = async () => {
@@ -173,7 +176,7 @@ function RiskReviewPage() {
       const res = await run({
         data: {
           tempId: tempId === "all" ? null : Number(tempId),
-          strategyId: strategyId === "armed" ? null : strategyId,
+          strategyId: !selectedId || selectedId === armedId ? null : selectedId,
           notes,
         },
       });
@@ -230,12 +233,11 @@ function RiskReviewPage() {
           </label>
           <label className="text-sm">
             Strategy
-            <select value={strategyId} onChange={(e) => setStrategyId(e.target.value)} className="mt-1 block w-full border-2 border-line bg-paper p-2 font-mono text-xs">
-              <option value="armed">The armed strategy</option>
-              {(strategies.data ?? []).map((s) => (
+            <select value={selectedId} onChange={(e) => setStrategyId(e.target.value)} className="mt-1 block w-full border-2 border-line bg-paper p-2 font-mono text-xs">
+              {!armedId && <option value="">No strategy armed</option>}
+              {options.map((s) => (
                 <option key={s.id} value={s.id}>
-                  {s.name}
-                  {s.armed ? " (armed)" : ""}
+                  {s.label}
                 </option>
               ))}
             </select>
