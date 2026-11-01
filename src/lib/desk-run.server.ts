@@ -791,7 +791,7 @@ export async function runDeskFor(input: RunDeskInput): Promise<DeskRunOutcome> {
       // order. Short (paper) never reaches live.
       if (execution === "live" && strategy.kind !== "short" && spotVenue !== "robinhood" && input.tick !== "hedge") {
         const { runPlaybookLivePass } = await import("@/lib/playbook-live.server");
-        const pbEmailing = prefs.proposalsEmail && Boolean(process.env["RESEND_API_KEY"]) && Boolean(approvalEmail);
+        const pbEmailing = !automatic && prefs.proposalsEmail && Boolean(process.env["RESEND_API_KEY"]) && Boolean(approvalEmail);
         const r = await runPlaybookLivePass({ ...shared, emailing: pbEmailing });
         if (r.playbook > 0) notes.push(`Playbook: ${r.playbook} match${r.playbook === 1 ? "" : "es"} checked for live; ${r.proposed} ${automatic ? "decided automatically" : "sent to you for approval"}.`);
         passes.push(r);
