@@ -204,6 +204,13 @@
       "when": 1793555569592,
       "tag": "0028_prediction_markets_opt_in",
       "breakpoints": true
+    },
+    {
+      "idx": 29,
+      "version": "7",
+      "when": 1793571703444,
+      "tag": "0029_collection_secondary_market",
+      "breakpoints": true
     }
   ]
 }

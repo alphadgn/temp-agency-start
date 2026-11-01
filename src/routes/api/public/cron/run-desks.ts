@@ -142,6 +142,20 @@ export const Route = createFileRoute("/api/public/cron/run-desks")({
           console.error("[category-health]", e instanceof Error ? e.message : e);
         }
 
+        // Collection Performance (public home): OpenSea floor, sales and volume
+        // for the TEMP collection, at most every 10 minutes. Public market data
+        // only; never touches a trade, a wallet or a holder's record.
+        try {
+          const { refreshCollectionMarket } = await import("@/lib/opensea.server");
+          const market = await refreshCollectionMarket(supabaseAdmin, now);
+          if (market.configured && !market.skipped) {
+            const { logSystemEvent } = await import("@/lib/admin.server");
+            await logSystemEvent("collection-market", !market.error, market.error ?? `${market.newSales ?? 0} sales, ${market.floorPoints ?? 0} floor points`);
+          }
+        } catch (e) {
+          console.error("[collection-market]", e instanceof Error ? e.message : e);
+        }
+
         {
           const failedRuns = results.filter((r) => (r as { error?: unknown }).error).length;
           const { logSystemEvent } = await import("@/lib/admin.server");

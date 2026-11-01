@@ -44,25 +44,6 @@ async function lotBook(userId: string, tempId: number, venue: string, mode: stri
   return { book, seen };
 }
 
-/** The public "collection updated" ping: payload-free, clients refetch the aggregate. */
-export const COLLECTION_PING = { topic: "perf-public", event: "updated", private: false, payload: {} } as const;
-
-export async function broadcastFill() {
-  const url = process.env["SUPABASE_URL"];
-  const key = process.env["SUPABASE_SERVICE_ROLE_KEY"];
-  if (!url || !key) return;
-  try {
-    const headers: Record<string, string> = { "Content-Type": "application/json", apikey: key };
-    if (!key.startsWith("sb_")) headers["Authorization"] = `Bearer ${key}`;
-    await fetch(`${url}/realtime/v1/api/broadcast`, {
-      method: "POST",
-      headers,
-      body: JSON.stringify({ messages: [COLLECTION_PING] }),
-    });
-  } catch {
-    // The 15s poll still picks the fill up.
-  }
-}
 
 /**
  * Record fills for one TEMP. Already-recorded trade ids are skipped; a
@@ -105,7 +86,6 @@ export async function recordFills(
         continue;
       }
       written += 1;
-      await broadcastFill();
       // A live Kraken fill notifies the holder's phone, once: only the pass
       // whose insert won reaches here. Never blocks or fails the fill.
       if (payload.mode === "live" && payload.venue === "kraken") {

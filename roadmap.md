@@ -212,3 +212,10 @@
 - [x] Build, tests, security scan, grants check, report
 - [ ] Signed-in check of the founder's home, legends and risk dropdown (needs a founder session; not available here)
 - [ ] Publish so the new public chart and names reach the live site (on request)
+
+## 2026-11-01 (night): public chart is the NFT collection's secondary market
+- [x] 1 Trading P&L (live and paper) removed from the public home; "agreed to be shown" logic and public fill ping removed
+- [x] 2 OpenSea checked: Robinhood Chain supported, slug `tempagency`; stats, floor history and sale events endpoints confirmed in the docs
+- [x] 3 Collection Performance built: stored snapshots, floor points and sales; floor/avg sale/volume/sales chart; headline numbers; ranges 24H-ALL; View on OpenSea
+- [ ] 4 OpenSea key (`OPENSEA_API_KEY`) to be added by the founder in Project Settings -> Secrets; until then the chart says data is not connected
+- [ ] 5 Publish so the 5-minute job starts reading OpenSea (on request)
