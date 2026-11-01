@@ -77,11 +77,19 @@ export const readPlaybook = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
     const sb = context.supabase;
-    const [entries, signals, checks, trades] = await Promise.all([
+    const [entries, signals, checks, trades, proposals] = await Promise.all([
       sb.from("playbook_entries").select("*").eq("user_id", context.userId).order("passed_at", { ascending: false }),
       sb.from("playbook_signals").select("*").eq("user_id", context.userId).order("at", { ascending: false }).limit(200),
       sb.from("playbook_checks").select("entry_id,at,verdict,status_before,status_after,reasons").eq("user_id", context.userId).order("at", { ascending: false }).limit(500),
       sb.from("paper_tournament_trades").select("playbook_entry_id,status,net_usd").eq("user_id", context.userId).not("playbook_entry_id", "is", null),
+      // Live proposals made from Playbook matches, with the venue order once placed.
+      sb.from("proposals")
+        .select("id,playbook_entry_id,question,pair,state,limit_cents,size,filled_size,avg_fill_cents,fee_cents,venue_order_id,order_id,decided_at,decided_via,created_at,error,token_expires_at")
+        .eq("user_id", context.userId)
+        .eq("mode", "live")
+        .not("playbook_entry_id", "is", null)
+        .order("created_at", { ascending: false })
+        .limit(50),
     ]);
     return {
       entries: (entries.data ?? []).map((e) => {
@@ -95,5 +103,9 @@ export const readPlaybook = createServerFn({ method: "GET" })
         };
       }),
       signals: signals.data ?? [],
+      liveProposals: (proposals.data ?? []).map((p) => ({
+        ...p,
+        entryName: (entries.data ?? []).find((e) => e.id === p.playbook_entry_id)?.name ?? "Playbook entry",
+      })),
     };
   });
