@@ -7,7 +7,7 @@ import type { FillPayload } from "@/domain/fills";
 import { applyFill as applyLotFill, markKeyOfLot, type LotBook as Book } from "@/domain/fills";
 
 
-export type LineId = "collection_paper" | "kraken_live" | "robinhood_live" | "mine_paper" | "mine_live";
+export type LineId = "collection_paper" | "collection_live" | "kraken_live" | "robinhood_live" | "mine_paper" | "mine_live";
 
 export const RANGES = ["15m", "30m", "1h", "4h", "8h", "24h", "3d", "7d", "30d", "1y", "all"] as const;
 export type RangeKey = (typeof RANGES)[number];
