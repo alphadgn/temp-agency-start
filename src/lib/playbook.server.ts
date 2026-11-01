@@ -2,6 +2,7 @@ import type { Database, Json } from "@/integrations/supabase/types";
 import { candidateStats, SPOT_STAKE_USD, CHALLENGER_BUDGET_USD, type CandidateStats } from "@/domain/paper-tournament";
 import { conditionsFromTrades, matchConditions, nextStatus, recheckVerdict, type PlaybookConditions } from "@/domain/playbook";
 import { monteCarlo } from "@/domain/probability";
+import { playbookModeOf, playbookRoute, type PlaybookMode } from "@/domain/playbook-live";
 import type { GateResult } from "@/domain/exit-sweep";
 import { assetOfPair, TOURNAMENT_PAIRS, paperFees, type Db } from "@/lib/paper-market.server";
 import { candidateSignals, enterKalshi, openSpotEntry, tournamentMarket, type CandidateConfig, type SpotConfig, type KalshiConfig, type TournamentCtx } from "@/lib/paper-tournament.server";
@@ -161,7 +162,7 @@ export async function matchPlaybook(db: Db, userId: string, now = Date.now()): P
     const conditions = e.conditions as unknown as PlaybookConditions;
     const record = async (signalAt: number, why: string[], features: Record<string, unknown>, tradeId: string | null, reason: string | null, _price: string) => {
       const live = await liveDecision(db, userId, e);
-      await db.from("playbook_signals").upsert({ user_id: userId, entry_id: e.id, at: iso(now), signal_at: iso(signalAt), asset: e.asset, venue: e.venue, why: why as Json, conditions: features as Json, paper_trade_id: tradeId, paper_detail: tradeId ? "taken on paper" : `not taken on paper: ${reason}`, live_action: live.action, live_detail: live.detail }, { onConflict: "entry_id,signal_at,asset", ignoreDuplicates: true });
+      await db.from("playbook_signals").upsert({ user_id: userId, entry_id: e.id, at: iso(now), signal_at: iso(signalAt), asset: e.asset, venue: e.venue, why: why as Json, conditions: features as Json, paper_trade_id: tradeId, paper_detail: tradeId ? "taken on paper" : `not taken on paper: ${reason}`, live_action: live.action, live_detail: live.detail, live_mode: live.mode }, { onConflict: "entry_id,signal_at,asset", ignoreDuplicates: true });
       await db.from("playbook_entries").update({ last_match_at: iso(now) }).eq("id", e.id);
       matched++;
     };
