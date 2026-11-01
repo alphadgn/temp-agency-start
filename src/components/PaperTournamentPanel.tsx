@@ -14,6 +14,8 @@ const DASHES = ["0", "6 3", "2 3", "10 4", "4 2 1 2", "1 2"];
 
 const GATE_CLASS: Record<string, string> = {
   not_enough: "bg-sunk",
+  screen_failing: "bg-tie text-paper",
+  provisional: "bg-lime",
   failing: "bg-tie text-paper",
   passing: "bg-amber",
   playbook: "bg-on text-paper",

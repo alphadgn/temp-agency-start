@@ -121,7 +121,7 @@ export function candidateStats(trades: readonly ClosedTrade[], budgetUsd: number
 
 /* --------------------------------------------------------------- judging */
 
-export type GateState = "not_enough" | "failing" | "passing" | "playbook";
+export type GateState = "not_enough" | "screen_failing" | "provisional" | "failing" | "passing" | "playbook";
 
 export interface GateStatus {
   readonly state: GateState;
@@ -129,7 +129,21 @@ export interface GateStatus {
   readonly reasons: string[];
 }
 
+/** Tier 1 paper screen (founder, 2026-11-01): 7 days AND 12 closed trades. Label only, never live. */
+export const PROVISIONAL_MIN_DAYS = 7;
+export const PROVISIONAL_MIN_TRADES = 12;
+
 const money = (v: number) => `${v < 0 ? "-" : ""}$${Math.abs(v).toFixed(2)}`;
+
+/** Net above $0, profit factor at least 1.2, drawdown within 8.5% of the sub-budget. */
+function screenReasons(stats: CandidateStats, budgetUsd: number): string[] {
+  const reasons: string[] = [];
+  if (!(stats.netUsd > 0)) reasons.push(`net ${money(stats.netUsd)} is not above $0`);
+  if (stats.profitFactor === null || stats.profitFactor < PROFIT_GATE.minProfitFactor) reasons.push(`profit factor ${stats.profitFactor ?? "n/a"} is below 1.2`);
+  const ddLimit = budgetUsd * SUB_BUDGET_DD_SHARE;
+  if (stats.maxDrawdownUsd > ddLimit + 1e-9) reasons.push(`max drawdown ${money(stats.maxDrawdownUsd)} exceeds 8.5% of its ${money(budgetUsd)} budget (${money(ddLimit)})`);
+  return reasons;
+}
 
 /** Equal 30-day windows from the start, completed ones only: the forward "test windows". */
 export function forwardWindows(trades: readonly ClosedTrade[], startedAt: number, now: number): { windows: number; positive: number } {
@@ -161,9 +175,17 @@ export function gateStatus(args: {
 }): GateStatus & { readonly full: GateResult | null } {
   const { stats } = args;
   if (stats.trades < JUDGE_MIN_TRADES || stats.daysRunning < JUDGE_MIN_DAYS) {
+    // Tier 1: the 7-day paper screen. A dashboard label only: it never
+    // promotes to the Playbook and never reaches live money.
+    if (stats.trades >= PROVISIONAL_MIN_TRADES && stats.daysRunning >= PROVISIONAL_MIN_DAYS) {
+      const screen = screenReasons(stats, args.budgetUsd);
+      const toFull = `${stats.trades} of ${JUDGE_MIN_TRADES} trades, ${stats.daysRunning} of ${JUDGE_MIN_DAYS} days toward judging`;
+      if (screen.length > 0) return { state: "screen_failing", label: `Failed the 7-day screen (${toFull})`, reasons: screen, full: null };
+      return { state: "provisional", label: `Provisional: passed the 7-day screen, paper only (${toFull})`, reasons: [], full: null };
+    }
     return {
       state: "not_enough",
-      label: `Not enough trades yet (${stats.trades} of ${JUDGE_MIN_TRADES} closed trades, ${stats.daysRunning} of ${JUDGE_MIN_DAYS} days)`,
+      label: `Not enough trades yet (${stats.trades} of ${PROVISIONAL_MIN_TRADES} trades and ${stats.daysRunning} of ${PROVISIONAL_MIN_DAYS} days for the 7-day screen; ${JUDGE_MIN_TRADES} trades and ${JUDGE_MIN_DAYS} days to be judged)`,
       reasons: [],
       full: null,
     };
