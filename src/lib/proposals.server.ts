@@ -1,3 +1,4 @@
+import { strategyDisplayName } from "@/domain/strategy-names";
 import { createHash, randomBytes } from "node:crypto";
 
 import type { FinancialResultEvent, DeskRunEvent, ProposalLifecycleEvent, ProposalOutcome } from "@/domain/events";
@@ -188,7 +189,7 @@ export function buildProposalEmail(p: ProposalEmailInput): {
     `Model ${cents(p.modelCents)} against a venue price of ${cents(p.venueCents)}.`,
     `Edge ${p.edgePoints === null ? "unpriced" : `${p.edgePoints.toFixed(1)}pt`}, over a floor of ${p.floorPoints.toFixed(1)}pt (${p.floorBound} bound).`,
     "",
-    `Strategy: ${p.strategyName}, rule ${p.ruleNumber}.`,
+    `Strategy: ${strategyDisplayName(p.strategyName)}, rule ${p.ruleNumber}.`,
     `Proposed by TEMP ${String(p.tempId).padStart(4, "0")}.`,
     `Rationale: ${p.rationale}`,
     "",
@@ -214,7 +215,7 @@ export function buildProposalEmail(p: ProposalEmailInput): {
 <tr><td style="padding:2px 12px 2px 0;color:#5d6470">Venue</td><td>${cents(p.venueCents)}</td></tr>
 <tr><td style="padding:2px 12px 2px 0;color:#5d6470">Edge</td><td>${p.edgePoints === null ? "unpriced" : `${p.edgePoints.toFixed(1)}pt`}</td></tr>
 <tr><td style="padding:2px 12px 2px 0;color:#5d6470">Floor cleared</td><td>${p.floorPoints.toFixed(1)}pt (${esc(p.floorBound)} bound)</td></tr>
-<tr><td style="padding:2px 12px 2px 0;color:#5d6470">Strategy</td><td>${esc(p.strategyName)}, rule ${p.ruleNumber}</td></tr>
+<tr><td style="padding:2px 12px 2px 0;color:#5d6470">Strategy</td><td>${esc(strategyDisplayName(p.strategyName))}, rule ${p.ruleNumber}</td></tr>
 <tr><td style="padding:2px 12px 2px 0;color:#5d6470">Proposed by</td><td>TEMP ${String(p.tempId).padStart(4, "0")}</td></tr>
 </table>
 <p style="font-size:13px;margin:0 0 16px 0">${esc(p.rationale)}</p>

@@ -1,3 +1,4 @@
+import { strategyDisplayName } from "@/domain/strategy-names";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 
@@ -40,7 +41,7 @@ function HealthRows({ rows }: { rows: readonly Row[] }) {
         return (
           <li key={`${r.strategyName}-${i}`} className="panel p-3 font-mono text-xs">
             <div className="flex flex-wrap items-baseline justify-between gap-2">
-              <span className="stencil">{r.strategyName} · {label}</span>
+              <span className="stencil">{strategyDisplayName(r.strategyName)} · {label}</span>
               <span className={`stencil border-2 border-line px-2 py-0.5 ${STATUS_CLASS[r.status]}`}>{STATUS_TEXT[r.status]}</span>
             </div>
             <dl className="mt-2 grid grid-cols-2 gap-x-3 gap-y-1">

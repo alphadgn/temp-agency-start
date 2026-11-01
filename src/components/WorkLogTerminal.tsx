@@ -1,3 +1,4 @@
+import { strategyDisplayName } from "@/domain/strategy-names";
 import { useMemo } from "react";
 import type { EmploymentEvent } from "@/domain/events";
 import { DESK_TITLE, PROPOSAL_OUTCOME_LABEL, proposalVerb } from "@/domain/events";
@@ -123,7 +124,7 @@ function line(event: EmploymentEvent): {
     case "position_updated":
       return { text: `position updated: ${event.pair}: ${event.detail}`, tone: "normal" };
     case "strategy_updated":
-      return { text: `strategy updated: ${event.strategyName}: ${event.detail}`, tone: "normal" };
+      return { text: `strategy updated: ${strategyDisplayName(event.strategyName)}: ${event.detail}`, tone: "normal" };
     case "trading_state":
       return { text: event.detail, tone: event.state === "running" ? "normal" : "refusal" };
   }

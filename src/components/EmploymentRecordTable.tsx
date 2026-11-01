@@ -1,3 +1,4 @@
+import { strategyDisplayName } from "@/domain/strategy-names";
 import { useMemo, useState } from "react";
 import type { EmploymentEvent } from "@/domain/events";
 import { DESK_TITLE, PROPOSAL_OUTCOME_LABEL, RANK_TITLE, proposalVerb } from "@/domain/events";
@@ -187,7 +188,7 @@ function describe(event: EmploymentEvent): { what: string; reason: string | null
         reason: null,
       };
     case "strategy_updated":
-      return { what: `${event.strategyName}: ${event.detail}`, reason: null };
+      return { what: `${strategyDisplayName(event.strategyName)}: ${event.detail}`, reason: null };
     case "trading_state":
       return { what: event.detail, reason: null };
   }

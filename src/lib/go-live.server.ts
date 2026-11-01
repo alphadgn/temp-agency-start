@@ -1,3 +1,4 @@
+import { strategyDisplayName } from "@/domain/strategy-names";
 import type { EmploymentEvent } from "@/domain/events";
 import {
   goLiveAcknowledgments,
@@ -163,7 +164,7 @@ export async function readGoLive(userId: string, strategyId: string, venue: GoLi
   };
   return {
     strategyId,
-    strategyName: row?.name ?? "",
+    strategyName: row?.name ? strategyDisplayName(row.name) : "",
     venue,
     hasExits,
     caps,
