@@ -103,6 +103,49 @@ export async function saveReentryValues(
   return { ok: true, changed };
 }
 
+/** The newest two versions of a strategy (append-only `strategy_versions`). */
+export async function latestStrategyVersions(strategyId: string): Promise<{ next: number; latest: { version: number; params: unknown } | null; previous: { version: number; params: unknown } | null }> {
+  const db = (await import("@/integrations/supabase/client.server")).supabaseAdmin;
+  const { data } = await db.from("strategy_versions").select("version,params").eq("strategy_id", strategyId).order("version", { ascending: false }).limit(2);
+  const latest = data?.[0] ?? null;
+  return { next: (latest?.version ?? 0) + 1, latest, previous: data?.[1] ?? null };
+}
+
+/** Append one version row with these params. */
+export async function appendStrategyVersion(userId: string, strategyId: string, params: unknown): Promise<number> {
+  const db = (await import("@/integrations/supabase/client.server")).supabaseAdmin;
+  const { next } = await latestStrategyVersions(strategyId);
+  const { error } = await db.from("strategy_versions").insert({ strategy_id: strategyId, version: next, user_id: userId, params: params as never });
+  if (error) throw new Error(error.message);
+  return next;
+}
+
+/**
+ * `saveReentryValues` as a reversible version: the settings it replaces are
+ * kept as version 1 when the strategy has no history yet, and a successful
+ * change appends the new settings as the next version (Revert goes back one).
+ * An unchanged save writes no version.
+ */
+export async function saveReentryVersioned(
+  userId: string,
+  id: string,
+  values: Record<string, unknown>,
+  detail: string,
+): Promise<{ ok: true; changed: string[]; version: number | null } | { ok: false; reason: string }> {
+  const db = (await import("@/integrations/supabase/client.server")).supabaseAdmin;
+  const { data: before } = await db.from("strategies").select("params").eq("id", id).eq("user_id", userId).maybeSingle();
+  if (!before) return { ok: false, reason: "That strategy is not yours or no longer exists." };
+  const { latest } = await latestStrategyVersions(id);
+  const saved = await saveReentryValues(userId, id, values, detail);
+  if (!saved.ok) return saved;
+  if (saved.changed.length === 0) return { ok: true, changed: [], version: null };
+  if (!latest) await appendStrategyVersion(userId, id, before.params);
+  const { data: after } = await db.from("strategies").select("params").eq("id", id).eq("user_id", userId).single();
+  const version = await appendStrategyVersion(userId, id, after?.params);
+  return { ok: true, changed: saved.changed, version };
+}
+
+
 /**
  * The one save for a strategy's optional signal filters, on every rule of any
  * kind that has rules. Each rule is re-validated (unknown signals and
