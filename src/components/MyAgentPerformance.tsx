@@ -6,6 +6,7 @@ import { RangePill } from "@/components/CollectionChart";
 import { PlanVsResultTable } from "@/components/PlanVsResultTable";
 import { DEFAULT_RANGE, RANGES, RANGE_MS, type RangeKey } from "@/domain/performance";
 import { formatUsd } from "@/domain/financial";
+import { CHART_VENUES, venueLineStyles } from "@/domain/chart-colours";
 import { myStrategyPerformance } from "@/lib/performance.functions";
 import { useAuth } from "@/lib/auth";
 
@@ -45,6 +46,10 @@ export function MyAgentPerformance() {
   const q = useQuery({ queryKey: ["perf-strategies", user?.id, range], queryFn: () => fn({ data: { range } }), enabled: !!user, refetchInterval: 30_000, placeholderData: (p) => p });
 
   const lines = q.data?.lines ?? [];
+  // One colour rule for every chart: venue colour, dash and shade within a venue.
+  const styles = venueLineStyles(lines.map((l) => ({ id: l.key, venue: l.venue, mode: l.mode })));
+  const styleOf = (key: string) => styles.get(key) ?? { colour: "var(--fg-faint)", dash: "", opacity: 1, halo: false };
+  const venuesShown = CHART_VENUES.filter((v) => lines.some((l) => l.venue === v.id));
   const W = 720;
   const H = 260;
   const PAD = { top: 14, right: 130, bottom: 30, left: 8 };
@@ -95,10 +100,12 @@ export function MyAgentPerformance() {
             // Open P&L band: between realised and realised + open, lighter.
             const band = `${step(realised)}${[...total].reverse().map((p, i) => (i === 0 ? `L${p.x.toFixed(1)},${p.y.toFixed(1)}` : `H${p.x.toFixed(1)}V${p.y.toFixed(1)}`)).join("")}Z`;
             const end = total[total.length - 1]!;
+            const st = styleOf(l.key);
             return (
               <g key={l.key}>
-                <path d={band} fill={l.colour} fillOpacity={0.15} stroke="none" />
-                <path d={step(total)} fill="none" stroke={l.colour} strokeWidth={l.mode === "live" ? 3 : 2} strokeDasharray={l.mode === "paper" ? "6 5" : undefined} />
+                <path d={band} fill={st.colour} fillOpacity={0.15} stroke="none" />
+                {st.halo && <path d={step(total)} fill="none" stroke="var(--fg)" strokeOpacity={0.45} strokeWidth={(l.mode === "live" ? 3 : 2) + 2} strokeDasharray={st.dash || undefined} />}
+                <path d={step(total)} fill="none" stroke={st.colour} strokeOpacity={st.opacity} strokeWidth={l.mode === "live" ? 3 : 2} strokeDasharray={st.dash || undefined} />
                 <text x={end.x + 4} y={end.y + 3} fontSize={10} fill="var(--fg)" fontFamily="ui-monospace, monospace">
                   {formatUsd(l.line.current.cumUsd, true)}
                 </text>
@@ -112,20 +119,26 @@ export function MyAgentPerformance() {
 
       {lines.length > 0 && (
         <ul className="mt-2 grid gap-1 font-mono text-[11px] sm:grid-cols-2">
-          {lines.map((l) => (
-            <li key={l.key} className="flex items-center gap-2">
-              <svg width="28" height="8" aria-hidden="true">
-                <line x1="0" x2="28" y1="4" y2="4" stroke={l.colour} strokeWidth={l.mode === "live" ? 3 : 2} strokeDasharray={l.mode === "paper" ? "6 5" : undefined} />
+          {lines.map((l) => {
+            const st = styleOf(l.key);
+            return (
+            <li key={l.key} className="flex items-center gap-2" data-venue={l.venue}>
+              <svg width="28" height="8" aria-hidden="true" className="shrink-0">
+                {st.halo && <line x1="0" x2="28" y1="4" y2="4" stroke="var(--fg)" strokeOpacity={0.45} strokeWidth={(l.mode === "live" ? 3 : 2) + 2} strokeDasharray={st.dash || undefined} />}
+                <line x1="0" x2="28" y1="4" y2="4" stroke={st.colour} strokeOpacity={st.opacity} strokeWidth={l.mode === "live" ? 3 : 2} strokeDasharray={st.dash || undefined} />
               </svg>
               <span className="min-w-0">
-                {l.name} · {l.mode === "live" ? "LIVE · real funds" : "PAPER"}: {formatUsd(l.line.current.cumUsd, true)} (realised {formatUsd(l.line.current.realisedUsd, true)}, open {formatUsd(l.line.current.unrealisedUsd, true)}
+                {l.name} · {CHART_VENUES.find((v) => v.id === l.venue)?.label} · {l.mode === "live" ? "LIVE · real funds" : "PAPER"}: {formatUsd(l.line.current.cumUsd, true)} (realised {formatUsd(l.line.current.realisedUsd, true)}, open {formatUsd(l.line.current.unrealisedUsd, true)}
                 {l.line.current.unpriced > 0 ? `, ${l.line.current.unpriced} unpriced and excluded` : ""})
               </span>
             </li>
-          ))}
+            );
+          })}
         </ul>
       )}
-      <p className="mt-1 font-mono text-[10px] text-ink-faint">Solid = live, dashed = paper. Lighter band = open positions at the latest venue price, estimated. Your own records only.</p>
+      <p className="mt-1 font-mono text-[10px] text-ink-faint">
+        Colour = venue{venuesShown.length > 0 ? ` (${venuesShown.map((v) => v.label).join(", ")})` : ""}; strategies on the same venue differ by dash or shade. Live lines are solid or long-dashed, paper lines always short-dashed. Lighter band = open positions at the latest venue price, estimated. Your own records only.
+      </p>
 
       <PlanVsResultTable />
     </section>
