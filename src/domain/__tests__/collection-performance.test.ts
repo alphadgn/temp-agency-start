@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { aggregatePublicLine, inCollection, type ScopedFill } from "@/domain/collection-performance";
+import { SMALL_COHORT_BUCKET_MS, aggregateCollectionTotal, aggregatePublicLine, holdersByVenue, inCollection, type ScopedFill } from "@/domain/collection-performance";
 import type { FillPayload } from "@/domain/fills";
 import { COLLECTION_PING } from "@/lib/fills.server";
 
@@ -88,5 +88,43 @@ describe("collection scope", () => {
     expect(inCollection({ userId: "x", tempId: 5, fill }, linked, new Set(["x:5"]))).toBe(false);
     expect(inCollection({ userId: "u", tempId: 6, fill }, linked, hired)).toBe(false);
     expect(inCollection({ userId: "u", tempId: 5, fill: { ...fill, tradeId: "test-1" } }, linked, hired)).toBe(false);
+  });
+});
+
+describe("collection totals (public home chart)", () => {
+  const lifetime = { startMs: END - 3 * 86_400_000, endMs: END, bucketMs: 86_400_000 };
+  it("a mode with fewer than 3 holders is withheld unless every holder in it agreed to be shown", () => {
+    const rows = [f(1, "founder", END - 2 * 86_400_000), f(2, "other", END - 86_400_000)];
+    expect(aggregateCollectionTotal("collection_live", rows, lifetime, marks, 0, new Set(["founder"]))).toMatchObject({ published: false, reason: "small_cohort_not_agreed" });
+    const solo = aggregateCollectionTotal("collection_live", [rows[0]!], lifetime, marks, 0, new Set(["founder"]));
+    expect(solo.published).toBe(true);
+    if (solo.published) {
+      expect(solo.holders).toBe("<3");
+      expect(solo.buckets.at(-1)!.totalUsd).toBeCloseTo(1);
+    }
+  });
+  it("a small-cohort line has no counts or ids and is never finer than an hour", () => {
+    const rows = [f(1, "founder", END - 30 * 60_000)];
+    const t = aggregateCollectionTotal("collection_live", rows, { startMs: END - 3600_000, endMs: END, bucketMs: 0 }, marks, 0, new Set(["founder"]));
+    if (!t.published) throw new Error("expected published");
+    const json = JSON.stringify(t);
+    for (const bad of ["fills", "temps", "tempId", "holder", "tradeId", "symbol"]) expect(json).not.toContain(`"${bad}"`);
+    expect(json).not.toContain("founder");
+    const times = t.buckets.map((b) => b.atMs);
+    for (let i = 1; i < times.length; i++) expect(times[i]! - times[i - 1]!).toBeGreaterThanOrEqual(SMALL_COHORT_BUCKET_MS);
+  });
+  it("3 or more holders publish the crowd line with the exact holder count", () => {
+    const rows = [f(1, "a", END - 2 * 86_400_000), f(2, "b", END - 2 * 86_400_000), f(3, "c", END - 2 * 86_400_000)];
+    const t = aggregateCollectionTotal("collection_paper", rows, lifetime, marks, 0, new Set());
+    expect(t).toMatchObject({ published: true, holders: 3 });
+  });
+  it("no trades: no line", () => {
+    expect(aggregateCollectionTotal("collection_paper", [], lifetime, marks, 0, new Set())).toMatchObject({ published: false, reason: "no_trades" });
+  });
+  it("venue splits count holders per venue", () => {
+    const rows = [f(1, "a", END), f(2, "b", END), { ...f(3, "c", END), fill: { ...f(3, "c", END).fill, venue: "robinhood" } }];
+    const m = holdersByVenue(rows);
+    expect(m.get("kraken")).toBe(2);
+    expect(m.get("robinhood")).toBe(1);
   });
 });
