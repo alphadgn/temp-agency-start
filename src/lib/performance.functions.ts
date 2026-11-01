@@ -105,6 +105,8 @@ export const myPerformance = createServerFn({ method: "GET" })
 export interface StrategyLine {
   readonly key: string;
   readonly name: string;
+  /** The line's venue: its colour comes from it (Kraken purple, Robinhood yellow, Kalshi green, User data grey). */
+  readonly venue: import("@/domain/chart-colours").ChartVenueKey;
   readonly colour: string;
   readonly mode: "paper" | "live";
   readonly line: TotalLine;
@@ -134,7 +136,7 @@ export const myStrategyPerformance = createServerFn({ method: "GET" })
     const [{ data: props }, { data: pos }, { data: strats }] = await Promise.all([
       db.from("proposals").select("venue_order_id,strategy_id").eq("user_id", context.userId).not("venue_order_id", "is", null).not("strategy_id", "is", null).limit(5000),
       db.from("positions").select("strategy_id,pair,mode,opened_at,closed_at,venue").eq("user_id", context.userId).limit(5000),
-      db.from("strategies").select("id,name,kind,source,params").eq("user_id", context.userId),
+      db.from("strategies").select("id,name,kind,source,params,armed").eq("user_id", context.userId),
     ]);
     const byOrder = new Map<string, string>();
     for (const p of props ?? []) if (p.venue_order_id && p.strategy_id) byOrder.set(p.venue_order_id, p.strategy_id);
@@ -145,15 +147,19 @@ export const myStrategyPerformance = createServerFn({ method: "GET" })
     const win = windowFor(input.range, Date.now(), earliest(fills));
     const { marksFor } = await import("@/lib/marks.server");
     const marks = await marksFor(fills, win.startMs, win.endMs);
+    const { strategyLabel } = await import("@/domain/strategy-names");
+    const { chartVenueOf, VENUE_LINE_COLOUR } = await import("@/domain/chart-colours");
     const lines: StrategyLine[] = [];
     for (const [sid, list] of groups) {
       const s = (strats ?? []).find((x) => x.id === sid);
-      const name = sid === UNATTRIBUTED ? "Unattributed fills" : s?.name ?? "Deleted strategy";
-      const colour = sid === UNATTRIBUTED || !s ? "var(--fg-faint)" : strategyColour({ kind: s.kind, source: s.source, venue: venueOf.get(sid) ?? null });
+      const name = sid === UNATTRIBUTED ? "Unattributed fills" : s ? strategyLabel({ name: s.name, armed: s.armed }) : "Deleted strategy";
+      // Venue colour always; a line with no saved strategy takes the venue its fills came from.
+      const venue = chartVenueOf(s ? { kind: s.kind, source: s.source, venue: venueOf.get(sid) ?? list[0]?.venue ?? null } : { venue: list[0]?.venue ?? null });
+      const colour = s ? strategyColour({ kind: s.kind, source: s.source, venue: venueOf.get(sid) ?? list[0]?.venue ?? null }) : VENUE_LINE_COLOUR[venue];
       for (const mode of ["live", "paper"] as const) {
         const mine = list.filter((f) => f.mode === mode);
         if (mine.length === 0) continue;
-        lines.push({ key: `${sid}:${mode}`, name, colour, mode, line: foldTotalLine(mode === "live" ? "mine_live" : "mine_paper", mine, win, marks, DEFAULT_TAKER_RATE) });
+        lines.push({ key: `${sid}:${mode}`, name, venue, colour, mode, line: foldTotalLine(mode === "live" ? "mine_live" : "mine_paper", mine, win, marks, DEFAULT_TAKER_RATE) });
       }
     }
     return { startMs: win.startMs, lines };
