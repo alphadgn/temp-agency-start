@@ -103,6 +103,42 @@ export function PlaybookPanel() {
           })}
         </div>
       )}
+
+      <div className="mt-5">
+        <div className="flex flex-wrap items-baseline justify-between gap-2">
+          <h3 className="text-base">Live proposals from the Playbook</h3>
+          <span className="stencil border-2 border-line px-2 py-0.5 text-[10px]">LIVE · real funds</span>
+        </div>
+        <p className="mt-1 max-w-3xl text-xs">
+          A live match is sized by your armed strategy's rule for that coin: its stake, daily cap, open-position limit, stop, minimum balance and the venue's own check. It always waits for your approval, even with Automatic on. Approve it from Proposals on your dashboard.
+        </p>
+        {(q.data?.liveProposals.length ?? 0) === 0 ? (
+          <p className="mt-2 text-sm">None yet. No Playbook entry has matched on the live book.</p>
+        ) : (
+          <ul className="mt-2 grid gap-2">
+            {q.data!.liveProposals.map((p) => {
+              const filled = Number(p.filled_size ?? 0);
+              const order = p.venue_order_id ?? p.order_id;
+              return (
+                <li key={p.id}>
+                  <VenueSurface venue="kraken" className="border-2 border-line p-2 font-mono text-[11px]">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <VenueChip venue="kraken" />
+                      <span className="font-sans text-sm">{p.entryName}</span>
+                      <span className="stencil border border-line px-1 text-[9px]">{p.state.toUpperCase().replace("_", " ")}</span>
+                    </div>
+                    <p className="mt-1">{p.pair}: buy {p.size} at limit ${(p.limit_cents / 100).toFixed(2)} (${((p.limit_cents * p.size) / 100).toFixed(2)}); proposed {when(p.created_at)}</p>
+                    {p.state === "pending" && <p>Waiting for your decision until {when(p.token_expires_at)}. <a className="underline" href="/dashboard#proposals">Review it</a></p>}
+                    {p.decided_at && <p>Decided {when(p.decided_at)}{p.decided_via ? ` (${p.decided_via})` : ""}</p>}
+                    {order && <p>Kraken order {order}{filled > 0 ? `: filled ${filled}${p.avg_fill_cents !== null ? ` at $${(Number(p.avg_fill_cents) / 100).toFixed(2)}` : ""}` : ": not filled yet"}</p>}
+                    {p.error && <p>Reason: {p.error}</p>}
+                  </VenueSurface>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </div>
     </section>
   );
 }

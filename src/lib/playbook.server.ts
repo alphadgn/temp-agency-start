@@ -117,16 +117,26 @@ export async function dailyPlaybookRecheck(db: Db, userId: string, now: number):
   return { checked, added };
 }
 
-async function liveDecision(userId: string, entry: EntryRow, assetPrice: string, why: string[], signalKey: string): Promise<{ action: "proposed" | "skipped"; detail: string }> {
-  if (entry.venue === "kalshi") return { action: "skipped", detail: "Kalshi has no live order path in this app yet, so no live proposal was sent" };
+/**
+ * The live side of a match. It is queued for the next desk run, which sizes
+ * it with the armed strategy's rule for that coin and sends it as a proposal
+ * that waits for the holder (never decided automatically). The quick gates
+ * here are read again by the desk run and again at approval.
+ */
+async function liveDecision(db: Db, userId: string, entry: EntryRow): Promise<{ action: "queued" | "skipped"; detail: string }> {
+  const { PLAYBOOK_LIVE_VENUES } = await import("@/domain/playbook-live");
+  if (!PLAYBOOK_LIVE_VENUES.includes(entry.venue)) return { action: "skipped", detail: `${entry.venue} has no live order path in this app yet, so no live proposal was made` };
   const { readTradingControl } = await import("@/lib/trading-state.server");
   const { killSwitchActive } = await import("@/lib/admin.server");
-  const [control, killed] = await Promise.all([readTradingControl(userId), killSwitchActive()]);
+  const [control, killed, profile] = await Promise.all([
+    readTradingControl(userId),
+    killSwitchActive(),
+    db.from("profiles").select("live_enabled").eq("id", userId).maybeSingle(),
+  ]);
   if (killed) return { action: "skipped", detail: "the live kill switch is on" };
   if (control.state !== "running") return { action: "skipped", detail: `your trading is ${control.state}` };
-  const { notifyPlaybookProposal } = await import("@/lib/notify.server");
-  await notifyPlaybookProposal(userId, { signalKey, title: `${entry.name} matched at ${assetPrice}`, body: `Paper took it. Live: your decision; nothing is placed and your armed strategy is unchanged. Why: ${why.slice(0, 4).join("; ")}` });
-  return { action: "proposed", detail: "sent to your notifications as a proposal; nothing placed" };
+  if (profile.data?.live_enabled !== true) return { action: "skipped", detail: "live trading is off, so it was taken on paper only" };
+  return { action: "queued", detail: "queued for the next desk run, which sizes it within your armed strategy's caps and sends it to you for approval" };
 }
 
 /** Every desk run: current conditions against each Active entry. */
@@ -143,9 +153,8 @@ export async function matchPlaybook(db: Db, userId: string, now = Date.now()): P
     const c = cand as CandRow;
     const cfg = c.config as unknown as CandidateConfig;
     const conditions = e.conditions as unknown as PlaybookConditions;
-    const record = async (signalAt: number, why: string[], features: Record<string, unknown>, tradeId: string | null, reason: string | null, price: string) => {
-      const key = `${e.id}:${signalAt}:${e.asset}`;
-      const live = await liveDecision(userId, e, price, why, key);
+    const record = async (signalAt: number, why: string[], features: Record<string, unknown>, tradeId: string | null, reason: string | null, _price: string) => {
+      const live = await liveDecision(db, userId, e);
       await db.from("playbook_signals").upsert({ user_id: userId, entry_id: e.id, at: iso(now), signal_at: iso(signalAt), asset: e.asset, venue: e.venue, why: why as Json, conditions: features as Json, paper_trade_id: tradeId, paper_detail: tradeId ? "taken on paper" : `not taken on paper: ${reason}`, live_action: live.action, live_detail: live.detail }, { onConflict: "entry_id,signal_at,asset", ignoreDuplicates: true });
       await db.from("playbook_entries").update({ last_match_at: iso(now) }).eq("id", e.id);
       matched++;

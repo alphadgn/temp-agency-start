@@ -1359,6 +1359,7 @@ export type Database = {
           id: string
           live_action: string
           live_detail: string
+          live_proposal_id: string | null
           paper_detail: string | null
           paper_trade_id: string | null
           signal_at: string
@@ -1374,6 +1375,7 @@ export type Database = {
           id?: string
           live_action: string
           live_detail: string
+          live_proposal_id?: string | null
           paper_detail?: string | null
           paper_trade_id?: string | null
           signal_at: string
@@ -1389,6 +1391,7 @@ export type Database = {
           id?: string
           live_action?: string
           live_detail?: string
+          live_proposal_id?: string | null
           paper_detail?: string | null
           paper_trade_id?: string | null
           signal_at?: string
@@ -1402,6 +1405,13 @@ export type Database = {
             columns: ["entry_id"]
             isOneToOne: false
             referencedRelation: "playbook_entries"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "playbook_signals_live_proposal_id_fkey"
+            columns: ["live_proposal_id"]
+            isOneToOne: false
+            referencedRelation: "proposals"
             referencedColumns: ["id"]
           },
         ]
@@ -1609,6 +1619,8 @@ export type Database = {
           order_id: string | null
           outcome: string
           pair: string | null
+          playbook_entry_id: string | null
+          playbook_signal_id: string | null
           question: string
           rationale: string | null
           reject_token_hash: string | null
@@ -1655,6 +1667,8 @@ export type Database = {
           order_id?: string | null
           outcome: string
           pair?: string | null
+          playbook_entry_id?: string | null
+          playbook_signal_id?: string | null
           question: string
           rationale?: string | null
           reject_token_hash?: string | null
@@ -1701,6 +1715,8 @@ export type Database = {
           order_id?: string | null
           outcome?: string
           pair?: string | null
+          playbook_entry_id?: string | null
+          playbook_signal_id?: string | null
           question?: string
           rationale?: string | null
           reject_token_hash?: string | null
@@ -1720,6 +1736,20 @@ export type Database = {
           venue_status?: string | null
         }
         Relationships: [
+          {
+            foreignKeyName: "proposals_playbook_entry_id_fkey"
+            columns: ["playbook_entry_id"]
+            isOneToOne: false
+            referencedRelation: "playbook_entries"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "proposals_playbook_signal_id_fkey"
+            columns: ["playbook_signal_id"]
+            isOneToOne: false
+            referencedRelation: "playbook_signals"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "proposals_strategy_id_fkey"
             columns: ["strategy_id"]

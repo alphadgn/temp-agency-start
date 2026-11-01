@@ -188,7 +188,8 @@
 - [x] 5 Playbook: matching on every desk run (paper always, live as a proposal notice), daily re-check, nothing deleted, never touches live strategies
 - [x] 6 Strategies page: Paper tournament dashboard + Playbook panel (search, filters, venue colours)
 - [x] 7 Started on the founder's $10,000 paper account (11 candidates + $1,500 reserve); ticks ride the existing minute job
-- [ ] 7b Continuous minute ticks on the published site: wait on publishing (the published site does not have the new code yet)
-- [ ] 7c Founder decision: how a holder acts on a live Playbook proposal (today it is a notice only; nothing places)
+- [ ] 7b Continuous minute ticks on the published site: publish requested 2026-11-01; confirm ticks from the published site
+- [x] 7c Live Playbook proposals: a Kraken match becomes a real proposal sized by the armed rule's caps, always holder-approved via confirmCore; panel lists the proposal and its Kraken order
+- [ ] 7d First real live Playbook order: waits on an entry passing the full gate (Playbook is empty) and the founder approving a match
 - [ ] 7d Signed-in screen check of the two panels: wallet-only login cannot be minted for the founder here
 - [x] 8 Build, tests, security scan, grants check, report

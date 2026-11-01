@@ -66,6 +66,28 @@ export interface KrakenPassInput {
   /** For a TEMP posted to both spot venues: only these assets, and why. */
   readonly onlyAssets?: ReadonlySet<string>;
   readonly venueReason?: (asset: string) => string | undefined;
+  /**
+   * Playbook matches (live only): each asset's entry comes from its Playbook
+   * signal instead of the armed rule's mean/RSI check. Sizing, caps, stop,
+   * risk budget, funds and the venue pre-flight are the armed rule's, and the
+   * proposal always waits for the holder: it is never decided automatically.
+   */
+  readonly playbook?: {
+    readonly signals: ReadonlyMap<string, PlaybookLiveSignal>;
+    readonly outcomes: Map<string, PlaybookLiveOutcome>;
+  };
+}
+
+export interface PlaybookLiveSignal {
+  readonly signalId: string;
+  readonly entryId: string;
+  readonly entryName: string;
+  readonly status: string;
+}
+export interface PlaybookLiveOutcome {
+  readonly action: "proposed" | "skipped";
+  readonly detail: string;
+  readonly proposalId: string | null;
 }
 
 export interface KrakenPassOutcome {
@@ -94,6 +116,8 @@ export async function runKrakenPass(input: KrakenPassInput): Promise<KrakenPassO
   const budget = input.budget;
 
   const paper = input.execution === "paper";
+  // Playbook matches are already taken on paper by the tournament; this pass is live only.
+  if (input.playbook && (paper || mode !== "live")) return NONE;
   const { isRunning } = await import("@/lib/trading-state.server");
   const { autoDecide } = await import("@/lib/approval.functions");
 
@@ -209,6 +233,8 @@ export async function runKrakenPass(input: KrakenPassInput): Promise<KrakenPassO
     const entry = wanted.get(market.pairId);
     if (!entry) continue;
     const { rule, index } = entry;
+    const pb = input.playbook?.signals.get(assetOf(rule.asset)) ?? null;
+    if (input.playbook && !pb) continue;
     const feeRate = takerRateFor(feeTier, market.spec.krakenName) ?? DEFAULT_TAKER_RATE;
     const spec = withHolderFees(market.spec, feeTier);
     // Spot is measured against a mean, not a share price: its own floor applies.
@@ -220,7 +246,11 @@ export async function runKrakenPass(input: KrakenPassInput): Promise<KrakenPassO
       proposalId: string | null,
       limitCents: number,
       volume: number,
-    ) =>
+    ) => {
+      const shown = pb ? `Playbook "${pb.entryName}": ${detail}` : detail;
+      if (pb && input.playbook) {
+        input.playbook.outcomes.set(pb.signalId, type === "proposed" ? { action: "proposed", detail, proposalId } : { action: "skipped", detail, proposalId: null });
+      }
       input.ledgerInserts.push(
         ledgerRow({
           userId,
@@ -241,11 +271,12 @@ export async function runKrakenPass(input: KrakenPassInput): Promise<KrakenPassO
             strategyId: strategy.id,
             ruleIndex: index,
             detail: input.venueReason?.(rule.asset.trim().toUpperCase())
-              ? `${detail} (${input.venueReason(rule.asset.trim().toUpperCase())})`
-              : detail,
+              ? `${shown} (${input.venueReason(rule.asset.trim().toUpperCase())})`
+              : shown,
           }),
         }),
       );
+    };
 
     // A pair restriction of nothing is not the same as no restriction.
     const permitted = allowlistPermits(account.allowlist, market.pairId);
@@ -317,6 +348,7 @@ export async function runKrakenPass(input: KrakenPassInput): Promise<KrakenPassO
     const evaluation = evaluateSpotRule(rule, {
       asset: market.pairId,
       signals: await (await import("@/lib/signals.server")).readSignalsFor(rule, market.pairId), nowMs: Date.now(),
+      ...(pb ? { playbookEntry: { name: pb.entryName, status: pb.status } } : {}),
       edgePoints: market.assessment.edgePoints,
       calibratedPmPoints: input.calibratedPoints,
       costUsd: costCents / 100,
@@ -406,9 +438,10 @@ export async function runKrakenPass(input: KrakenPassInput): Promise<KrakenPassO
       volume: sized.volume,
       edgePoints: entryPoints,
       rationale: entryRationale,
-      ...(evaluation.trigger === "rsi" && evaluation.rsi !== null && evaluation.rsiBuyBelow !== null
+      ...(!pb && evaluation.trigger === "rsi" && evaluation.rsi !== null && evaluation.rsiBuyBelow !== null
         ? { rsiSignal: { rsi: evaluation.rsi, buyBelow: evaluation.rsiBuyBelow } }
         : {}),
+      ...(pb ? { playbookSignal: { entryId: pb.entryId, status: pb.status } } : {}),
       // A rule with a stop carries a protective stop: the worst case is the stop distance.
       ...(rule.stop_loss_pct !== null
         ? { stopCents: limitCents * (1 - rule.stop_loss_pct / 100), feeRate: feeRate }
@@ -576,7 +609,10 @@ export async function runKrakenPass(input: KrakenPassInput): Promise<KrakenPassO
         venue: "kraken",
         pair: market.pairId,
         userref,
-        question: `Buy ${market.pairId} spot on Kraken (${account.accountLabel})`,
+        question: pb
+          ? `Buy ${market.pairId} spot on Kraken (${account.accountLabel}), Playbook: ${pb.entryName}`
+          : `Buy ${market.pairId} spot on Kraken (${account.accountLabel})`,
+        ...(pb ? { playbook_entry_id: pb.entryId, playbook_signal_id: pb.signalId } : {}),
         outcome: "spot",
         limit_cents: Math.round(limitCents),
         // Fractional. 0.0031 XBT is the order; rounding it to a whole unit
@@ -602,7 +638,13 @@ export async function runKrakenPass(input: KrakenPassInput): Promise<KrakenPassO
     if (insertError) throw new Error(insertError.message);
     {
       const { notifyProposal } = await import("@/lib/notify.server");
-      await notifyProposal(userId, { proposalId: row.id, mode: "live", title: `Buy ${market.pairId} spot on Kraken`, automatic: input.automatic });
+      await notifyProposal(userId, {
+        proposalId: row.id,
+        mode: "live",
+        title: pb ? `Playbook match: buy ${market.pairId} spot on Kraken (${pb.entryName})` : `Buy ${market.pairId} spot on Kraken`,
+        // A Playbook proposal always waits for the holder, whatever Automatic says.
+        automatic: pb ? false : input.automatic,
+      });
     }
     // A rule with exit columns: the fill opens a position on the exits engine.
     if (ruleHasExits(rule)) {
@@ -650,13 +692,15 @@ export async function runKrakenPass(input: KrakenPassInput): Promise<KrakenPassO
 
     pendingPairs.add(market.pairId);
     proposed += 1;
-    if (input.automatic) {
+    // A Playbook match is the holder's decision: never decided by the server.
+    const decideAutomatically = input.automatic && !pb;
+    if (decideAutomatically) {
       const decided = await autoDecide(row.id, userId);
       notes.push(`placed automatically: ${market.pairId}: ${decided.headline}`);
     }
     record(
       "proposed",
-      input.automatic
+      decideAutomatically
         ? `kraken ${mode}: decided automatically by the server inside the strategy caps`
         : input.emailing
         ? `kraken ${mode}: emailed to ${input.approvalEmail}; the links expire in 24 hours`
@@ -668,6 +712,17 @@ export async function runKrakenPass(input: KrakenPassInput): Promise<KrakenPassO
   }
 
   for (const u of board.unpriceable) notes.push(`${u.pairId}: ${u.reason}`);
+  // Every Playbook signal leaves with an outcome and its reason.
+  if (input.playbook) {
+    for (const [asset, s] of input.playbook.signals) {
+      if (input.playbook.outcomes.has(s.signalId)) continue;
+      const pairId = pairForAsset(asset, quote.asset);
+      const why = board.unpriceable.find((u) => u.pairId === pairId)?.reason
+        ?? [...input.checklist].reverse().find((l) => l.startsWith(`${pairId} Kraken`))
+        ?? (governingSpotRule(strategy.rules, asset) ? "no rule check was reached for this pair" : `your armed strategy has no rule for ${asset}, so there are no caps to size it with`);
+      input.playbook.outcomes.set(s.signalId, { action: "skipped", detail: why, proposalId: null });
+    }
+  }
 
   return { proposed, refused, capRefused, tooSmall, suppressed, notes, priced: board.priceable.length };
 }
