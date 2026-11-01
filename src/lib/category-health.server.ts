@@ -177,7 +177,7 @@ export async function runCategoryHealth(now = Date.now()): Promise<{ reviewed: n
     for (const r of rows.filter((x) => x.status === "failing")) {
       await notify(r.user_id, {
         event: { kind: "category_failing" },
-        title: `Category health: ${strategyDisplayName(r.strategy_name)} is Failing`,
+        title: `Category health: ${r.strategy_name} is Failing`,
         body: (r.reasons as unknown as string[]).slice(0, 2).join("; "),
         link: "/strategy",
         dedupeKey: `category-failing:${r.strategy_ref}:${runAt}`,
