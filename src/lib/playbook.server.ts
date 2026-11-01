@@ -1,11 +1,11 @@
 import type { Database, Json } from "@/integrations/supabase/types";
-import { candidateStats, SPOT_STAKE_USD, CHALLENGER_BUDGET_USD, type CandidateStats } from "@/domain/paper-tournament";
+import { agentMayTrade, candidateStats, SPOT_STAKE_USD, CHALLENGER_BUDGET_USD, type CandidateStats } from "@/domain/paper-tournament";
 import { conditionsFromTrades, matchConditions, nextStatus, recheckVerdict, type PlaybookConditions } from "@/domain/playbook";
 import { monteCarlo } from "@/domain/probability";
 import { playbookModeOf, playbookRoute, type PlaybookMode } from "@/domain/playbook-live";
 import type { GateResult } from "@/domain/exit-sweep";
 import { assetOfPair, TOURNAMENT_PAIRS, paperFees, type Db } from "@/lib/paper-market.server";
-import { candidateSignals, enterKalshi, openSpotEntry, tournamentMarket, type CandidateConfig, type SpotConfig, type KalshiConfig, type TournamentCtx } from "@/lib/paper-tournament.server";
+import { candidateSignals, enterKalshi, openSpotEntry, predictionMarketsOn, tournamentMarket, type CandidateConfig, type SpotConfig, type KalshiConfig, type TournamentCtx } from "@/lib/paper-tournament.server";
 
 /**
  * PLAYBOOK: setups that passed the full gate, stored with their exact entry
@@ -32,7 +32,7 @@ async function playbookCandidate(db: Db, userId: string, entry: EntryRow, config
     user_id: userId, slot: `playbook:${entry.id}`, name: `Playbook: ${entry.name}`, strategy: entry.strategy, venue: entry.venue, category: entry.category, origin: "playbook",
     config: { ...config, conditions: entry.conditions } as unknown as Json, config_key: `playbook:${entry.id}`, source_ref: entry.id, initial_budget_usd: budget, budget_usd: budget, stake_usd: stakeUsd, started_at: iso(now), playbook_entry_id: entry.id,
   });
-  if (error) { console.error("[playbook candidate]", error.message); return; }
+  if (error) { console.error("[playbook research agent]", error.message); return; }
   if (budget > 0) await db.from("paper_accounts").update({ reserve_usd: Math.round((reserve - budget) * 100) / 100 }).eq("user_id", userId);
   await db.from("paper_tournament_log").insert({ user_id: userId, kind: "allocated", detail: `Playbook entry ${entry.name}: $${budget.toFixed(2)} from the reserve for its paper matches`, data: { entryId: entry.id } as Json });
 }
@@ -154,7 +154,10 @@ export async function matchPlaybook(db: Db, userId: string, now = Date.now()): P
   const m = tournamentMarket(db, fees, now);
   const ctx: TournamentCtx = { db, userId, m, notes: [], fills: [] };
   let matched = 0;
+  // Prediction-market entries stay greyed out (no paper or live match) until the holder opts in.
+  const predictionOn = await predictionMarketsOn(db, userId);
   for (const e of entries as EntryRow[]) {
+    if (!agentMayTrade(e.category, predictionOn)) continue;
     const { data: cand } = await db.from("paper_tournament_candidates").select("*").eq("playbook_entry_id", e.id).eq("status", "running").maybeSingle();
     if (!cand) continue;
     const c = cand as CandRow;
