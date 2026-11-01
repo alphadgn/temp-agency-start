@@ -193,3 +193,11 @@
 - [ ] 7d First real live Playbook order: waits on an entry passing the full gate (Playbook is empty) and the founder approving a match
 - [ ] 7d Signed-in screen check of the two panels: wallet-only login cannot be minted for the founder here
 - [x] 8 Build, tests, security scan, grants check, report
+
+## 2026-11-01 (pm): founder batch, stake $6, research agents, Kalshi opt-in, risk container, kill switch
+- [ ] 1 Live stake $4 -> $6 on armed Re-entry + "My Kraken strategy" (new reversible versions) and every other founder $4 stake; verify Kraken minimums BTC/ETH/SOL; confirm gates still apply
+- [ ] 2 Rename candidates to "research agents" everywhere; Re-entry1..5 (sweep order), Re-entry6 (limit + trail), challengers continue numbering
+- [ ] 3 Kalshi research agent + prediction-market Playbook entries greyed out until the holder opts in; pause founder's Kalshi agent now, budget kept
+- [ ] 4 "Risk management and review" tab + editable Risk management container (live recalculation, reversible save)
+- [ ] 5 Kill switch button 30% smaller, state dot + word inside, no outside bubble; 320/390/desktop check
+- [ ] Build, tests, security scan, grants check
