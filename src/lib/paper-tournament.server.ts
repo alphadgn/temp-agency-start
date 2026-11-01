@@ -364,8 +364,14 @@ async function manageSpot(ctx: Ctx, c: CandRow, t: TradeRow) {
   const through = lastClosedMinute(ctx.m.now);
   const plan0 = t.plan as unknown as StoredPlan;
   if (t.status === "pending") {
+    if (c.status !== "running") {
+      await ctx.db.from("paper_tournament_trades").update({ status: "missed", exit_reason: "candidate retired before the limit filled", updated_at: iso(ctx.m.now) }).eq("id", t.id).eq("status", "pending");
+      return;
+    }
     const placed = ms(t.placed_at), cancelAt = ms(t.cancel_at);
-    const bars = (await ctx.m.flow(t.instrument, placed)).filter((b) => b.t >= Math.floor(placed / MIN) * MIN && b.t < cancelAt && b.t <= through);
+    // Only whole minutes after the limit was placed count: trades before it could not have filled it.
+    const firstBar = Math.ceil(placed / MIN) * MIN;
+    const bars = (await ctx.m.flow(t.instrument, firstBar)).filter((b) => b.t >= firstBar && b.t < cancelAt && b.t <= through);
     const rules = (await ctx.m.rules()).get(krakenNameOf(t.instrument) ?? "");
     const tick = rules?.tick ?? plan0.tick;
     const limit = num(t.limit_price);
