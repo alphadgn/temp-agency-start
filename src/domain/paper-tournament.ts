@@ -3,7 +3,7 @@ import { profitabilityGate, PROFIT_GATE, type GateResult, type SweepConfig } fro
 
 /**
  * PAPER TOURNAMENT: the founder's $10,000 paper account split across
- * candidate setups, each with its own sub-budget and its own P&L. Pure rules
+ * research agents (candidate setups), each with its own sub-budget and its own P&L. Pure rules
  * only (allocation, stats, judging, retirement, funding, book walks, sizing,
  * exit steps). Paper only: nothing here can reach a venue order.
  */
@@ -55,10 +55,34 @@ const sweepSlot = (strategy: "reentry" | "pullback" | "hedge", rank: number, bud
   source: { kind: "sweep", strategy, rank },
 });
 
+/* ------------------------------------------------------------- naming */
+
+/** Research agents (the tournament's entrants). Re-entry agents are numbered: Re-entry1..5 = sweep order, Re-entry6 = limit + trail. */
+export const reentryAgentName = (n: number): string => `Re-entry${n}`;
+
+/** The next Re-entry number after every one already used (retired agents included), so numbers are never reused. */
+export function nextReentryAgentName(names: readonly string[]): string {
+  let max = 0;
+  for (const n of names) {
+    const m = /^Re-entry(\d+)$/.exec(n.trim());
+    if (m) max = Math.max(max, Number(m[1]));
+  }
+  return reentryAgentName(max + 1);
+}
+
+/* ---------------------------------------------- prediction-market opt-in */
+
+export const PREDICTION_OFF_TEXT = "Off: turn on prediction-market betting to use";
+
+/** A prediction-market research agent or Playbook entry trades (even on paper) only after the holder opts in. */
+export function agentMayTrade(category: string, predictionMarketsOn: boolean): boolean {
+  return category !== "prediction" || predictionMarketsOn;
+}
+
 /** The founder's accepted starting split (Q6). */
 export const INITIAL_SLOTS: readonly InitialSlot[] = [
-  ...[1, 2, 3, 4, 5].map((r) => sweepSlot("reentry", r, 600, "Re-entry (daily)")),
-  { slot: "reentry-limit-trail-paper", name: "Re-entry: limit + trail (paper)", strategy: "reentry", venue: "kraken", category: "crypto", budgetUsd: 1_000, source: { kind: "paper_copy" } },
+  ...[1, 2, 3, 4, 5].map((r) => ({ ...sweepSlot("reentry", r, 600, "Re-entry (daily)"), name: reentryAgentName(r) })),
+  { slot: "reentry-limit-trail-paper", name: reentryAgentName(6), strategy: "reentry", venue: "kraken", category: "crypto", budgetUsd: 1_000, source: { kind: "paper_copy" } },
   ...[1, 2].map((r) => sweepSlot("hedge", r, 500, "Hedge Point")),
   ...[1, 2].map((r) => sweepSlot("pullback", r, 500, "Pullback")),
   { slot: "kalshi-model", name: "Kalshi prediction-market model", strategy: "kalshi_model", venue: "kalshi", category: "prediction", budgetUsd: 2_500, source: { kind: "kalshi_model" } },
