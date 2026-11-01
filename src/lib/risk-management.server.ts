@@ -1,4 +1,4 @@
-import { z } from "zod";
+import type { RiskSaveInput } from "@/domain/risk-management";
 
 /**
  * Risk management reads and saves for one holder (called by
@@ -41,21 +41,6 @@ async function marketFacts(userId: string, assets: readonly string[], intervalMi
   }
   return out;
 }
-
-export const riskSaveInput = z.object({
-  strategyId: z.string().uuid(),
-  values: z.object({
-    max_stake_usd: z.number().finite().positive().max(10_000),
-    stop_loss_pct: z.number().finite().positive().max(50).nullable(),
-    trailing_stop_pct: z.number().finite().positive().max(50).nullable(),
-    trail_atr_mult: z.number().finite().positive().max(20).nullable(),
-    take_profit_pct: z.number().finite().positive().max(1000).nullable(),
-    daily_cap_usd: z.number().finite().positive().max(100_000),
-    max_open_positions: z.number().int().min(1).max(1000).nullable(),
-    min_account_balance_usd: z.number().finite().min(0).max(10_000_000).nullable(),
-  }),
-});
-
 
 export async function riskManagementFor(userId: string) {
     const { supabaseAdmin: db } = await import("@/integrations/supabase/client.server");
@@ -140,7 +125,7 @@ export async function riskManagementFor(userId: string) {
     } as const;
 }
 
-export async function saveRiskManagementFor(userId: string, data: z.infer<typeof riskSaveInput>) {
+export async function saveRiskManagementFor(userId: string, data: RiskSaveInput) {
     const { supabaseAdmin: db } = await import("@/integrations/supabase/client.server");
     const { data: row } = await db.from("strategies").select("id,kind,params").eq("id", data.strategyId).eq("user_id", userId).maybeSingle();
     if (!row) return { ok: false as const, reason: "That strategy is not yours or no longer exists." };

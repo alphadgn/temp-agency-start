@@ -1,3 +1,5 @@
+import { z } from "zod";
+
 import { floorUsdOf } from "./risk-budget";
 
 /**
@@ -223,3 +225,21 @@ export function riskReport(s: RiskSettings, f: RiskFacts): RiskReport {
     problems,
   };
 }
+
+/** What the Risk management container may save (re-validated by the strategy's save path too). */
+export const riskSaveInput = z.object({
+  strategyId: z.string().uuid(),
+  values: z.object({
+    max_stake_usd: z.number().finite().positive().max(10_000),
+    stop_loss_pct: z.number().finite().positive().max(50).nullable(),
+    trailing_stop_pct: z.number().finite().positive().max(50).nullable(),
+    trail_atr_mult: z.number().finite().positive().max(20).nullable(),
+    take_profit_pct: z.number().finite().positive().max(1000).nullable(),
+    daily_cap_usd: z.number().finite().positive().max(100_000),
+    max_open_positions: z.number().int().min(1).max(1000).nullable(),
+    min_account_balance_usd: z.number().finite().min(0).max(10_000_000).nullable(),
+  }),
+});
+
+
+export type RiskSaveInput = z.infer<typeof riskSaveInput>;

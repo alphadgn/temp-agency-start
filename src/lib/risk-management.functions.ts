@@ -1,7 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-import { riskSaveInput } from "@/lib/risk-management.server";
+import { riskSaveInput } from "@/domain/risk-management";
 
 /**
  * The Risk management container's server calls. The work is in
