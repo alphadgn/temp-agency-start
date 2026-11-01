@@ -785,6 +785,16 @@ export async function runDeskFor(input: RunDeskInput): Promise<DeskRunOutcome> {
         const { runRobinhoodPass } = await import("@/lib/robinhood-desk.server");
         passes.push(await runRobinhoodPass({ ...shared, ...(robinhoodAssets ? { onlyAssets: robinhoodAssets } : {}), ...(venueReason ? { venueReason } : {}) }));
       }
+      // Playbook matches queued since the last run: proposed live within the
+      // armed strategy's caps (after its own pass, so they share one budget),
+      // always waiting for the holder. Short (paper) never reaches live.
+      if (execution === "live" && strategy.kind !== "short" && spotVenue !== "robinhood" && input.tick !== "hedge") {
+        const { runPlaybookLivePass } = await import("@/lib/playbook-live.server");
+        const pbEmailing = prefs.proposalsEmail && Boolean(process.env["RESEND_API_KEY"]) && Boolean(approvalEmail);
+        const r = await runPlaybookLivePass({ ...shared, emailing: pbEmailing });
+        if (r.playbook > 0) notes.push(`Playbook: ${r.playbook} match${r.playbook === 1 ? "" : "es"} checked for live; ${r.proposed} sent to you for approval.`);
+        passes.push(r);
+      }
       for (const p of passes) {
         proposed += p.proposed;
         refused += p.refused;
