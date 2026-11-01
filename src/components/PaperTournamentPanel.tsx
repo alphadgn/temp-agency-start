@@ -5,6 +5,7 @@ import { CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YA
 
 import { VenueChip } from "@/components/VenueSurface";
 import { readPaperTournament } from "@/lib/tournament.functions";
+import { REAL_STAKE_USD } from "@/domain/paper-tournament";
 
 const money = (v: number | null | undefined) => (v === null || v === undefined || !Number.isFinite(v) ? "n/a" : `${v < 0 ? "-" : ""}$${Math.abs(v).toFixed(2)}`);
 const pct = (v: number | null | undefined) => (v === null || v === undefined ? "n/a" : `${(v * 100).toFixed(1)}%`);
@@ -101,7 +102,7 @@ export function PaperTournamentPanel() {
                 <td className="pr-2">{c.stats.profitFactor ?? "n/a"}</td>
                 <td className="pr-2">{pct(c.stats.winRate)}</td>
                 <td className="pr-2">{money(c.stats.maxDrawdownUsd)} ({pct(c.stats.drawdownShare)} of budget, limit 8.5%)</td>
-                <td className="pr-2">{money(c.realAccount.scaledDrawdownUsd)} at $4 vs {money(c.realAccount.limitUsd)} {c.realAccount.fits ? "fits" : "exceeds"}</td>
+                <td className="pr-2">{money(c.realAccount.scaledDrawdownUsd)} at ${REAL_STAKE_USD} vs {money(c.realAccount.limitUsd)} {c.realAccount.fits ? "fits" : "exceeds"}</td>
                 <td className="pr-2"><span className={`stencil inline-block border border-line px-1 text-[9px] ${GATE_CLASS[c.gate.state] ?? ""}`}>{c.gate.label}</span>{c.gate.reasons.length > 0 && <div className="text-[10px]">{c.gate.reasons.join("; ")}</div>}</td>
                 <td className="pr-2">{c.stats.daysRunning}</td>
               </tr>

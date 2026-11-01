@@ -24,7 +24,8 @@ export const JUDGE_MIN_DAYS = 30;
 export const SUB_BUDGET_DD_SHARE = PROFIT_GATE.maxDrawdownShareOfAccount;
 /** Real account view (reported, never blocking for paper). */
 export const REAL_ACCOUNT_USD = 27.94;
-export const REAL_STAKE_USD = 4;
+/** The founder's live stake (raised from $4 to $6 on 2026-11-01). */
+export const REAL_STAKE_USD = 6;
 const DAY = 86_400_000;
 
 export type TournamentStrategy = "reentry" | "pullback" | "hedge" | "kalshi_model";
@@ -206,7 +207,7 @@ export function gateStatus(args: {
   return { state: "passing", label: "Judged: passing, not yet the full gate", reasons: full.reasons, full };
 }
 
-/** The real-account view: drawdown scaled from the paper stake to the real $4 stake, against 8.5% of $27.94. Reported only. */
+/** The real-account view: drawdown scaled from the paper stake to the real live stake (REAL_STAKE_USD), against 8.5% of $27.94. Reported only. */
 export function realAccountView(maxDrawdownUsd: number, stakeUsd: number): { scaledDrawdownUsd: number; limitUsd: number; fits: boolean } {
   const scaled = stakeUsd > 0 ? r2(maxDrawdownUsd * (REAL_STAKE_USD / stakeUsd)) : 0;
   const limit = r2(REAL_ACCOUNT_USD * SUB_BUDGET_DD_SHARE);
