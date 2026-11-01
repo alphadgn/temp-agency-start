@@ -1,5 +1,5 @@
-import type { Json } from "@/integrations/supabase/types";
-import { configKey, monthBook, pickOnTrain, runSweep, sweepGrid, type SweepBars, type SweepCandidate, type SweepConfig } from "@/domain/exit-sweep";
+import type { Database, Json } from "@/integrations/supabase/types";
+import { atrPctSeries, configKey, monthBook, pickOnTrain, runSweep, sweepGrid, type SweepBars, type SweepCandidate, type SweepConfig } from "@/domain/exit-sweep";
 import { minimumOrderUsd } from "@/domain/exit-guard";
 import { hedgeDefaults } from "@/domain/hedge-point";
 import { EVENT_SERIES, hourlySigma, nearStrikes } from "@/domain/kalshi-event-edge";
@@ -69,7 +69,6 @@ export type CandidateConfig = SpotConfig | KalshiConfig;
 type CandRow = Database["public"]["Tables"]["paper_tournament_candidates"]["Row"];
 type TradeRow = Database["public"]["Tables"]["paper_tournament_trades"]["Row"];
 type AcctRow = Database["public"]["Tables"]["paper_accounts"]["Row"];
-import type { Database } from "@/integrations/supabase/types";
 
 const r2 = (v: number) => Math.round(v * 100) / 100;
 const iso = (t: number) => new Date(t).toISOString();
@@ -514,7 +513,12 @@ async function manageKalshi(ctx: Ctx, t: TradeRow) {
   ctx.fills.push(`SETTLED ${t.instrument} ${t.side?.toUpperCase()} ${result}: net $${net.toFixed(2)}`);
 }
 
-export type PlaybookKalshiHook = (sample: { features: Record<string, number>; pWin: number; ev: number; ticker: string; asset: string; at: number }) => Promise<{ take: boolean; why: string[] }>;
+export interface PlaybookKalshiHook {
+  /** Playbook conditions on the model's features: only a match is taken. */
+  readonly gate: (sample: { features: Record<string, number>; pWin: number; ev: number; ticker: string; asset: string; at: number }) => Promise<{ take: boolean; why: string[] }>;
+  /** Called for every match, with the paper trade or the reason it was not taken. */
+  readonly onResult: (r: { tradeId: string | null; reason: string | null; ticker: string; asset: string; at: number; why: string[]; features: Record<string, number> }) => Promise<void>;
+}
 
 /** One Kalshi scan for a model candidate: near-the-money markets 1-24h from close, real best ask and depth, real fee. */
 export async function enterKalshi(ctx: Ctx, c: CandRow, cfg: KalshiConfig, hook: PlaybookKalshiHook | null): Promise<string[]> {
@@ -555,15 +559,19 @@ export async function enterKalshi(ctx: Ctx, c: CandRow, cfg: KalshiConfig, hook:
         const score = kalshiScore(model, sample);
         if (score.ev < threshold) continue;
         let why: string[] = [];
+        const feats = { ...sample.f, p_win: score.pWin, ev: score.ev };
         if (hook) {
-          const h = await hook({ features: sample.f, pWin: score.pWin, ev: score.ev, ticker: mk.ticker, asset: s.asset, at: ctx.m.now });
+          const h = await hook.gate({ features: feats, pWin: score.pWin, ev: score.ev, ticker: mk.ticker, asset: s.asset, at: ctx.m.now });
           if (!h.take) continue;
           why = h.why;
         }
         const depth = sample.side === "yes" ? top.yesAskDepth : top.noAskDepth;
         const size = kalshiQuarterKelly({ p: score.pWin, price: sample.price, feeMultiplier: feeMult, equityUsd: Math.min(equity, free), depthContracts: depth });
-        if (size.contracts < 1) continue;
-        if (size.costUsd + size.feeUsd > free) continue;
+        const refuse = size.contracts < 1 ? size.reason ?? "below one contract" : size.costUsd + size.feeUsd > free ? `free cash $${free.toFixed(2)} is below the order` : null;
+        if (refuse) {
+          if (hook) await hook.onResult({ tradeId: null, reason: refuse, ticker: mk.ticker, asset: s.asset, at: ctx.m.now, why, features: feats });
+          continue;
+        }
         const { data, error } = await ctx.db.from("paper_tournament_trades").insert({
           user_id: ctx.userId, candidate_id: c.id, playbook_entry_id: c.playbook_entry_id, venue: "kalshi", instrument: mk.ticker, side: sample.side, status: "open",
           signal_at: iso(ctx.m.now), placed_at: iso(ctx.m.now), opened_at: iso(ctx.m.now), entry_price: sample.price, qty: size.contracts, cost_usd: size.costUsd, entry_fee_usd: size.feeUsd,
@@ -571,7 +579,12 @@ export async function enterKalshi(ctx: Ctx, c: CandRow, cfg: KalshiConfig, hook:
           entry_fill: { kind: "kalshi_best_ask_within_depth", bestAsk: sample.price, contractsAtAsk: depth, bookReadAt: ob.readAt, feeMultiplier: feeMult, kelly: size.kelly } as Json,
           features: { ...sample.f, p_win: score.pWin, ev: score.ev, threshold, ...(why.length ? { playbook_why: why.join("; ") } : {}) } as unknown as Json,
         }).select("id").single();
-        if (error) { ctx.notes.push(`${mk.ticker}: ${error.message}`); continue; }
+        if (error) {
+          ctx.notes.push(`${mk.ticker}: ${error.message}`);
+          if (hook) await hook.onResult({ tradeId: null, reason: error.message, ticker: mk.ticker, asset: s.asset, at: ctx.m.now, why, features: feats });
+          continue;
+        }
+        if (hook) await hook.onResult({ tradeId: data.id, reason: null, ticker: mk.ticker, asset: s.asset, at: ctx.m.now, why, features: feats });
         held.add(mk.ticker);
         free -= size.costUsd + size.feeUsd;
         opened.push(data.id);
@@ -708,7 +721,7 @@ async function weeklyRetune(ctx: Ctx) {
     const rc = reentryCandidates(p.pair, closed, { ...sig, barMs: HOUR }).map((x) => x.t);
     const pc = pullbackCandidates(p.pair, closed, daily.filter((b) => b.t + DAY <= now), (pb as Extract<SpotSignalConfig, { kind: "pullback" }>).params, DEFAULT_TAKER_RATE).map((x) => x.t);
     const attach = (ts: number[]) => {
-      const atr = (() => { const { atrPctSeries } = require_atr(); return atrPctSeries(closed, 14); })();
+      const atr = atrPctSeries(closed, 14);
       const idx = new Map(closed.map((b, i) => [b.t + HOUR, i] as const));
       return ts.map((t) => { const i = idx.get(t)!; return { pair: p.pair, t, limit: closed[i]!.c, atrPct: atr[i] ?? null }; });
     };
@@ -742,10 +755,6 @@ async function weeklyRetune(ctx: Ctx) {
     await log(ctx.db, ctx.userId, "retuned", `${strategy}: weekly pick ${pick.key} (train net $${pick.trainNet.toFixed(2)} over ${pick.trainTrades} trades) enters as a $250 challenger`, made.id);
   }
 }
-
-// atrPctSeries lives in exit-sweep; kept as a tiny accessor so the retune reads like the sweep script.
-import { atrPctSeries as atrPctSeriesImpl } from "@/domain/exit-sweep";
-function require_atr() { return { atrPctSeries: atrPctSeriesImpl }; }
 
 export { assetOfPair };
 export type { Ctx as TournamentCtx, Market as TournamentMarket };
