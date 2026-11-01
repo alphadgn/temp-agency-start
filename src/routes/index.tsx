@@ -90,6 +90,7 @@ function Home() {
     <main className="mx-auto max-w-6xl px-4 py-6">
       <OwnerOrCollectionChart />
 
+      {user && (
       <section className="mt-6">
         <h1 className="text-xl">Work log</h1>
         <p className="mt-1 text-sm text-ink-muted">
@@ -102,7 +103,9 @@ function Home() {
         </p>
         <WorkLogTerminal className="mt-3" events={events} statuses={statuses} />
       </section>
+      )}
 
+      {user && (
       <section className="mt-8">
         <h2 className="text-xl">Roster</h2>
         {roster.length === 0 && (
@@ -194,6 +197,7 @@ function Home() {
           )}
         </div>
       </section>
+      )}
 
       <section className="panel mt-8 max-w-2xl p-5">
         <h2 className="text-base">What is a TEMP?</h2>
