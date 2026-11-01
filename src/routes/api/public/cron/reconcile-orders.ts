@@ -129,6 +129,17 @@ export const Route = createFileRoute("/api/public/cron/reconcile-orders")({
           failed += 1;
         }
         candleNote += `; hedge ticks ${hedgeTicks}`;
+        // Paper tournament: shares this minute schedule (no second job). Paper
+        // only, after every live step, and it can never fail this run.
+        let tournament = "not run";
+        try {
+          const { tickAllTournaments } = await import("@/lib/paper-tournament.server");
+          const t = await tickAllTournaments(supabaseAdmin, Date.now());
+          tournament = `${t.accounts} paper accounts`;
+        } catch (e) {
+          tournament = `paper tournament failed: ${e instanceof Error ? e.message : "error"}`;
+        }
+        candleNote += `; ${tournament}`;
         {
           const { logSystemEvent } = await import("@/lib/admin.server");
           await logSystemEvent("cron:reconcile-orders", failed === 0, `${users.length} holders, ${checked} checked, ${filled} filled, ${exits} exits, ${failed} failed; ${candleNote}`.slice(0, 500));
