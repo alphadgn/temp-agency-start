@@ -41,6 +41,7 @@ async function targets(db: Db): Promise<Target[]> {
     });
   };
   const { ruleHasStop } = await import("@/domain/stop-required");
+  const { strategyDisplayName } = await import("@/domain/strategy-names");
   const out: Target[] = [];
   const { data: armed } = await db.from("strategies").select("id,user_id,name,kind,params").eq("armed", true);
   for (const s of armed ?? []) {
@@ -49,7 +50,7 @@ async function targets(db: Db): Promise<Target[]> {
     // Pullback, Short and Hedge Point always carry a structural or % stop (schema minimum).
     const total = s.kind === "reentry" ? rules.length : 1;
     const withStop = s.kind === "reentry" ? rules.filter((r) => ruleHasStop(r)).length : 1;
-    out.push({ userId: s.user_id, ref: s.id, name: s.name, category, strategyId: s.id, rulesTotal: total, rulesWithStop: withStop, venuePrefix: "kraken", series: SPOT_SERIES });
+    out.push({ userId: s.user_id, ref: s.id, name: strategyDisplayName(s.name), category, strategyId: s.id, rulesTotal: total, rulesWithStop: withStop, venuePrefix: "kraken", series: SPOT_SERIES });
   }
   const { data: perps } = await db.from("perps_strategies").select("user_id,group_id,updated_at");
   for (const p of perps ?? []) {
