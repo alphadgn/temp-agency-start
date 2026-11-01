@@ -1560,6 +1560,8 @@ export type Database = {
           email: string
           id: string
           live_enabled: boolean
+          prediction_markets_changed_at: string | null
+          prediction_markets_on: boolean
           trading_state: string
           trading_state_changed_at: string
         }
@@ -1574,6 +1576,8 @@ export type Database = {
           email: string
           id: string
           live_enabled?: boolean
+          prediction_markets_changed_at?: string | null
+          prediction_markets_on?: boolean
           trading_state?: string
           trading_state_changed_at?: string
         }
@@ -1588,6 +1592,8 @@ export type Database = {
           email?: string
           id?: string
           live_enabled?: boolean
+          prediction_markets_changed_at?: string | null
+          prediction_markets_on?: boolean
           trading_state?: string
           trading_state_changed_at?: string
         }
