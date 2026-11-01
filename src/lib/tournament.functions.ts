@@ -7,6 +7,13 @@ import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
  * as the holder (RLS: own rows only). Nothing here writes or trades.
  */
 
+/** The holder's own prediction-market opt-in (profiles has no browser grant; read server-side with an owner filter). */
+async function predictionOn(userId: string): Promise<boolean> {
+  const { supabaseAdmin: db } = await import("@/integrations/supabase/client.server");
+  const { data } = await db.from("profiles").select("prediction_markets_on").eq("id", userId).maybeSingle();
+  return data?.prediction_markets_on === true;
+}
+
 const num = (v: unknown) => (v === null || v === undefined ? NaN : Number(v));
 const r2 = (v: number) => Math.round(v * 100) / 100;
 
@@ -24,12 +31,13 @@ async function pageAll<T>(q: (from: number, to: number) => PromiseLike<{ data: T
 export const readPaperTournament = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
-    const { candidateStats, gateStatus, realAccountView, freeCashUsd } = await import("@/domain/paper-tournament");
+    const { candidateStats, gateStatus, realAccountView, freeCashUsd, agentMayTrade } = await import("@/domain/paper-tournament");
     const { monteCarlo } = await import("@/domain/probability");
     const sb = context.supabase;
     const now = Date.now();
     const { data: acct } = await sb.from("paper_accounts").select("*").eq("user_id", context.userId).maybeSingle();
-    if (!acct) return { account: null, candidates: [], log: [], fills: [], now };
+    const predictionMarketsOn = await predictionOn(context.userId);
+    if (!acct) return { account: null, candidates: [], log: [], fills: [], now, predictionMarketsOn };
     const [cands, trades, logRows] = await Promise.all([
       sb.from("paper_tournament_candidates").select("*").eq("user_id", context.userId).order("created_at"),
       pageAll((a, b) => sb.from("paper_tournament_trades").select("id,candidate_id,venue,instrument,side,status,signal_at,placed_at,opened_at,closed_at,net_usd,cost_usd,entry_fee_usd,entry_price,exit_price,exit_reason,limit_price,qty,entry_fill,exit_fill").eq("user_id", context.userId).order("created_at").range(a, b)),
@@ -49,6 +57,7 @@ export const readPaperTournament = createServerFn({ method: "GET" })
         id: c.id, name: c.name, strategy: c.strategy, venue: c.venue, category: c.category, origin: c.origin, status: c.status,
         initialBudgetUsd: budget, budgetUsd: num(c.budget_usd), stakeUsd: num(c.stake_usd), startedAt: c.started_at, retiredAt: c.retired_at, retiredReason: c.retired_reason,
         configKey: c.config_key, sourceRef: c.source_ref, config: c.config,
+        off: c.status === "running" && !agentMayTrade(c.category, predictionMarketsOn),
         stats, pLoss90, gate: { state: gate.state, label: gate.label, reasons: gate.reasons },
         realAccount: realAccountView(stats.maxDrawdownUsd, num(c.stake_usd)),
         open: mine.filter((t) => t.status === "open").length, pending: mine.filter((t) => t.status === "pending").length, missed: mine.filter((t) => t.status === "missed").length,
@@ -69,7 +78,7 @@ export const readPaperTournament = createServerFn({ method: "GET" })
       }));
     return {
       account: { startingUsd: num(acct.starting_usd), reserveUsd: num(acct.reserve_usd), startedAt: acct.started_at, lastTickAt: acct.last_tick_at, totalUsd, realisedUsd: r2(realised) },
-      candidates, log: logRows.data ?? [], fills, now,
+      candidates, log: logRows.data ?? [], fills, now, predictionMarketsOn,
     };
   });
 
@@ -91,12 +100,16 @@ export const readPlaybook = createServerFn({ method: "GET" })
         .order("created_at", { ascending: false })
         .limit(50),
     ]);
+    const { agentMayTrade } = await import("@/domain/paper-tournament");
+    const predictionMarketsOn = await predictionOn(context.userId);
     return {
+      predictionMarketsOn,
       entries: (entries.data ?? []).map((e) => {
         const mine = (trades.data ?? []).filter((t) => t.playbook_entry_id === e.id && t.status === "closed");
         const net = mine.reduce((a, t) => a + num(t.net_usd), 0);
         return {
           ...e,
+          off: !agentMayTrade(e.category, predictionMarketsOn),
           forward: { trades: mine.length, netUsd: r2(net), wins: mine.filter((t) => num(t.net_usd) > 0).length },
           lastSignal: (signals.data ?? []).find((s) => s.entry_id === e.id) ?? null,
           lastCheck: (checks.data ?? []).find((c) => c.entry_id === e.id) ?? null,
