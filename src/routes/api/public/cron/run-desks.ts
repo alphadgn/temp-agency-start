@@ -70,6 +70,24 @@ export const Route = createFileRoute("/api/public/cron/run-desks")({
           return now - last >= (r.interval_minutes ?? 15) * 60_000;
         });
 
+        // Playbook first: every tick matches each holder's Active entries
+        // (always taken on paper; for live, queued so the desk run below sizes
+        // it within the armed strategy's caps and sends it for approval).
+        // Never touches a strategy or an open trade.
+        try {
+          const { data: pb } = await supabaseAdmin.from("playbook_entries").select("user_id").eq("status", "active");
+          const { matchPlaybook } = await import("@/lib/playbook.server");
+          for (const u of new Set((pb ?? []).map((r) => r.user_id))) {
+            try {
+              await matchPlaybook(supabaseAdmin, u, Date.now());
+            } catch (e) {
+              console.error("[playbook]", u, e instanceof Error ? e.message : e);
+            }
+          }
+        } catch (e) {
+          console.error("[playbook]", e instanceof Error ? e.message : e);
+        }
+
         const results: { userId: string; proposed?: number; error?: string; skipped?: string }[] = [];
         for (const row of due) {
           // Claim the row before doing any work: two overlapping schedule ticks
@@ -106,22 +124,6 @@ export const Route = createFileRoute("/api/public/cron/run-desks")({
               error: e instanceof Error ? e.message : "the run did not complete",
             });
           }
-        }
-
-        // Playbook: every desk run matches each holder's Active entries (paper
-        // always; live only as a proposal notice). Never touches a strategy.
-        try {
-          const { data: pb } = await supabaseAdmin.from("playbook_entries").select("user_id").eq("status", "active");
-          const { matchPlaybook } = await import("@/lib/playbook.server");
-          for (const u of new Set((pb ?? []).map((r) => r.user_id))) {
-            try {
-              await matchPlaybook(supabaseAdmin, u, Date.now());
-            } catch (e) {
-              console.error("[playbook]", u, e instanceof Error ? e.message : e);
-            }
-          }
-        } catch (e) {
-          console.error("[playbook]", e instanceof Error ? e.message : e);
         }
 
         // 24-hour risk review: holders whose newest review is a day old, two per tick.
