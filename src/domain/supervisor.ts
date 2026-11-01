@@ -85,6 +85,12 @@ export const intentSchema = z.discriminatedUnion("kind", [
     rsiSignal: z
       .object({ rsi: z.number().finite().min(0).max(100), buyBelow: z.number().finite().gt(0).max(100) })
       .optional(),
+    /**
+     * Present only when the entry is a Playbook match. It opens the entry
+     * only while the entry is Active (re-read at proposal and decision time);
+     * every size, cap and stop check below is unchanged.
+     */
+    playbookSignal: z.object({ entryId: z.string().uuid(), status: z.string().min(1) }).optional(),
   }),
   z.object({
     kind: z.literal("stand_aside"),
@@ -302,9 +308,11 @@ export function adjudicate(intent: Intent, ctx: SupervisorContext, nowMs: number
   }
 
   // Edge at or above the agent's calibrated floor, or a spot buy opened by
-  // RSI oversold (re-checked here, never taken on trust).
+  // RSI oversold (re-checked here, never taken on trust), or an Active
+  // Playbook match (a setup that passed the full gate).
   const rsiEntry = intent.kind === "spot_buy" && intent.rsiSignal !== undefined && intent.rsiSignal.rsi <= intent.rsiSignal.buyBelow;
-  if (!rsiEntry && intent.edgePoints < ctx.edgeFloorPoints) {
+  const playbookEntry = intent.kind === "spot_buy" && intent.playbookSignal?.status === "active";
+  if (!rsiEntry && !playbookEntry && intent.edgePoints < ctx.edgeFloorPoints) {
     return refuse(
       intent,
       "edge_below_floor",
