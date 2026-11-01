@@ -22,10 +22,13 @@ type State = "running" | "paused" | "stopped";
 const LABEL: Record<State, string> = { running: "Running", paused: "Paused", stopped: "Stopped" };
 /** State dot: green Running, amber Paused, red Stopped. */
 const DOT: Record<State, string> = { running: "bg-on", paused: "bg-amber", stopped: "bg-tie" };
+/** Status word inside the circle, under the power icon. */
+const WORD: Record<State, string> = { running: "RUNNING", paused: "PAUSED", stopped: "STOPPED" };
 
 /**
- * The floating Kill switch, on every page: a red circle the size of the Help
- * button, stacked just above it (bottom right), clear of the header, the
+ * The floating Kill switch, on every page: a red circle 30% smaller than the
+ * Help button, centred just above it (bottom right), with the state (dot and
+ * word) inside the circle, clear of the header, the
  * automation bar and the notifications button (bottom left). Confirming calls the same
  * server function as the trading bar's Stop (`setTradingState`), so there is
  * one switch and one source of truth.
@@ -90,15 +93,14 @@ export function KillSwitchButton() {
         aria-haspopup="dialog"
         aria-label={state ? `Kill switch: ${LABEL[state]}` : "Kill switch"}
         title={state ? `Kill switch: ${LABEL[state]}` : "Kill switch"}
-        className="hard fixed bottom-[calc(80px+env(safe-area-inset-bottom))] right-4 z-[45] grid size-[52px] place-items-center rounded-full border-2 border-line bg-tie text-background sm:bottom-[calc(88px+env(safe-area-inset-bottom))] sm:right-6 sm:size-[60px]"
+        className="hard fixed bottom-[calc(80px+env(safe-area-inset-bottom))] right-6 z-[45] flex size-9 flex-col items-center justify-center rounded-full border-2 border-line bg-tie text-background sm:bottom-[calc(88px+env(safe-area-inset-bottom))] sm:right-[33px] sm:size-[42px]"
       >
-        <Power aria-hidden className="size-6 sm:size-7" strokeWidth={2.75} />
+        <Power aria-hidden className={cn("shrink-0", state ? "size-3.5 sm:size-4" : "size-4 sm:size-5")} strokeWidth={2.75} />
         {state && (
-          <span
-            aria-hidden
-            data-state={state}
-            className={cn("absolute -right-0.5 -top-0.5 size-4 rounded-full border-2 border-line ring-2 ring-background sm:size-[18px]", DOT[state])}
-          />
+          <span aria-hidden data-state={state} className="mt-px flex max-w-full items-center gap-[2px] leading-none">
+            <span className={cn("size-[5px] shrink-0 rounded-full ring-1 ring-background sm:size-1.5", DOT[state])} />
+            <span className="font-mono text-[5px] font-bold tracking-tight sm:text-[6px]">{WORD[state]}</span>
+          </span>
         )}
       </button>
 
