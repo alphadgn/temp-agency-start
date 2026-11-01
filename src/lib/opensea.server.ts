@@ -102,22 +102,24 @@ export async function refreshCollectionMarket(db: Db, nowMs: number): Promise<Re
       floorPoints = floorRows.length;
     }
 
-    // Sales: newer than the newest stored (5 minutes of overlap; duplicates are ignored), then backfill older pages.
-    const { data: newest } = await db.from("collection_market_sales").select("sold_at").eq("slug", slug).order("sold_at", { ascending: false }).limit(1).maybeSingle();
-    const { data: oldest } = await db.from("collection_market_sales").select("sold_at").eq("slug", slug).order("sold_at", { ascending: true }).limit(1).maybeSingle();
-    const after = newest ? Math.floor(Date.parse(newest.sold_at) / 1000) - 300 : undefined;
-    newSales += await pullSales(db, slug, { after }, NEW_PAGES, rateFor);
-
+    // Sales: newer than the newest stored (5 minutes of overlap; duplicates are ignored),
+    // then older pages until OpenSea has none left, a few pages per run.
+    const newest = await edgeSale(db, slug, false);
+    const after = newest === null ? undefined : Math.floor(newest / 1000) - 300;
+    const fresh = await pullSales(db, slug, { after }, NEW_PAGES, rateFor);
+    newSales += fresh.stored;
     const { data: done } = await db.from("service_config").select("value").eq("key", BACKFILL_DONE_KEY).maybeSingle();
-    if (done?.value !== slug && oldest) {
-      const before = Math.floor(Date.parse(oldest.sold_at) / 1000);
-      const { stored, exhausted } = await pullSalesUntilEnd(db, slug, before, rateFor);
-      newSales += stored;
-      if (exhausted) await db.from("service_config").upsert({ key: BACKFILL_DONE_KEY, value: slug }, { onConflict: "key" });
-    } else if (done?.value !== slug && !newest && !oldest) {
-      // No sales stored and none returned: nothing older exists either.
-      const { count } = await db.from("collection_market_sales").select("id", { count: "exact", head: true }).eq("slug", slug);
-      if ((count ?? 0) === 0) await db.from("service_config").upsert({ key: BACKFILL_DONE_KEY, value: slug }, { onConflict: "key" });
+    let backfilled = done?.value === slug || (newest === null && fresh.exhausted);
+    if (!backfilled) {
+      const oldest = await edgeSale(db, slug, true);
+      if (oldest !== null) {
+        const older = await pullSales(db, slug, { before: Math.floor(oldest / 1000) }, BACKFILL_PAGES, rateFor);
+        newSales += older.stored;
+        backfilled = older.exhausted;
+      }
+    }
+    if (backfilled && done?.value !== slug) {
+      await db.from("service_config").upsert({ key: BACKFILL_DONE_KEY, value: slug }, { onConflict: "key" });
     }
 
     const { error: snapErr } = await db.from("collection_market_snapshots").insert({
@@ -165,7 +167,18 @@ async function storeSales(db: Db, slug: string, events: unknown[], rateFor: Rate
   return rows.length;
 }
 
-async function pullSales(db: Db, slug: string, range: { after?: number; before?: number }, maxPages: number, rateFor: RateFor): Promise<number> {
+async function edgeSale(db: Db, slug: string, oldest: boolean): Promise<number | null> {
+  const { data } = await db.from("collection_market_sales").select("sold_at").eq("slug", slug).order("sold_at", { ascending: oldest }).limit(1).maybeSingle();
+  return data ? Date.parse(data.sold_at) : null;
+}
+
+async function pullSales(
+  db: Db,
+  slug: string,
+  range: { after?: number; before?: number },
+  maxPages: number,
+  rateFor: RateFor,
+): Promise<{ stored: number; exhausted: boolean }> {
   let next: string | undefined;
   let stored = 0;
   for (let page = 0; page < maxPages; page++) {
@@ -173,18 +186,6 @@ async function pullSales(db: Db, slug: string, range: { after?: number; before?:
       asset_events?: unknown[];
       next?: string | null;
     };
-    stored += await storeSales(db, slug, res.asset_events ?? [], rateFor);
-    if (!res.next) break;
-    next = res.next;
-  }
-  return stored;
-}
-
-async function pullSalesUntilEnd(db: Db, slug: string, before: number, rateFor: RateFor): Promise<{ stored: number; exhausted: boolean }> {
-  let next: string | undefined;
-  let stored = 0;
-  for (let page = 0; page < BACKFILL_PAGES; page++) {
-    const res = (await get(`/api/v2/events/collection/${slug}`, { event_type: "sale", limit: 200, before, next })) as { asset_events?: unknown[]; next?: string | null };
     stored += await storeSales(db, slug, res.asset_events ?? [], rateFor);
     if (!res.next) return { stored, exhausted: true };
     next = res.next;
