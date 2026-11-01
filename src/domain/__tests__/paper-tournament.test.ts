@@ -149,3 +149,22 @@ describe("Kalshi sizing", () => {
     expect(kalshiNet({ contracts: 10, price: 0.4, feeUsd: kalshiTakerFee(0.4, 10), won: false })).toBeCloseTo(-4 - kalshiTakerFee(0.4, 10), 6);
   });
 });
+
+describe("research agent naming and the prediction-market opt-in", () => {
+  it("names the starting Re-entry agents Re-entry1..5 in sweep order and the limit + trail one Re-entry6", async () => {
+    const { INITIAL_SLOTS } = await import("../paper-tournament");
+    expect(INITIAL_SLOTS.filter((s) => s.strategy === "reentry").map((s) => s.name)).toEqual(["Re-entry1", "Re-entry2", "Re-entry3", "Re-entry4", "Re-entry5", "Re-entry6"]);
+  });
+  it("continues the numbering for new Re-entry challengers, never reusing a number", async () => {
+    const { nextReentryAgentName } = await import("../paper-tournament");
+    expect(nextReentryAgentName(["Re-entry1", "Re-entry6", "Pullback sweep #1", "Kalshi prediction-market model"])).toBe("Re-entry7");
+    expect(nextReentryAgentName(["Re-entry1", "Re-entry2", "Re-entry3", "Re-entry4", "Re-entry5", "Re-entry6", "Re-entry7"])).toBe("Re-entry8");
+  });
+  it("keeps prediction-market agents and entries off until the holder opts in", async () => {
+    const { agentMayTrade, PREDICTION_OFF_TEXT } = await import("../paper-tournament");
+    expect(agentMayTrade("prediction", false)).toBe(false);
+    expect(agentMayTrade("prediction", true)).toBe(true);
+    expect(agentMayTrade("crypto", false)).toBe(true);
+    expect(PREDICTION_OFF_TEXT).toBe("Off: turn on prediction-market betting to use");
+  });
+});
