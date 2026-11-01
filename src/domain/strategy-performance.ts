@@ -1,5 +1,6 @@
 import { canonicalPair } from "./kraken";
 import type { FillPayload } from "./fills";
+import { VENUE_LINE_COLOUR, chartVenueOf } from "./chart-colours";
 
 /**
  * Splits the holder's own fills by the strategy that opened the position,
@@ -56,27 +57,11 @@ export function attributeFills(
 }
 
 /**
- * A strategy's native colour (CSS value): its venue's colour for venue
- * strategies (Kraken purple, Robinhood yellow, Kalshi green), its own colour
- * for the standalone kinds, neutral ink for User data. A kind added later
- * gets a colour from the spare palette, chosen from its name so it is stable.
+ * A strategy's line colour: always its venue's colour (`chartVenueOf` +
+ * `VENUE_LINE_COLOUR`): Kraken purple, Robinhood yellow, Kalshi green, User
+ * data grey for holder-made strategies. Strategies sharing a venue are told
+ * apart by dash and shade (`venueLineStyles`), never by another colour.
  */
-const KIND_COLOUR: Record<string, string> = {
-  pullback: "var(--strat-pullback)",
-  short: "var(--strat-short)",
-  hedge_point: "var(--strat-hedge)",
-  perps: "var(--venue-kalshi)",
-  event_edge: "var(--venue-kalshi)",
-};
-const SPARE = ["var(--strat-spare-1)", "var(--strat-spare-2)", "var(--strat-spare-3)"];
-
 export function strategyColour(s: { kind: string; source: string | null; venue: string | null }): string {
-  if (KIND_COLOUR[s.kind]) return KIND_COLOUR[s.kind]!;
-  if (s.kind === "reentry") {
-    if (s.source && s.source !== "house") return "var(--fg)";
-    return s.venue === "robinhood" ? "var(--venue-robinhood)" : "var(--venue-kraken)";
-  }
-  let h = 0;
-  for (const c of s.kind) h = (h * 31 + c.charCodeAt(0)) >>> 0;
-  return SPARE[h % SPARE.length]!;
+  return VENUE_LINE_COLOUR[chartVenueOf(s)];
 }
