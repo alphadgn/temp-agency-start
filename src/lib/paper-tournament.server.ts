@@ -766,15 +766,16 @@ async function weeklyRetune(ctx: Ctx) {
     if (reserve < CHALLENGER_BUDGET_USD) { await log(ctx.db, ctx.userId, "retuned", `${strategy}: pick ${pick.key} not added, reserve $${reserve.toFixed(2)} is below $250`); continue; }
     const signal = strategy === "reentry" ? reentrySignal(re, 60) : pb;
     const config: SpotConfig = { type: "spot", signal, exit: toMinuteExit(chosen.cfg, 60), sweep: null };
+    const agentName = strategy === "reentry" ? nextReentryAgentName(names) : `Pullback weekly pick (hourly, ${pick.key})`;
     const { data: made, error } = await ctx.db.from("paper_tournament_candidates").insert({
-      user_id: ctx.userId, slot: `retune-${strategy}-${now}`, name: strategy === "reentry" ? nextReentryAgentName(names) : `Pullback weekly pick (hourly, ${pick.key})`, strategy, venue: "kraken", category: "crypto", origin: "retune",
+      user_id: ctx.userId, slot: `retune-${strategy}-${now}`, name: agentName, strategy, venue: "kraken", category: "crypto", origin: "retune",
       config: config as unknown as Json, config_key: key, source_ref: "weekly walk-forward on hourly prices", initial_budget_usd: CHALLENGER_BUDGET_USD, budget_usd: CHALLENGER_BUDGET_USD, stake_usd: SPOT_STAKE_USD, started_at: iso(now),
     }).select("id").single();
     if (error) { ctx.notes.push(`retune insert: ${error.message}`); continue; }
     reserve = r2(reserve - CHALLENGER_BUDGET_USD);
-    if (strategy === "reentry") names.push(nextReentryAgentName(names));
+    names.push(agentName);
     await ctx.db.from("paper_accounts").update({ reserve_usd: reserve }).eq("user_id", ctx.userId);
-    await log(ctx.db, ctx.userId, "retuned", `${strategy}: weekly pick ${pick.key} (train net $${pick.trainNet.toFixed(2)} over ${pick.trainTrades} trades) enters as a $250 challenger`, made.id);
+    await log(ctx.db, ctx.userId, "retuned", `${strategy}: weekly pick ${pick.key} (train net $${pick.trainNet.toFixed(2)} over ${pick.trainTrades} trades) enters as ${agentName}, a $250 challenger research agent`, made.id);
   }
 }
 
