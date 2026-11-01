@@ -98,7 +98,7 @@ type ProposalRow = {
   expiry_at: string | null;
   mode: string | null;
   venue: string | null;
-  /** Set when the proposal came from a Playbook match: it is only ever decided by the holder. */
+  /** Set when the proposal came from a Playbook match: decided by the holder's mode like any proposal; the entry must still be Active. */
   playbook_entry_id?: string | null;
   pair: string | null;
   userref: number | null;
@@ -565,15 +565,6 @@ async function confirmCore(
           state: "already_decided",
           headline: "This TEMP's role does not place orders",
           detail: `Nothing was sent: ${role.reason}. Change its role on Agency Settings to let it trade.`,
-          ...shape,
-          liveCents: null,
-        };
-      }
-      if (via === "auto" && proposal.playbook_entry_id) {
-        return {
-          state: "already_decided",
-          headline: "Waiting for your approval",
-          detail: "This came from a Playbook match. Playbook proposals are always your decision, so the server did not decide it.",
           ...shape,
           liveCents: null,
         };

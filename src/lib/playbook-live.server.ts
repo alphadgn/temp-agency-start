@@ -1,4 +1,4 @@
-import { planPlaybookLive, playbookModeOf, playbookRoute, type QueuedPlaybookSignal, type PlaybookEntryInfo } from "@/domain/playbook-live";
+import { planPlaybookLive, playbookModeOf, type QueuedPlaybookSignal, type PlaybookEntryInfo } from "@/domain/playbook-live";
 import type { KrakenPassInput, KrakenPassOutcome, PlaybookLiveOutcome } from "@/lib/kraken-desk.server";
 
 /**
@@ -59,7 +59,7 @@ export async function runPlaybookLivePass(input: KrakenPassInput): Promise<Krake
         ? `Manual: proposed live within your armed strategy's caps; waiting for your approval (${o.detail})`
         : o.action === "placed"
         ? `Automatic: ${o.detail}`
-        : `${playbookRoute(mode, "kraken").mode === "automatic" ? "Automatic" : "Manual"}: not placed: ${o.detail}`,
+        : `${mode === "automatic" ? "Automatic" : "Manual"}: not placed: ${o.detail}`,
       o.proposalId,
     );
   }

@@ -27,6 +27,7 @@ import { spotEntryFeatures } from "@/domain/trade-features";
 import { worstCaseUsd } from "@/domain/risk-budget";
 import { entryOrderOf } from "@/domain/maker-orders";
 import { entryScoreDecision } from "@/domain/entry-model";
+import { playbookAutoOutcome } from "@/domain/playbook-live";
 
 /** The exit columns of a rule, as the positions engine stores them: stop, take-profit, trailing and max hold all carry over. */
 function ruleExitParams(rule: StrategyRule): RuleExitParams {
