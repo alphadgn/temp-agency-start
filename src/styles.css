@@ -325,6 +325,10 @@
   /* Kalshi brand kit (kalshi.com/brandkit): Darkmode Green on Dark Green text. */
   --venue-kalshi: #00dd94;
   --venue-kalshi-fg: #014737;
+  /* User data (holder-made strategies) in charts: neutral grey, never a venue colour. */
+  --venue-user: #8a909b;
+  /* Collection totals on the public chart: not a venue, so neither a venue colour nor User data grey. */
+  --chart-total: #f4f1e8;
 }
 .venue-selected-kalshi {
   background-color: var(--venue-kalshi);
