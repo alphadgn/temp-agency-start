@@ -1359,6 +1359,7 @@ export type Database = {
           id: string
           live_action: string
           live_detail: string
+          live_mode: string | null
           live_proposal_id: string | null
           paper_detail: string | null
           paper_trade_id: string | null
@@ -1375,6 +1376,7 @@ export type Database = {
           id?: string
           live_action: string
           live_detail: string
+          live_mode?: string | null
           live_proposal_id?: string | null
           paper_detail?: string | null
           paper_trade_id?: string | null
@@ -1391,6 +1393,7 @@ export type Database = {
           id?: string
           live_action?: string
           live_detail?: string
+          live_mode?: string | null
           live_proposal_id?: string | null
           paper_detail?: string | null
           paper_trade_id?: string | null
