@@ -1,3 +1,4 @@
+import { strategyDisplayName } from "@/domain/strategy-names";
 import type { VenueRules } from "@/domain/venue-rules";
 
 /**
@@ -134,7 +135,7 @@ export async function reentryDryRun(userId: string): Promise<DryRun> {
     }
   }
 
-  return { strategyName: s?.name ?? "Re-entry strategy (house)", stakeUsd, stakeSource, readAt: Date.now(), rows: out };
+  return { strategyName: s?.name ? strategyDisplayName(s.name) : "Re-entry strategy (house)", stakeUsd, stakeSource, readAt: Date.now(), rows: out };
 }
 
 function minimumsOf(rules: VenueRules): string {

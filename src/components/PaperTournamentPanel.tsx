@@ -7,12 +7,11 @@ import { VenueChip } from "@/components/VenueSurface";
 import { readPaperTournament } from "@/lib/tournament.functions";
 import { PREDICTION_OFF_TEXT, REAL_STAKE_USD } from "@/domain/paper-tournament";
 import { Link } from "@tanstack/react-router";
+import { CHART_VENUES, chartVenueOf, venueLineStyles } from "@/domain/chart-colours";
 
 const money = (v: number | null | undefined) => (v === null || v === undefined || !Number.isFinite(v) ? "n/a" : `${v < 0 ? "-" : ""}$${Math.abs(v).toFixed(2)}`);
 const pct = (v: number | null | undefined) => (v === null || v === undefined ? "n/a" : `${(v * 100).toFixed(1)}%`);
 const when = (s: string | null | undefined) => (s ? new Date(s).toLocaleString(undefined, { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" }) : "never");
-const VENUE_COLOUR: Record<string, string> = { kraken: "var(--venue-kraken)", kalshi: "var(--venue-kalshi)" };
-const DASHES = ["0", "6 3", "2 3", "10 4", "4 2 1 2", "1 2"];
 
 const GATE_CLASS: Record<string, string> = {
   not_enough: "bg-sunk",
@@ -61,7 +60,8 @@ export function PaperTournamentPanel() {
   }
   const a = data.account;
   const logRows = data.log.filter((l) => ["retired", "replaced", "challenger", "retuned", "returned", "promoted", "renamed", "paused", "resumed"].includes(l.kind));
-  const venueIndex: Record<string, number> = {};
+  // One colour rule for every chart: venue colour, dash and shade within a venue. Every line here is paper (the panel says so), so the first per venue is drawn solid.
+  const lineStyle = venueLineStyles(chart.series.map((c) => ({ id: c.id, venue: chartVenueOf({ venue: c.venue }), mode: "live" as const })));
 
   return (
     <section className="panel mt-6 p-4" aria-label="Paper tournament" id="paper-tournament">
@@ -135,12 +135,29 @@ export function PaperTournamentPanel() {
               <YAxis stroke="var(--fg-muted)" fontSize={10} tickFormatter={(v: number) => `$${v}`} width={48} />
               <Tooltip formatter={(v: number, k: string) => [money(v), chart.series.find((c) => c.id === k)?.name ?? k]} labelFormatter={(t: number) => new Date(t).toLocaleString()} />
               {chart.series.map((c) => {
-                const i = (venueIndex[c.venue] = (venueIndex[c.venue] ?? -1) + 1);
-                return <Line key={c.id} dataKey={c.id} name={c.name} stroke={VENUE_COLOUR[c.venue] ?? "var(--fg)"} strokeDasharray={DASHES[i % DASHES.length]} dot={false} strokeWidth={2} isAnimationActive={false} connectNulls />;
+                const st = lineStyle.get(c.id)!;
+                return <Line key={c.id} dataKey={c.id} name={c.name} stroke={st.colour} strokeOpacity={st.opacity} strokeDasharray={st.dash} dot={false} strokeWidth={2} isAnimationActive={false} connectNulls />;
               })}
             </LineChart>
           </ResponsiveContainer>
         </div>
+      )}
+      {chart.points.length > 0 && (
+        <ul className="mt-2 grid gap-1 font-mono text-xs sm:grid-cols-2" aria-label="Research agent lines">
+          {chart.series.map((c) => {
+            const st = lineStyle.get(c.id)!;
+            const v = chartVenueOf({ venue: c.venue });
+            return (
+              <li key={c.id} className="flex items-center gap-2" data-venue={v}>
+                <svg width="28" height="10" aria-hidden="true" className="shrink-0">
+                  {st.halo && <line x1="0" y1="5" x2="28" y2="5" stroke="var(--fg)" strokeDasharray={st.dash} strokeOpacity={0.45} strokeWidth="5" />}
+                  <line x1="0" y1="5" x2="28" y2="5" stroke={st.colour} strokeDasharray={st.dash} strokeOpacity={st.opacity} strokeWidth="3" />
+                </svg>
+                <span>{c.name} · {CHART_VENUES.find((x) => x.id === v)?.label} · PAPER</span>
+              </li>
+            );
+          })}
+        </ul>
       )}
 
       <h3 className="stencil mt-4 text-sm">Research agent log</h3>

@@ -209,7 +209,7 @@ export async function applySweepConfig(userId: string, backtestId: string, strat
       .from("strategies")
       .insert({
         user_id: userId,
-        name: `${prep.target.name}: Back 2 the Future (paper)`.slice(0, 120),
+        name: `${(await import("@/domain/strategy-names")).strategyDisplayName(prep.target.name)}: Back 2 the Future (paper)`.slice(0, 120),
         source: "csv",
         raw_csv: "",
         raw_text: `Paper-only copy of "${prep.target.name}" with the swept configuration ${prep.label} (backtest ${backtestId}).`,
@@ -270,7 +270,7 @@ export async function revertStrategy(userId: string, strategyId: string): Promis
 }
 
 /** The holder's Re-entry strategies the panel can apply to, with their version counts. */
-export async function applyTargets(userId: string): Promise<{ id: string; name: string; armed: boolean; paperOnly: boolean; versions: number }[]> {
+export async function applyTargets(userId: string): Promise<{ id: string; name: string; label: string; armed: boolean; paperOnly: boolean; versions: number }[]> {
   const { supabaseAdmin: db } = await import("@/integrations/supabase/client.server");
   const { data } = await db.from("strategies").select("id,name,armed,params,kind").eq("user_id", userId).eq("kind", "reentry").order("created_at", { ascending: false });
   const rows = (data ?? []).filter((r) => ((r.params as { category?: string } | null)?.category ?? "crypto") === "crypto");
@@ -280,5 +280,10 @@ export async function applyTargets(userId: string): Promise<{ id: string; name: 
     const { data: v } = await db.from("strategy_versions").select("strategy_id,version").in("strategy_id", ids);
     for (const x of v ?? []) counts.set(x.strategy_id, Math.max(counts.get(x.strategy_id) ?? 0, x.version));
   }
-  return rows.map((r) => ({ id: r.id, name: r.name, armed: r.armed, paperOnly: Boolean((r.params as { paper_only?: unknown } | null)?.paper_only), versions: counts.get(r.id) ?? 0 }));
+  const { strategyDisplayName, strategyFingerprint, uniqueStrategyOptions } = await import("@/domain/strategy-names");
+  // One naming source: the same strategy saved twice is offered once; "(armed)" marks the armed one.
+  return uniqueStrategyOptions(rows.map((r) => ({ id: r.id, name: r.name, armed: r.armed, fingerprint: strategyFingerprint(r.kind, r.params) }))).map((o) => {
+    const r = rows.find((x) => x.id === o.id)!;
+    return { id: r.id, name: strategyDisplayName(r.name), label: o.label, armed: r.armed, paperOnly: Boolean((r.params as { paper_only?: unknown } | null)?.paper_only), versions: counts.get(r.id) ?? 0 };
+  });
 }

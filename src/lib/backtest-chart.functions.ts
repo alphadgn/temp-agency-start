@@ -2,12 +2,13 @@ import { createServerFn } from "@tanstack/react-start";
 
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import type { ChartSeries, ChartVenue } from "@/domain/backtest-chart";
+import { STRATEGY_NAMES } from "@/domain/strategy-names";
 
 const STRATEGY_NAME: Record<string, string> = {
-  reentry: "Re-entry strategy",
-  mykraken: "My Kraken strategy",
-  pullback: "Perfect Pullback",
-  hedge: "The Hedge Point (Order-flow)",
+  reentry: STRATEGY_NAMES.reentry,
+  mykraken: STRATEGY_NAMES.myKraken,
+  pullback: STRATEGY_NAMES.pullback,
+  hedge: STRATEGY_NAMES.hedgeFlow,
   combined: "Combined",
   all: "All three (picker)",
 };
@@ -45,7 +46,8 @@ export const backtestChartSeries = createServerFn({ method: "GET" })
         id: `bt:${r.id}`,
         label: `${strategy}: ${tag}`,
         strategy,
-        venue: "kraken",
+        // My Kraken strategy is a holder-made (User data) strategy: grey, like every User data line.
+        venue: key === "mykraken" ? "user" : "kraken",
         assets: [...new Set(pairs.map(assetOfSymbol))],
         source: "backtest",
         points: eq.map((p) => ({ t: Date.parse(`${p.d}T00:00:00Z`), pnl: p.pnl })),
@@ -66,17 +68,22 @@ export const backtestChartSeries = createServerFn({ method: "GET" })
       const [{ data: props }, { data: pos }, { data: strats }] = await Promise.all([
         db.from("proposals").select("venue_order_id,strategy_id").eq("user_id", context.userId).not("venue_order_id", "is", null).not("strategy_id", "is", null).limit(5000),
         db.from("positions").select("strategy_id,pair,mode,opened_at,closed_at").eq("user_id", context.userId).limit(5000),
-        db.from("strategies").select("id,name").eq("user_id", context.userId),
+        db.from("strategies").select("id,name,source,kind,armed").eq("user_id", context.userId),
       ]);
       const byOrder = new Map<string, string>();
       for (const p of props ?? []) if (p.venue_order_id && p.strategy_id) byOrder.set(p.venue_order_id, p.strategy_id);
       const positions = (pos ?? []).map((p) => ({ strategyId: p.strategy_id, pair: p.pair, mode: p.mode, openedAtMs: p.opened_at ? Date.parse(p.opened_at) : null, closedAtMs: p.closed_at ? Date.parse(p.closed_at) : null }));
+      const { strategyLabel } = await import("@/domain/strategy-names");
+      const { chartVenueOf } = await import("@/domain/chart-colours");
       for (const [sid, list] of attributeFills(fills, byOrder, positions)) {
-        const name = sid === UNATTRIBUTED ? "Unattributed fills" : (strats ?? []).find((s) => s.id === sid)?.name ?? "Deleted strategy";
+        const strat = (strats ?? []).find((s) => s.id === sid);
+        const name = sid === UNATTRIBUTED ? "Unattributed fills" : strat ? strategyLabel({ name: strat.name, armed: strat.armed }) : "Deleted strategy";
         const groups = new Map<string, typeof list>();
         for (const f of list) {
-          const venue = f.venue.toLowerCase();
-          if (venue !== "kraken" && venue !== "robinhood" && venue !== "kalshi") continue;
+          const raw = f.venue.toLowerCase();
+          if (raw !== "kraken" && raw !== "robinhood" && raw !== "kalshi") continue;
+          // Holder-made strategies are User data (grey) whatever exchange filled them.
+          const venue = chartVenueOf({ venue: raw, source: strat?.source ?? "house", kind: strat?.kind ?? null });
           const k = `${f.mode}|${venue}|${assetOfSymbol(f.symbol)}`;
           groups.set(k, [...(groups.get(k) ?? []), f]);
         }
@@ -85,7 +92,7 @@ export const backtestChartSeries = createServerFn({ method: "GET" })
           series.push({
             id: `fill:${sid}:${k}`,
             label: `${name}: ${asset} ${mode === "live" ? "LIVE" : "PAPER"} (realised)`,
-            strategy: strategyFilterName(name),
+            strategy: strategyFilterName(strat ? strat.name : name),
             venue,
             assets: [asset],
             source: mode,

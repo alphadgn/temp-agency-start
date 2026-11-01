@@ -12,13 +12,10 @@ import {
   type ChartSource,
   type ChartVenue,
 } from "@/domain/backtest-chart";
+import { CHART_VENUES } from "@/domain/chart-colours";
 import { backtestChartSeries } from "@/lib/backtest-chart.functions";
 
-const VENUES: { id: ChartVenue; label: string }[] = [
-  { id: "kraken", label: "Kraken" },
-  { id: "robinhood", label: "Robinhood" },
-  { id: "kalshi", label: "Kalshi" },
-];
+const VENUES: readonly { readonly id: ChartVenue; readonly label: string }[] = CHART_VENUES;
 const SOURCES: { id: ChartSource; label: string }[] = [
   { id: "live", label: "Live" },
   { id: "paper", label: "Paper" },
@@ -75,7 +72,7 @@ export function BacktestChart({ defaultVenue = "kraken" }: { defaultVenue?: stri
         <legend className="stencil text-xs">Venue</legend>
         <div className="mt-1 flex flex-wrap gap-2">
           {VENUES.map((v) => (
-            <button key={v.id} type="button" aria-pressed={venues.includes(v.id)} className={venues.includes(v.id) ? `stencil min-h-11 border-2 border-line px-3 py-2 text-xs venue-selected-${v.id}` : chip(false)} onClick={() => setVenues((x) => toggle(x, v.id))}>{v.label}</button>
+            <button key={v.id} type="button" aria-pressed={venues.includes(v.id)} className={venues.includes(v.id) ? `stencil min-h-11 border-2 border-line px-3 py-2 text-xs ${v.id === "user" ? "bg-sunk text-ink" : `venue-selected-${v.id}`}` : chip(false)} onClick={() => setVenues((x) => toggle(x, v.id))}>{v.label}</button>
           ))}
         </div>
       </fieldset>
@@ -137,9 +134,14 @@ export function BacktestChart({ defaultVenue = "kraken" }: { defaultVenue?: stri
                 formatter={(v: number, name: string) => [`$${v.toFixed(2)}`, name]}
                 contentStyle={{ background: "var(--bg-raised)", border: "2px solid var(--line)", fontFamily: "var(--font-mono, monospace)", fontSize: 11 }}
               />
-              {drawable.map((s) => {
+              {drawable.flatMap((s) => {
                 const st = styles.get(s.id)!;
-                return <Line key={s.id} data={s.points as { t: number; pnl: number }[]} dataKey="pnl" name={s.label} type="linear" dot={false} isAnimationActive={false} stroke={st.colour} strokeDasharray={st.dash} strokeOpacity={st.opacity} strokeWidth={2} />;
+                const data = s.points as { t: number; pnl: number }[];
+                const line = <Line key={s.id} data={data} dataKey="pnl" name={s.label} type="linear" dot={false} isAnimationActive={false} stroke={st.colour} strokeDasharray={st.dash} strokeOpacity={st.opacity} strokeWidth={2} />;
+                // Robinhood yellow gets a thin dark outline so it reads on paper; the outline has no tooltip entry.
+                return st.halo
+                  ? [<Line key={`${s.id}:halo`} data={data} dataKey="pnl" name={`${s.label} `} legendType="none" tooltipType="none" type="linear" dot={false} activeDot={false} isAnimationActive={false} stroke="var(--fg)" strokeDasharray={st.dash} strokeOpacity={0.45} strokeWidth={4} />, line]
+                  : [line];
               })}
             </LineChart>
           </ResponsiveContainer>
@@ -150,9 +152,12 @@ export function BacktestChart({ defaultVenue = "kraken" }: { defaultVenue?: stri
           {drawable.map((s) => {
             const st = styles.get(s.id)!;
             return (
-              <li key={s.id} className="flex items-center gap-2 break-words">
-                <svg width="28" height="10" aria-hidden="true" className="shrink-0"><line x1="0" y1="5" x2="28" y2="5" stroke={st.colour} strokeDasharray={st.dash} strokeOpacity={st.opacity} strokeWidth="3" /></svg>
-                <span>{s.label}{s.source === "backtest" ? " · backtest" : ""}</span>
+              <li key={s.id} className="flex items-center gap-2 break-words" data-venue={s.venue}>
+                <svg width="28" height="10" aria-hidden="true" className="shrink-0">
+                  {st.halo && <line x1="0" y1="5" x2="28" y2="5" stroke="var(--fg)" strokeDasharray={st.dash} strokeOpacity={0.45} strokeWidth="5" />}
+                  <line x1="0" y1="5" x2="28" y2="5" stroke={st.colour} strokeDasharray={st.dash} strokeOpacity={st.opacity} strokeWidth="3" />
+                </svg>
+                <span>{s.label} · {VENUES.find((v) => v.id === s.venue)?.label}{s.source === "backtest" ? " · backtest" : ""}</span>
               </li>
             );
           })}

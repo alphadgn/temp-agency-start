@@ -1,51 +1,44 @@
-import { PlanVsResultTable } from "@/components/PlanVsResultTable";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 
 import { layoutEndLabels } from "@/domain/chart-labels";
-import {
-  DEFAULT_RANGE,
-  RANGES,
-  RANGE_MS,
-  markerSideLabel,
-  type LineId,
-  type PerfMarker,
-  type RangeKey,
-  type TotalLine,
-  type TotalPoint,
-} from "@/domain/performance";
+import { RANGES, type RangeKey } from "@/domain/performance";
 import { formatUsd } from "@/domain/fills";
-import type { PublicBucket, PublicLine } from "@/domain/collection-performance";
-import { myPerformance, publicPerformance } from "@/lib/performance.functions";
-import { supabase } from "@/integrations/supabase/client";
-import { useAuth } from "@/lib/auth";
+import type { CollectionTotal, PublicLine } from "@/domain/collection-performance";
+import { VENUE_LINE_COLOUR } from "@/domain/chart-colours";
+import { publicPerformance } from "@/lib/performance.functions";
 import { venueSelectedClass } from "@/lib/venue-style";
 
 /**
- * Collection performance. Inline SVG, step lines, same style as PnlChart.
- * LIVE lines: solid, thick, saturated. PAPER lines: dashed, muted. Every line
- * is also labelled, so colour is never the only cue. Fills are markers:
- * filled dot = LIVE, hollow dot = PAPER.
+ * The signed-out home chart: the collection's lifetime P&L (realised plus
+ * open, from the first trade), LIVE and PAPER as separate lines that are
+ * never summed. Aggregates only, computed on the server once a minute; no
+ * holder, wallet or TEMP is ever shown, and venue splits appear only for a
+ * venue with 3 or more holders. Signed-in holders see My Agent's Performance.
  */
 
 interface Style {
-  label: string;
-  mode: "paper" | "live";
-  color: string;
-  dash?: string;
-  width: number;
+  readonly label: string;
+  readonly mode: "paper" | "live";
+  readonly color: string;
+  readonly dash?: string;
+  readonly width: number;
 }
 
-const STYLE: Record<LineId, Style> = {
-  collection_paper: { label: "Collection total", mode: "paper", color: "#8a909b", dash: "6 5", width: 2 },
-  kraken_live: { label: "Kraken", mode: "live", color: "var(--venue-kraken)", width: 3.5 },
-  robinhood_live: { label: "Robinhood", mode: "live", color: "var(--venue-robinhood)", width: 3.5 },
-  mine_paper: { label: "My agents", mode: "paper", color: "#9bbf2a", dash: "2 5", width: 2 },
-  mine_live: { label: "My agents", mode: "live", color: "#f0a020", width: 3.5 },
+type PublicId = "collection_live" | "collection_paper" | "kraken_live" | "robinhood_live";
+
+/** Totals span venues, so they take the neutral total colour; venue splits take their venue colour. */
+const STYLE: Record<PublicId, Style> = {
+  collection_live: { label: "Collection total", mode: "live", color: "var(--chart-total)", width: 3.5 },
+  collection_paper: { label: "Collection total", mode: "paper", color: "var(--chart-total)", dash: "6 5", width: 2 },
+  kraken_live: { label: "Kraken", mode: "live", color: VENUE_LINE_COLOUR.kraken, dash: "10 3", width: 2.5 },
+  robinhood_live: { label: "Robinhood", mode: "live", color: VENUE_LINE_COLOUR.robinhood, dash: "10 3", width: 2.5 },
 };
 
-const RANGE_KEY = "temp-perf-range";
+const RANGE_KEY = "temp-public-range";
+/** The public chart opens on All: the collection's whole history. */
+const PUBLIC_DEFAULT_RANGE: RangeKey = "all";
 const DAY = 86_400_000;
 
 function readRange(): RangeKey {
@@ -55,7 +48,7 @@ function readRange(): RangeKey {
   } catch {
     // storage unavailable
   }
-  return DEFAULT_RANGE;
+  return PUBLIC_DEFAULT_RANGE;
 }
 
 function step(pts: { x: number; y: number }[]) {
@@ -73,21 +66,24 @@ function axisLabel(t: number, spanMs: number) {
   return d.toLocaleDateString(undefined, { year: "numeric", month: "short" });
 }
 
+interface DrawLine {
+  readonly id: PublicId;
+  readonly carryInUsd: number;
+  readonly points: readonly { atMs: number; totalUsd: number; realisedUsd: number; unrealisedUsd: number }[];
+}
+
+const holdersNote = (h: number | "<3") => (h === "<3" ? "fewer than 3 holders trading" : `${h} holders trading`);
+
 export function CollectionChart() {
-  const { user } = useAuth();
-  const qc = useQueryClient();
   const getPublic = useServerFn(publicPerformance);
-  const getMine = useServerFn(myPerformance);
   const tableId = useId();
   const svgRef = useRef<SVGSVGElement>(null);
   const [hoverAt, setHoverAt] = useState<number | null>(null);
-  const [pinned, setPinned] = useState<{ line: LineId; m: PerfMarker } | null>(null);
-  const [range, setRangeState] = useState<RangeKey>(DEFAULT_RANGE);
+  const [range, setRangeState] = useState<RangeKey>(PUBLIC_DEFAULT_RANGE);
 
   useEffect(() => setRangeState(readRange()), []);
   const setRange = (r: RangeKey) => {
     setRangeState(r);
-    setPinned(null);
     try {
       window.localStorage.setItem(RANGE_KEY, r);
     } catch {
@@ -98,111 +94,29 @@ export function CollectionChart() {
   const pub = useQuery({
     queryKey: ["perf-public", range],
     queryFn: () => getPublic({ data: { range } }),
-    refetchInterval: 15_000,
-    refetchOnWindowFocus: true,
-    placeholderData: (prev) => prev,
-  });
-  const mine = useQuery({
-    queryKey: ["perf-mine", user?.id, range],
-    queryFn: () => getMine({ data: { range } }),
-    enabled: !!user,
-    refetchInterval: 15_000,
+    refetchInterval: 60_000,
     refetchOnWindowFocus: true,
     placeholderData: (prev) => prev,
   });
 
-  // Instant refetch: the holder's own record, plus the public aggregate broadcast.
-  useEffect(() => {
-    const refetch = () => {
-      void qc.invalidateQueries({ queryKey: ["perf-public"] });
-      void qc.invalidateQueries({ queryKey: ["perf-mine"] });
-    };
-    // The public aggregate is cached ~10s server-side; refetch after it expires too.
-    const later = () => {
-      refetch();
-      window.setTimeout(refetch, 10_500);
-    };
-    const pubCh = supabase.channel("perf-public").on("broadcast", { event: "updated" }, later).subscribe();
-    const own = user
-      ? supabase
-          .channel(`perf-${user.id}`)
-          .on(
-            "postgres_changes",
-            { event: "INSERT", schema: "public", table: "employment_events", filter: `user_id=eq.${user.id}` },
-            (p) => {
-              if ((p.new as { type?: string })?.type === "fill") later();
-            },
-          )
-          .subscribe()
-      : null;
-    return () => {
-      void supabase.removeChannel(pubCh);
-      if (own) void supabase.removeChannel(own);
-    };
-  }, [user, qc]);
-
-  // Active LIVE venues for the range pill: live opted in and active live assignments.
-  const liveVenues = useQuery({
-    queryKey: ["live-venues", user?.id],
-    enabled: !!user,
-    refetchInterval: 30_000,
-    refetchOnWindowFocus: true,
-    queryFn: async () => {
-      if (!user?.id) return [] as string[];
-      const [{ data: prof }, { data: rows }] = await Promise.all([
-        supabase.from("profiles").select("live_enabled").eq("id", user.id).maybeSingle(),
-        supabase.from("assignments").select("venue,mode").eq("user_id", user.id).eq("active", true).eq("mode", "live"),
-      ]);
-      if (!(prof as { live_enabled?: boolean } | null)?.live_enabled) return [] as string[];
-      return [...new Set((rows ?? []).map((r) => r.venue))];
-    },
-  });
-  useEffect(() => {
-    if (!user?.id) return;
-    const refresh = () => void qc.invalidateQueries({ queryKey: ["live-venues", user.id] });
-    const channel = supabase.channel(`chart-live-venues-${user.id}`)
-      .on("postgres_changes", { event: "*", schema: "public", table: "assignments", filter: `user_id=eq.${user.id}` }, refresh)
-      .on("postgres_changes", { event: "*", schema: "public", table: "profiles", filter: `id=eq.${user.id}` }, refresh)
-      .subscribe();
-    return () => { void supabase.removeChannel(channel); };
-  }, [user?.id, qc]);
-  const lv = user ? (liveVenues.data ?? []) : [];
-  const pill: "kraken" | "robinhood" | "both" | "none" =
-    lv.includes("both") || (lv.includes("kraken") && lv.includes("robinhood")) ? "both" : lv.includes("kraken") ? "kraken" : lv.includes("robinhood") ? "robinhood" : "none";
-
-  // Public lines arrive as masked buckets; draw them with the same renderer, no markers.
-  const pubLines: PublicLine[] = useMemo(() => [...(pub.data?.lines ?? [])], [pub.data]);
-  const pubBuckets = useMemo(() => {
-    const m = new Map<LineId, PublicBucket[]>();
-    for (const l of pubLines) if (l.published) m.set(l.id, [...l.buckets]);
-    return m;
-  }, [pubLines]);
-  const mineLines: TotalLine[] = useMemo(() => (user ? [...(mine.data?.lines ?? [])] : []), [mine.data, user]);
-  const lines: TotalLine[] = useMemo(() => {
-    const start = pub.data?.startMs ?? 0;
-    const conv = pubLines.flatMap((l): TotalLine[] => {
-      if (!l.published) return [];
-      const tp = (atMs: number, total: number, realised: number, unrealised: number): TotalPoint => ({
-        atMs, cumUsd: total, realisedUsd: realised, unrealisedUsd: unrealised, open: 0, unpriced: 0, stale: false, markSource: null, markAtMs: null,
-      });
-      const totals = [tp(start, l.carryInUsd, l.carryInUsd, 0), ...l.buckets.map((b) => tp(b.atMs, b.totalUsd, b.realisedUsd, b.unrealisedUsd))];
-      return [{
-        id: l.id, carryInUsd: l.carryInUsd, points: l.buckets.map((b) => ({ atMs: b.atMs, cumUsd: b.totalUsd })), markers: [],
-        fills: l.buckets.reduce((s, b) => s + b.fills, 0), totalFills: 1, totals, current: totals[totals.length - 1]!,
-      }];
-    });
-    return [...conv, ...mineLines];
-  }, [pubLines, mineLines, pub.data]);
+  const totals: CollectionTotal[] = useMemo(() => [...(pub.data?.totals ?? [])], [pub.data]);
+  const venueLines: PublicLine[] = useMemo(() => [...(pub.data?.lines ?? [])], [pub.data]);
+  const lines: DrawLine[] = useMemo(() => {
+    const out: DrawLine[] = [];
+    for (const t of totals) if (t.published) out.push({ id: t.id, carryInUsd: t.carryInUsd, points: t.buckets });
+    for (const l of venueLines)
+      if (l.published && (l.id === "kraken_live" || l.id === "robinhood_live")) out.push({ id: l.id, carryInUsd: l.carryInUsd, points: l.buckets });
+    return out;
+  }, [totals, venueLines]);
 
   const W = 720;
   const H = 260;
   const PAD = { top: 14, right: 110, bottom: 30, left: 8 };
   const now = pub.data?.computedAt ?? Date.now();
-  const span = RANGE_MS[range];
-  const t0 = pub.data?.startMs ?? now - (span ?? 7 * DAY);
+  const t0 = pub.data?.startMs ?? now - 7 * DAY;
   const t1 = Math.max(now, t0 + 60_000);
-  const vals = lines.flatMap((l) => (l.totals ?? []).flatMap((p) => [p.cumUsd, p.realisedUsd]));
-  const hasData = lines.some((l) => l.points.length > 0 || l.markers.length > 0 || l.carryInUsd !== 0);
+  const vals = lines.flatMap((l) => [l.carryInUsd, ...l.points.flatMap((p) => [p.totalUsd, p.realisedUsd])]);
+  const hasData = lines.some((l) => l.points.length > 0 || l.carryInUsd !== 0);
   let min = Math.min(0, ...vals);
   let max = Math.max(0, ...vals);
   if (min === max) {
@@ -214,53 +128,30 @@ export function CollectionChart() {
   const x = (t: number) => PAD.left + ((t - t0) / (t1 - t0)) * iw;
   const y = (v: number) => PAD.top + (1 - (v - min) / (max - min)) * ih;
 
-  const pointAt = (l: TotalLine, t: number): TotalPoint | null => {
-    let v: TotalPoint | null = l.totals?.[0] ?? null;
-    for (const p of l.totals ?? []) if (p.atMs <= t) v = p;
-    return v;
-  };
-  const markLabel = (p: TotalPoint | null) =>
-    p && p.open > 0
-      ? p.markSource && p.markAtMs !== null
-        ? `marked at ${p.markSource} ${new Date(p.markAtMs).toLocaleTimeString()}${p.stale ? " (last known price, carried)" : ""}${p.unpriced ? `, ${p.unpriced} unpriced and excluded` : ""}`
-        : `${p.unpriced} open position(s) have no price: excluded`
-      : "no open positions";
-
-  // Nearest marker to the pointer, for the fill readout.
-  const nearest = useMemo(() => {
-    if (pinned) return pinned;
-    if (hoverAt === null) return null;
-    let best: { line: LineId; m: PerfMarker; d: number } | null = null;
-    const tol = (t1 - t0) * 0.02;
-    for (const l of lines)
-      for (const m of l.markers) {
-        const d = Math.abs(m.atMs - hoverAt);
-        if (d <= tol && (!best || d < best.d)) best = { line: l.id, m, d };
-      }
-    return best ? { line: best.line, m: best.m } : null;
-  }, [hoverAt, pinned, lines, t0, t1]);
-
   const ok = pub.isSuccess && !pub.isError;
   const updated = pub.dataUpdatedAt ? new Date(pub.dataUpdatedAt).toLocaleTimeString() : null;
   const mono = "ui-monospace, monospace";
+  const anySmall = totals.some((t) => t.published && t.holders === "<3");
 
   return (
-    <section className="panel p-3 sm:p-4">
+    <section className="panel p-3 sm:p-4" aria-label="Collection performance">
       <div className="flex items-center justify-between gap-2">
         <h2 className="min-w-0 text-base leading-tight sm:text-xl">Collection performance</h2>
         <div className="shrink-0">
-          <RangePill range={range} onChange={setRange} venue={pill} />
+          <RangePill range={range} onChange={setRange} venue="none" />
         </div>
       </div>
       <div className="mt-1 flex flex-wrap items-baseline justify-between gap-2">
-        <p className="text-xs text-ink-muted">Collective realised + open P&L of TEMP Agency holders, in USD. Aggregated across the collection; no individual TEMP or holder is shown. Lighter band = open positions, estimated. Real records only.</p>
+        <p className="text-xs text-ink-muted">
+          Lifetime P&L of TEMP Agency holders (realised plus open), in USD, from the first trade. LIVE and PAPER are separate lines and never added together. Aggregated across the collection: no holder, wallet or TEMP is shown. Lighter band = open positions, estimated. Updated each minute.
+        </p>
         <span className="font-mono text-[11px] text-ink-muted">
           {pub.isError && updated ? (
             `Last updated ${updated}: retrying`
           ) : updated ? (
             <>
               {ok && <span className="mr-1 inline-block h-2 w-2 animate-pulse bg-tie align-middle" aria-hidden />}
-              {ok ? "LIVE · " : ""}Updated {updated}
+              Updated {updated}
             </>
           ) : pub.isError ? (
             "Could not load: retrying"
@@ -303,54 +194,39 @@ export function CollectionChart() {
               {l.text}
             </text>
           ))}
-          {lines
-            .filter((l) => l.points.length > 0 || l.carryInUsd !== 0 || l.markers.length > 0)
-            .map((l) => {
-              const s = STYLE[l.id];
-              const last = l.points.length ? l.points[l.points.length - 1]!.cumUsd : l.carryInUsd;
-              const pts = [{ atMs: t0, cumUsd: l.carryInUsd }, ...l.points, { atMs: t1, cumUsd: last }];
-              const tot = l.totals ?? [];
-              const band =
-                tot.length > 1 && tot.some((p) => Math.abs(p.unrealisedUsd) > 0.005)
-                  ? (() => {
-                      const top = tot.map((p, i) => {
-                        const nx = x(tot[i + 1]?.atMs ?? p.atMs);
-                        return `L${x(p.atMs).toFixed(1)},${y(p.cumUsd).toFixed(1)}L${nx.toFixed(1)},${y(p.cumUsd).toFixed(1)}`;
-                      });
-                      const bottom = [...tot].reverse().map((p, j, arr) => {
-                        const nx = x(arr[j - 1]?.atMs ?? p.atMs);
-                        return `L${nx.toFixed(1)},${y(p.realisedUsd).toFixed(1)}L${x(p.atMs).toFixed(1)},${y(p.realisedUsd).toFixed(1)}`;
-                      });
-                      return `M${x(tot[0]!.atMs).toFixed(1)},${y(tot[0]!.realisedUsd).toFixed(1)}${top.join("")}${bottom.join("")}Z`;
-                    })()
-                  : null;
-              return (
-                <g key={l.id}>
-                  {band && <path d={band} fill={s.color} opacity={0.14} stroke="none" pointerEvents="none" />}
-                  <path
-                    d={step(pts.map((p) => ({ x: x(p.atMs), y: y(p.cumUsd) })))}
-                    fill="none"
-                    stroke={s.color}
-                    strokeWidth={s.width}
-                    strokeDasharray={s.dash}
-                    opacity={s.mode === "paper" ? 0.75 : 1}
-                  />
-                  {l.markers.map((m, i) => (
-                    <circle
-                      key={i}
-                      cx={x(m.atMs)}
-                      cy={y(m.cumUsd)}
-                      r={5}
-                      fill={s.mode === "live" ? s.color : "#0f141b"}
-                      stroke={s.color}
-                      strokeWidth={2}
-                      className="cursor-pointer"
-                      onClick={() => setPinned({ line: l.id, m })}
-                    />
-                  ))}
-                </g>
-              );
-            })}
+          {lines.map((l) => {
+            const s = STYLE[l.id];
+            const last = l.points.length ? l.points[l.points.length - 1]!.totalUsd : l.carryInUsd;
+            const pts = [{ atMs: t0, totalUsd: l.carryInUsd }, ...l.points, { atMs: t1, totalUsd: last }];
+            const tot = l.points;
+            const band =
+              tot.length > 1 && tot.some((p) => Math.abs(p.unrealisedUsd) > 0.005)
+                ? (() => {
+                    const top = tot.map((p, i) => {
+                      const nx = x(tot[i + 1]?.atMs ?? p.atMs);
+                      return `L${x(p.atMs).toFixed(1)},${y(p.totalUsd).toFixed(1)}L${nx.toFixed(1)},${y(p.totalUsd).toFixed(1)}`;
+                    });
+                    const bottom = [...tot].reverse().map((p, j, arr) => {
+                      const nx = x(arr[j - 1]?.atMs ?? p.atMs);
+                      return `L${nx.toFixed(1)},${y(p.realisedUsd).toFixed(1)}L${x(p.atMs).toFixed(1)},${y(p.realisedUsd).toFixed(1)}`;
+                    });
+                    return `M${x(tot[0]!.atMs).toFixed(1)},${y(tot[0]!.realisedUsd).toFixed(1)}${top.join("")}${bottom.join("")}Z`;
+                  })()
+                : null;
+            return (
+              <g key={l.id} data-line={l.id}>
+                {band && <path d={band} fill={s.color} opacity={0.14} stroke="none" pointerEvents="none" />}
+                <path
+                  d={step(pts.map((p) => ({ x: x(p.atMs), y: y(p.totalUsd) })))}
+                  fill="none"
+                  stroke={s.color}
+                  strokeWidth={s.width}
+                  strokeDasharray={s.dash}
+                  opacity={s.mode === "paper" ? 0.8 : 1}
+                />
+              </g>
+            );
+          })}
           <text x={PAD.left} y={H - 8} fill="rgba(255,255,255,0.55)" fontSize={15} fontFamily={mono}>
             {axisLabel(t0, t1 - t0)}
           </text>
@@ -363,156 +239,98 @@ export function CollectionChart() {
         </svg>
       </div>
 
-      {nearest ? (
-        <div className="mt-1 border-2 border-line bg-sunk p-2 font-mono text-[11px]">
-          <div className="flex justify-between gap-2">
-            <span>
-              {new Date(nearest.m.atMs).toLocaleString()} · {nearest.m.venue} ·{" "}
-              <strong>{nearest.m.mode === "live" ? "LIVE · real funds" : "PAPER"}</strong> · {markerSideLabel(nearest.m)}
-            </span>
-            {pinned && (
-              <button type="button" className="underline" onClick={() => setPinned(null)}>
-                close
-              </button>
-            )}
-          </div>
-          <div>
-            Size {nearest.m.size} at {formatUsd(nearest.m.price)} · notional {formatUsd(nearest.m.notionalUsd)} · fee{" "}
-            {formatUsd(nearest.m.feeUsd)}
-            {nearest.m.realisedUsd !== null && <> · realised {formatUsd(nearest.m.realisedUsd)}</>}
-          </div>
-          <div>
-            {STYLE[nearest.line].label} {STYLE[nearest.line].mode === "live" ? "LIVE" : "PAPER"} cumulative:{" "}
-            {formatUsd(nearest.m.cumUsd)} total
-          </div>
-        </div>
-      ) : (
-        hoverAt !== null && (
-          <p className="mt-1 font-mono text-[11px]">
-            {new Date(hoverAt).toLocaleString()}:{" "}
-            {lines.map((l) => {
-              const p = pointAt(l, hoverAt);
-              const bs = pubBuckets.get(l.id);
-              if (bs) {
-                const b: PublicBucket | null = bs.find((x) => x.atMs >= hoverAt) ?? null;
-                return (
-                  <span key={l.id} className="block">
-                    Collection {STYLE[l.id].label} {STYLE[l.id].mode === "live" ? "LIVE" : "PAPER"}:{" "}
-                    {b ? (
-                      <>
-                        bucket to {new Date(b.atMs).toLocaleString()} · Total {formatUsd(b.totalUsd)} · Realised {formatUsd(b.realisedUsd)} · Unrealised{" "}
-                        {formatUsd(b.unrealisedUsd)} (estimated) · {b.temps} TEMPs · {b.fills} fill{b.fills === 1 ? "" : "s"} in bucket
-                      </>
-                    ) : (
-                      <>start of range · Total {formatUsd(l.carryInUsd)}</>
-                    )}
-                  </span>
-                );
-              }
-              return (
-                <span key={l.id} className="block">
-                  {STYLE[l.id].label} {STYLE[l.id].mode === "live" ? "LIVE" : "PAPER"}: Total {formatUsd(p?.cumUsd ?? 0)} · Realised{" "}
-                  {formatUsd(p?.realisedUsd ?? 0)} · Unrealised {formatUsd(p?.unrealisedUsd ?? 0)} (estimated) · {p?.open ?? 0} open ·{" "}
-                  {markLabel(p)}
-                </span>
-              );
-            })}
-          </p>
-        )
+      {hoverAt !== null && hoverAt >= t0 && hoverAt <= t1 && lines.length > 0 && (
+        <p className="mt-1 font-mono text-[11px]">
+          {new Date(hoverAt).toLocaleString()}:{" "}
+          {lines.map((l) => {
+            const s = STYLE[l.id];
+            const b = l.points.find((p) => p.atMs >= hoverAt) ?? null;
+            return (
+              <span key={l.id} className="block">
+                {s.label} {s.mode === "live" ? "LIVE" : "PAPER"}:{" "}
+                {b ? (
+                  <>
+                    to {new Date(b.atMs).toLocaleString()} · Total {formatUsd(b.totalUsd)} · Realised {formatUsd(b.realisedUsd)} · Open {formatUsd(b.unrealisedUsd)} (estimated)
+                  </>
+                ) : (
+                  <>start of range · Total {formatUsd(l.carryInUsd)}</>
+                )}
+              </span>
+            );
+          })}
+        </p>
       )}
 
       <ul className="mt-3 grid gap-1 font-mono text-[11px] sm:grid-cols-2" aria-label="Collection lines">
-        {pubLines.map((pl) => {
+        {totals.map((t) => {
+          const s = STYLE[t.id];
+          const l = lines.find((x) => x.id === t.id);
+          const cur = l?.points.at(-1);
+          return (
+            <li key={t.id} className="flex items-start gap-2" data-line={t.id}>
+              <svg width="28" height="10" aria-hidden className="mt-0.5 shrink-0 bg-[#0f141b]">
+                <line x1="0" x2="28" y1="5" y2="5" stroke={s.color} strokeWidth={s.width} strokeDasharray={s.dash} />
+              </svg>
+              <span>
+                {s.label} <strong>{s.mode === "live" ? "LIVE · real funds" : "PAPER"}</strong>:{" "}
+                {t.published && !t.movement ? (
+                  <span className="text-ink-muted">total {formatUsd(t.carryInUsd)} · not enough holders active in this range to show movement</span>
+                ) : t.published ? (
+                  <>
+                    total {formatUsd(cur?.totalUsd ?? t.carryInUsd)}
+                    {cur ? <> (realised {formatUsd(cur.realisedUsd)}, open {formatUsd(cur.unrealisedUsd)}, estimated)</> : null}
+                    <span className="block text-ink-muted">Collection total, {holdersNote(t.holders)}</span>
+                  </>
+                ) : t.reason === "no_trades" ? (
+                  <span className="text-ink-muted">{s.mode === "live" ? "no live trades yet" : "no paper trades yet"}</span>
+                ) : (
+                  <span className="text-ink-muted">Not shown yet: fewer than 3 holders trade {s.mode === "live" ? "live" : "on paper"}, and the line would show one or two people's results.</span>
+                )}
+              </span>
+            </li>
+          );
+        })}
+        {venueLines.map((pl) => {
+          if (pl.id !== "kraken_live" && pl.id !== "robinhood_live") return null;
           const s = STYLE[pl.id];
           const l = lines.find((x) => x.id === pl.id);
           return (
-            <li key={pl.id} className="flex items-start gap-2">
-              <svg width="28" height="10" aria-hidden>
+            <li key={pl.id} className="flex items-start gap-2" data-line={pl.id}>
+              <svg width="28" height="10" aria-hidden className="mt-0.5 shrink-0 bg-[#0f141b]">
                 <line x1="0" x2="28" y1="5" y2="5" stroke={s.color} strokeWidth={s.width} strokeDasharray={s.dash} />
               </svg>
               <span>
-                {s.label} <strong>{s.mode === "live" ? "LIVE · real funds" : "PAPER"}</strong>:{" "}
-                {pl.published && !pl.movement ? (
-                  <span className="text-ink-muted">total {formatUsd(pl.carryInUsd)} · Not enough holders active in this range to show movement</span>
-                ) : pl.published && l ? (
-                  <>
-                    total {formatUsd(l.current.cumUsd)} (realised {formatUsd(l.current.realisedUsd)}, open {formatUsd(l.current.unrealisedUsd)}, estimated)
-                  </>
-                ) : !pl.published && pl.reason === "not_enough_holders" ? (
-                  <span className="text-ink-muted">Not enough holders trading yet to publish without identifying anyone</span>
+                {s.label} <strong>LIVE · real funds</strong>:{" "}
+                {pl.published && l ? (
+                  <>total {formatUsd(l.points.at(-1)?.totalUsd ?? l.carryInUsd)}</>
                 ) : (
-                  <span className="text-ink-muted">
-                    {pl.id === "robinhood_live" && !pub.data?.robinhoodConfigured ? "not connected yet" : s.mode === "live" ? "no live trades yet" : "no paper trades yet"}
-                  </span>
+                  <span className="text-ink-muted">not enough holders active in this range to show movement</span>
                 )}
               </span>
             </li>
           );
         })}
       </ul>
-      {mineLines.length > 0 && (
-        <div className="mt-2 border-t-2 border-line-soft pt-2">
-          <div className="stencil text-[10px] text-ink-muted">My agents · only you see these</div>
-      <ul className="mt-1 grid gap-1 font-mono text-[11px] sm:grid-cols-2">
-        {mineLines.map((l) => {
-          const s = STYLE[l.id];
-          const last = l.points.length ? l.points[l.points.length - 1]!.cumUsd : l.carryInUsd;
-          const empty =
-            l.id === "robinhood_live" && !pub.data?.robinhoodConfigured
-              ? "not connected yet"
-              : l.totalFills > 0
-                ? "no fills in this range"
-                : s.mode === "live"
-                  ? "no live trades yet"
-                  : "no paper trades yet";
-          return (
-            <li key={l.id} className="flex items-start gap-2">
-              <svg width="28" height="10" aria-hidden>
-                <line x1="0" x2="28" y1="5" y2="5" stroke={s.color} strokeWidth={s.width} strokeDasharray={s.dash} />
-              </svg>
-              <span>
-                {s.label} <strong>{s.mode === "live" ? "LIVE · real funds" : "PAPER"}</strong>:{" "}
-                {l.totalFills === 0 ? (
-                  <span className="text-ink-muted">{empty}</span>
-                ) : l.current ? (
-                  <>
-                    total {formatUsd(l.current.cumUsd)} (realised {formatUsd(l.current.realisedUsd)}, open{" "}
-                    {formatUsd(l.current.unrealisedUsd)}
-                    {l.current.open > 0 ? ", estimated" : ""})
-                    {l.current.open > 0 && <span className="block text-ink-faint">{markLabel(l.current)}</span>}
-                  </>
-                ) : (
-                  formatUsd(last)
-                )}
-              </span>
-            </li>
-          );
-        })}
-      </ul>
-        </div>
+      {anySmall && (
+        <p className="mt-2 font-mono text-[10px] text-ink-faint">
+          With fewer than 3 holders trading, the line is shown only for holders who agreed to be shown, at hourly or coarser points, with no venue split and no trade counts.
+        </p>
       )}
-      <PlanVsResultTable />
 
       <div className="sr-only overflow-hidden">
-      <table id={tableId}>
-        <caption>Your own fills and cumulative P&L (collection lines are aggregated and have no per-fill rows)</caption>
-        <tbody>
-          {lines.flatMap((l) =>
-            l.markers.map((m, i) => (
-              <tr key={`${l.id}-${i}`}>
+        <table id={tableId}>
+          <caption>Collection lifetime P&L by line (aggregated; no per-trade rows)</caption>
+          <tbody>
+            {lines.map((l) => (
+              <tr key={l.id}>
                 <td>
                   {STYLE[l.id].label} {STYLE[l.id].mode}
                 </td>
-                <td>{new Date(m.atMs).toISOString()}</td>
-                <td>
-                  {markerSideLabel(m).toLowerCase()} {m.size} at {formatUsd(m.price)}, notional {formatUsd(m.notionalUsd)}, fee {formatUsd(m.feeUsd)}
-                </td>
-                <td>{formatUsd(m.cumUsd)}</td>
+                <td>{formatUsd(l.points.at(-1)?.totalUsd ?? l.carryInUsd)}</td>
               </tr>
-            )),
-          )}
-        </tbody>
-      </table>
+            ))}
+          </tbody>
+        </table>
       </div>
     </section>
   );

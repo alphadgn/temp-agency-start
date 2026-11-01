@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 
+import { uniqueStrategyOptions } from "@/domain/strategy-names";
 import { listStrategies, type StoredStrategy } from "@/lib/strategy.functions";
 import { useAuth } from "@/lib/auth";
 
@@ -22,14 +23,11 @@ export function armedStrategy(list: readonly StoredStrategy[] | undefined): Stor
   return list?.find((s) => s.armed) ?? null;
 }
 
-/** Hide identical house copies in a picker, never hiding the armed record. */
+/**
+ * The list every picker and strategy page shows: the same strategy saved
+ * twice appears once (the armed record is never hidden), genuinely different
+ * strategies that share a name get distinct labels, armed first.
+ */
 export function distinctStrategies(list: readonly StoredStrategy[]): StoredStrategy[] {
-  const seen = new Set<string>();
-  return [...list].sort((a, b) => Number(b.armed) - Number(a.armed)).filter((s) => {
-    if (s.source !== "house") return true;
-    const key = s.kind + JSON.stringify(s.rules.map((r) => ({ ...r, notes: undefined })));
-    if (seen.has(key)) return false;
-    seen.add(key);
-    return true;
-  });
+  return uniqueStrategyOptions(list);
 }

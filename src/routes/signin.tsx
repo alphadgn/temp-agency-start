@@ -2,7 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { z } from "zod";
 
 import { WalletFlowPage } from "@/components/WalletFlowPage";
-import { safeNext } from "@/lib/wallet-slots";
+import { landingAfterSignIn } from "@/lib/wallet-slots";
 
 export const Route = createFileRoute("/signin")({
   validateSearch: (s: Record<string, unknown>) => z.object({ next: z.string().optional() }).parse({ next: typeof s["next"] === "string" ? s["next"] : undefined }),
@@ -24,7 +24,7 @@ function SignIn() {
   return (
     <WalletFlowPage
       intent="signin"
-      next={safeNext(next) ?? "/dashboard"}
+      next={landingAfterSignIn(next)}
       title="Sign in"
       lead="Connect the wallet linked to your account and sign a one-time message. The signature proves you control the address. It moves no funds, approves no token and places no order. Your saved Agency Settings come back with you."
     />

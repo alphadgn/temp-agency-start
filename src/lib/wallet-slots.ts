@@ -146,6 +146,18 @@ export function connectHref(next: string | null): string {
   return target ? `/?connect=1&next=${encodeURIComponent(target)}` : "/?connect=1";
 }
 
+/** The signed-in home: "My Agent's Performance" is the first thing on it. */
+export const SIGNED_IN_HOME = "/";
+
+/**
+ * Where a holder lands once wallet sign-in completes: the page they were
+ * deep-linked to (a same-site `next` / `return` path), otherwise the
+ * signed-in home.
+ */
+export function landingAfterSignIn(target: string | null | undefined): string {
+  return safeNext(target) ?? SIGNED_IN_HOME;
+}
+
 /** Open the connect dialog. `next` is where to land after signing in. */
 export function requestWalletDialog(
   next?: string | null,

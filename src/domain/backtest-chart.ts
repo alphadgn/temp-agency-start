@@ -7,7 +7,11 @@
  * another venue's colour.
  */
 
-export type ChartVenue = "kraken" | "robinhood" | "kalshi";
+import { strategyDisplayName } from "@/domain/strategy-names";
+import { VENUE_LINE_COLOUR, venueLineStyles, type ChartVenueKey, type VenueLineStyle } from "@/domain/chart-colours";
+
+/** "user" = User data: holder-made strategies, drawn grey. */
+export type ChartVenue = ChartVenueKey;
 export type ChartSource = "live" | "paper" | "backtest";
 
 export interface ChartPoint {
@@ -40,31 +44,13 @@ export const CHART_RANGES = [
 ] as const;
 export type ChartRangeKey = (typeof CHART_RANGES)[number]["key"];
 
-export const VENUE_COLOUR_VAR: Record<ChartVenue, string> = {
-  kraken: "var(--venue-kraken)",
-  robinhood: "var(--venue-robinhood)",
-  kalshi: "var(--venue-kalshi)",
-};
+export const VENUE_COLOUR_VAR: Record<ChartVenue, string> = VENUE_LINE_COLOUR;
 
-const DASHES = ["", "6 4", "2 3", "10 3 2 3", "1 4", "12 6"] as const;
-const SHADES = [1, 0.7, 0.45] as const;
+export type LineStyle = VenueLineStyle;
 
-export interface LineStyle {
-  readonly colour: string;
-  readonly dash: string;
-  readonly opacity: number;
-}
-
-/** Style per series id: venue colour always; dash, then shade, vary within a venue. */
-export function lineStyles(series: readonly Pick<ChartSeries, "id" | "venue">[]): Map<string, LineStyle> {
-  const n = new Map<ChartVenue, number>();
-  const out = new Map<string, LineStyle>();
-  for (const s of series) {
-    const i = n.get(s.venue) ?? 0;
-    n.set(s.venue, i + 1);
-    out.set(s.id, { colour: VENUE_COLOUR_VAR[s.venue], dash: DASHES[i % DASHES.length]!, opacity: SHADES[Math.floor(i / DASHES.length) % SHADES.length]! });
-  }
-  return out;
+/** Style per series id, from the one chart colour rule (`venueLineStyles`): venue colour always; dash, then shade, vary within a venue. */
+export function lineStyles(series: readonly (Pick<ChartSeries, "id" | "venue"> & { readonly source?: ChartSource })[]): Map<string, LineStyle> {
+  return venueLineStyles(series.map((s) => ({ id: s.id, venue: s.venue, ...(s.source ? { mode: s.source } : {}) })));
 }
 
 export interface ChartFilter {
@@ -130,11 +116,7 @@ export function assetOfSymbol(symbol: string): string {
  * strategy and share a button.
  */
 export function strategyFilterName(name: string): string {
-  const n = name.trim();
-  if (/^re-?entry( strategy)?$/i.test(n)) return "Re-entry strategy";
-  if (/^perfect pullback( strategy)?$/i.test(n)) return "Perfect Pullback";
-  if (/hedge point/i.test(n) && /order[- ]?flow/i.test(n)) return "The Hedge Point (Order-flow)";
-  return n;
+  return strategyDisplayName(name);
 }
 
 /** Cumulative realised P&L from closing fills, starting at 0 at the first fill. */

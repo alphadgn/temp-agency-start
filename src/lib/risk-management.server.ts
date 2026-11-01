@@ -89,7 +89,7 @@ export async function riskManagementFor(userId: string) {
     return {
       strategy: {
         id: armed.id,
-        name: armed.name,
+        name: (await import("@/domain/strategy-names")).strategyLabel({ name: armed.name, armed: true }),
         kind: armed.kind,
         paperOnly: Boolean((armed.params as { paper_only?: unknown } | null)?.paper_only),
         editable,

@@ -75,7 +75,7 @@ describe("backtest chart filter buttons", () => {
     expect(strategyFilterName("Re-entry")).toBe("Re-entry strategy");
     expect(strategyFilterName("Re-entry strategy")).toBe("Re-entry strategy");
     expect(strategyFilterName("Perfect Pullback strategy")).toBe("Perfect Pullback");
-    expect(strategyFilterName("The Hedge Point — Order Flow Only")).toBe("The Hedge Point (Order-flow)");
+    expect(strategyFilterName("The Hedge Point — Order Flow Only")).toBe("The Hedge Point (Order-Flow)");
     expect(strategyFilterName("My Kraken strategy")).toBe("My Kraken strategy");
   });
 });

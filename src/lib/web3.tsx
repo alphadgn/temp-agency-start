@@ -19,6 +19,8 @@ import {
   type SignupProfile,
   type WalletIntent,
   safeNext,
+  landingAfterSignIn,
+  SIGNED_IN_HOME,
   useWalletDialogRequest,
   useWalletSlots,
 } from "@/lib/wallet-slots";
@@ -708,10 +710,14 @@ export function Web3Root() {
           .then((held) => queryClient.setQueryData(["held-temps"], held))
           .catch(() => undefined);
 
-        const target = next.current;
+        // A deep link (next / return) wins; otherwise the signed-in home, with My Agent's Performance first.
+        const landing = landingAfterSignIn(next.current);
         next.current = null;
-        if (target) window.location.assign(target);
-        else if (window.location.pathname === "/") void navigate({ to: "/hire" });
+        if (landing !== SIGNED_IN_HOME) window.location.assign(landing);
+        else {
+          void navigate({ to: "/" });
+          window.scrollTo({ top: 0 });
+        }
       } catch (thrown) {
         if (stale()) return;
         if (thrown instanceof WalletSilent || (thrown as { code?: number }).code === 4001) {

@@ -124,7 +124,7 @@ export function Back2TheFuturePanel({ strategy }: { strategy: SweepStrategy }) {
               <label htmlFor={`b2f-target-${strategy}`} className="stencil">Apply to</label>
               <select id={`b2f-target-${strategy}`} className="border-2 border-line bg-paper px-2 py-1" value={chosen?.id ?? ""} onChange={(e) => setTarget(e.target.value)}>
                 {targets.map((t) => (
-                  <option key={t.id} value={t.id}>{t.name}{t.armed ? " (armed)" : ""}{t.paperOnly ? " (paper only)" : ""}</option>
+                  <option key={t.id} value={t.id}>{t.label}{t.paperOnly && !/paper/i.test(t.label) ? " (paper only)" : ""}</option>
                 ))}
               </select>
               {chosen && chosen.versions >= 2 && (

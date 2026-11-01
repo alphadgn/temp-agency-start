@@ -203,3 +203,12 @@
 - [ ] 4b Signed-in screen check of the container: wallet-only login cannot be minted for the founder here
 - [x] 5 Kill switch button 30% smaller, dot + word inside, no outside bubble; 320/390/desktop checked, clear of Help
 - [x] Build, tests (906), security scan, grants check
+
+## 2026-11-01 (late): founder batch, landing, names, chart colours, public chart
+- [x] 1 Sign-in lands on the signed-in home (My Agent's Performance first) unless a next/return path was given; Home Screen app starts there
+- [x] 2 One strategy naming source (labels, "(armed)", duplicates shown once, research agents numbered); founder's duplicates renamed; Help Desk
+- [x] 3 Chart lines in venue colours everywhere (Kraken purple, Robinhood yellow, Kalshi green, User data grey; dash/shade within a venue)
+- [x] 4 Public home chart: collection lifetime total, live and paper apart, default All, server-side, refreshes every minute, small-holder rule
+- [x] Build, tests, security scan, grants check, report
+- [ ] Signed-in check of the founder's home, legends and risk dropdown (needs a founder session; not available here)
+- [ ] Publish so the new public chart and names reach the live site (on request)

@@ -163,3 +163,90 @@ export function aggregatePublicLine(
   const carryInUsd = startTemps.size === 0 || carryOk ? start.cumUsd : (out[0]?.totalUsd ?? 0);
   return { id, published: true, carryInUsd, buckets: out, movement: true };
 }
+
+// ---------------------------------------------------------------------------
+// Collection totals: one LIVE line and one PAPER line (never summed together).
+
+/** Below this many holders in a mode, the line is a small cohort. */
+export const MIN_PUBLIC_HOLDERS = 3;
+/** A small-cohort line is never sampled finer than this. */
+export const SMALL_COHORT_BUCKET_MS = 60 * 60_000;
+
+export interface TotalBucket {
+  readonly atMs: number;
+  readonly totalUsd: number;
+  readonly realisedUsd: number;
+  readonly unrealisedUsd: number;
+}
+
+export type CollectionTotal =
+  | {
+      readonly id: "collection_live" | "collection_paper";
+      readonly published: true;
+      /** Exact only at 3 or more; "<3" otherwise, so a cohort of 1 or 2 is never stated. */
+      readonly holders: number | "<3";
+      readonly carryInUsd: number;
+      readonly buckets: readonly TotalBucket[];
+      readonly movement: boolean;
+    }
+  | {
+      readonly id: "collection_live" | "collection_paper";
+      readonly published: false;
+      readonly reason: "no_trades" | "small_cohort_not_agreed" | "not_enough_holders";
+    };
+
+/**
+ * One mode's collection total (realised plus open, from first trade).
+ * - 3 or more holders: the crowd-guarded public line (`aggregatePublicLine`).
+ * - Fewer than 3: shown only when every holder in it has agreed to be shown
+ *   (`shown`), at hourly-or-coarser points, with no fill or TEMP counts and the
+ *   holder count masked as "<3". Otherwise withheld, because the line would be
+ *   one or two people's P&L.
+ * Venue splits are never made here; the server adds them only for venues with
+ * 3 or more holders.
+ */
+export function aggregateCollectionTotal(
+  id: "collection_live" | "collection_paper",
+  rows: readonly ScopedFill[],
+  winIn: Window,
+  marks: Marks,
+  closeFeeRate: number,
+  shown: ReadonlySet<string>,
+): CollectionTotal {
+  const upToEnd = rows.filter((r) => Date.parse(r.fill.filledAt) <= winIn.endMs);
+  if (upToEnd.length === 0) return { id, published: false, reason: "no_trades" };
+  const holders = new Set(upToEnd.map((r) => r.holder));
+  if (holders.size >= MIN_PUBLIC_HOLDERS) {
+    const l = aggregatePublicLine(id, upToEnd, winIn, marks, closeFeeRate);
+    if (!l.published) return { id, published: false, reason: "not_enough_holders" };
+    return {
+      id, published: true, holders: holders.size, carryInUsd: l.carryInUsd, movement: l.movement,
+      buckets: l.buckets.map((b) => ({ atMs: b.atMs, totalUsd: b.totalUsd, realisedUsd: b.realisedUsd, unrealisedUsd: b.unrealisedUsd })),
+    };
+  }
+  for (const h of holders) if (!shown.has(h)) return { id, published: false, reason: "small_cohort_not_agreed" };
+  const win = { ...winIn, bucketMs: Math.max(winIn.bucketMs, SMALL_COHORT_BUCKET_MS) };
+  const line = foldTotalLine(id, upToEnd.map((r) => r.fill), win, marks, closeFeeRate);
+  // Grid times only, never a fill's own timestamp.
+  const step = win.bucketMs;
+  const grid = new Set<number>([win.startMs, win.endMs]);
+  for (let t = Math.ceil(win.startMs / step) * step; t < win.endMs; t += step) grid.add(t);
+  const pts = line.totals.filter((p) => grid.has(p.atMs));
+  const [start, ...rest] = pts;
+  if (!start) return { id, published: false, reason: "no_trades" };
+  return {
+    id, published: true, holders: "<3", carryInUsd: start.cumUsd, movement: true,
+    buckets: rest.map((p) => ({ atMs: p.atMs, totalUsd: p.cumUsd, realisedUsd: p.realisedUsd, unrealisedUsd: p.unrealisedUsd })),
+  };
+}
+
+/** Distinct holders per venue in a set of rows: venue splits need 3 or more. */
+export function holdersByVenue(rows: readonly ScopedFill[]): Map<string, number> {
+  const m = new Map<string, Set<string>>();
+  for (const r of rows) {
+    const v = r.fill.venue;
+    if (!m.has(v)) m.set(v, new Set());
+    m.get(v)!.add(r.holder);
+  }
+  return new Map([...m].map(([v, s]) => [v, s.size]));
+}

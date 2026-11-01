@@ -1,3 +1,4 @@
+import { nextAgentName } from "@/domain/strategy-names";
 import type { Database, Json } from "@/integrations/supabase/types";
 import { atrPctSeries, configKey, monthBook, pickOnTrain, runSweep, sweepGrid, type SweepBars, type SweepCandidate, type SweepConfig } from "@/domain/exit-sweep";
 import { minimumOrderUsd } from "@/domain/exit-guard";
@@ -10,7 +11,7 @@ import { entryLogicOf, rsiBuyBelowOf, spotEdgeFloorPoints, spotEntryOf, spotIndi
 import { reentryCandidates, pullbackCandidates } from "@/domain/exit-config-backtest";
 import { DEFAULT_TAKER_RATE } from "@/domain/fees";
 import {
-  INITIAL_RESERVE_USD, INITIAL_SLOTS, SPOT_STAKE_USD, agentMayTrade, nextReentryAgentName, KALSHI_MAX_STAKE_USD, CHALLENGER_BUDGET_USD,
+  INITIAL_RESERVE_USD, INITIAL_SLOTS, SPOT_STAKE_USD, agentMayTrade, AGENT_FAMILY, KALSHI_MAX_STAKE_USD, CHALLENGER_BUDGET_USD,
   candidateStats, challengerFunding, freeCashUsd, gateStatus, hasStopAndTrail, kalshiNet, kalshiQuarterKelly,
   limitFillBar, resolveSpotPlan, retirementCheck, spotNet, stepSpotBar, walkBook,
   type ClosedTrade, type MinuteBar, type SpotPlan, type SpotPosState, type TournamentStrategy,
@@ -622,7 +623,7 @@ async function nextChallenger(ctx: Ctx, retired: CandRow): Promise<{ config: Can
     for (let bump = cfg.thresholdBump + 0.02; bump <= 0.2 + 1e-9; bump += 0.02) {
       const key = `kalshi-model-thr+${bump.toFixed(2)}`;
       if (used.has(`kalshi_model|${key}`)) continue;
-      return { config: { ...cfg, thresholdBump: Math.round(bump * 100) / 100 }, key, ref: KALSHI_MODEL_SCOPE, strategy: "kalshi_model", name: `Kalshi model, stricter (+${bump.toFixed(2)} threshold)`, venue: "kalshi", category: "prediction" };
+      return { config: { ...cfg, thresholdBump: Math.round(bump * 100) / 100 }, key, ref: KALSHI_MODEL_SCOPE, strategy: "kalshi_model", name: nextAgentName("Kalshi", names), venue: "kalshi", category: "prediction" };
     }
     return null;
   }
@@ -631,9 +632,8 @@ async function nextChallenger(ctx: Ctx, retired: CandRow): Promise<{ config: Can
   for (const row of await rankedSweep(ctx.db, strategy)) {
     const key = `tf${row.tf}-${row.key}`;
     if (used.has(`${strategy}|${key}`)) continue;
-    const label = strategy === "pullback" ? "Pullback" : "Hedge Point";
-    // Re-entry agents continue the numbering (Re-entry7, ...); the configuration stays in config_key.
-    const name = strategy === "reentry" ? nextReentryAgentName(names) : `${label} challenger (${row.tf >= 1440 ? "daily" : `${row.tf}m`}, ${row.key})`;
+    // Every family continues its own numbering (Re-entry7, Pullback3, Hedge Point3, ...); the configuration stays in config_key.
+    const name = nextAgentName(AGENT_FAMILY[strategy], names);
     return { config: spotCfgFromSweep(row, signalFor(strategy, row.tf, re, pb)), key, ref: row.scope, strategy, name, venue: "kraken", category: "crypto" };
   }
   return null;
@@ -766,7 +766,7 @@ async function weeklyRetune(ctx: Ctx) {
     if (reserve < CHALLENGER_BUDGET_USD) { await log(ctx.db, ctx.userId, "retuned", `${strategy}: pick ${pick.key} not added, reserve $${reserve.toFixed(2)} is below $250`); continue; }
     const signal = strategy === "reentry" ? reentrySignal(re, 60) : pb;
     const config: SpotConfig = { type: "spot", signal, exit: toMinuteExit(chosen.cfg, 60), sweep: null };
-    const agentName = strategy === "reentry" ? nextReentryAgentName(names) : `Pullback weekly pick (hourly, ${pick.key})`;
+    const agentName = nextAgentName(AGENT_FAMILY[strategy], names);
     const { data: made, error } = await ctx.db.from("paper_tournament_candidates").insert({
       user_id: ctx.userId, slot: `retune-${strategy}-${now}`, name: agentName, strategy, venue: "kraken", category: "crypto", origin: "retune",
       config: config as unknown as Json, config_key: key, source_ref: "weekly walk-forward on hourly prices", initial_budget_usd: CHALLENGER_BUDGET_USD, budget_usd: CHALLENGER_BUDGET_USD, stake_usd: SPOT_STAKE_USD, started_at: iso(now),

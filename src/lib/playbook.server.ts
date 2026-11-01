@@ -1,3 +1,4 @@
+import { STRATEGY_NAMES, strategyDisplayName } from "@/domain/strategy-names";
 import type { Database, Json } from "@/integrations/supabase/types";
 import { agentMayTrade, candidateStats, SPOT_STAKE_USD, CHALLENGER_BUDGET_USD, type CandidateStats } from "@/domain/paper-tournament";
 import { conditionsFromTrades, matchConditions, nextStatus, recheckVerdict, type PlaybookConditions } from "@/domain/playbook";
@@ -83,7 +84,7 @@ export async function promotePassingBacktests(db: Db, userId: string, now: numbe
     for (const p of TOURNAMENT_PAIRS) {
       const conditions: PlaybookConditions = { asset: p.asset, venue: "kraken", timeframeMinutes: r.timeframeMinutes ?? null, signal: `${r.strategy} (${r.timeframeMinutes}m)`, ranges: {}, hoursUtc: null, weekdaysUtc: null };
       const { error, data: made } = await db.from("playbook_entries").upsert({
-        user_id: userId, entry_key: `backtest|${r.scope}|${p.asset}`, name: `${r.strategy} backtest ${r.scope.replace(/^founder-sweep-\d{4}-\d{2}-\d{2}-/, "")} · ${p.asset}`, strategy: r.strategy, venue: "kraken", category: "crypto", asset: p.asset,
+        user_id: userId, entry_key: `backtest|${r.scope}|${p.asset}`, name: `${strategyDisplayName(r.strategy === "hedge" || r.strategy === "hedge-flow" ? STRATEGY_NAMES.hedgeFlow : r.strategy === "pullback" ? STRATEGY_NAMES.pullback : r.strategy === "reentry" ? STRATEGY_NAMES.reentry : r.strategy)} backtest ${r.scope.replace(/^founder-sweep-\d{4}-\d{2}-\d{2}-/, "")} · ${p.asset}`, strategy: r.strategy, venue: "kraken", category: "crypto", asset: p.asset,
         timeframe_minutes: r.timeframeMinutes ?? null, source_kind: "backtest", source_ref: r.scope, conditions: conditions as unknown as Json, exits: r.config as Json, sizing: { stakeUsd: SPOT_STAKE_USD, onePerCoin: true } as Json,
         evidence: { source: "out-of-sample backtest", outOfSample: r.out_of_sample, gate: r.gate } as Json, passed_at: iso(now),
       }, { onConflict: "user_id,entry_key", ignoreDuplicates: true }).select("id");

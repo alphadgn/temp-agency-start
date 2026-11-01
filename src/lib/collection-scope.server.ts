@@ -31,3 +31,17 @@ export async function collectionFills(): Promise<ScopedFill[]> {
   }
   return out;
 }
+
+/**
+ * Holders who agreed to have their own trades shown on the public chart even
+ * when fewer than 3 holders trade in a mode. Today that is only the founder
+ * (his request, 2026-11), matched by the SIWE-verified linked wallet. Nobody
+ * else is ever shown in a small cohort.
+ */
+export async function publiclyShownHolders(): Promise<ReadonlySet<string>> {
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  const { FOUNDER_WALLET } = await import("@/domain/admin");
+  const { data, error } = await supabaseAdmin.from("wallet_links").select("user_id,address").ilike("address", FOUNDER_WALLET);
+  if (error) return new Set();
+  return new Set((data ?? []).filter((r) => r.address.toLowerCase() === FOUNDER_WALLET).map((r) => r.user_id));
+}

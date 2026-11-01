@@ -1,3 +1,4 @@
+import { STRATEGY_NAMES } from "@/domain/strategy-names";
 import { z } from "zod";
 import {
   RESISTANCE_SOURCES,
@@ -82,7 +83,7 @@ export const PULLBACK_UNSTATED: readonly (keyof PullbackParams)[] = [
   "quote",
 ];
 
-export const PULLBACK_NAME = "Perfect Pullback strategy";
+export const PULLBACK_NAME = STRATEGY_NAMES.pullback;
 export const PULLBACK_THEME =
   "Buys a pullback that retests the 9 EMA in an uptrend with room to the next resistance. Stop under the trigger wick, trails up on breakouts, trims into strength, sells on a topping tail or at the target.";
 
