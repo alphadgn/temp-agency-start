@@ -147,7 +147,7 @@ export function riskReport(s: RiskSettings, f: RiskFacts): RiskReport {
     return {
       asset: a.asset,
       priceUsd: price,
-      qty: price === null ? null : r4(stake / price) === 0 ? stake / price : stake / price,
+      qty: price === null ? null : stake / price,
       atrUsd: atr,
       trailPct,
       trailUsd: trailPct === null ? null : r2((stake * trailPct) / 100),
