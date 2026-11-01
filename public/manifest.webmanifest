@@ -2,7 +2,7 @@
   "name": "TEMP Agency",
   "short_name": "TEMP Agency",
   "description": "Your TEMPs' desk, record and fills.",
-  "start_url": "/dashboard",
+  "start_url": "/",
   "scope": "/",
   "display": "standalone",
   "background_color": "#f4f1e8",

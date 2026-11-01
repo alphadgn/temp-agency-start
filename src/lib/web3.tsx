@@ -19,6 +19,8 @@ import {
   type SignupProfile,
   type WalletIntent,
   safeNext,
+  landingAfterSignIn,
+  SIGNED_IN_HOME,
   useWalletDialogRequest,
   useWalletSlots,
 } from "@/lib/wallet-slots";
