@@ -2,7 +2,7 @@ import { useEffect, useId, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 
-import { RangePill } from "@/components/CollectionChart";
+import { RangePill } from "@/components/RangePill";
 import { PlanVsResultTable } from "@/components/PlanVsResultTable";
 import { DEFAULT_RANGE, RANGES, RANGE_MS, type RangeKey } from "@/domain/performance";
 import { formatUsd } from "@/domain/financial";
