@@ -176,6 +176,13 @@
       "when": 1793471054863,
       "tag": "0024_backtests_kind_entry_model",
       "breakpoints": true
+    },
+    {
+      "idx": 25,
+      "version": "7",
+      "when": 1793496654343,
+      "tag": "0025_paper_tournament_playbook",
+      "breakpoints": true
     }
   ]
 }

@@ -12,6 +12,8 @@ import { Back2TheFuturePanel } from "@/components/Back2TheFuturePanel";
 import { BacktestChart } from "@/components/BacktestChart";
 import { useSelectAccent } from "@/lib/accent";
 import { EntryScorePanel } from "@/components/EntryScorePanel";
+import { PaperTournamentPanel } from "@/components/PaperTournamentPanel";
+import { PlaybookPanel } from "@/components/PlaybookPanel";
 import {
   strategiesFor,
   strategyCategoryById,
@@ -67,6 +69,8 @@ export function StrategyPairPage({ venueId, categoryId }: { venueId: string; cat
           )}
           {venue.id === "kraken" && category.id === "crypto" && <EntryScorePanel kind="spot" />}
           {venue.id === "kalshi" && <EntryScorePanel kind="prediction" />}
+          <PlaybookPanel />
+          <PaperTournamentPanel />
           <BacktestChart defaultVenue={venue.id} />
           <CategoryRulesCard group={category.id} />
           {(venue.id === "kraken" || venue.id === "robinhood" || venue.id === "kalshi") && <VenueRulesTable venue={venue.id} />}

@@ -941,6 +941,266 @@ export type Database = {
         }
         Relationships: []
       }
+      paper_accounts: {
+        Row: {
+          created_at: string
+          last_kalshi_at: string | null
+          last_recheck_at: string | null
+          last_retune_at: string | null
+          last_tick_at: string | null
+          reserve_usd: number
+          started_at: string
+          starting_usd: number
+          tick_lease_until: string | null
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          last_kalshi_at?: string | null
+          last_recheck_at?: string | null
+          last_retune_at?: string | null
+          last_tick_at?: string | null
+          reserve_usd?: number
+          started_at?: string
+          starting_usd?: number
+          tick_lease_until?: string | null
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          last_kalshi_at?: string | null
+          last_recheck_at?: string | null
+          last_retune_at?: string | null
+          last_tick_at?: string | null
+          reserve_usd?: number
+          started_at?: string
+          starting_usd?: number
+          tick_lease_until?: string | null
+          user_id?: string
+        }
+        Relationships: []
+      }
+      paper_tournament_candidates: {
+        Row: {
+          budget_usd: number
+          category: string
+          config: Json
+          config_key: string
+          created_at: string
+          id: string
+          initial_budget_usd: number
+          name: string
+          origin: string
+          playbook_entry_id: string | null
+          replaced_by: string | null
+          replaces: string | null
+          retired_at: string | null
+          retired_reason: string | null
+          slot: string
+          source_ref: string | null
+          stake_usd: number
+          started_at: string
+          state: Json
+          status: string
+          strategy: string
+          user_id: string
+          venue: string
+        }
+        Insert: {
+          budget_usd: number
+          category: string
+          config: Json
+          config_key: string
+          created_at?: string
+          id?: string
+          initial_budget_usd: number
+          name: string
+          origin: string
+          playbook_entry_id?: string | null
+          replaced_by?: string | null
+          replaces?: string | null
+          retired_at?: string | null
+          retired_reason?: string | null
+          slot: string
+          source_ref?: string | null
+          stake_usd: number
+          started_at?: string
+          state?: Json
+          status?: string
+          strategy: string
+          user_id: string
+          venue: string
+        }
+        Update: {
+          budget_usd?: number
+          category?: string
+          config?: Json
+          config_key?: string
+          created_at?: string
+          id?: string
+          initial_budget_usd?: number
+          name?: string
+          origin?: string
+          playbook_entry_id?: string | null
+          replaced_by?: string | null
+          replaces?: string | null
+          retired_at?: string | null
+          retired_reason?: string | null
+          slot?: string
+          source_ref?: string | null
+          stake_usd?: number
+          started_at?: string
+          state?: Json
+          status?: string
+          strategy?: string
+          user_id?: string
+          venue?: string
+        }
+        Relationships: []
+      }
+      paper_tournament_log: {
+        Row: {
+          at: string
+          candidate_id: string | null
+          data: Json
+          detail: string
+          id: string
+          kind: string
+          user_id: string
+        }
+        Insert: {
+          at?: string
+          candidate_id?: string | null
+          data?: Json
+          detail: string
+          id?: string
+          kind: string
+          user_id: string
+        }
+        Update: {
+          at?: string
+          candidate_id?: string | null
+          data?: Json
+          detail?: string
+          id?: string
+          kind?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      paper_tournament_trades: {
+        Row: {
+          cancel_at: string | null
+          candidate_id: string
+          checked_through: string | null
+          closed_at: string | null
+          closes_at: string | null
+          cost_usd: number | null
+          created_at: string
+          entry_fee_usd: number | null
+          entry_fill: Json | null
+          entry_price: number | null
+          exit_fee_usd: number | null
+          exit_fill: Json | null
+          exit_price: number | null
+          exit_reason: string | null
+          features: Json | null
+          high_water: number | null
+          id: string
+          instrument: string
+          limit_price: number | null
+          net_usd: number | null
+          opened_at: string | null
+          placed_at: string
+          plan: Json
+          playbook_entry_id: string | null
+          qty: number | null
+          side: string
+          signal_at: string
+          status: string
+          stop_price: number | null
+          updated_at: string
+          user_id: string
+          venue: string
+        }
+        Insert: {
+          cancel_at?: string | null
+          candidate_id: string
+          checked_through?: string | null
+          closed_at?: string | null
+          closes_at?: string | null
+          cost_usd?: number | null
+          created_at?: string
+          entry_fee_usd?: number | null
+          entry_fill?: Json | null
+          entry_price?: number | null
+          exit_fee_usd?: number | null
+          exit_fill?: Json | null
+          exit_price?: number | null
+          exit_reason?: string | null
+          features?: Json | null
+          high_water?: number | null
+          id?: string
+          instrument: string
+          limit_price?: number | null
+          net_usd?: number | null
+          opened_at?: string | null
+          placed_at: string
+          plan?: Json
+          playbook_entry_id?: string | null
+          qty?: number | null
+          side?: string
+          signal_at: string
+          status: string
+          stop_price?: number | null
+          updated_at?: string
+          user_id: string
+          venue: string
+        }
+        Update: {
+          cancel_at?: string | null
+          candidate_id?: string
+          checked_through?: string | null
+          closed_at?: string | null
+          closes_at?: string | null
+          cost_usd?: number | null
+          created_at?: string
+          entry_fee_usd?: number | null
+          entry_fill?: Json | null
+          entry_price?: number | null
+          exit_fee_usd?: number | null
+          exit_fill?: Json | null
+          exit_price?: number | null
+          exit_reason?: string | null
+          features?: Json | null
+          high_water?: number | null
+          id?: string
+          instrument?: string
+          limit_price?: number | null
+          net_usd?: number | null
+          opened_at?: string | null
+          placed_at?: string
+          plan?: Json
+          playbook_entry_id?: string | null
+          qty?: number | null
+          side?: string
+          signal_at?: string
+          status?: string
+          stop_price?: number | null
+          updated_at?: string
+          user_id?: string
+          venue?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "paper_tournament_trades_candidate_id_fkey"
+            columns: ["candidate_id"]
+            isOneToOne: false
+            referencedRelation: "paper_tournament_candidates"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       perps_strategies: {
         Row: {
           group_id: string
@@ -961,6 +1221,190 @@ export type Database = {
           user_id?: string
         }
         Relationships: []
+      }
+      playbook_checks: {
+        Row: {
+          at: string
+          entry_id: string
+          id: string
+          metrics: Json
+          reasons: Json
+          status_after: string
+          status_before: string
+          user_id: string
+          verdict: string
+        }
+        Insert: {
+          at?: string
+          entry_id: string
+          id?: string
+          metrics?: Json
+          reasons?: Json
+          status_after: string
+          status_before: string
+          user_id: string
+          verdict: string
+        }
+        Update: {
+          at?: string
+          entry_id?: string
+          id?: string
+          metrics?: Json
+          reasons?: Json
+          status_after?: string
+          status_before?: string
+          user_id?: string
+          verdict?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "playbook_checks_entry_id_fkey"
+            columns: ["entry_id"]
+            isOneToOne: false
+            referencedRelation: "playbook_entries"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      playbook_entries: {
+        Row: {
+          asset: string
+          category: string
+          conditions: Json
+          consecutive_fails: number
+          created_at: string
+          entry_key: string
+          evidence: Json
+          exits: Json
+          id: string
+          last_checked_at: string | null
+          last_match_at: string | null
+          name: string
+          passed_at: string
+          sizing: Json
+          source_candidate_id: string | null
+          source_kind: string
+          source_ref: string | null
+          status: string
+          status_changed_at: string
+          status_reason: string | null
+          strategy: string
+          timeframe_minutes: number | null
+          user_id: string
+          venue: string
+          version: number
+        }
+        Insert: {
+          asset: string
+          category: string
+          conditions: Json
+          consecutive_fails?: number
+          created_at?: string
+          entry_key: string
+          evidence: Json
+          exits: Json
+          id?: string
+          last_checked_at?: string | null
+          last_match_at?: string | null
+          name: string
+          passed_at: string
+          sizing: Json
+          source_candidate_id?: string | null
+          source_kind: string
+          source_ref?: string | null
+          status?: string
+          status_changed_at?: string
+          status_reason?: string | null
+          strategy: string
+          timeframe_minutes?: number | null
+          user_id: string
+          venue: string
+          version?: number
+        }
+        Update: {
+          asset?: string
+          category?: string
+          conditions?: Json
+          consecutive_fails?: number
+          created_at?: string
+          entry_key?: string
+          evidence?: Json
+          exits?: Json
+          id?: string
+          last_checked_at?: string | null
+          last_match_at?: string | null
+          name?: string
+          passed_at?: string
+          sizing?: Json
+          source_candidate_id?: string | null
+          source_kind?: string
+          source_ref?: string | null
+          status?: string
+          status_changed_at?: string
+          status_reason?: string | null
+          strategy?: string
+          timeframe_minutes?: number | null
+          user_id?: string
+          venue?: string
+          version?: number
+        }
+        Relationships: []
+      }
+      playbook_signals: {
+        Row: {
+          asset: string
+          at: string
+          conditions: Json
+          entry_id: string
+          id: string
+          live_action: string
+          live_detail: string
+          paper_detail: string | null
+          paper_trade_id: string | null
+          signal_at: string
+          user_id: string
+          venue: string
+          why: Json
+        }
+        Insert: {
+          asset: string
+          at?: string
+          conditions?: Json
+          entry_id: string
+          id?: string
+          live_action: string
+          live_detail: string
+          paper_detail?: string | null
+          paper_trade_id?: string | null
+          signal_at: string
+          user_id: string
+          venue: string
+          why?: Json
+        }
+        Update: {
+          asset?: string
+          at?: string
+          conditions?: Json
+          entry_id?: string
+          id?: string
+          live_action?: string
+          live_detail?: string
+          paper_detail?: string | null
+          paper_trade_id?: string | null
+          signal_at?: string
+          user_id?: string
+          venue?: string
+          why?: Json
+        }
+        Relationships: [
+          {
+            foreignKeyName: "playbook_signals_entry_id_fkey"
+            columns: ["entry_id"]
+            isOneToOne: false
+            referencedRelation: "playbook_entries"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       positions: {
         Row: {

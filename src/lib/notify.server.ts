@@ -68,3 +68,19 @@ export async function notifyProposal(userId: string, p: { proposalId: string; mo
     console.error("[notify:proposal push]", e instanceof Error ? e.message : e);
   }
 }
+
+/**
+ * A Playbook match for LIVE: a proposal notice in the app (and by push when
+ * "proposals by push" is on). Nothing is placed; the holder decides.
+ */
+export async function notifyPlaybookProposal(userId: string, p: { signalKey: string; title: string; body: string }): Promise<void> {
+  await notify(userId, { event: { kind: "proposal", mode: "live" }, title: `Playbook proposal: ${p.title}`, body: p.body, link: "/strategy/kraken/crypto#playbook", dedupeKey: `playbook:${p.signalKey}` });
+  try {
+    const prefs = await prefsFor(userId);
+    if (!prefs.proposalsPush) return;
+    const { sendPushToUser } = await import("@/lib/push.server");
+    await sendPushToUser(userId, { title: "Playbook proposal", body: `${p.title}. ${p.body}`, url: "/strategy/kraken/crypto#playbook", tag: `playbook-${p.signalKey}` });
+  } catch (e) {
+    console.error("[notify:playbook push]", e instanceof Error ? e.message : e);
+  }
+}
