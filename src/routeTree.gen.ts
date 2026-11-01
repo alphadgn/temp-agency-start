@@ -48,7 +48,6 @@ import { Route as AuthenticatedStrategyIndexRouteImport } from './routes/_authen
 import { Route as AuthenticatedTempsIdRouteImport } from './routes/_authenticated/temps.$id'
 import { Route as AuthenticatedStrategyVenueIndexRouteImport } from './routes/_authenticated/strategy.$venue.index'
 import { Route as AuthenticatedStrategyVenueCategoryRouteImport } from './routes/_authenticated/strategy.$venue.$category'
-import { Route as ApiPublicCronCollectionMarketRouteImport } from './routes/api/public/cron/collection-market'
 import { Route as ApiPublicCronPaperTournamentRouteImport } from './routes/api/public/cron/paper-tournament'
 import { Route as ApiPublicCronReconcileOrdersRouteImport } from './routes/api/public/cron/reconcile-orders'
 import { Route as ApiPublicCronRunDesksRouteImport } from './routes/api/public/cron/run-desks'
@@ -257,12 +256,6 @@ const AuthenticatedStrategyVenueCategoryRoute =
     path: '/strategy/$venue/$category',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
-const ApiPublicCronCollectionMarketRoute =
-  ApiPublicCronCollectionMarketRouteImport.update({
-    id: '/api/public/cron/collection-market',
-    path: '/api/public/cron/collection-market',
-    getParentRoute: () => rootRouteImport,
-  } as any)
 const ApiPublicCronPaperTournamentRoute =
   ApiPublicCronPaperTournamentRouteImport.update({
     id: '/api/public/cron/paper-tournament',
@@ -329,7 +322,6 @@ export interface FileRoutesByFullPath {
   '/temps/$id': typeof AuthenticatedTempsIdRoute
   '/strategy/': typeof AuthenticatedStrategyIndexRoute
   '/strategy/$venue/$category': typeof AuthenticatedStrategyVenueCategoryRoute
-  '/api/public/cron/collection-market': typeof ApiPublicCronCollectionMarketRoute
   '/api/public/cron/paper-tournament': typeof ApiPublicCronPaperTournamentRoute
   '/api/public/cron/reconcile-orders': typeof ApiPublicCronReconcileOrdersRoute
   '/api/public/cron/run-desks': typeof ApiPublicCronRunDesksRoute
@@ -375,7 +367,6 @@ export interface FileRoutesByTo {
   '/temps/$id': typeof AuthenticatedTempsIdRoute
   '/strategy': typeof AuthenticatedStrategyIndexRoute
   '/strategy/$venue/$category': typeof AuthenticatedStrategyVenueCategoryRoute
-  '/api/public/cron/collection-market': typeof ApiPublicCronCollectionMarketRoute
   '/api/public/cron/paper-tournament': typeof ApiPublicCronPaperTournamentRoute
   '/api/public/cron/reconcile-orders': typeof ApiPublicCronReconcileOrdersRoute
   '/api/public/cron/run-desks': typeof ApiPublicCronRunDesksRoute
@@ -423,7 +414,6 @@ export interface FileRoutesById {
   '/_authenticated/temps/$id': typeof AuthenticatedTempsIdRoute
   '/_authenticated/strategy/': typeof AuthenticatedStrategyIndexRoute
   '/_authenticated/strategy/$venue/$category': typeof AuthenticatedStrategyVenueCategoryRoute
-  '/api/public/cron/collection-market': typeof ApiPublicCronCollectionMarketRoute
   '/api/public/cron/paper-tournament': typeof ApiPublicCronPaperTournamentRoute
   '/api/public/cron/reconcile-orders': typeof ApiPublicCronReconcileOrdersRoute
   '/api/public/cron/run-desks': typeof ApiPublicCronRunDesksRoute
@@ -471,7 +461,6 @@ export interface FileRouteTypes {
     | '/temps/$id'
     | '/strategy/'
     | '/strategy/$venue/$category'
-    | '/api/public/cron/collection-market'
     | '/api/public/cron/paper-tournament'
     | '/api/public/cron/reconcile-orders'
     | '/api/public/cron/run-desks'
@@ -517,7 +506,6 @@ export interface FileRouteTypes {
     | '/temps/$id'
     | '/strategy'
     | '/strategy/$venue/$category'
-    | '/api/public/cron/collection-market'
     | '/api/public/cron/paper-tournament'
     | '/api/public/cron/reconcile-orders'
     | '/api/public/cron/run-desks'
@@ -564,7 +552,6 @@ export interface FileRouteTypes {
     | '/_authenticated/temps/$id'
     | '/_authenticated/strategy/'
     | '/_authenticated/strategy/$venue/$category'
-    | '/api/public/cron/collection-market'
     | '/api/public/cron/paper-tournament'
     | '/api/public/cron/reconcile-orders'
     | '/api/public/cron/run-desks'
@@ -588,7 +575,6 @@ export interface RootRouteChildren {
   ApproveTokenRoute: typeof ApproveTokenRoute
   RejectTokenRoute: typeof RejectTokenRoute
   DotlovableOauthConsentRoute: typeof DotlovableOauthConsentRoute
-  ApiPublicCronCollectionMarketRoute: typeof ApiPublicCronCollectionMarketRoute
   ApiPublicCronPaperTournamentRoute: typeof ApiPublicCronPaperTournamentRoute
   ApiPublicCronReconcileOrdersRoute: typeof ApiPublicCronReconcileOrdersRoute
   ApiPublicCronRunDesksRoute: typeof ApiPublicCronRunDesksRoute
@@ -871,13 +857,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedStrategyVenueCategoryRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
-    '/api/public/cron/collection-market': {
-      id: '/api/public/cron/collection-market'
-      path: '/api/public/cron/collection-market'
-      fullPath: '/api/public/cron/collection-market'
-      preLoaderRoute: typeof ApiPublicCronCollectionMarketRouteImport
-      parentRoute: typeof rootRouteImport
-    }
     '/api/public/cron/paper-tournament': {
       id: '/api/public/cron/paper-tournament'
       path: '/api/public/cron/paper-tournament'
@@ -992,7 +971,6 @@ const rootRouteChildren: RootRouteChildren = {
   ApproveTokenRoute: ApproveTokenRoute,
   RejectTokenRoute: RejectTokenRoute,
   DotlovableOauthConsentRoute: DotlovableOauthConsentRoute,
-  ApiPublicCronCollectionMarketRoute: ApiPublicCronCollectionMarketRoute,
   ApiPublicCronPaperTournamentRoute: ApiPublicCronPaperTournamentRoute,
   ApiPublicCronReconcileOrdersRoute: ApiPublicCronReconcileOrdersRoute,
   ApiPublicCronRunDesksRoute: ApiPublicCronRunDesksRoute,
