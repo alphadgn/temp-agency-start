@@ -193,3 +193,13 @@
 - [ ] 7d First real live Playbook order: waits on an entry passing the full gate (Playbook is empty) and the founder approving a match
 - [ ] 7d Signed-in screen check of the two panels: wallet-only login cannot be minted for the founder here
 - [x] 8 Build, tests, security scan, grants check, report
+
+## 2026-11-01 (pm): founder batch, stake $6, research agents, Kalshi opt-in, risk container, kill switch
+- [x] 1 Live stake $4 -> $6 on armed Re-entry (v2) and paper copy de11ebf0 (v2); My Kraken strategy already $6; no other $4 stakes; BTC/ETH/SOL minimums clear; Go-live readiness re-read with no blockers
+- [x] 2 "Research agents" everywhere; Re-entry1..5, Re-entry6; challengers and weekly picks continue the numbering
+- [x] 3 Prediction-market opt-in (off by default); Kalshi research agent and prediction-market Playbook entries greyed out and not traded; founder's Kalshi agent paused, $2,500 kept
+- [ ] 3b The pause reaches the every-minute tournament only after the site is published again (waits on a publish request)
+- [x] 4 "Risk management and review" tab + editable Risk management container (live recalculation, reversible save, server checks)
+- [ ] 4b Signed-in screen check of the container: wallet-only login cannot be minted for the founder here
+- [x] 5 Kill switch button 30% smaller, dot + word inside, no outside bubble; 320/390/desktop checked, clear of Help
+- [x] Build, tests (906), security scan, grants check

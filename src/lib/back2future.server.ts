@@ -182,19 +182,14 @@ async function prepare(userId: string, backtestId: string, strategyId: string, m
   return { ok: true as const, target, rules, values, view: v, label: v.label, changes: changeLines(first, v.config, v.timeframeMinutes, v.stakeUsd) };
 }
 
-async function nextVersion(strategyId: string): Promise<{ next: number; latest: { version: number; params: unknown } | null; previous: { version: number; params: unknown } | null }> {
-  const { supabaseAdmin: db } = await import("@/integrations/supabase/client.server");
-  const { data } = await db.from("strategy_versions").select("version,params").eq("strategy_id", strategyId).order("version", { ascending: false }).limit(2);
-  const latest = data?.[0] ?? null;
-  return { next: (latest?.version ?? 0) + 1, latest, previous: data?.[1] ?? null };
+async function nextVersion(strategyId: string) {
+  const { latestStrategyVersions } = await import("@/lib/strategy-store.server");
+  return latestStrategyVersions(strategyId);
 }
 
 async function appendVersion(userId: string, strategyId: string, params: unknown): Promise<number> {
-  const { supabaseAdmin: db } = await import("@/integrations/supabase/client.server");
-  const { next } = await nextVersion(strategyId);
-  const { error } = await db.from("strategy_versions").insert({ strategy_id: strategyId, version: next, user_id: userId, params: params as never });
-  if (error) throw new Error(error.message);
-  return next;
+  const { appendStrategyVersion } = await import("@/lib/strategy-store.server");
+  return appendStrategyVersion(userId, strategyId, params);
 }
 
 /**

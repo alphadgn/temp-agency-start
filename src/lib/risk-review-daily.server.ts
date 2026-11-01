@@ -32,7 +32,7 @@ export async function produceAndSave(userId: string, input: Input, trigger: "aut
     .single();
   if (error) return { ok: false as const, error: "The review was produced but could not be saved." };
   const { notify } = await import("@/lib/notify.server");
-  await notify(userId, { event: { kind: "risk_review" }, title: trigger === "auto" ? "Your daily risk review is ready" : "Risk review ready", body: "Open the 24-hour risk review to read it.", link: "/risk-review", dedupeKey: `risk-review:${row.id}` });
+  await notify(userId, { event: { kind: "risk_review" }, title: trigger === "auto" ? "Your daily risk review is ready" : "Risk review ready", body: "Open Risk management and review to read it.", link: "/risk-review", dedupeKey: `risk-review:${row.id}` });
   return { ok: true as const, id: row.id, createdAt: row.created_at, scrubbed: result.scrubbed, review: result.review };
 }
 
