@@ -183,6 +183,13 @@
       "when": 1793496654343,
       "tag": "0025_paper_tournament_playbook",
       "breakpoints": true
+    },
+    {
+      "idx": 26,
+      "version": "7",
+      "when": 1793500171340,
+      "tag": "0026_playbook_live_proposals",
+      "breakpoints": true
     }
   ]
 }
