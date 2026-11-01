@@ -180,7 +180,12 @@
 - [x] 8. Entry-logic code audit
 - [ ] Signed-in screenshots and 320/390px checks of strategy pages: blocked, wallet-only login cannot be minted for the founder from this sandbox
 
-## 2026-10-31 (eve): founder batch, profitable-setups library + paper tournament
-- [ ] 1 Profitable setups library (auto-add on gate pass, daily re-check Active/Watch/Removed, filters, venue accents, "Auto-promote passing setups to live" off by default): waits on founder decisions (auto-promote target, live paths)
-- [ ] 2 Paper tournament on $10,000 (sub-budgets, real-book fills, Kalshi depth + fee, min sample, retire/reallocate, weekly walk-forward retune, dashboard): waits on founder decisions (no $10,000 paper ledger exists today; stake sizing; 50 vs 100 trade rule)
-- [ ] 3 Build, tests, security scan, grants check, report
+## 2026-11-01: founder batch, Playbook + paper tournament (founder answered Q1-Q6)
+- [ ] 1 Tables: paper account, candidates, trades, log, playbook entries/checks/signals (server writes, owner reads)
+- [ ] 2 Pure rules: allocation, stats, gate status, retirement (10 losers while net negative), challenger funding, book walk, Kalshi quarter Kelly, spot exit steps, Playbook conditions/match/recheck; tests
+- [ ] 3 Kalshi serving model (trained on the last 12 months, saved with weights and threshold)
+- [ ] 4 Tournament tick: real-trade limit fills, book-walk taker fills at the real fee tier, Kalshi best ask within depth, exits, retire + replace, weekly hourly retune, Playbook promotion; per-minute cron route; Pause/Stop does not halt paper
+- [ ] 5 Playbook: matching on every desk run (paper always, live as a proposal notice), daily re-check, nothing deleted, never touches live strategies
+- [ ] 6 Strategies page: Paper tournament dashboard + Playbook panel (search, filters, venue colours)
+- [ ] 7 Start on the founder's $10,000 paper account; schedule the minute job
+- [ ] 8 Build, tests, security scan, grants check, report
