@@ -277,7 +277,12 @@ export const parseSpreadsheet = createServerFn({ method: "POST" })
 
 export interface StoredStrategy {
   readonly id: string;
+  /** The current display name (`strategyDisplayName`), without "(armed)". */
   readonly name: string;
+  /** What pickers and headings show: the name plus "(armed)" on the armed one (`strategyLabel`). */
+  readonly label: string;
+  /** Kind + settings: two saved rows with the same name and fingerprint are the same strategy. */
+  readonly fingerprint: string;
   readonly source: string;
   readonly armed: boolean;
   readonly mode: StrategyMode;
@@ -314,9 +319,12 @@ export const listStrategies = createServerFn({ method: "GET" })
       .select("id,name,source,armed,mode,created_at,raw_csv,raw_text,params,kind,auto_exit_agreed_at")
       .order("created_at", { ascending: false });
     if (error) throw new Error(error.message);
+    const { strategyDisplayName, strategyFingerprint, strategyLabel } = await import("@/domain/strategy-names");
     return (data ?? []).map((r) => ({
       id: r.id,
-      name: r.name,
+      name: strategyDisplayName(r.name),
+      label: strategyLabel({ name: r.name, armed: r.armed }),
+      fingerprint: strategyFingerprint(r.kind ?? "reentry", r.params),
       source: r.source,
       armed: r.armed,
       mode: "live" as const,
