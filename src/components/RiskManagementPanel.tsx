@@ -41,19 +41,20 @@ export function RiskManagementPanel() {
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
 
+  const formOf = (v: NonNullable<NonNullable<typeof s>["values"]>): Form => ({
+    max_stake_usd: str(v.max_stake_usd),
+    stop_loss_pct: str(v.stop_loss_pct),
+    trailing_stop_pct: str(v.trailing_stop_pct),
+    trail_atr_mult: str(v.trail_atr_mult),
+    take_profit_pct: str(v.take_profit_pct),
+    daily_cap_usd: str(v.daily_cap_usd),
+    max_open_positions: str(v.max_open_positions),
+    min_account_balance_usd: str(v.min_account_balance_usd),
+  });
+
   useEffect(() => {
-    if (!s?.values) return;
-    const v = s.values;
-    setForm({
-      max_stake_usd: str(v.max_stake_usd),
-      stop_loss_pct: str(v.stop_loss_pct),
-      trailing_stop_pct: str(v.trailing_stop_pct),
-      trail_atr_mult: str(v.trail_atr_mult),
-      take_profit_pct: str(v.take_profit_pct),
-      daily_cap_usd: str(v.daily_cap_usd),
-      max_open_positions: str(v.max_open_positions),
-      min_account_balance_usd: str(v.min_account_balance_usd),
-    });
+    if (s?.values) setForm(formOf(s.values));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [s?.id, s?.values]);
 
   const settings: RiskSettings | null = useMemo(() => {
@@ -222,7 +223,7 @@ export function RiskManagementPanel() {
               <button type="button" disabled={busy || !dirty || invalid.length > 0 || report.problems.length > 0} onClick={() => void onSave()} className="stencil min-h-11 border-2 border-line bg-lime px-3 disabled:opacity-50">
                 {busy ? "Saving" : "Save as a new version"}
               </button>
-              <button type="button" disabled={busy || !dirty} onClick={() => { setMsg(null); setForm(null); void q.refetch(); }} className="stencil min-h-11 border-2 border-line bg-paper px-3 disabled:opacity-50">
+              <button type="button" disabled={busy || !dirty} onClick={() => { setMsg(null); if (s.values) setForm(formOf(s.values)); }} className="stencil min-h-11 border-2 border-line bg-paper px-3 disabled:opacity-50">
                 Undo edits
               </button>
               <button type="button" disabled={busy} onClick={() => void onRevert()} className="stencil min-h-11 border-2 border-line bg-paper px-3 disabled:opacity-50">
