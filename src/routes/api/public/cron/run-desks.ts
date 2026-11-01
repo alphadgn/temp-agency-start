@@ -108,6 +108,22 @@ export const Route = createFileRoute("/api/public/cron/run-desks")({
           }
         }
 
+        // Playbook: every desk run matches each holder's Active entries (paper
+        // always; live only as a proposal notice). Never touches a strategy.
+        try {
+          const { data: pb } = await supabaseAdmin.from("playbook_entries").select("user_id").eq("status", "active");
+          const { matchPlaybook } = await import("@/lib/playbook.server");
+          for (const u of new Set((pb ?? []).map((r) => r.user_id))) {
+            try {
+              await matchPlaybook(supabaseAdmin, u, Date.now());
+            } catch (e) {
+              console.error("[playbook]", u, e instanceof Error ? e.message : e);
+            }
+          }
+        } catch (e) {
+          console.error("[playbook]", e instanceof Error ? e.message : e);
+        }
+
         // 24-hour risk review: holders whose newest review is a day old, two per tick.
         try {
           const { runDailyRiskReviews } = await import("@/lib/risk-review-daily.server");
