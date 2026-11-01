@@ -216,8 +216,19 @@ function Home() {
   );
 }
 
-/** Signed in: the holder's own per-strategy chart. Signed out: the public collection aggregate. */
+/**
+ * Signed in: the holder's own per-strategy chart, first on the page. Signed
+ * out: the public collection aggregate. Until the session is known, neither:
+ * a signed-in holder never sees the public chart flash first.
+ */
 function OwnerOrCollectionChart() {
   const { user, ready } = useAuth();
-  return ready && user ? <MyAgentPerformance /> : <CollectionChart />;
+  if (!ready) {
+    return (
+      <section className="panel p-3 sm:p-4" aria-busy="true">
+        <p className="font-mono text-xs text-ink-muted">Checking your session.</p>
+      </section>
+    );
+  }
+  return user ? <MyAgentPerformance /> : <CollectionChart />;
 }
