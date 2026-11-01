@@ -4,33 +4,16 @@ import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { parseFillPayload, type FillPayload } from "@/domain/fills";
 import { DEFAULT_RANGE, RANGES, foldTotalLine, windowFor, type RangeKey, type TotalLine } from "@/domain/performance";
-import { MIN_PUBLIC_HOLDERS, aggregateCollectionTotal, aggregatePublicLine, holdersByVenue, publicWindow, type CollectionTotal, type PublicLine } from "@/domain/collection-performance";
 import { DEFAULT_TAKER_RATE } from "@/domain/fees";
 
 /**
- * Home page chart data. The public function returns collection-wide
- * aggregates only: bucket times, cumulative USD and masked counts. No temp
- * ids, user ids, addresses, symbols, order/trade ids or individual fill
- * size/price/side ever leave the server.
+ * The signed-in holder's own performance. Trading results are private to
+ * each holder: nothing here is public, and the public home chart shows the
+ * collection's secondary market instead (collection-market.functions.ts).
  */
-
-export interface PublicPerformance {
-  /** Collection LIVE total and PAPER total, realised plus open, never summed together. */
-  readonly totals: readonly CollectionTotal[];
-  /** Per-venue LIVE splits: only venues with 3 or more holders appear at all. */
-  readonly lines: readonly PublicLine[];
-  readonly robinhoodConfigured: boolean;
-  readonly computedAt: number;
-  readonly range: RangeKey;
-  readonly startMs: number;
-}
 
 const rangeInput = (d: unknown) =>
   z.object({ range: z.enum(RANGES).default(DEFAULT_RANGE) }).parse(d ?? {});
-
-const cache = new Map<RangeKey, { at: number; value: PublicPerformance }>();
-/** The public chart refreshes once a minute; one server read serves every visitor in that minute. */
-const TTL_MS = 60_000;
 
 function earliest(fills: readonly FillPayload[]): number | null {
   let m: number | null = null;
@@ -40,41 +23,6 @@ function earliest(fills: readonly FillPayload[]): number | null {
   }
   return m;
 }
-
-export const publicPerformance = createServerFn({ method: "GET" })
-  .inputValidator(rangeInput)
-  .handler(async ({ data: input }): Promise<PublicPerformance> => {
-    const now = Date.now();
-    const hit = cache.get(input.range);
-    if (hit && now - hit.at < TTL_MS) return hit.value;
-    const { collectionFills, publiclyShownHolders } = await import("@/lib/collection-scope.server");
-    const [rows, shown] = await Promise.all([collectionFills(), publiclyShownHolders()]);
-    const fills = rows.map((r) => r.fill);
-    const win = publicWindow(windowFor(input.range, now, earliest(fills)));
-    const { marksFor } = await import("@/lib/marks.server");
-    const marks = await marksFor(fills, win.startMs, win.endMs);
-    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const { count } = await supabaseAdmin.from("robinhood_credentials").select("user_id", { count: "exact", head: true });
-    const live = rows.filter((r) => r.fill.mode === "live");
-    const paper = rows.filter((r) => r.fill.mode === "paper");
-    const liveVenues = holdersByVenue(live);
-    // A venue split is made only when that venue has a crowd of its own; otherwise it would show who trades there.
-    const venueLine = (id: "kraken_live" | "robinhood_live", venue: string): PublicLine[] =>
-      (liveVenues.get(venue) ?? 0) >= MIN_PUBLIC_HOLDERS ? [aggregatePublicLine(id, live.filter((r) => r.fill.venue === venue), win, marks, DEFAULT_TAKER_RATE)] : [];
-    const value: PublicPerformance = {
-      totals: [
-        aggregateCollectionTotal("collection_live", live, win, marks, DEFAULT_TAKER_RATE, shown),
-        aggregateCollectionTotal("collection_paper", paper, win, marks, DEFAULT_TAKER_RATE, shown),
-      ],
-      lines: [...venueLine("kraken_live", "kraken"), ...venueLine("robinhood_live", "robinhood")],
-      robinhoodConfigured: (count ?? 0) > 0,
-      computedAt: now,
-      range: input.range,
-      startMs: win.startMs,
-    };
-    cache.set(input.range, { at: now, value });
-    return value;
-  });
 
 /** The signed-in holder's own two lines. RLS scopes the read to them. */
 export const myPerformance = createServerFn({ method: "GET" })
