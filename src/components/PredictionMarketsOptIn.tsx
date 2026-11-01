@@ -39,7 +39,7 @@ export function PredictionMarketsOptIn() {
   };
 
   return (
-    <VenueSurface venue="kalshi" className="panel mt-6 p-4" id="prediction-betting" as="section" aria-label="Prediction-market betting">
+    <VenueSurface venue="kalshi" className="panel mt-6 p-4" id="prediction-betting" as="section">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <h2 className="text-xl">Prediction-market betting</h2>
         <span className={`stencil border-2 border-line px-2 py-0.5 text-[10px] ${on ? "bg-on text-paper" : "bg-sunk"}`}>{q.isLoading ? "READING" : on ? "ON" : "OFF"}</span>
