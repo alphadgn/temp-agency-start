@@ -14,6 +14,7 @@ import { useSelectAccent } from "@/lib/accent";
 import { EntryScorePanel } from "@/components/EntryScorePanel";
 import { PaperTournamentPanel } from "@/components/PaperTournamentPanel";
 import { PlaybookPanel } from "@/components/PlaybookPanel";
+import { PredictionMarketsOptIn } from "@/components/PredictionMarketsOptIn";
 import {
   strategiesFor,
   strategyCategoryById,
@@ -68,6 +69,7 @@ export function StrategyPairPage({ venueId, categoryId }: { venueId: string; cat
             ),
           )}
           {venue.id === "kraken" && category.id === "crypto" && <EntryScorePanel kind="spot" />}
+          {venue.id === "kalshi" && category.id === "prediction" && <PredictionMarketsOptIn />}
           {venue.id === "kalshi" && <EntryScorePanel kind="prediction" />}
           <PlaybookPanel />
           <PaperTournamentPanel />

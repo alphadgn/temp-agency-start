@@ -6,6 +6,7 @@ import { VenueChip, VenueSurface } from "@/components/VenueSurface";
 import { readPlaybook } from "@/lib/tournament.functions";
 import { surfaceVenueOf } from "@/lib/venue-style";
 import { playbookPaperOnlyReason } from "@/domain/playbook-live";
+import { PREDICTION_OFF_TEXT } from "@/domain/paper-tournament";
 
 const MODE_LABEL: Record<string, string> = { paper: "Paper", manual: "Manual", automatic: "Automatic" };
 
@@ -62,7 +63,7 @@ export function PlaybookPanel() {
       ) : q.isError ? (
         <p className="mt-3 text-sm">Could not load the Playbook: {(q.error as Error).message}</p>
       ) : (q.data?.entries.length ?? 0) === 0 ? (
-        <p className="mt-3 text-sm">Empty. No setup has passed the full gate yet: none of the 5,950 swept configurations, neither entry model, and no paper tournament candidate (they need 100 or more closed trades first).</p>
+        <p className="mt-3 text-sm">Empty. No setup has passed the full gate yet: none of the 5,950 swept configurations, neither entry model, and no paper tournament research agent (they need 100 or more closed trades first).</p>
       ) : entries.length === 0 ? (
         <p className="mt-3 text-sm">No entry matches these filters.</p>
       ) : (
@@ -71,13 +72,14 @@ export function PlaybookPanel() {
             const c = e.conditions as { signal?: string; ranges?: Ranges; hoursUtc?: number[] | null; weekdaysUtc?: number[] | null; timeframeMinutes?: number | null };
             const ev = e.evidence as { source?: string; trades?: number; netUsd?: number; profitFactor?: number | null; maxDrawdownUsd?: number; pLoss90?: number | null };
             return (
-              <VenueSurface key={e.id} venue={surfaceVenueOf(e.venue)} className="border-2 border-line p-3" as="article">
+              <VenueSurface key={e.id} venue={surfaceVenueOf(e.venue)} className={`border-2 border-line p-3 ${e.off ? "opacity-50 grayscale" : ""}`} as="article">
                 <div className="flex flex-wrap items-center gap-2">
                   <VenueChip venue={e.venue} />
                   <h3 className="text-base">{e.name}</h3>
                   <span className={`stencil border border-line px-1 text-[9px] ${STATUS_CLASS[e.status] ?? ""}`}>{e.status.toUpperCase()}</span>
                   <span className="font-mono text-[10px]">v{e.version}</span>
                 </div>
+                {e.off && <p className="mt-1 text-xs"><span className="stencil border border-line px-1 text-[9px]">OFF</span> {PREDICTION_OFF_TEXT}: it is not matched, not even on paper.</p>}
                 {e.status_reason && <p className="mt-1 text-xs">Status: {e.status_reason}</p>}
                 {playbookPaperOnlyReason(e.venue) && <p className="mt-1 text-xs"><span className="stencil border border-line px-1 text-[9px]">PAPER ONLY</span> {playbookPaperOnlyReason(e.venue)}.</p>}
                 <dl className="mt-2 grid grid-cols-2 gap-x-2 gap-y-0.5 font-mono text-[11px]">
