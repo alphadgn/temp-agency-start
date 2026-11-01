@@ -167,13 +167,15 @@ export async function matchPlaybook(db: Db, userId: string, now = Date.now()): P
       }
       await db.from("paper_tournament_candidates").update({ state: { ...((c.state ?? {}) as Record<string, unknown>), lastSignalAt: seen } as Json }).eq("id", c.id);
     } else {
+      let k = 0;
       await enterKalshi(ctx, c, cfg as KalshiConfig, {
         gate: async (x) => {
           if (x.asset !== e.asset) return { take: false, why: [] };
           const r = matchConditions(conditions, { at: x.at, asset: x.asset, signalFired: true, features: x.features });
           return { take: r.match, why: r.why };
         },
-        onResult: async (x) => record(x.at, [`${x.ticker}`, ...x.why], x.features, x.tradeId, x.reason, x.ticker),
+        // One signal row per market: the millisecond offset keeps two tickers of one scan apart.
+        onResult: async (x) => record(x.at + k++, [`${x.ticker}`, ...x.why], x.features, x.tradeId, x.reason, x.ticker),
       });
     }
   }
