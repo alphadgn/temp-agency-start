@@ -181,11 +181,14 @@
 - [ ] Signed-in screenshots and 320/390px checks of strategy pages: blocked, wallet-only login cannot be minted for the founder from this sandbox
 
 ## 2026-11-01: founder batch, Playbook + paper tournament (founder answered Q1-Q6)
-- [ ] 1 Tables: paper account, candidates, trades, log, playbook entries/checks/signals (server writes, owner reads)
-- [ ] 2 Pure rules: allocation, stats, gate status, retirement (10 losers while net negative), challenger funding, book walk, Kalshi quarter Kelly, spot exit steps, Playbook conditions/match/recheck; tests
-- [ ] 3 Kalshi serving model (trained on the last 12 months, saved with weights and threshold)
-- [ ] 4 Tournament tick: real-trade limit fills, book-walk taker fills at the real fee tier, Kalshi best ask within depth, exits, retire + replace, weekly hourly retune, Playbook promotion; per-minute cron route; Pause/Stop does not halt paper
-- [ ] 5 Playbook: matching on every desk run (paper always, live as a proposal notice), daily re-check, nothing deleted, never touches live strategies
-- [ ] 6 Strategies page: Paper tournament dashboard + Playbook panel (search, filters, venue colours)
-- [ ] 7 Start on the founder's $10,000 paper account; schedule the minute job
-- [ ] 8 Build, tests, security scan, grants check, report
+- [x] 1 Tables: paper account, candidates, trades, log, playbook entries/checks/signals (server writes, owner reads)
+- [x] 2 Pure rules: allocation, stats, gate status, retirement (10 losers while net negative), challenger funding, book walk, Kalshi quarter Kelly, spot exit steps, Playbook conditions/match/recheck; tests
+- [x] 3 Kalshi serving model (trained on the last 12 months, saved with weights and threshold)
+- [x] 4 Tournament tick: real-trade limit fills, book-walk taker fills at the real fee tier, Kalshi best ask within depth, exits, retire + replace, weekly hourly retune, Playbook promotion; per-minute cron route; Pause/Stop does not halt paper
+- [x] 5 Playbook: matching on every desk run (paper always, live as a proposal notice), daily re-check, nothing deleted, never touches live strategies
+- [x] 6 Strategies page: Paper tournament dashboard + Playbook panel (search, filters, venue colours)
+- [x] 7 Started on the founder's $10,000 paper account (11 candidates + $1,500 reserve); ticks ride the existing minute job
+- [ ] 7b Continuous minute ticks on the published site: wait on publishing (the published site does not have the new code yet)
+- [ ] 7c Founder decision: how a holder acts on a live Playbook proposal (today it is a notice only; nothing places)
+- [ ] 7d Signed-in screen check of the two panels: wallet-only login cannot be minted for the founder here
+- [x] 8 Build, tests, security scan, grants check, report
