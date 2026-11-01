@@ -30,7 +30,7 @@ export function SavedShortCard({ s }: { s: StoredStrategy }) {
   return (
     <article className="panel p-4">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <h3 className="text-base">{s.name}</h3>
+        <h3 className="text-base">{s.label}</h3>
         <span className="flex gap-2">
           <span className="stencil border-2 border-line bg-paper px-2 py-1">PAPER</span>
           <span className={`stencil border-2 border-line px-2 py-1 ${s.armed ? "bg-lime" : "bg-paper"}`}>{s.armed ? "armed" : "inert"}</span>

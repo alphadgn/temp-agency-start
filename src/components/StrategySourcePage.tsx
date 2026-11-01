@@ -563,7 +563,7 @@ function StrategyCard({
   return (
     <VenueSurface venue={venue} as="article" className="panel p-4">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <h3 className="text-base">{s.name}</h3>
+        <h3 className="text-base">{s.label}</h3>
         <span className="flex flex-wrap gap-2">
           {venue === null && <VenueChip venue={own ?? "kraken"} />}
           <span className={`stencil border-2 border-line px-2 py-1 ${s.armed ? "accent-fill" : "bg-paper"}`}>{status}</span>

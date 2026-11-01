@@ -137,9 +137,9 @@ function SavedHedge({ s, status }: { s: StoredStrategy; status: HedgeStatus | un
   const life = (status?.lifecycle ?? []).filter((l) => l.strategyId === s.id);
   const versions = (status?.versions ?? []).filter((v) => v.strategyId === s.id);
   return (
-    <section className="panel mt-4 p-4" aria-label={s.name}>
+    <section className="panel mt-4 p-4" aria-label={s.label}>
       <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <h3 className="text-base">{s.name}</h3>
+        <h3 className="text-base">{s.label}</h3>
         <span className="font-mono text-xs">{s.armed ? "ARMED" : "not armed"}{p ? ` · version ${p.version}` : ""}</span>
       </div>
       {!p && <p className="mt-2 text-sm">These settings no longer validate. Save a new one from defaults; nothing runs on this one.</p>}
