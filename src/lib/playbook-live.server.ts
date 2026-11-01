@@ -1,13 +1,14 @@
-import { planPlaybookLive, type QueuedPlaybookSignal, type PlaybookEntryInfo } from "@/domain/playbook-live";
+import { planPlaybookLive, playbookModeOf, playbookRoute, type QueuedPlaybookSignal, type PlaybookEntryInfo } from "@/domain/playbook-live";
 import type { KrakenPassInput, KrakenPassOutcome, PlaybookLiveOutcome } from "@/lib/kraken-desk.server";
 
 /**
- * Playbook matches on the live book. Queued matches are proposed through the
- * ordinary Kraken pass (same intent, supervisor, caps, risk budget, funds and
- * venue pre-flight as the armed strategy, sized by the armed rule for that
- * coin) and always wait for the holder: approving one goes through
- * confirmCore like every other proposal. Nothing here arms, edits or
- * re-versions a strategy or touches an open trade.
+ * Playbook matches on the live book, following the holder's own mode read for
+ * this run. Queued matches go through the ordinary Kraken pass (same intent,
+ * supervisor, caps, risk budget, funds and venue pre-flight as the armed
+ * strategy, sized by the armed rule for that coin). Manual: a proposal the
+ * holder decides. Automatic: the same autoDecide -> confirmCore path as every
+ * automatic order, so one real order with every check. Nothing here arms,
+ * edits or re-versions a strategy or touches an open trade.
  */
 export async function runPlaybookLivePass(input: KrakenPassInput): Promise<KrakenPassOutcome & { playbook: number }> {
   const { supabase: db, userId, now } = input;
@@ -30,10 +31,12 @@ export async function runPlaybookLivePass(input: KrakenPassInput): Promise<Krake
   const entries = new Map<string, PlaybookEntryInfo>((entryRows ?? []).map((e) => [e.id, e]));
   const plan = planPlaybookLive(queued, entries, now);
 
-  const settle = async (id: string, action: "proposed" | "skipped" | "expired", detail: string, proposalId: string | null) => {
+  // The mode used for this run, logged on every signal it settles.
+  const mode = playbookModeOf({ liveEnabled: true, automatic: input.automatic });
+  const settle = async (id: string, action: "proposed" | "placed" | "skipped" | "expired", detail: string, proposalId: string | null) => {
     await db
       .from("playbook_signals")
-      .update({ live_action: action, live_detail: detail.slice(0, 500), live_proposal_id: proposalId })
+      .update({ live_action: action, live_detail: detail.slice(0, 500), live_proposal_id: proposalId, live_mode: mode })
       .eq("id", id)
       .eq("live_action", "queued");
   };
@@ -52,7 +55,11 @@ export async function runPlaybookLivePass(input: KrakenPassInput): Promise<Krake
     await settle(
       s.signalId,
       o.action,
-      o.action === "proposed" ? `proposed live within your armed strategy's caps; waiting for your approval (${o.detail})` : `not proposed: ${o.detail}`,
+      o.action === "proposed"
+        ? `Manual: proposed live within your armed strategy's caps; waiting for your approval (${o.detail})`
+        : o.action === "placed"
+        ? `Automatic: ${o.detail}`
+        : `${playbookRoute(mode, "kraken").mode === "automatic" ? "Automatic" : "Manual"}: not placed: ${o.detail}`,
       o.proposalId,
     );
   }

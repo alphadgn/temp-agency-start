@@ -69,8 +69,9 @@ export interface KrakenPassInput {
   /**
    * Playbook matches (live only): each asset's entry comes from its Playbook
    * signal instead of the armed rule's mean/RSI check. Sizing, caps, stop,
-   * risk budget, funds and the venue pre-flight are the armed rule's, and the
-   * proposal always waits for the holder: it is never decided automatically.
+   * risk budget, funds and the venue pre-flight are the armed rule's. It
+   * follows the holder's mode like any proposal: Manual waits for the holder,
+   * Automatic is decided by autoDecide -> confirmCore (one order, every check).
    */
   readonly playbook?: {
     readonly signals: ReadonlyMap<string, PlaybookLiveSignal>;
@@ -85,7 +86,7 @@ export interface PlaybookLiveSignal {
   readonly status: string;
 }
 export interface PlaybookLiveOutcome {
-  readonly action: "proposed" | "skipped";
+  readonly action: "proposed" | "placed" | "skipped";
   readonly detail: string;
   readonly proposalId: string | null;
 }
@@ -642,8 +643,7 @@ export async function runKrakenPass(input: KrakenPassInput): Promise<KrakenPassO
         proposalId: row.id,
         mode: "live",
         title: pb ? `Playbook match: buy ${market.pairId} spot on Kraken (${pb.entryName})` : `Buy ${market.pairId} spot on Kraken`,
-        // A Playbook proposal always waits for the holder, whatever Automatic says.
-        automatic: pb ? false : input.automatic,
+        automatic: input.automatic,
       });
     }
     // A rule with exit columns: the fill opens a position on the exits engine.
@@ -692,11 +692,13 @@ export async function runKrakenPass(input: KrakenPassInput): Promise<KrakenPassO
 
     pendingPairs.add(market.pairId);
     proposed += 1;
-    // A Playbook match is the holder's decision: never decided by the server.
-    const decideAutomatically = input.automatic && !pb;
+    // Automatic decides here, Playbook match or not; Manual waits for the holder.
+    const decideAutomatically = input.automatic;
+    let autoOutcome: PlaybookLiveOutcome | null = null;
     if (decideAutomatically) {
       const decided = await autoDecide(row.id, userId);
       notes.push(`placed automatically: ${market.pairId}: ${decided.headline}`);
+      if (pb) autoOutcome = { ...playbookAutoOutcome(decided.state, decided.headline), proposalId: row.id };
     }
     record(
       "proposed",
@@ -709,6 +711,7 @@ export async function runKrakenPass(input: KrakenPassInput): Promise<KrakenPassO
       limitCents,
       sized.volume,
     );
+    if (pb && autoOutcome && input.playbook) input.playbook.outcomes.set(pb.signalId, autoOutcome);
   }
 
   for (const u of board.unpriceable) notes.push(`${u.pairId}: ${u.reason}`);
