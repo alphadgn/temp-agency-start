@@ -60,7 +60,7 @@ export function PaperTournamentPanel() {
   }
   const a = data.account;
   const logRows = data.log.filter((l) => ["retired", "replaced", "challenger", "retuned", "returned", "promoted", "renamed", "paused", "resumed"].includes(l.kind));
-  // One colour rule for every chart: venue colour, dash and shade within a venue (every tournament line is paper).
+  // One colour rule for every chart: venue colour, dash and shade within a venue. Every line here is paper (the panel says so), so the first per venue is drawn solid.
   const lineStyle = venueLineStyles(chart.series.map((c) => ({ id: c.id, venue: chartVenueOf({ venue: c.venue }), mode: "live" as const })));
 
   return (
