@@ -122,12 +122,13 @@ function reentrySignal(rule: StrategyRule, tf: number): SpotSignalConfig {
 async function pullbackSignal(db: Db, tf: number): Promise<SpotSignalConfig> {
   const { data } = await db.from("strategies").select("params").eq("id", PULLBACK_ID).maybeSingle();
   const params = readPullbackParams((data?.params as { pullback?: unknown } | undefined)?.pullback);
-  return { kind: "pullback", tf, params: { ...params, timeframe_minutes: tf } };
+  // The sweep also replayed Pullback on 4h and daily bars; the checklist reads the bar length from here.
+  return { kind: "pullback", tf, params: { ...params, timeframe_minutes: tf } as unknown as typeof params };
 }
 
 function signalFor(strategy: "reentry" | "pullback" | "hedge", tf: number, re: StrategyRule, pb: SpotSignalConfig): SpotSignalConfig {
   if (strategy === "reentry") return reentrySignal(re, tf);
-  if (strategy === "pullback") return { ...(pb as Extract<SpotSignalConfig, { kind: "pullback" }>), tf, params: { ...(pb as Extract<SpotSignalConfig, { kind: "pullback" }>).params, timeframe_minutes: tf } };
+  if (strategy === "pullback") return { ...(pb as Extract<SpotSignalConfig, { kind: "pullback" }>), tf, params: { ...(pb as Extract<SpotSignalConfig, { kind: "pullback" }>).params, timeframe_minutes: tf } as unknown as Extract<SpotSignalConfig, { kind: "pullback" }>["params"] };
   return { kind: "hedge", tf: 1, params: hedgeDefaults("flow", "kraken") };
 }
 
@@ -355,7 +356,7 @@ async function closeSpot(ctx: Ctx, t: TradeRow, exit: number, feeRate: number, r
   ctx.fills.push(`SELL ${t.instrument} ${reason} at ${exit.toFixed(4)} net $${n.netUsd.toFixed(2)}`);
   const cand = await ctx.db.from("paper_tournament_candidates").select("state").eq("id", t.candidate_id).maybeSingle();
   const st = (cand.data?.state ?? {}) as Record<string, Record<string, number>>;
-  await ctx.db.from("paper_tournament_candidates").update({ state: { ...st, lastClosedAt: { ...(st.lastClosedAt ?? {}), [t.instrument]: atMs } } as Json }).eq("id", t.candidate_id);
+  await ctx.db.from("paper_tournament_candidates").update({ state: { ...st, lastClosedAt: { ...(st["lastClosedAt"] ?? {}), [t.instrument]: atMs } } as Json }).eq("id", t.candidate_id);
 }
 
 async function manageSpot(ctx: Ctx, c: CandRow, t: TradeRow) {
@@ -675,7 +676,7 @@ async function promoteWinners(ctx: Ctx) {
     const money = await committedUsd(ctx.db, c.id);
     if (money.closed.length < 100) continue;
     const stats = candidateStats(money.closed, num(c.initial_budget_usd), ms(c.started_at), ctx.m.now);
-    const mc = monteCarlo(money.closed.map((t) => ({ openedAt: t.openedAt, closedAt: t.closedAt, pnlUsd: t.netUsd })), { startEquityUsd: num(c.initial_budget_usd), floorUsd: num(c.initial_budget_usd) * 0.5, resamples: 2000, seed: 7 });
+    const mc = monteCarlo(money.closed.map((t) => ({ pair: c.id, openedAt: t.openedAt, closedAt: t.closedAt, pnlUsd: t.netUsd })), { startEquityUsd: num(c.initial_budget_usd), floorUsd: num(c.initial_budget_usd) * 0.5, resamples: 2000, seed: 7 });
     const g = gateStatus({ stats, trades: money.closed, budgetUsd: num(c.initial_budget_usd), stakeUsd: num(c.stake_usd), startedAt: ms(c.started_at), now: ctx.m.now, pLoss90: mc.pLoss90 });
     if (g.state !== "playbook") continue;
     try {

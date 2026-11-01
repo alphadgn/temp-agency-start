@@ -101,7 +101,7 @@ export async function dailyPlaybookRecheck(db: Db, userId: string, now: number):
     const { data: trades } = await db.from("paper_tournament_trades").select("opened_at,closed_at,net_usd").eq("playbook_entry_id", e.id).eq("status", "closed");
     const closed = (trades ?? []).map((t) => ({ openedAt: Date.parse(t.opened_at ?? t.closed_at!), closedAt: Date.parse(t.closed_at!), netUsd: num(t.net_usd) }));
     const stats = candidateStats(closed, CHALLENGER_BUDGET_USD, Date.parse(e.passed_at), now);
-    const pLoss90 = closed.length >= 10 ? monteCarlo(closed.map((t) => ({ openedAt: t.openedAt, closedAt: t.closedAt, pnlUsd: t.netUsd })), { startEquityUsd: CHALLENGER_BUDGET_USD, floorUsd: CHALLENGER_BUDGET_USD / 2, resamples: 2000, seed: 7 }).pLoss90 : null;
+    const pLoss90 = closed.length >= 10 ? monteCarlo(closed.map((t) => ({ pair: e.id, openedAt: t.openedAt, closedAt: t.closedAt, pnlUsd: t.netUsd })), { startEquityUsd: CHALLENGER_BUDGET_USD, floorUsd: CHALLENGER_BUDGET_USD / 2, resamples: 2000, seed: 7 }).pLoss90 : null;
     const v = recheckVerdict({ trades: stats.trades, netUsd: stats.netUsd, profitFactor: stats.profitFactor, pLoss90 });
     const next = nextStatus({ status: e.status as "active" | "watch" | "removed", consecutiveFails: e.consecutive_fails }, v.verdict);
     await db.from("playbook_checks").insert({ user_id: userId, entry_id: e.id, at: iso(now), verdict: v.verdict, status_before: e.status, status_after: next.status, metrics: { ...stats, pLoss90 } as unknown as Json, reasons: v.reasons as Json });
