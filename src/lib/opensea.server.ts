@@ -175,7 +175,7 @@ async function edgeSale(db: Db, slug: string, oldest: boolean): Promise<number |
 async function pullSales(
   db: Db,
   slug: string,
-  range: { after?: number; before?: number },
+  range: { after?: number | undefined; before?: number | undefined },
   maxPages: number,
   rateFor: RateFor,
 ): Promise<{ stored: number; exhausted: boolean }> {

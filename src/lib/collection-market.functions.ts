@@ -90,7 +90,7 @@ export const collectionMarket = createServerFn({ method: "GET" })
           totalSales: snap.total_sales,
           totalVolume: snap.total_volume === null ? null : Number(snap.total_volume),
           volumeSymbol: snap.volume_symbol,
-          intervals: Array.isArray(snap.intervals) ? (snap.intervals as CollectionStats["intervals"]) : [],
+          intervals: Array.isArray(snap.intervals) ? (snap.intervals as unknown as CollectionStats["intervals"]) : [],
         }
       : null;
 
