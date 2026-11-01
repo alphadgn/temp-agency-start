@@ -746,6 +746,7 @@ async function weeklyRetune(ctx: Ctx) {
     const books = RETUNE_GRID().map((cfg) => ({ key: configKey(cfg), cfg, book: monthBook(runSweep({ bars, candidates: cs, cfg, costs }).trades, months, baseYear) }));
     const pick = pickOnTrain(books, months - 13, months - 1, 20);
     if (!pick) { await log(ctx.db, ctx.userId, "retuned", `${strategy}: weekly retune found no hourly configuration with 20 training trades`); continue; }
+    if (!(pick.trainNet > 0)) { await log(ctx.db, ctx.userId, "retuned", `${strategy}: best hourly configuration ${pick.key} lost $${Math.abs(pick.trainNet).toFixed(2)} on training data, so no challenger was added`); continue; }
     const chosen = books.find((b) => b.key === pick.key)!;
     const key = `retune-tf60-${pick.key}`;
     if (used.has(`${strategy}|${key}`)) { await log(ctx.db, ctx.userId, "retuned", `${strategy}: weekly pick ${pick.key} is already in the tournament`); continue; }
