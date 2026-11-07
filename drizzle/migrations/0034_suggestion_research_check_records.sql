@@ -1,0 +1,12 @@
+CREATE TABLE public.suggestion_research_checks (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), user_id uuid NOT NULL, candidate_id uuid NOT NULL REFERENCES public.paper_tournament_candidates(id), config_hash text NOT NULL, checked_at timestamptz NOT NULL DEFAULT now(), check_day date NOT NULL DEFAULT CURRENT_DATE, stages jsonb NOT NULL, UNIQUE (candidate_id,config_hash,check_day));
+GRANT SELECT ON public.suggestion_research_checks TO authenticated;
+GRANT ALL ON public.suggestion_research_checks TO service_role;
+ALTER TABLE public.suggestion_research_checks ENABLE ROW LEVEL SECURITY;
+CREATE POLICY suggestion_research_checks_owner_read ON public.suggestion_research_checks FOR SELECT TO authenticated USING (user_id=auth.uid());
+CREATE TABLE public.suggestion_research_leases (user_id uuid PRIMARY KEY, lease_token uuid, lease_until timestamptz);
+GRANT ALL ON public.suggestion_research_leases TO service_role;
+ALTER TABLE public.suggestion_research_leases ENABLE ROW LEVEL SECURITY;
+CREATE POLICY suggestion_research_leases_server_only ON public.suggestion_research_leases AS RESTRICTIVE FOR ALL TO anon,authenticated USING (false) WITH CHECK (false);
+CREATE OR REPLACE FUNCTION public.claim_suggestion_research(_user_id uuid,_token uuid) RETURNS boolean LANGUAGE plpgsql SECURITY DEFINER SET search_path=public AS $$ BEGIN INSERT INTO public.suggestion_research_leases(user_id,lease_token,lease_until) VALUES(_user_id,_token,now()+interval '5 minutes') ON CONFLICT(user_id) DO UPDATE SET lease_token=EXCLUDED.lease_token,lease_until=EXCLUDED.lease_until WHERE suggestion_research_leases.lease_until IS NULL OR suggestion_research_leases.lease_until <= now(); RETURN FOUND; END; $$;
+REVOKE ALL ON FUNCTION public.claim_suggestion_research(uuid,uuid) FROM PUBLIC,anon,authenticated;
+GRANT EXECUTE ON FUNCTION public.claim_suggestion_research(uuid,uuid) TO service_role;
