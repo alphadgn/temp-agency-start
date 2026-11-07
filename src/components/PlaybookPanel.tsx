@@ -7,6 +7,8 @@ import { readPlaybook } from "@/lib/tournament.functions";
 import { surfaceVenueOf } from "@/lib/venue-style";
 import { playbookPaperOnlyReason } from "@/domain/playbook-live";
 import { PREDICTION_OFF_TEXT } from "@/domain/paper-tournament";
+import { setupVisible } from "@/domain/trading-type";
+import { useTradingTypeFilter } from "@/components/useTradingType";
 
 const MODE_LABEL: Record<string, string> = { paper: "Paper", manual: "Manual", automatic: "Automatic" };
 
@@ -25,9 +27,11 @@ export function PlaybookPanel() {
   const [venue, setVenue] = useState("all");
   const [asset, setAsset] = useState("all");
   const [status, setStatus] = useState("all");
+  const [typeFilter] = useTradingTypeFilter();
   const entries = useMemo(() => (q.data?.entries ?? []).filter((e) =>
     (category === "all" || e.category === category) && (venue === "all" || e.venue === venue) && (asset === "all" || e.asset === asset) && (status === "all" || e.status === status) &&
-    (search.trim() === "" || `${e.name} ${e.strategy} ${e.asset} ${e.venue}`.toLowerCase().includes(search.trim().toLowerCase()))), [q.data, search, category, venue, asset, status]);
+    setupVisible(e.name || e.strategy, typeFilter) &&
+    (search.trim() === "" || `${e.name} ${e.strategy} ${e.asset} ${e.venue}`.toLowerCase().includes(search.trim().toLowerCase()))), [q.data, search, category, venue, asset, status, typeFilter]);
 
   const select = (label: string, value: string, set: (v: string) => void, options: [string, string][]) => (
     <label className="flex flex-col text-[10px]">
@@ -63,7 +67,7 @@ export function PlaybookPanel() {
       ) : q.isError ? (
         <p className="mt-3 text-sm">Could not load the Playbook: {(q.error as Error).message}</p>
       ) : (q.data?.entries.length ?? 0) === 0 ? (
-        <p className="mt-3 text-sm">Empty. No setup has passed the full gate yet: none of the 5,950 swept configurations, neither entry model, and no paper tournament research agent (they need 100 or more closed trades first).</p>
+        <p className="mt-3 text-sm">Empty. No setup has passed the full gate yet: none of the 5,950 swept configurations, neither entry model, and no Think Tank setup (they need 100 or more closed trades first).</p>
       ) : entries.length === 0 ? (
         <p className="mt-3 text-sm">No entry matches these filters.</p>
       ) : (

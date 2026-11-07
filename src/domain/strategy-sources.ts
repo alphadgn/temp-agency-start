@@ -104,7 +104,7 @@ const BUILDER_SCOPE: Record<AssetGroupId, BuilderScope> = {
 
 const PERPS_INTRO: Record<"crypto" | "metals" | "energy" | "indices", string> = {
   crypto:
-    "Long and short perpetual futures on Kalshi for BTC, ETH and SOL: EMA crossover and RSI, an ATR stop placed at the venue on every entry, holder-set leverage (1x default, 3x most), a liquidation buffer and a funding check.",
+    "Long and short perpetual futures on Kalshi for BTC, ETH and SOL: EMA crossover and RSI, an ATR stop placed at the venue on every entry, holder-set leverage (1x default, 5x most), a liquidation buffer and a funding check. Live orders stay blocked until isolated margin exists.",
   metals: "Gold, silver, platinum, palladium, copper and aluminum on Kalshi Perps: trend and mean reversion, long and short.",
   energy: "WTI oil on Kalshi Perps: trend and mean reversion, long and short.",
   indices: "US Tech 100 and US Large Cap on Kalshi Perps: trend and mean reversion, long and short.",

@@ -1,9 +1,11 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type Ref } from "react";
 import { createPortal } from "react-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 
-import { SEVERITY_LABEL, SEVERITY_ORDER, unreadBadges, type Severity } from "@/domain/notifications";
+import { Bell } from "lucide-react";
+
+import { MARKET_ALERT_DEGREES, SEVERITY_LABEL, SEVERITY_ORDER, badgeAnchors, unreadBadges, type Severity } from "@/domain/notifications";
 import { markNotificationsRead, readNotifications, type FeedItem } from "@/lib/notifications.functions";
 import { useAuth } from "@/lib/auth";
 import { cn } from "@/lib/utils";
@@ -13,14 +15,87 @@ const FILL: Record<Severity, string> = {
   live_severe: "bg-sev-severe text-ink",
   live_low: "bg-sev-low text-ink",
   paper: "bg-sev-paper text-paper",
-  market: "bg-sev-market text-paper ring-2 ring-sev-market ring-offset-2 ring-offset-paper",
+  market: "bg-sev-market text-paper",
 };
+
+/** Center of a badge on the circle's edge. 0° is 12 o'clock, clockwise. */
+function rimStyle(degrees: number): { left: string; top: string } {
+  const rad = ((degrees - 90) * Math.PI) / 180;
+  const x = Math.cos(rad) * 50;
+  const y = Math.sin(rad) * 50;
+  return { left: `calc(50% + ${x}%)`, top: `calc(50% + ${y}%)` };
+}
+
+/** The button itself. The face stays light tan; counts and the market alert sit on the rim. */
+export function NotificationButton({
+  badges,
+  marketAlert,
+  label,
+  expanded,
+  buttonRef,
+  onClick,
+}: {
+  badges: readonly { severity: Severity; count: number }[];
+  marketAlert: boolean;
+  label: string;
+  expanded?: boolean;
+  buttonRef?: Ref<HTMLButtonElement>;
+  onClick?: () => void;
+}) {
+  const top = badges[0]?.severity ?? null;
+  const anchors = badgeAnchors(badges.length, marketAlert);
+  return (
+    <button
+      ref={buttonRef}
+      type="button"
+      aria-haspopup="dialog"
+      aria-expanded={expanded ?? false}
+      aria-label={label}
+      title="Notifications"
+      onClick={onClick}
+      className={cn(
+        "hard relative grid size-[52px] place-items-center rounded-full border-2 border-line sm:size-[60px]",
+        "bg-[var(--notify-face)] text-[var(--notify-ink)]",
+        top === "critical" && "sev-pulse",
+      )}
+    >
+      <Bell aria-hidden className="size-6" strokeWidth={2.25} />
+      {badges.map((b, i) => {
+        const at = rimStyle(anchors[i] ?? 0);
+        return (
+          <span
+            key={b.severity}
+            aria-hidden="true"
+            className={cn(
+              "absolute grid h-[18px] min-w-[18px] -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full border-2 border-line px-0.5 font-mono text-[9px] font-bold leading-none",
+              FILL[b.severity],
+            )}
+            style={at}
+          >
+            {b.count > 9 ? "9+" : b.count}
+          </span>
+        );
+      })}
+      {marketAlert && (
+        <span
+          aria-hidden="true"
+          title="Market update"
+          className="absolute grid size-5 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full border-2 border-line bg-sev-market font-mono text-[11px] font-bold leading-none text-paper"
+          style={rimStyle(MARKET_ALERT_DEGREES)}
+        >
+          ↻
+        </span>
+      )}
+    </button>
+  );
+}
 const KEY = ["notifications-unread"] as const;
 
 /**
  * The floating notifications button: same size as the Help button, on the
- * opposite side, shown only while something is unread. Its colour is the most
- * severe unread level (red pulses); one badge per level with unread items.
+ * opposite side, shown only while something is unread. The face is light tan.
+ * Each unread level is a numbered bubble on the rim. A market update keeps
+ * its orange mark on the rim. Critical still pulses. Red is not the face.
  */
 export function FloatingNotifications() {
   const { user, ready } = useAuth();
@@ -81,40 +156,14 @@ export function FloatingNotifications() {
   return createPortal(
     <>
       <div className="fixed bottom-[calc(16px+env(safe-area-inset-bottom))] left-4 z-[60] sm:left-6">
-        <button
-          ref={buttonRef}
-          type="button"
-          aria-haspopup="dialog"
-          aria-expanded={open}
-          aria-label={`Notifications: ${summary} unread`}
-          title="Notifications"
+        <NotificationButton
+          buttonRef={buttonRef}
+          badges={badges}
+          marketAlert={unread.some((u) => u.severity === "market" || u.kind === "risk_review")}
+          label={`Notifications: ${summary} unread`}
+          expanded={open}
           onClick={() => setOpen((v) => !v)}
-          className={cn("hard relative grid size-[52px] place-items-center rounded-full border-2 border-line sm:size-[60px]", FILL[top], top === "critical" && "sev-pulse")}
-        >
-          {/* One badge per level with unread items, in a fixed 2 x 2 grid: four badges never overlap. */}
-          <span aria-hidden="true" className="flex max-w-[44px] flex-wrap justify-center gap-[2px]">
-            {badges.map(({ severity: sev }) => {
-              const b = badges.find((x) => x.severity === sev);
-              return (
-                <span
-                  key={sev}
-                  className={cn(
-                    "grid h-4 w-4 place-items-center rounded-full border border-line font-mono text-[9px] font-bold leading-none sm:h-[18px] sm:w-[18px]",
-                    b ? FILL[sev] : "invisible",
-                  )}
-                >
-                  {b ? (b.count > 9 ? "9+" : b.count) : ""}
-                </span>
-              );
-            })}
-          </span>
-          {/* Update icon: shown while a market or risk review update is unread. */}
-          {unread.some((u) => u.severity === "market" || u.kind === "risk_review") && (
-            <span aria-hidden="true" title="Update" className="absolute -right-1 -top-1 grid size-5 place-items-center rounded-full border-2 border-line bg-sev-market font-mono text-[11px] font-bold leading-none text-paper">
-              ↻
-            </span>
-          )}
-        </button>
+        />
       </div>
       {open && (
         <div

@@ -20,36 +20,39 @@ export interface KalshiStatus {
 
 export const kalshiStatus = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
-  .handler(async ({ context }): Promise<KalshiStatus> => {
-    const { loadKalshi } = await import("@/lib/kalshi-credentials.server");
-    let stored;
-    try {
-      stored = await loadKalshi(context.userId);
-    } catch {
-      return { connected: false, accountLabel: null, keyType: null, balanceUsd: null, perpsEnabled: null, perpsEquityUsd: null, perpsAvailableUsd: null, permissions: "", error: "The stored key could not be read. Disconnect and connect it again." };
+  .handler(async ({ context }): Promise<KalshiStatus & { posture: import("@/domain/credential-posture").CredentialPosture }> => {
+    const { kalshiMeta } = await import("@/lib/kalshi-credentials.server");
+    const { credentialPosture } = await import("@/domain/credential-posture");
+    const meta = await kalshiMeta(context.userId);
+    if (meta === null) {
+      return {
+        connected: false, accountLabel: null, keyType: null, balanceUsd: null, perpsEnabled: null, perpsEquityUsd: null, perpsAvailableUsd: null, permissions: "",
+        error: "The stored key could not be read. Disconnect and connect it again.",
+        posture: credentialPosture({ venue: "kalshi", entered: false, verifiedAtSave: false, liveEnabled: false, tradePermissionConfirmed: false, operatorTransport: null }),
+      };
     }
-    if (!stored) return { connected: false, accountLabel: null, keyType: null, balanceUsd: null, perpsEnabled: null, perpsEquityUsd: null, perpsAvailableUsd: null, permissions: "", error: null };
-    const { kalshiBalance, kalshiPerpsEnabled, kalshiPerpsBalance } = await import("@/lib/kalshi-api.server");
-    let balanceUsd: number | null = null;
-    let error: string | null = null;
-    try {
-      balanceUsd = (await kalshiBalance(stored.key)).balanceUsd;
-    } catch (e) {
-      error = e instanceof Error ? e.message : "Kalshi did not answer";
-    }
-    const perpsEnabled = await kalshiPerpsEnabled(stored.key);
-    const perps = perpsEnabled ? await kalshiPerpsBalance(stored.key) : null;
+    const { data: profile } = await context.supabase.from("profiles").select("live_enabled").eq("id", context.userId).maybeSingle();
+    const posture = credentialPosture({
+      venue: "kalshi",
+      entered: meta.entered,
+      verifiedAtSave: meta.entered,
+      liveEnabled: (profile as { live_enabled?: boolean } | null)?.live_enabled === true,
+      tradePermissionConfirmed: false,
+      operatorTransport: null,
+    });
     return {
-      connected: true,
-      accountLabel: stored.accountLabel,
-      keyType: stored.keyType,
-      balanceUsd,
-      perpsEnabled,
-      perpsEquityUsd: perps?.equityUsd ?? null,
-      perpsAvailableUsd: perps?.availableUsd ?? null,
-      permissions:
-        "Kalshi API keys carry the account's full trading access; Kalshi has no read-only key. This app only reads balances with it and has no transfer or withdrawal call.",
-      error,
+      connected: meta.entered,
+      accountLabel: meta.accountLabel,
+      keyType: meta.keyType,
+      balanceUsd: null,
+      perpsEnabled: meta.perpsEnabled,
+      perpsEquityUsd: null,
+      perpsAvailableUsd: null,
+      permissions: meta.entered
+        ? "Saved when the key was stored. This screen does not call Kalshi, so the balance is not shown. Perps access below is that saved snapshot, not a new check."
+        : "",
+      error: null,
+      posture,
     };
   });
 
@@ -82,9 +85,23 @@ export const readPerps = createServerFn({ method: "GET" })
 
 export const savePerps = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: unknown) => z.object({ group: groupSchema, params: z.record(z.string(), z.unknown()) }).parse(d))
+  .inputValidator((d: unknown) => z.object({ group: groupSchema, params: z.record(z.string(), z.unknown()), declaredResidence: z.string().max(8).nullable().optional() }).parse(d))
   .handler(async ({ data, context }) => {
     const { perpsParamsSchema } = await import("@/domain/kalshi-perps");
+    const { countryFromHeaders, perpsAccess } = await import("@/domain/perps-geo");
+    const { getRequestHeader } = await import("@tanstack/react-start/server");
+    const gate = perpsAccess({
+      requestCountry: countryFromHeaders({
+        "x-vercel-ip-country": getRequestHeader("x-vercel-ip-country"),
+        "cf-ipcountry": getRequestHeader("cf-ipcountry"),
+        "cloudfront-viewer-country": getRequestHeader("cloudfront-viewer-country"),
+        "x-appengine-country": getRequestHeader("x-appengine-country"),
+        "x-country-code": getRequestHeader("x-country-code"),
+        "x-geo-country": getRequestHeader("x-geo-country"),
+      }),
+      declaredResidence: data.declaredResidence ?? null,
+    });
+    if (gate.blocked) return { ok: false as const, error: gate.notice };
     const parsed = perpsParamsSchema.safeParse(data.params);
     if (!parsed.success) return { ok: false as const, error: parsed.error.issues.map((i) => `${i.path.join(".") || "settings"}: ${i.message}`).join("; ") };
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
@@ -102,7 +119,7 @@ export const readPerpsGoLive = createServerFn({ method: "GET" })
     const { readPerpsParams } = await import("@/domain/kalshi-perps");
     const { perpsAcknowledgments, perpsGoLiveBlockers } = await import("@/domain/go-live");
     const { supabaseAdmin: db } = await import("@/integrations/supabase/client.server");
-    const [{ data: row }, posted, wallets, { killSwitchActive }, { loadKalshi }] = await Promise.all([
+    const [{ data: row }, posted, wallets, { killSwitchActive }, { kalshiMeta }] = await Promise.all([
       db.from("perps_strategies").select("params").eq("user_id", context.userId).eq("group_id", data.group).maybeSingle(),
       db.from("assignments").select("temp_id").eq("user_id", context.userId).eq("active", true),
       db.from("wallet_links").select("user_id").eq("user_id", context.userId).limit(1),
@@ -110,14 +127,10 @@ export const readPerpsGoLive = createServerFn({ method: "GET" })
       import("@/lib/kalshi-credentials.server"),
     ]);
     const p = readPerpsParams(row?.params);
-    const stored = await loadKalshi(context.userId).catch(() => null);
-    let perpsEnabled: boolean | null = null;
-    if (stored) {
-      const { kalshiPerpsEnabled } = await import("@/lib/kalshi-api.server");
-      perpsEnabled = await kalshiPerpsEnabled(stored.key);
-    }
+    const meta = await kalshiMeta(context.userId);
+    const perpsEnabled = meta?.perpsEnabled ?? null;
     const blockers = perpsGoLiveBlockers({
-      connected: stored !== null,
+      connected: meta?.entered === true,
       perpsEnabled,
       killSwitch: await killSwitchActive(),
       postedTemps: (posted.data ?? []).length,
@@ -125,6 +138,7 @@ export const readPerpsGoLive = createServerFn({ method: "GET" })
       leverage: p.leverage,
       isolationAvailable: false,
     });
+    if (meta?.entered) blockers.push("Perps access is the snapshot saved with the key. This check did not call Kalshi.");
     return { blockers, acknowledgments: perpsAcknowledgments({ leverage: p.leverage, marginUsd: p.margin_usd, maxFundingPct: p.max_funding_pct }) };
   });
 

@@ -84,6 +84,9 @@
   --sev-severe: oklch(0.7 0.19 52);
   --sev-critical: oklch(0.5968 0.2228 29.91);
   --sev-market: oklch(0.6 0.2 40);
+  /* Notifications button face: light tan in both themes, so severity colours stay on the rim. */
+  --notify-face: oklch(0.86 0.045 85);
+  --notify-ink: oklch(0.32 0.04 70);
   /* Strategy line colours on the owner chart (venue strategies use the venue colours). */
   --strat-pullback: oklch(0.6 0.12 200);
   --strat-short: oklch(0.62 0.2 350);

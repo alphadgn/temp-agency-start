@@ -74,6 +74,19 @@ export async function loadRobinhood(userId: string): Promise<StoredRobinhood | n
   };
 }
 
+/** Row presence and labels only. Does not read or return the key. */
+export async function robinhoodMeta(userId: string): Promise<{ entered: boolean; accountLabel: string | null; canTradeFlag: boolean } | null> {
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  const { data, error } = await supabaseAdmin
+    .from("robinhood_credentials")
+    .select("account_label, can_trade")
+    .eq("user_id", userId)
+    .maybeSingle();
+  if (error) return null;
+  if (!data) return { entered: false, accountLabel: null, canTradeFlag: false };
+  return { entered: true, accountLabel: data.account_label, canTradeFlag: data.can_trade === true };
+}
+
 export async function forgetRobinhood(userId: string): Promise<void> {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
   await supabaseAdmin.from("robinhood_credentials").delete().eq("user_id", userId);

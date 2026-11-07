@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { severityOf, unreadBadges } from "@/domain/notifications";
+import { MARKET_ALERT_DEGREES, badgeAnchors, severityOf, unreadBadges } from "@/domain/notifications";
 
 describe("notification severities", () => {
   it("paper is green whatever happened", () => {
@@ -37,5 +37,15 @@ describe("notification severities", () => {
       { severity: "paper", count: 1 },
     ]);
     expect(unreadBadges(rows.map((r) => ({ ...r, read: true })))).toEqual([]);
+  });
+  it("puts numbered badges on the rim and keeps them off the market-alert slot", () => {
+    const open = badgeAnchors(3, false);
+    expect(open).toHaveLength(3);
+    const reserved = badgeAnchors(3, true);
+    expect(reserved).toHaveLength(3);
+    for (const deg of reserved) {
+      const delta = Math.min(Math.abs(deg - MARKET_ALERT_DEGREES), 360 - Math.abs(deg - MARKET_ALERT_DEGREES));
+      expect(delta).toBeGreaterThan(20);
+    }
   });
 });

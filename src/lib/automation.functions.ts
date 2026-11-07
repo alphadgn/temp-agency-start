@@ -4,9 +4,11 @@ import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 
 /**
- * The schedule. It runs the same desk run the button runs, so it can propose
- * and it can never execute: every proposal still waits for the holder, in the
- * app or by email, and every cap and supervisor check still applies.
+ * The schedule. It runs the same desk run the button runs, without a browser
+ * tab. Automatic (stored on the account by Go live) decides inside the caps
+ * with no extra per-trade prompt. Manual still waits for the holder. The
+ * kill switch, Pause and Stop still apply. This file is the existing
+ * per-holder schedule; it is not a per-agent schedule.
  */
 
 export type VenueChoice = "polymarket" | "kraken" | "robinhood" | "both";

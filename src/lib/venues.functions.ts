@@ -4,12 +4,37 @@ import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import type { VenueCapability } from "@/domain/venue";
 
-/** Robinhood connection status. Never returns key material. */
+/** Robinhood connection status. Never returns key material and does not call Robinhood. */
 export const robinhoodStatus = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
-  .handler(async ({ context }): Promise<VenueCapability> => {
-    const { robinhoodAdapter } = await import("@/lib/robinhood.server");
-    return robinhoodAdapter.capability(context.userId);
+  .handler(async ({ context }): Promise<VenueCapability & { posture: import("@/domain/credential-posture").CredentialPosture; accountLabel: string | null }> => {
+    const { robinhoodMeta } = await import("@/lib/robinhood-credentials.server");
+    const { credentialPosture } = await import("@/domain/credential-posture");
+    const { robinhoodTransport } = await import("@/lib/robinhood.server");
+    const [meta, profile] = await Promise.all([
+      robinhoodMeta(context.userId),
+      context.supabase.from("profiles").select("live_enabled").eq("id", context.userId).maybeSingle(),
+    ]);
+    const entered = meta?.entered === true;
+    const transport = robinhoodTransport();
+    const posture = credentialPosture({
+      venue: "robinhood",
+      entered,
+      verifiedAtSave: entered,
+      liveEnabled: (profile.data as { live_enabled?: boolean } | null)?.live_enabled === true,
+      tradePermissionConfirmed: false,
+      operatorTransport: transport.kind === "direct" ? null : transport.kind === "mcp" ? "mcp" : "worker",
+    });
+    return {
+      venue: "robinhood",
+      configured: entered,
+      connected: entered,
+      canTrade: false,
+      paperAvailable: false,
+      accountLabel: meta?.accountLabel ?? null,
+      posture,
+      detail: posture.lines.join(" "),
+    };
   });
 
 export const verifyRobinhood = createServerFn({ method: "POST" })

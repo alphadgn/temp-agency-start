@@ -21,6 +21,10 @@ import {
   strategyVenueById,
   venuesOffering,
 } from "@/domain/strategy-sources";
+import { sourceVisible } from "@/domain/trading-type";
+import { TradingTypeFilterBar } from "@/components/TradingTypeFilter";
+import { ThinkTankPanel } from "@/components/ThinkTankPanel";
+import { useTradingTypeFilter } from "@/components/useTradingType";
 
 /**
  * One Strategy page: a venue and a category from the registry. Shows only
@@ -32,18 +36,24 @@ export function StrategyPairPage({ venueId, categoryId }: { venueId: string; cat
   const category = strategyCategoryById(categoryId);
   // Picking a venue in the Strategy menu sets the app-wide accent (saved for the holder).
   useSelectAccent(venue?.id ?? "");
+  const [filter, setFilter] = useTradingTypeFilter();
   if (!venue || !category) return null;
-  const sources = strategiesFor(venue.id, category.id);
+  const listed = strategiesFor(venue.id, category.id);
+  const sources = listed.filter((s) => sourceVisible(s.id, s.template, filter));
   return (
     <main className="mx-auto max-w-6xl px-4 py-6">
       <SectionTabs section="agency" />
       <h1 className="text-2xl">
         Strategy: {venue.label} · {category.label}
       </h1>
-      {sources.length === 0 ? (
+      <TradingTypeFilterBar filter={filter} onChange={setFilter} />
+      {listed.length === 0 ? (
         <NotOffered venueId={venue.id} categoryId={category.id} />
+      ) : sources.length === 0 ? (
+        <p className="panel mt-4 p-3 text-sm">No strategy in this category matches that trading type. Futures and options have no house strategy yet. Your own strategies stay on User data.</p>
       ) : (
         <>
+          <ThinkTankPanel />
           <p className="mt-2 max-w-2xl text-sm text-ink-muted">
             A strategy places nothing until you press Go live or Go paper on it. Other venues and categories are in the
             Strategy menu above.

@@ -70,11 +70,13 @@ describe("Kalshi key encryption at rest", () => {
 });
 
 describe("Kalshi Perps safeguards", () => {
-  it("leverage is capped at 3x, defaults to 1x, and the schema refuses more", () => {
+  it("leverage is capped at 5x, defaults to 1x, and the schema refuses more", () => {
     expect(PERPS_DEFAULTS.leverage).toBe(1);
-    expect(cappedLeverage(10)).toBe(3);
+    expect(cappedLeverage(10)).toBe(5);
+    expect(cappedLeverage(4)).toBe(4);
     expect(cappedLeverage(0.2)).toBe(1);
-    expect(perpsParamsSchema.safeParse({ leverage: 4 }).success).toBe(false);
+    expect(perpsParamsSchema.safeParse({ leverage: 6 }).success).toBe(false);
+    expect(perpsParamsSchema.safeParse({ leverage: 5 }).success).toBe(true);
   });
 
   it("refuses entries whose liquidation is within 2x the stop distance", () => {

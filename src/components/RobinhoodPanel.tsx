@@ -5,6 +5,7 @@ import { useServerFn } from "@tanstack/react-start";
 
 import { connectRobinhood, disconnectRobinhood, robinhoodStatus, verifyRobinhood } from "@/lib/venues.functions";
 import { MoneyMode } from "@/components/MoneyMode";
+import { CredentialPostureList } from "@/components/CredentialPostureList";
 import { venueSelectedClass } from "@/lib/venue-style";
 
 /** Same pattern as the Kraken panel: paste a key, verify, disconnect. */
@@ -38,14 +39,12 @@ export function RobinhoodPanel() {
     <VenueSurface venue="robinhood" className="panel p-4">
       <div className="flex items-center justify-between gap-2">
         <h2 className="text-base">Robinhood</h2>
-        <MoneyMode mode="live" />
+        {cap?.posture ? <MoneyMode mode={cap.posture.liveEnabled ? "live" : "paper"} /> : null}
       </div>
-      <p className="mt-2 font-mono text-xs">
-        {q.isLoading ? "Checking..." : cap?.connected ? "Connected" : "Not connected"}
-      </p>
-      {cap && <p className="mt-2 text-sm text-ink-muted">{cap.detail}</p>}
+      <p className="mt-2 font-mono text-xs">{q.isLoading ? "Checking the stored key..." : cap?.posture.entered ? `Key stored${cap.accountLabel ? `: ${cap.accountLabel}` : ""}` : "No key stored"}</p>
+      {cap?.posture && <CredentialPostureList posture={cap.posture} />}
 
-      {!cap?.connected && (
+      {!q.isLoading && !cap?.posture.entered && (
         <form
           className="mt-3 grid gap-2"
           onSubmit={(e) => {
@@ -92,7 +91,7 @@ export function RobinhoodPanel() {
       <div className="mt-3 flex flex-wrap gap-2">
         <button
           type="button"
-          disabled={!cap?.connected || v.isPending}
+          disabled={!cap?.posture.entered || v.isPending}
           onClick={() => v.mutate()}
           className="border-2 border-line bg-paper px-3 py-1 font-mono text-xs disabled:opacity-50"
         >
@@ -100,7 +99,7 @@ export function RobinhoodPanel() {
         </button>
         <button
           type="button"
-          disabled={!cap?.connected || d.isPending}
+          disabled={!cap?.posture.entered || d.isPending}
           onClick={() => d.mutate()}
           className="border-2 border-line bg-paper px-3 py-1 font-mono text-xs disabled:opacity-50"
         >

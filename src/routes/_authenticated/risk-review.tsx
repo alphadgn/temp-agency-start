@@ -1,5 +1,6 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { MarketConditionsPanel } from "@/components/MarketConditionsPanel";
+import { ThinkTankPanel } from "@/components/ThinkTankPanel";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { useEffect, useMemo, useState } from "react";
@@ -203,6 +204,7 @@ function RiskReviewPage() {
       <SectionTabs section="agency" />
       <h1 className="text-2xl">Daily risk review & updates</h1>
       <RiskManagementPanel />
+      <ThinkTankPanel />
       <MarketConditionsPanel />
       <h2 className="mt-8 text-xl">Daily risk review</h2>
       <p className="mt-2 max-w-3xl text-sm">
