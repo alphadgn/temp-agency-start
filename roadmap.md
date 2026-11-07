@@ -223,9 +223,16 @@
 ## 2026-11-07: port of local Next.js fixes (paper first, no publish)
 - [x] Item 10: tab renamed "Daily risk review & updates"; bubble update icon
 - [x] Item 12: Current Market Conditions, NFA (4h, BTC/ETH/SOL, Kraken public, orange "market" notices, informational only)
-- [ ] Item 1: autonomy root causes: waits on CHANGES.md Round 1 (owner chose to build from summary; current cron already runs agents)
+- [ ] Item 1: autonomy root causes: build from the owner's summary; preserve armed live settings and audit scheduled runs
 - [ ] Item 2: per-agent editable schedules
 - [ ] Items 3, 5, 7: typed desks, 5x leverage cap, US perps geo gating. Owner chose to change the no-leverage rule; live leverage still needs a risk review and new live order paths, so paper first
 - [ ] Items 8, 9: perps funding-trend (paper), three-stage strategy team
 - [ ] Items 6, 11: suggestions and Trade paper / Go live / Reject decisions
 - [ ] Paper demo of every item on preview, diff review, owner approves publish
+
+## Approved 2026-11-07: suggestion-to-paper milestone
+- [ ] Add persistent Trade paper / Reject decisions to saved review suggestions, with duplicate protection and no edits to armed strategies
+- [ ] Show paper-copy results and route qualified live requests through the existing Go live checks only
+- [ ] Test suggestion guards and paper isolation; verify the signed-in flow when a holder session is available
+- [ ] Continue per-agent schedules, three-stage research and remaining typed desks after the first paper workflow
+- [ ] Publish only after separate owner approval; no real orders during implementation
