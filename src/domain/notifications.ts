@@ -56,3 +56,23 @@ export function severityOf(e: NotifyEvent): Severity {
 export function unreadBadges(rows: readonly { severity: Severity; read: boolean }[]): { severity: Severity; count: number }[] {
   return SEVERITY_ORDER.map((severity) => ({ severity, count: rows.filter((r) => !r.read && r.severity === severity).length })).filter((b) => b.count > 0);
 }
+
+/** Where the orange market-alert mark sits: upper right, on the rim. Degrees clockwise from 12 o'clock. */
+export const MARKET_ALERT_DEGREES = 45;
+
+/**
+ * Degrees clockwise from 12 o'clock for each numbered badge, center on the
+ * circle's edge. When the market alert is showing, badges stay clear of it.
+ */
+export function badgeAnchors(count: number, reserveMarketAlert: boolean): number[] {
+  if (count <= 0) return [];
+  if (!reserveMarketAlert) {
+    const step = 360 / count;
+    return Array.from({ length: count }, (_, i) => Math.round(step * i * 10) / 10);
+  }
+  const gap = 110;
+  const start = (MARKET_ALERT_DEGREES + gap / 2) % 360;
+  const span = 360 - gap;
+  if (count === 1) return [Math.round((start + span / 2) % 360 * 10) / 10];
+  return Array.from({ length: count }, (_, i) => Math.round(((start + (span * i) / (count - 1)) % 360) * 10) / 10);
+}

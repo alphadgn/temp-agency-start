@@ -8,6 +8,9 @@ import { readPaperTournament } from "@/lib/tournament.functions";
 import { PREDICTION_OFF_TEXT, REAL_STAKE_USD } from "@/domain/paper-tournament";
 import { Link } from "@tanstack/react-router";
 import { CHART_VENUES, chartVenueOf, venueLineStyles } from "@/domain/chart-colours";
+import { THINK_TANK_NAME } from "@/domain/think-tank";
+import { setupVisible } from "@/domain/trading-type";
+import { useTradingTypeFilter } from "@/components/useTradingType";
 
 const money = (v: number | null | undefined) => (v === null || v === undefined || !Number.isFinite(v) ? "n/a" : `${v < 0 ? "-" : ""}$${Math.abs(v).toFixed(2)}`);
 const pct = (v: number | null | undefined) => (v === null || v === undefined ? "n/a" : `${(v * 100).toFixed(1)}%`);
@@ -22,16 +25,20 @@ const GATE_CLASS: Record<string, string> = {
   playbook: "bg-on text-paper",
 };
 
-/** The founder's paper tournament: each research agent's own sub-budget and P&L, from simulated fills on real market data. */
+/** The founder's paper tournament: each Think Tank setup's own sub-budget and P&L, from simulated fills on real market data. */
 export function PaperTournamentPanel() {
   const read = useServerFn(readPaperTournament);
   const q = useQuery({ queryKey: ["paper-tournament"], queryFn: () => read(), refetchInterval: 60_000, retry: false });
   const [showRetired, setShowRetired] = useState(false);
+  const [filter] = useTradingTypeFilter();
   const data = q.data;
-  const rows = useMemo(() => (data?.candidates ?? []).filter((c) => showRetired || c.status === "running"), [data, showRetired]);
+  const rows = useMemo(
+    () => (data?.candidates ?? []).filter((c) => (showRetired || c.status === "running") && setupVisible(c.name, filter)),
+    [data, showRetired, filter],
+  );
 
   const chart = useMemo(() => {
-    const cs = (data?.candidates ?? []).filter((c) => c.curve.length > 0);
+    const cs = (data?.candidates ?? []).filter((c) => c.curve.length > 0 && setupVisible(c.name, filter));
     const ts = [...new Set(cs.flatMap((c) => c.curve.map((p) => p.t)))].sort((a, b) => a - b);
     const last: Record<string, number> = {};
     return {
@@ -46,14 +53,14 @@ export function PaperTournamentPanel() {
         return row;
       }),
     };
-  }, [data]);
+  }, [data, filter]);
 
-  if (q.isLoading) return <section className="panel mt-6 p-4" aria-label="Paper tournament"><h2 className="text-xl">Paper tournament</h2><p className="mt-2 text-sm">Loading.</p></section>;
-  if (q.isError) return <section className="panel mt-6 p-4" aria-label="Paper tournament"><h2 className="text-xl">Paper tournament</h2><p className="mt-2 text-sm">Could not load the tournament: {(q.error as Error).message}</p></section>;
+  if (q.isLoading) return <section className="panel mt-6 p-4" aria-label="Paper tournament"><h2 className="text-xl">{THINK_TANK_NAME}</h2><p className="mt-2 text-sm">Loading.</p></section>;
+  if (q.isError) return <section className="panel mt-6 p-4" aria-label="Paper tournament"><h2 className="text-xl">{THINK_TANK_NAME}</h2><p className="mt-2 text-sm">Could not load the tournament: {(q.error as Error).message}</p></section>;
   if (!data?.account) {
     return (
       <section className="panel mt-6 p-4" aria-label="Paper tournament">
-        <h2 className="text-xl">Paper tournament</h2>
+        <h2 className="text-xl">{THINK_TANK_NAME}</h2>
         <p className="mt-2 text-sm">No paper tournament runs on your account. It is a forward test on a separate $10,000 paper account; it never uses real funds.</p>
       </section>
     );
@@ -66,11 +73,11 @@ export function PaperTournamentPanel() {
   return (
     <section className="panel mt-6 p-4" aria-label="Paper tournament" id="paper-tournament">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <h2 className="text-xl">Paper tournament</h2>
+        <h2 className="text-xl">{THINK_TANK_NAME}</h2>
         <span className="stencil border-2 border-line bg-sev-paper px-2 py-0.5 text-[10px] text-paper">PAPER · separate from live funds</span>
       </div>
       <p className="mt-1 max-w-3xl text-sm">
-        Each research agent trades its own share of a $10,000 paper account. Kraken limits fill only when real trades go through the price; taker fills walk Kraken's real order book at your real fee tier; Kalshi buys at the real best ask within its depth, with the real fee. Your Pause and Stop do not halt it; it never places a live order.
+        Each Think Tank setup trades its own share of a $10,000 paper account. Kraken limits fill only when real trades go through the price; taker fills walk Kraken's real order book at your real fee tier; Kalshi buys at the real best ask within its depth, with the real fee. Your Pause and Stop do not halt it; it never places a live order. The trading-type filter above hides setups that are a different style or instrument.
       </p>
       <dl className="mt-3 grid grid-cols-2 gap-x-3 gap-y-1 font-mono text-xs sm:grid-cols-6">
         <dt className="text-ink-muted">Paper total</dt><dd>{money(a.totalUsd)}</dd>
@@ -85,7 +92,7 @@ export function PaperTournamentPanel() {
         <table className="w-full min-w-[860px] border-collapse font-mono text-xs">
           <thead>
             <tr className="border-b-2 border-line text-left">
-              <th className="py-1 pr-2">Research agent</th><th className="pr-2">Budget</th><th className="pr-2">Trades</th><th className="pr-2">Net</th><th className="pr-2">PF</th><th className="pr-2">Win rate</th><th className="pr-2">Max drawdown</th><th className="pr-2">Real-account view</th><th className="pr-2">Gate</th><th className="pr-2">Days</th>
+              <th className="py-1 pr-2">Think Tank setup</th><th className="pr-2">Budget</th><th className="pr-2">Trades</th><th className="pr-2">Net</th><th className="pr-2">PF</th><th className="pr-2">Win rate</th><th className="pr-2">Max drawdown</th><th className="pr-2">Real-account view</th><th className="pr-2">Gate</th><th className="pr-2">Days</th>
             </tr>
           </thead>
           <tbody>
@@ -120,10 +127,10 @@ export function PaperTournamentPanel() {
         </table>
       </div>
       <label className="mt-2 inline-flex items-center gap-2 text-xs">
-        <input type="checkbox" checked={showRetired} onChange={(e) => setShowRetired(e.target.checked)} /> Show retired research agents
+        <input type="checkbox" checked={showRetired} onChange={(e) => setShowRetired(e.target.checked)} /> Show retired Think Tank setups
       </label>
 
-      <h3 className="stencil mt-4 text-sm">Net per research agent (closed trades)</h3>
+      <h3 className="stencil mt-4 text-sm">Net per Think Tank setup (closed trades)</h3>
       {chart.points.length === 0 ? (
         <p className="mt-1 text-sm">No closed paper trades yet, so there is no line to draw.</p>
       ) : (
@@ -143,7 +150,7 @@ export function PaperTournamentPanel() {
         </div>
       )}
       {chart.points.length > 0 && (
-        <ul className="mt-2 grid gap-1 font-mono text-xs sm:grid-cols-2" aria-label="Research agent lines">
+        <ul className="mt-2 grid gap-1 font-mono text-xs sm:grid-cols-2" aria-label="Think Tank setup lines">
           {chart.series.map((c) => {
             const st = lineStyle.get(c.id)!;
             const v = chartVenueOf({ venue: c.venue });
@@ -160,9 +167,9 @@ export function PaperTournamentPanel() {
         </ul>
       )}
 
-      <h3 className="stencil mt-4 text-sm">Research agent log</h3>
+      <h3 className="stencil mt-4 text-sm">Think Tank log</h3>
       {logRows.length === 0 ? (
-        <p className="mt-1 text-sm">None yet. A research agent is retired after 10 losing trades while its net is below $0, and replaced at once by a challenger.</p>
+        <p className="mt-1 text-sm">None yet. A Think Tank setup is retired after 10 losing trades while its net is below $0, and replaced at once by a challenger.</p>
       ) : (
         <ul className="mt-1 space-y-1 font-mono text-xs">
           {logRows.slice(0, 30).map((l, i) => <li key={i}><span className="text-ink-muted">{when(l.at)}</span> {l.detail}</li>)}
@@ -175,7 +182,7 @@ export function PaperTournamentPanel() {
       ) : (
         <div className="overflow-x-auto">
           <table className="mt-1 w-full min-w-[640px] border-collapse font-mono text-xs">
-            <thead><tr className="border-b-2 border-line text-left"><th className="py-1 pr-2">When</th><th className="pr-2">Research agent</th><th className="pr-2">Market</th><th className="pr-2">State</th><th className="pr-2">Price</th><th className="pr-2">Net</th></tr></thead>
+            <thead><tr className="border-b-2 border-line text-left"><th className="py-1 pr-2">When</th><th className="pr-2">Think Tank setup</th><th className="pr-2">Market</th><th className="pr-2">State</th><th className="pr-2">Price</th><th className="pr-2">Net</th></tr></thead>
             <tbody>
               {data.fills.map((f) => (
                 <tr key={f.id} className="border-b border-line-soft align-top">

@@ -15,6 +15,7 @@ import { Route as AuthRouteImport } from './routes/auth'
 import { Route as GlossaryRouteImport } from './routes/glossary'
 import { Route as HowItWorksRouteImport } from './routes/how-it-works'
 import { Route as McpRouteImport } from './routes/mcp'
+import { Route as PreviewPolicyRouteImport } from './routes/preview-policy'
 import { Route as SigninRouteImport } from './routes/signin'
 import { Route as SignupRouteImport } from './routes/signup'
 import { Route as TrackRecordRouteImport } from './routes/track-record'
@@ -81,6 +82,11 @@ const HowItWorksRoute = HowItWorksRouteImport.update({
 const McpRoute = McpRouteImport.update({
   id: '/mcp',
   path: '/mcp',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const PreviewPolicyRoute = PreviewPolicyRouteImport.update({
+  id: '/preview-policy',
+  path: '/preview-policy',
   getParentRoute: () => rootRouteImport,
 } as any)
 const SigninRoute = SigninRouteImport.update({
@@ -290,6 +296,7 @@ export interface FileRoutesByFullPath {
   '/glossary': typeof GlossaryRoute
   '/how-it-works': typeof HowItWorksRoute
   '/mcp': typeof McpRoute
+  '/preview-policy': typeof PreviewPolicyRoute
   '/signin': typeof SigninRoute
   '/signup': typeof SignupRoute
   '/track-record': typeof TrackRecordRoute
@@ -335,6 +342,7 @@ export interface FileRoutesByTo {
   '/glossary': typeof GlossaryRoute
   '/how-it-works': typeof HowItWorksRoute
   '/mcp': typeof McpRoute
+  '/preview-policy': typeof PreviewPolicyRoute
   '/signin': typeof SigninRoute
   '/signup': typeof SignupRoute
   '/track-record': typeof TrackRecordRoute
@@ -382,6 +390,7 @@ export interface FileRoutesById {
   '/glossary': typeof GlossaryRoute
   '/how-it-works': typeof HowItWorksRoute
   '/mcp': typeof McpRoute
+  '/preview-policy': typeof PreviewPolicyRoute
   '/signin': typeof SigninRoute
   '/signup': typeof SignupRoute
   '/track-record': typeof TrackRecordRoute
@@ -429,6 +438,7 @@ export interface FileRouteTypes {
     | '/glossary'
     | '/how-it-works'
     | '/mcp'
+    | '/preview-policy'
     | '/signin'
     | '/signup'
     | '/track-record'
@@ -474,6 +484,7 @@ export interface FileRouteTypes {
     | '/glossary'
     | '/how-it-works'
     | '/mcp'
+    | '/preview-policy'
     | '/signin'
     | '/signup'
     | '/track-record'
@@ -520,6 +531,7 @@ export interface FileRouteTypes {
     | '/glossary'
     | '/how-it-works'
     | '/mcp'
+    | '/preview-policy'
     | '/signin'
     | '/signup'
     | '/track-record'
@@ -567,6 +579,7 @@ export interface RootRouteChildren {
   GlossaryRoute: typeof GlossaryRoute
   HowItWorksRoute: typeof HowItWorksRoute
   McpRoute: typeof McpRoute
+  PreviewPolicyRoute: typeof PreviewPolicyRoute
   SigninRoute: typeof SigninRoute
   SignupRoute: typeof SignupRoute
   TrackRecordRoute: typeof TrackRecordRoute
@@ -624,6 +637,13 @@ declare module '@tanstack/react-router' {
       path: '/mcp'
       fullPath: '/mcp'
       preLoaderRoute: typeof McpRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/preview-policy': {
+      id: '/preview-policy'
+      path: '/preview-policy'
+      fullPath: '/preview-policy'
+      preLoaderRoute: typeof PreviewPolicyRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/signin': {
@@ -962,6 +982,7 @@ const rootRouteChildren: RootRouteChildren = {
   GlossaryRoute: GlossaryRoute,
   HowItWorksRoute: HowItWorksRoute,
   McpRoute: McpRoute,
+  PreviewPolicyRoute: PreviewPolicyRoute,
   SigninRoute: SigninRoute,
   SignupRoute: SignupRoute,
   TrackRecordRoute: TrackRecordRoute,

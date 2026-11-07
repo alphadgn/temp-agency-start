@@ -4,6 +4,7 @@ import { useServerFn } from "@tanstack/react-start";
 
 import { VenueSurface } from "@/components/VenueSurface";
 import { MoneyMode } from "@/components/MoneyMode";
+import { CredentialPostureList } from "@/components/CredentialPostureList";
 import { connectKalshi, disconnectKalshi, kalshiStatus } from "@/lib/kalshi.functions";
 import { venueSelectedClass } from "@/lib/venue-style";
 
@@ -34,15 +35,14 @@ export function KalshiPanel() {
     <VenueSurface venue="kalshi" className="panel p-4" id="kalshi">
       <div className="flex items-center justify-between gap-2">
         <h2 className="text-base">Kalshi</h2>
-        <MoneyMode mode="live" />
+        {s?.posture ? <MoneyMode mode={s.posture.liveEnabled ? "live" : "paper"} /> : null}
       </div>
-      <p className="mt-2 font-mono text-xs">{q.isLoading ? "Checking..." : s?.connected ? `Connected · ${s.accountLabel} · ${s.keyType === "ed25519" ? "Ed25519" : "RSA"} key` : "Not connected"}</p>
-      {s?.connected && (
-        <dl className="mt-2 grid grid-cols-2 gap-x-3 gap-y-1 font-mono text-xs">
-          <dt>Event-contract cash</dt><dd>{usd(s.balanceUsd)}</dd>
-          <dt>Perps</dt><dd>{s.perpsEnabled === true ? "enabled" : s.perpsEnabled === false ? "not enabled for this account" : "unknown"}</dd>
-          {s.perpsEnabled && (<><dt>Perps equity</dt><dd>{usd(s.perpsEquityUsd)}</dd><dt>Perps available</dt><dd>{usd(s.perpsAvailableUsd)}</dd></>)}
-        </dl>
+      <p className="mt-2 font-mono text-xs">{q.isLoading ? "Checking the stored key..." : s?.posture.entered ? `Key stored · ${s.accountLabel} · ${s.keyType === "ed25519" ? "Ed25519" : "RSA"}` : "No key stored"}</p>
+      {s?.posture && <CredentialPostureList posture={s.posture} />}
+      {s?.posture.entered && (
+        <p className="mt-2 font-mono text-xs">
+          Perps snapshot from when the key was saved: {s.perpsEnabled === true ? "enabled" : s.perpsEnabled === false ? "not enabled for this account" : "unknown"}. Balance is not read on this screen.
+        </p>
       )}
       {s?.connected && <p className="mt-2 text-[11px]">{s.permissions}</p>}
       {s?.error && <p className="mt-2 font-mono text-[11px] text-tie">{s.error}</p>}

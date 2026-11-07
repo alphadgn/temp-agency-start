@@ -65,6 +65,29 @@ export async function loadKalshi(userId: string): Promise<StoredKalshi | null> {
   };
 }
 
+/** Row presence and the saved perps snapshot only. Does not read or return the key. */
+export async function kalshiMeta(userId: string): Promise<{
+  entered: boolean;
+  accountLabel: string | null;
+  keyType: "rsa" | "ed25519" | null;
+  perpsEnabled: boolean | null;
+} | null> {
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  const { data, error } = await supabaseAdmin
+    .from("kalshi_credentials")
+    .select("account_label, key_type, perps_enabled")
+    .eq("user_id", userId)
+    .maybeSingle();
+  if (error) return null;
+  if (!data) return { entered: false, accountLabel: null, keyType: null, perpsEnabled: null };
+  return {
+    entered: true,
+    accountLabel: data.account_label,
+    keyType: data.key_type === "ed25519" ? "ed25519" : "rsa",
+    perpsEnabled: data.perps_enabled,
+  };
+}
+
 export async function forgetKalshi(userId: string): Promise<void> {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
   await supabaseAdmin.from("kalshi_credentials").delete().eq("user_id", userId);

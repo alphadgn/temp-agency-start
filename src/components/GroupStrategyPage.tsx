@@ -12,6 +12,8 @@ import { assetGroupById } from "@/domain/asset-groups";
 import { PERPS_PARAMS, type ParamValue } from "@/domain/strategy-params";
 import type { StrategySource } from "@/domain/strategy-sources";
 import { kalshiStatus, readPerps, readPerpsGoLive, savePerps } from "@/lib/kalshi.functions";
+import { CredentialPostureList } from "@/components/CredentialPostureList";
+import { PerpsLocationNotice, usePerpsLocation } from "@/components/PerpsLocationNotice";
 
 const STATUS: Record<string, string> = { live: "live", paper: "paper only", read: "connected for reads", later: "later" };
 
@@ -70,6 +72,7 @@ function PerpsSection({ group }: { group: "crypto" | "metals" | "energy" | "indi
   const save = useServerFn(savePerps);
   const status = useServerFn(kalshiStatus);
   const goLive = useServerFn(readPerpsGoLive);
+  const loc = usePerpsLocation();
   const q = useQuery({ queryKey: ["perps", group], queryFn: () => read({ data: { group } }) });
   const st = useQuery({ queryKey: ["kalshi-status"], queryFn: () => status(), staleTime: 60_000 });
   const [open, setOpen] = useState(false);
@@ -80,32 +83,40 @@ function PerpsSection({ group }: { group: "crypto" | "metals" | "energy" | "indi
         <div className="flex flex-wrap items-baseline justify-between gap-2">
           <h2 className="text-base">Kalshi Perps settings</h2>
           <span className="font-mono text-xs">
-            Kalshi: {st.isLoading ? "checking" : st.data?.connected ? `connected${st.data.perpsEnabled === true ? ", perps enabled" : st.data.perpsEnabled === false ? ", perps not enabled for this account" : ", perps access unknown"}` : "not connected"}
+            Kalshi: {st.isLoading ? "checking" : st.data?.posture.entered ? "key stored" : "no key stored"}
+            {st.data?.posture.entered ? ` · verified when saved · perps snapshot ${st.data.perpsEnabled === true ? "enabled" : st.data.perpsEnabled === false ? "not enabled" : "unknown"}` : ""}
+            {st.data?.posture.liveEnabled ? " · account live on" : " · account live off"}
             {" · "}
             <Link to="/live-trading" hash="kalshi" className="underline">Live Trading Settings</Link>
           </span>
         </div>
+        <PerpsLocationNotice access={loc.access} declared={loc.declared} onResidence={loc.setDeclared} />
+        {st.data?.posture && <CredentialPostureList posture={st.data.posture} />}
         {q.data && (
+          <div className={loc.access.blocked ? "pointer-events-none opacity-60" : undefined} aria-disabled={loc.access.blocked || undefined}>
           <StrategyParamsEditor
             key={JSON.stringify(q.data.params)}
             title="Every setting this strategy uses"
             specs={PERPS_PARAMS}
             values={q.data.params as unknown as Record<string, ParamValue>}
             fixedNotes={[
-              "Leverage is capped at 3x by the app, whatever Kalshi allows.",
+              "Leverage is capped at 5x by the app, whatever Kalshi allows. Spot stays unleveraged.",
               "Liquidation buffer: an entry whose liquidation price is within 2x the stop distance is refused.",
               "Worst case in the account risk budget = the worse of the stop loss and the distance to liquidation.",
+              "Live perps orders stay blocked until isolated margin exists. Saving settings does not place an order.",
             ]}
             requireChange={q.data.saved}
             onSave={async (values) => {
-              const r = await save({ data: { group, params: values } });
+              if (loc.access.blocked) return { ok: false, reason: loc.access.notice };
+              const r = await save({ data: { group, params: values, declaredResidence: loc.declared } });
               if (r.ok) await qc.invalidateQueries({ queryKey: ["perps", group] });
               return r.ok ? { ok: true } : { ok: false, reason: r.error };
             }}
           />
+          </div>
         )}
         <div className="mt-4">
-          <button type="button" onClick={() => setOpen((v) => !v)} className="stencil min-h-11 border-2 border-line bg-paper px-3 py-2 text-xs" aria-expanded={open}>
+          <button type="button" disabled={loc.access.blocked} onClick={() => setOpen((v) => !v)} className="stencil min-h-11 border-2 border-line bg-paper px-3 py-2 text-xs disabled:opacity-50" aria-expanded={open}>
             Go live
           </button>
         </div>

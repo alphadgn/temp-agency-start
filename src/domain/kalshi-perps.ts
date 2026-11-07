@@ -7,7 +7,7 @@ import { worstCaseUsd } from "./risk-budget";
  * Kalshi Perps: long and short perpetual futures. Pure: no I/O, no clock.
  *
  * Leverage is allowed here and only here, after the holder's Go-live
- * acknowledgment, capped at 3x by the app whatever Kalshi allows. Every entry
+ * acknowledgment, capped at 5x by the app whatever Kalshi allows. Every entry
  * carries a stop at the venue; an entry whose liquidation price is within 2x
  * the stop distance is refused; an entry whose expected funding over the
  * planned hold is above the holder's limit is skipped. The worst case used by
@@ -15,7 +15,7 @@ import { worstCaseUsd } from "./risk-budget";
  * liquidation.
  */
 
-export const PERPS_MAX_LEVERAGE = 3;
+export const PERPS_MAX_LEVERAGE = 5;
 export const LIQUIDATION_BUFFER_MULTIPLE = 2;
 
 export const perpsParamsSchema = z
@@ -55,7 +55,7 @@ export function readPerpsParams(raw: unknown): PerpsParams {
   return parsed.success ? parsed.data : PERPS_DEFAULTS;
 }
 
-/** The app's leverage cap: never above 3x, never below 1x. */
+/** The app's leverage cap: never above 5x, never below 1x. */
 export function cappedLeverage(requested: number): number {
   if (!Number.isFinite(requested)) return 1;
   return Math.min(PERPS_MAX_LEVERAGE, Math.max(1, requested));

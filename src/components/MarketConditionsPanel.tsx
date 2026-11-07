@@ -6,6 +6,10 @@ import { readMarketConditions, runMarketConditionsNow } from "@/lib/market-condi
 
 const LEAN: Record<string, string> = { long: "LEAN LONG", short: "LEAN SHORT", no_trade: "NO TRADE" };
 
+/** Shared by the risk-review page and the policy preview. A fixed reading, not a language model. */
+export const MARKET_CONDITIONS_COPY =
+  "Every 4 hours: BTC, ETH and SOL are read from Kraken public 4-hour candles by a fixed rule (moving averages, RSI and volume). Informational only. Not financial advice. A card can offer a setup: an entry idea and an invalidation, with the evidence and the confidence on the card. It does not submit an order. NO TRADE is a valid result. A reading is not a promise of profit.";
+
 export function MarketConditionsPanel() {
   const read = useServerFn(readMarketConditions);
   const run = useServerFn(runMarketConditionsNow);
@@ -33,7 +37,7 @@ export function MarketConditionsPanel() {
     <section id="market-conditions" className="mt-8">
       <h2 className="text-xl">Current Market Conditions, NFA</h2>
       <p className="mt-2 max-w-3xl text-sm">
-        Every 4 hours: BTC, ETH and SOL read from Kraken public 4h candles. Informational only. Not financial advice. Nothing here places or proposes an order, and NO TRADE is a valid result.
+        {MARKET_CONDITIONS_COPY}
       </p>
       <div className="mt-2 flex flex-wrap items-center gap-3">
         <button type="button" disabled={busy} onClick={() => void runNow()} className="stencil border-2 border-line bg-paper px-3 py-2 disabled:opacity-60">

@@ -375,7 +375,7 @@ async function manageSpot(ctx: Ctx, c: CandRow, t: TradeRow) {
   const plan0 = t.plan as unknown as StoredPlan;
   if (t.status === "pending") {
     if (c.status !== "running") {
-      await ctx.db.from("paper_tournament_trades").update({ status: "missed", exit_reason: "research agent retired before the limit filled", updated_at: iso(ctx.m.now) }).eq("id", t.id).eq("status", "pending");
+      await ctx.db.from("paper_tournament_trades").update({ status: "missed", exit_reason: "Think Tank setup retired before the limit filled", updated_at: iso(ctx.m.now) }).eq("id", t.id).eq("status", "pending");
       return;
     }
     const placed = ms(t.placed_at), cancelAt = ms(t.cancel_at);
@@ -775,7 +775,7 @@ async function weeklyRetune(ctx: Ctx) {
     reserve = r2(reserve - CHALLENGER_BUDGET_USD);
     names.push(agentName);
     await ctx.db.from("paper_accounts").update({ reserve_usd: reserve }).eq("user_id", ctx.userId);
-    await log(ctx.db, ctx.userId, "retuned", `${strategy}: weekly pick ${pick.key} (train net $${pick.trainNet.toFixed(2)} over ${pick.trainTrades} trades) enters as ${agentName}, a $250 challenger research agent`, made.id);
+    await log(ctx.db, ctx.userId, "retuned", `${strategy}: weekly pick ${pick.key} (train net $${pick.trainNet.toFixed(2)} over ${pick.trainTrades} trades) enters as ${agentName}, a $250 challenger Think Tank setup`, made.id);
   }
 }
 
