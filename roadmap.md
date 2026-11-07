@@ -236,4 +236,5 @@
 - [x] 77 focused suggestion/risk-review/tournament/isolation tests pass; preview build OK; additive schema verified
 - [ ] Signed-in suggestion-to-paper confirmation and results readback: minted requester session is redirected by verified-wallet gate; needs holder's wallet session in preview, no test trade placed
 - [ ] Continue per-agent schedules, three-stage research and remaining typed desks after the first paper workflow
+- [ ] Continue 2026-11-07: implement durable per-TEMP timing and shared scheduled-run claims, then the research team; preserve existing live authority and publish only on approval
 - [ ] Publish only after separate owner approval; no real orders during implementation
