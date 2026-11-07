@@ -1972,6 +1972,64 @@ export type Database = {
         }
         Relationships: []
       }
+      review_suggestion_decisions: {
+        Row: {
+          action: string
+          candidate_id: string | null
+          created_at: string
+          id: string
+          review_id: string
+          source_candidate_id: string | null
+          suggestion: Json
+          suggestion_index: number
+          user_id: string
+        }
+        Insert: {
+          action: string
+          candidate_id?: string | null
+          created_at?: string
+          id?: string
+          review_id: string
+          source_candidate_id?: string | null
+          suggestion: Json
+          suggestion_index: number
+          user_id: string
+        }
+        Update: {
+          action?: string
+          candidate_id?: string | null
+          created_at?: string
+          id?: string
+          review_id?: string
+          source_candidate_id?: string | null
+          suggestion?: Json
+          suggestion_index?: number
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "review_suggestion_decisions_candidate_id_fkey"
+            columns: ["candidate_id"]
+            isOneToOne: false
+            referencedRelation: "paper_tournament_candidates"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "review_suggestion_decisions_review_id_fkey"
+            columns: ["review_id"]
+            isOneToOne: false
+            referencedRelation: "risk_reviews"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "review_suggestion_decisions_source_candidate_id_fkey"
+            columns: ["source_candidate_id"]
+            isOneToOne: false
+            referencedRelation: "paper_tournament_candidates"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       risk_reviews: {
         Row: {
           created_at: string
@@ -2375,6 +2433,18 @@ export type Database = {
       consume_siwe_nonce: {
         Args: { _expires_at: string; _nonce: string }
         Returns: boolean
+      }
+      decide_review_suggestion: {
+        Args: {
+          _action: string
+          _config?: Json
+          _review_id: string
+          _source_candidate_id?: string
+          _suggestion?: Json
+          _suggestion_index: number
+          _user_id: string
+        }
+        Returns: string
       }
       go_live: {
         Args: {
