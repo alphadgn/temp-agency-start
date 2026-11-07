@@ -10,6 +10,7 @@
 <!-- LOVABLE:END -->
 
 ## Architecture rules
+- Paper suggestion research checks are immutable daily records bound to a canonical configuration hash; deterministic signal/fee checks never stand in for missing holdout, walk-forward or benchmark evidence and never grant live authority.
 - Per-TEMP entry cadence is stored on active assignments and runs through `agent-schedule.server.ts` with one atomic holder lease shared by cron, manual and browser triggers; timing never grants live authority or delays protective exits.
 - `src/` has its own `AGENTS.md`; read it before changing files there.
 - Kraken balances are read only through `src/lib/kraken-book.server.ts` (pure parsing in `src/domain/kraken-balance.ts`): one reader so every screen and the desk agree. That reader is shared across server instances through `kraken_book_cache` and the `claim_kraken_read` lease: only one instance calls Kraken's private API for a key at a time, so nonces arrive in order.
