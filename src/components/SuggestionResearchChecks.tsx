@@ -1,0 +1,26 @@
+import { useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { useServerFn } from "@tanstack/react-start";
+import { RefreshCw } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { readSuggestionResearch, runSuggestionResearchChecks } from "@/lib/suggestion-research.functions";
+import type { ResearchStage } from "@/domain/suggestion-research";
+
+export function SuggestionResearchChecks({ candidateId }: { candidateId: string }) {
+  const read = useServerFn(readSuggestionResearch);
+  const run = useServerFn(runSuggestionResearchChecks);
+  const checks = useQuery({ queryKey: ["suggestion-research", candidateId], queryFn: () => read({ data: { candidateId } }), refetchInterval: 60_000 });
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const stages = Array.isArray(checks.data?.stages) ? checks.data.stages as unknown as ResearchStage[] : [];
+  return <div className="mt-3 border-t-2 border-line-soft pt-2">
+    <div className="flex items-center justify-between gap-2"><h4>Research checks · PAPER</h4>
+      <Button size="icon" variant="ghost" title="Update research checks" aria-label="Update research checks" disabled={busy}
+        onClick={async () => { setBusy(true); setError(null); try { await run(); await checks.refetch(); } catch (e) { setError(e instanceof Error ? e.message : "Checks could not be updated."); } finally { setBusy(false); } }}><RefreshCw /></Button>
+    </div>
+    {!checks.data && !checks.isError && <p>Waiting for the first configuration and evidence check.</p>}
+    {stages.map((s) => <div key={s.name} className="mt-2"><p className="font-bold">{s.name} · {s.status}</p><ul className="list-disc pl-4">{s.reasons.map((r) => <li key={r}>{r}</li>)}</ul></div>)}
+    {checks.data && <p className="mt-2 text-ink-muted">Checked {new Date(checks.data.checked_at).toLocaleString()}</p>}
+    {(error || checks.error) && <p role="alert" className="mt-2 text-tie">{error || checks.error?.message}</p>}
+  </div>;
+}

@@ -44,6 +44,8 @@ Agency Settings `/agency`: solo or team, what a solo agent does when it needs in
 
 ## Agency Settings now steer real trading
 
+An accepted paper suggestion now has recorded Research, Fact-check and QC checks on its review. Research verifies the exact signal and protective stops. Fact-check recomputes recorded closed spot trades from their actual paper entry, exit, size and both fees; missing or inconsistent data blocks it. QC explicitly waits for missing exact-configuration walk-forward, holdout, deflated Sharpe and benchmark evidence, even if paper trades are profitable. These are evidence checks, not the completed three-agent strategy-generation team and not live approval. Checks are saved once per day for each configuration, run in bounded batches from the existing schedule, or updated with the refresh control. Changed configurations cannot reuse earlier checks.
+
 My Desk's Agent schedules shows each active TEMP's independent interval, last run, next due and last outcome or failure reason. Pause or resume an agent there without changing live settings. Default inherits the holder interval (Hedge Point inherits one minute). The existing scheduled checks pick up due agents without an open browser; browser and manual entry runs share the same holder lock. Agent timing never turns on live or Automatic. Protective exits and the separate paper research tournament keep their own timing. A failed run is recorded and retried at the agent's next interval; abandoned locks expire. No new recurring job is created.
 
 Every desk run, the schedule and every order decision read your saved Agency Settings fresh. Nothing is cached between runs.

@@ -2231,6 +2231,62 @@ export type Database = {
         }
         Relationships: []
       }
+      suggestion_research_checks: {
+        Row: {
+          candidate_id: string
+          check_day: string
+          checked_at: string
+          config_hash: string
+          id: string
+          stages: Json
+          user_id: string
+        }
+        Insert: {
+          candidate_id: string
+          check_day?: string
+          checked_at?: string
+          config_hash: string
+          id?: string
+          stages: Json
+          user_id: string
+        }
+        Update: {
+          candidate_id?: string
+          check_day?: string
+          checked_at?: string
+          config_hash?: string
+          id?: string
+          stages?: Json
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "suggestion_research_checks_candidate_id_fkey"
+            columns: ["candidate_id"]
+            isOneToOne: false
+            referencedRelation: "paper_tournament_candidates"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      suggestion_research_leases: {
+        Row: {
+          lease_token: string | null
+          lease_until: string | null
+          user_id: string
+        }
+        Insert: {
+          lease_token?: string | null
+          lease_until?: string | null
+          user_id: string
+        }
+        Update: {
+          lease_token?: string | null
+          lease_until?: string | null
+          user_id?: string
+        }
+        Relationships: []
+      }
       system_events: {
         Row: {
           at: string
@@ -2455,6 +2511,10 @@ export type Database = {
         Returns: boolean
       }
       claim_mail_test: { Args: { p_key_hash: string }; Returns: boolean }
+      claim_suggestion_research: {
+        Args: { _token: string; _user_id: string }
+        Returns: boolean
+      }
       consume_siwe_nonce: {
         Args: { _expires_at: string; _nonce: string }
         Returns: boolean

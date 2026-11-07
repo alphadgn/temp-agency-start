@@ -110,15 +110,15 @@ export const Route = createFileRoute("/api/public/cron/reconcile-orders")({
         // trading state, roster, posting, role) limited to the Hedge Point pass.
         let hedgeTicks = 0;
         try {
-          const { data: hedge } = await supabaseAdmin.from("strategies").select("user_id").eq("armed", true).eq("kind", "hedge_point").limit(1000);
+          const { data: hedge } = await supabaseAdmin.from("strategies").select("user_id").eq("armed", true).limit(1000);
           const hedgeUsers = [...new Set((hedge ?? []).map((r) => r.user_id))];
           if (hedgeUsers.length > 0) {
-            const { data: auto } = await supabaseAdmin.from("automation_settings").select("user_id").eq("enabled", true).in("user_id", hedgeUsers);
+            const { data: auto } = await supabaseAdmin.from("automation_settings").select("user_id,venue").eq("enabled", true).in("user_id", hedgeUsers);
             const url = new URL(request.url);
             const { runScheduledAgents } = await import("@/lib/agent-schedule.server");
             for (const row of auto ?? []) {
               try {
-                await runScheduledAgents({ supabase: supabaseAdmin, userId: row.user_id, mode: "live", now: Date.now(), origin: `${url.protocol}//${url.host}`, venue: "kraken", tick: "hedge" });
+                await runScheduledAgents({ supabase: supabaseAdmin, userId: row.user_id, mode: "live", now: Date.now(), origin: `${url.protocol}//${url.host}`, venue: row.venue === "kraken" || row.venue === "robinhood" || row.venue === "polymarket" ? row.venue : "both" });
                 hedgeTicks += 1;
               } catch {
                 failed += 1;

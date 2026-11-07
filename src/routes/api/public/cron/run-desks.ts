@@ -107,6 +107,16 @@ export const Route = createFileRoute("/api/public/cron/run-desks")({
 
         // 24-hour risk review: holders whose newest review is a day old, two per tick.
         try {
+          const { checkSuggestionResearch } = await import("@/lib/suggestion-research.server");
+          const { data: owners } = await supabaseAdmin.from("review_suggestion_decisions").select("user_id").eq("action", "paper").limit(50);
+          for (const userId of [...new Set((owners ?? []).map((d) => d.user_id))].slice(0, 2)) {
+            await checkSuggestionResearch(supabaseAdmin, userId, now);
+          }
+        } catch (e) {
+          console.error("[suggestion-research]", e instanceof Error ? e.message : e);
+        }
+
+        try {
           const { runDailyRiskReviews } = await import("@/lib/risk-review-daily.server");
           await runDailyRiskReviews(now);
         } catch (e) {

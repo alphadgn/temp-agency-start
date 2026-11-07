@@ -8,6 +8,7 @@ import { paperAdjustment, REVIEW_LIVE_BLOCKER } from "@/domain/review-paper";
 import type { Suggestion, SuggestionLabel } from "@/domain/risk-review";
 import { readPaperTournament } from "@/lib/tournament.functions";
 import { decideReviewSuggestion, readReviewDecisions } from "@/lib/review-paper.functions";
+import { SuggestionResearchChecks } from "@/components/SuggestionResearchChecks";
 
 export function ReviewSuggestionActions({ reviewId, index, suggestion }: { reviewId: string; index: number; suggestion: Suggestion & { label?: SuggestionLabel | undefined } }) {
   const qc = useQueryClient();
@@ -48,6 +49,7 @@ export function ReviewSuggestionActions({ reviewId, index, suggestion }: { revie
       {saved.action === "reject" ? <p>Rejected · {new Date(saved.created_at).toLocaleString()}</p> : <>
         <p className="font-bold">PAPER · {candidate?.name ?? "Research agent started"}</p>
         {candidate && <p className="mt-1">{candidate.stats.trades} closed trades · net after fees ${candidate.stats.netUsd.toFixed(2)} · drawdown ${candidate.stats.maxDrawdownUsd.toFixed(2)} · {candidate.gate.label}</p>}
+        {saved.candidate_id && <SuggestionResearchChecks candidateId={saved.candidate_id} />}
         <Link className="mt-2 inline-block underline" to="/strategy/$venue/$category" params={{ venue: "kraken", category: "crypto" }}>View paper research results</Link>
       </>}
     </div>

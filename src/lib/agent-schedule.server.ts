@@ -1,5 +1,3 @@
-import type { SupabaseClient } from "@supabase/supabase-js";
-import type { Database } from "@/integrations/supabase/types";
 import { agentDue, scheduledOutcome } from "@/domain/agent-schedule";
 import { runDeskFor, type RunDeskInput } from "@/lib/desk-run.server";
 
@@ -42,10 +40,10 @@ export async function runScheduledAgents(input: Omit<RunDeskInput, "tempId"> & {
       try {
         const outcome = await runDeskFor({ ...input, tempId: p.temp_id });
         const result = scheduledOutcome(outcome);
-        const { error: finishError } = await db.rpc("finish_desk_run", {
+        const { data: finished, error: finishError } = await db.rpc("finish_desk_run", {
           _user_id: userId, _token: token, _assignment_id: p.id, _status: result.status, _reason: result.reason,
         });
-        if (finishError) throw new Error("Agent run status could not be saved.");
+        if (finishError || !finished) throw new Error("Agent run status could not be saved or its lease expired.");
         proposed += outcome.proposed;
         ran++;
         reasons.push(`TEMP #${p.temp_id}: ${result.reason}`);
