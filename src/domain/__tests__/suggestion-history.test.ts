@@ -1,11 +1,18 @@
 import { describe, it, expect } from "vitest";
 import { replaySuggestionHistory, type HistoryPair } from "../suggestion-history";
+import { suggestionExitFamily, suggestionWalkForward } from "../suggestion-walk-forward";
 const day = 86_400_000;
 const config = { type: "spot", signal: { kind: "reentry", tf: 60, floorPoints: 1.5, meanBars: 20, rsiPeriod: 14, rsiBuyBelow: 30, spotEntry: "dip", logic: "or" }, exit: { order: "taker", cancelBars: 0, stop: { kind: "pct", pct: 3.5 }, trail: { kind: "pct", pct: 3.5 }, tpPct: 7.5 }, sweep: null };
 const candle = (t: number) => ({ t, o: 100, h: 100, l: 100, c: 100, v: 1 });
 const pair: HistoryPair = { pair: "XBT/USDC", minute: Array.from({ length: 32 * 1440 }, (_, i) => candle(i * 60_000)), signal: Array.from({ length: 32 * 24 }, (_, i) => candle(i * 3_600_000)), rules: { orderMin: 0.001, costMin: 1, tick: 0.01 }, costs: { stakeUsd: 10, takerFee: 0.004, makerFee: 0.0025, slippageBps: 10 } };
 const base = { config, pairs: [pair], budget: 250, freezeAt: 31 * day, now: 32 * day, feeSource: "test" };
 describe("exact configuration historical suggestion replay", () => {
+  it("real replay reports insufficient selector coverage without manufacturing picks", async () => {
+    const selection = await suggestionWalkForward({ ...base, configs: suggestionExitFamily(config) });
+    expect(selection.status).toBe("waiting");
+    expect(selection.configurations).toBe(4);
+    expect(selection.folds).toHaveLength(0);
+  });
   it("separates untouched forward data from historical windows", () => {
     const r = replaySuggestionHistory(base);
     expect(r.windows).toHaveLength(1);

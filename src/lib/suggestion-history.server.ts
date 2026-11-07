@@ -1,5 +1,6 @@
 import { historicalSuggestionConfig, replaySuggestionHistory, type HistoryPair, type SuggestionHistory } from "@/domain/suggestion-history";
 import { configHash } from "@/domain/suggestion-research";
+import { suggestionExitFamily, suggestionWalkForward } from "@/domain/suggestion-walk-forward";
 import { readCandles, krakenPairRules, paperFees, TOURNAMENT_PAIRS, type Db } from "./paper-market.server";
 
 /** Stored exact-pair bars and public rules only. No credential or order path. */
@@ -19,7 +20,9 @@ export async function suggestionHistory(db: Db, input: { userId: string; candida
       rules: r ?? { orderMin: NaN, costMin: null, tick: NaN }, costs: { stakeUsd: input.stake, takerFee: fees.taker(p.kraken), makerFee: fees.maker(p.kraken), slippageBps: 10 } };
   }));
   const result = replaySuggestionHistory({ config: input.config, pairs, budget: input.budget, freezeAt, now: input.now, feeSource: fees.source });
+  result.walkForward = await suggestionWalkForward({ configs: suggestionExitFamily(input.config), pairs,
+    budget: input.budget, freezeAt, now: input.now, feeSource: fees.source });
   result.reasons.push("Bounded check: up to 45 days of exact Kraken pairs; 10 bps assumed taker slippage. Missing bars block rather than being filled.");
-  result.evidenceHash = await configHash({ version: result.version, config: input.config, budget: input.budget, freezeAt, pairs });
+  result.evidenceHash = await configHash({ version: result.version, config: input.config, budget: input.budget, freezeAt, pairs, familyHash: result.walkForward.familyHash });
   return result;
 }

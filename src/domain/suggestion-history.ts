@@ -1,5 +1,6 @@
 import { z } from "zod";
 import type { Candle } from "./indicators";
+import type { SuggestionWalkForward } from "./suggestion-walk-forward";
 import { reentryCandidates } from "./exit-config-backtest";
 import { runSweep, withSignalFeatures, type SweepBars, type SweepCosts, type SweepTrade } from "./exit-sweep";
 
@@ -19,7 +20,7 @@ export const historicalSuggestionConfig = z.object({
 
 export type HistoryPair = { pair: string; signal: readonly Candle[]; minute: readonly Candle[]; rules: { orderMin: number; costMin: number | null; tick: number }; costs: SweepCosts };
 export type HistoryWindow = { from: number; to: number; trades: number; netUsd: number; drawdownUsd: number; openAtEnd: number; cashNetUsd: number; buyHoldNetUsd: number | null };
-export type SuggestionHistory = { version: "reentry-fixed-v1"; status: "available" | "waiting" | "blocked"; reasons: string[]; freezeAt: number; windows: HistoryWindow[]; holdout: HistoryWindow | null; feeSource: string; evidenceHash?: string };
+export type SuggestionHistory = { version: "reentry-fixed-v1"; status: "available" | "waiting" | "blocked"; reasons: string[]; freezeAt: number; windows: HistoryWindow[]; holdout: HistoryWindow | null; feeSource: string; evidenceHash?: string; walkForward?: SuggestionWalkForward };
 const DAY = 86_400_000;
 
 function validSeries(bars: readonly Candle[], interval: number, now: number): boolean {

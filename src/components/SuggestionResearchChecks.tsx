@@ -24,6 +24,16 @@ export function SuggestionResearchChecks({ candidateId }: { candidateId: string 
         <p className="font-bold">BACKTEST · exact Re-entry configuration</p>
         <p>Costs: {s.history.feeSource}</p>
         <p>Forward holdout starts {new Date(s.history.freezeAt).toLocaleString()}</p>
+        {s.history.walkForward && <div className="mt-2">
+          <p className="font-bold">Walk-forward exit selection · {s.history.walkForward.status}</p>
+          <p>{s.history.walkForward.configurations} exact configurations · {s.history.walkForward.trainMonths} training months / {s.history.walkForward.testMonths} test months</p>
+          <ul className="list-disc pl-4">{s.history.walkForward.reasons.map((r) => <li key={r}>{r}</li>)}</ul>
+          {s.history.walkForward.folds.map((f) => <div key={f.trainFrom} className="mt-2 border-t border-line-soft pt-2">
+            <p>Test {new Date(f.trainTo).toLocaleDateString()} to {new Date(f.testTo).toLocaleDateString()}</p>
+            <p>Training net {f.train ? `$${f.train.netUsd.toFixed(2)}` : "unknown"} · test net {f.test && !f.reasons.length ? `$${f.test.netUsd.toFixed(2)}` : "comparison incomplete"}</p>
+            <ul className="list-disc pl-4">{f.reasons.map((r) => <li key={r}>{r}</li>)}</ul>
+          </div>)}
+        </div>}
         {[...s.history.windows.map((w) => ({ ...w, label: "Historical window" })), ...(s.history.holdout ? [{ ...s.history.holdout, label: "Forward holdout" }] : [])].map((w) => <dl key={`${w.label}-${w.from}`} className="mt-2 border-t border-line-soft pt-2">
           <dt className="font-bold">{w.label} · {new Date(w.from).toLocaleDateString()} to {new Date(w.to).toLocaleDateString()}</dt>
           <dd>{w.trades} closed trades · closed net ${w.netUsd.toFixed(2)} · closed drawdown ${w.drawdownUsd.toFixed(2)}</dd>
