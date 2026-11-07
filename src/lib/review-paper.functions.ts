@@ -37,7 +37,7 @@ export const decideReviewSuggestion = createServerFn({ method: "POST" })
       config = prepared.config as Json;
     }
     const { supabaseAdmin: db } = await import("@/integrations/supabase/client.server");
-    const { error: saveError } = await db.rpc("decide_review_suggestion", { _user_id: context.userId, _review_id: data.reviewId, _suggestion_index: data.index, _action: data.action, _source_candidate_id: data.sourceCandidateId, _config: config, _suggestion: suggestion as Json });
+    const { error: saveError } = await db.rpc("decide_review_suggestion", { _user_id: context.userId, _review_id: data.reviewId, _suggestion_index: data.index, _action: data.action, ...(data.sourceCandidateId ? { _source_candidate_id: data.sourceCandidateId } : {}), _config: config, _suggestion: suggestion as Json });
     if (saveError) {
       const known = ["Paper reserve needs at least $250", "Paper research is updating. Retry shortly", "Start a paper research account first", "Eligible paper research agent not found"];
       return { ok: false, reason: known.includes(saveError.message) ? saveError.message : "The decision could not be saved. Live settings are unchanged." };

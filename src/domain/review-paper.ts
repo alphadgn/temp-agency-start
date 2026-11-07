@@ -14,7 +14,7 @@ export const REVIEW_PAPER_STAKE = 10;
 export const REVIEW_LIVE_BLOCKER = "Go live unavailable: this adjustment has not passed Research, Fact-check, QC and the full paper qualification gate.";
 
 /** Deliberately narrow: never turn prose, authority changes or missing fields into a trade. */
-export function paperAdjustment(s: Suggestion & { label?: SuggestionLabel }, config: unknown): { ok: true; config: Record<string, unknown> } | { ok: false; reason: string } {
+export function paperAdjustment(s: Suggestion & { label?: SuggestionLabel | undefined }, config: unknown): { ok: true; config: Record<string, unknown> } | { ok: false; reason: string } {
   if (s.label === "applied by the app") return { ok: false, reason: "This setting is already enforced by the app." };
   const field = s.setting.trim();
   if (!["stop_loss_pct", "trailing_stop_pct", "take_profit_pct"].includes(field)) return { ok: false, reason: "Paper testing currently supports exact stop_loss_pct, trailing_stop_pct and take_profit_pct adjustments only. Other settings need the guarded strategy editor." };

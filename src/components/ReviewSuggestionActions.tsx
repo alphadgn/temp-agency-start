@@ -9,7 +9,7 @@ import type { Suggestion, SuggestionLabel } from "@/domain/risk-review";
 import { readPaperTournament } from "@/lib/tournament.functions";
 import { decideReviewSuggestion, readReviewDecisions } from "@/lib/review-paper.functions";
 
-export function ReviewSuggestionActions({ reviewId, index, suggestion }: { reviewId: string; index: number; suggestion: Suggestion & { label?: SuggestionLabel } }) {
+export function ReviewSuggestionActions({ reviewId, index, suggestion }: { reviewId: string; index: number; suggestion: Suggestion & { label?: SuggestionLabel | undefined } }) {
   const qc = useQueryClient();
   const read = useServerFn(readReviewDecisions);
   const tournament = useServerFn(readPaperTournament);
