@@ -142,6 +142,17 @@ export const Route = createFileRoute("/api/public/cron/run-desks")({
           console.error("[category-health]", e instanceof Error ? e.message : e);
         }
 
+        // Current Market Conditions (NFA): once per 4-hour slot, public Kraken data, never places.
+        try {
+          const { runMarketConditions } = await import("@/lib/market-conditions.server");
+          const mc = await runMarketConditions(now);
+          if (mc.ran || mc.errors.length) {
+            const { logSystemEvent } = await import("@/lib/admin.server");
+            await logSystemEvent("market-conditions", mc.errors.length === 0, mc.errors.join("; ") || `slot ${mc.slot}`);
+          }
+        } catch (e) {
+          console.error("[market-conditions]", e instanceof Error ? e.message : e);
+        }
         // Collection Performance (public home): OpenSea floor, sales and volume
         // for the TEMP collection, at most every 10 minutes. Public market data
         // only; never touches a trade, a wallet or a holder's record.

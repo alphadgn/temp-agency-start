@@ -218,6 +218,13 @@
       "when": 1794046555372,
       "tag": "0030_market_conditions",
       "breakpoints": true
+    },
+    {
+      "idx": 31,
+      "version": "7",
+      "when": 1794046607562,
+      "tag": "0031_market_conditions_server_only",
+      "breakpoints": true
     }
   ]
 }

@@ -4,16 +4,18 @@
  * paper       green   anything on paper
  * live_low    yellow  live, low priority (a buy filled, a take-profit, a proposal, a risk review)
  * live_severe orange  live, severe (a stop-loss sold, a category turned Failing)
+ * market      deep orange, ringed: Current Market Conditions update (NFA)
  * critical    red     an unprotected live position, an exit that failed 3+ times, or trading stopped (kill switch)
  */
 
-export type Severity = "paper" | "live_low" | "live_severe" | "critical";
-export const SEVERITY_ORDER: readonly Severity[] = ["critical", "live_severe", "live_low", "paper"];
+export type Severity = "paper" | "live_low" | "live_severe" | "critical" | "market";
+export const SEVERITY_ORDER: readonly Severity[] = ["critical", "live_severe", "market", "live_low", "paper"];
 export const SEVERITY_LABEL: Record<Severity, string> = {
   critical: "Critical",
   live_severe: "Live, severe",
   live_low: "Live",
   paper: "Paper",
+  market: "Market update (NFA)",
 };
 
 export type NotifyEvent =
@@ -24,7 +26,8 @@ export type NotifyEvent =
   | { kind: "proposal"; mode: "live" | "paper" }
   | { kind: "risk_review" }
   | { kind: "category_failing" }
-  | { kind: "trading_stopped" };
+  | { kind: "trading_stopped" }
+  | { kind: "market_conditions" };
 
 export function severityOf(e: NotifyEvent): Severity {
   switch (e.kind) {
@@ -44,6 +47,8 @@ export function severityOf(e: NotifyEvent): Severity {
       return "live_severe";
     case "trading_stopped":
       return "critical";
+    case "market_conditions":
+      return "market";
   }
 }
 

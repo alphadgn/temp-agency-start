@@ -46,7 +46,7 @@ export const SECTIONS: Record<
       { label: "My desk", to: "/dashboard" },
       { label: "Live Trading Settings", to: "/live-trading" },
       { label: "Strategy", to: "/strategy", menu: "strategy-sources" },
-      { label: "Risk management and review", to: "/risk-review" },
+      { label: "Daily risk review & updates", to: "/risk-review" },
       { label: "The Floor", to: "/floor" },
       { label: "Agency Settings", to: "/agency" },
     ],
