@@ -115,10 +115,10 @@ export const Route = createFileRoute("/api/public/cron/reconcile-orders")({
           if (hedgeUsers.length > 0) {
             const { data: auto } = await supabaseAdmin.from("automation_settings").select("user_id").eq("enabled", true).in("user_id", hedgeUsers);
             const url = new URL(request.url);
-            const { runDeskFor } = await import("@/lib/desk-run.server");
+            const { runScheduledAgents } = await import("@/lib/agent-schedule.server");
             for (const row of auto ?? []) {
               try {
-                await runDeskFor({ supabase: supabaseAdmin, userId: row.user_id, mode: "live", now: Date.now(), origin: `${url.protocol}//${url.host}`, venue: "kraken", tick: "hedge" });
+                await runScheduledAgents({ supabase: supabaseAdmin, userId: row.user_id, mode: "live", now: Date.now(), origin: `${url.protocol}//${url.host}`, venue: "kraken", tick: "hedge" });
                 hedgeTicks += 1;
               } catch {
                 failed += 1;
