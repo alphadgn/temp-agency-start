@@ -239,4 +239,5 @@
 - [x] Continue 2026-11-07: durable per-TEMP timing and shared scheduled-run claims; live authority unchanged
 - [x] Recorded paper-suggestion Research configuration / Fact-check fee checks / QC blockers, bound to exact configuration and day; not the complete strategy-generation team
 - [ ] Complete Research → Fact-check → QC strategy generation, exact-config walk-forward/holdout/DSR/benchmarks, retry policy, and live qualification handoff; implementation remains unfinished
+- [ ] Continue build: exact Re-entry historical replay, separated forward holdout and fee-adjusted cash/buy-and-hold evidence on recorded research checks; fail closed on missing history or unsupported settings
 - [ ] Publish only after separate owner approval; no real orders during implementation
