@@ -1,4 +1,5 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { MarketConditionsPanel } from "@/components/MarketConditionsPanel";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { useEffect, useMemo, useState } from "react";
@@ -24,9 +25,9 @@ import { useWalletIdentity } from "@/lib/wallet-slots";
 export const Route = createFileRoute("/_authenticated/risk-review")({
   head: () => ({
     meta: [
-      { title: "Risk management and review: TEMP Agency" },
+      { title: "Daily risk review & updates: TEMP Agency" },
       { name: "description", content: "What your armed strategy risks per trade and in total, editable in place, plus the daily risk review of your own records. Not financial advice." },
-      { property: "og:title", content: "Risk management and review: TEMP Agency" },
+      { property: "og:title", content: "Daily risk review & updates: TEMP Agency" },
       { property: "og:description", content: "Worst-case loss, fees, reward:risk and the account-loss limit for your current settings, and the daily risk review." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
@@ -196,8 +197,9 @@ function RiskReviewPage() {
   return (
     <main className="mx-auto max-w-6xl px-4 py-6">
       <SectionTabs section="agency" />
-      <h1 className="text-2xl">Risk management and review</h1>
+      <h1 className="text-2xl">Daily risk review & updates</h1>
       <RiskManagementPanel />
+      <MarketConditionsPanel />
       <h2 className="mt-8 text-xl">Daily risk review</h2>
       <p className="mt-2 max-w-3xl text-sm">
         Every 24 hours an agent reads your armed strategy's settings and the last 30 days on your own record, then names the
