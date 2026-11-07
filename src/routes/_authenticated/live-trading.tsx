@@ -17,6 +17,7 @@ export const Route = createFileRoute("/_authenticated/live-trading")({
           "Real money: the Polymarket signing key, the Kraken spot connection, the Robinhood connection and the Kalshi key your TEMPs trade through.",
       },
       { property: "og:title", content: "Live Trading Settings: TEMP Agency" },
+      { property: "og:description", content: "Manage the venue connections and explicit real-funds trading settings used by your TEMPs." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
     ],

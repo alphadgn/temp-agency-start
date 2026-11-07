@@ -1,7 +1,8 @@
 import { z } from "zod";
 import { candidateStats, gateStatus, type ClosedTrade } from "./paper-tournament";
+import type { SuggestionHistory } from "./suggestion-history";
 
-export type ResearchStage = { name: "Research" | "Fact-check" | "QC"; status: "passed" | "blocked" | "waiting"; reasons: string[] };
+export type ResearchStage = { name: "Research" | "Fact-check" | "QC"; status: "passed" | "blocked" | "waiting"; reasons: string[]; history?: SuggestionHistory };
 const configSchema = z.object({
   type: z.literal("spot"),
   signal: z.object({ kind: z.enum(["reentry", "pullback", "hedge"]) }).passthrough(),
@@ -14,7 +15,7 @@ const configSchema = z.object({
 export type EvidenceTrade = ClosedTrade & { entry: number | null; exit: number | null; qty: number | null; entryFee: number | null; exitFee: number | null };
 
 /** Recorded checks, not a substitute for a historical Research/Fact-check/QC team. */
-export function suggestionResearchChecks(input: { config: unknown; trades: readonly EvidenceTrade[]; budget: number; stake: number; startedAt: number; now: number; pLoss90: number | null }): ResearchStage[] {
+export function suggestionResearchChecks(input: { config: unknown; trades: readonly EvidenceTrade[]; budget: number; stake: number; startedAt: number; now: number; pLoss90: number | null; history?: SuggestionHistory }): ResearchStage[] {
   const parsed = configSchema.safeParse(input.config);
   const research: ResearchStage = { name: "Research", status: parsed.success ? "passed" : "blocked", reasons: parsed.success ? ["Exact paper configuration has a supported signal and both protective stops."] : ["The exact signal and protective stops could not be verified."] };
   const problems: string[] = [];
@@ -32,7 +33,8 @@ export function suggestionResearchChecks(input: { config: unknown; trades: reado
     const gate = gateStatus({ stats, trades: input.trades, budgetUsd: input.budget, stakeUsd: input.stake, startedAt: input.startedAt, now: input.now, pLoss90: input.pLoss90 });
     if (!gate.full?.pass) reasons.push(gate.label, ...gate.reasons);
   } else reasons.push("Research and Fact-check must both pass first.");
-  return [research, fact, { name: "QC", status: "waiting", reasons }];
+  if (input.history) reasons.push(...input.history.reasons);
+  return [research, fact, { name: "QC", status: input.history?.status === "blocked" ? "blocked" : "waiting", reasons, ...(input.history ? { history: input.history } : {}) }];
 }
 
 export async function configHash(config: unknown): Promise<string> {

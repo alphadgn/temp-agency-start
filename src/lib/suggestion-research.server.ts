@@ -1,6 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database, Json } from "@/integrations/supabase/types";
 import { configHash, suggestionResearchChecks } from "@/domain/suggestion-research";
+import { suggestionHistory } from "./suggestion-history.server";
 
 /** Bounded, single-flight daily evidence checks. No model, credentials or order paths. */
 export async function checkSuggestionResearch(db: SupabaseClient<Database>, userId: string, now = Date.now()) {
@@ -33,7 +34,8 @@ export async function checkSuggestionResearch(db: SupabaseClient<Database>, user
       if ((rows?.length ?? 0) > 5000) throw new Error("Research evidence exceeds this check's limit; complete review is required.");
       const trades = (rows ?? []).map((t) => ({ openedAt: t.opened_at ? Date.parse(t.opened_at) : NaN, closedAt: t.closed_at ? Date.parse(t.closed_at) : NaN,
         netUsd: t.net_usd === null ? NaN : Number(t.net_usd), entry: t.entry_price, exit: t.exit_price, qty: t.qty, entryFee: t.entry_fee_usd, exitFee: t.exit_fee_usd }));
-      const stages = suggestionResearchChecks({ config: c.config, trades, budget: Number(c.initial_budget_usd), stake: Number(c.stake_usd), startedAt: Date.parse(c.started_at), now, pLoss90: null });
+      const history = await suggestionHistory(db, { userId, candidateId: c.id, config: c.config, hash, budget: Number(c.initial_budget_usd), stake: Number(c.stake_usd), now });
+      const stages = suggestionResearchChecks({ config: c.config, trades, budget: Number(c.initial_budget_usd), stake: Number(c.stake_usd), startedAt: Date.parse(c.started_at), now, pLoss90: null, history });
       const { error: saveError } = await db.from("suggestion_research_checks").insert({ user_id: userId, candidate_id: c.id, config_hash: hash, check_day: day, checked_at: new Date(now).toISOString(), stages: stages as unknown as Json });
       if (saveError && saveError.code !== "23505") throw new Error("Research checks could not be saved.");
       checked++;
