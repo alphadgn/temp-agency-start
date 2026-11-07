@@ -1,0 +1,77 @@
+import { useState } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useServerFn } from "@tanstack/react-start";
+import { Link } from "@tanstack/react-router";
+import { FlaskConical, X, LockKeyhole } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { paperAdjustment, REVIEW_LIVE_BLOCKER } from "@/domain/review-paper";
+import type { Suggestion, SuggestionLabel } from "@/domain/risk-review";
+import { readPaperTournament } from "@/lib/tournament.functions";
+import { decideReviewSuggestion, readReviewDecisions } from "@/lib/review-paper.functions";
+
+export function ReviewSuggestionActions({ reviewId, index, suggestion }: { reviewId: string; index: number; suggestion: Suggestion & { label?: SuggestionLabel } }) {
+  const qc = useQueryClient();
+  const read = useServerFn(readReviewDecisions);
+  const tournament = useServerFn(readPaperTournament);
+  const decide = useServerFn(decideReviewSuggestion);
+  const decisions = useQuery({ queryKey: ["review-decisions", reviewId], queryFn: () => read({ data: { reviewId } }) });
+  const paper = useQuery({ queryKey: ["paper-tournament"], queryFn: () => tournament(), refetchInterval: 60_000 });
+  const [sourceId, setSourceId] = useState("");
+  const [confirming, setConfirming] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const saved = decisions.data?.find((d) => d.suggestion_index === index);
+  const eligible = paper.data?.candidates.filter((c) => c.status === "running" && c.venue === "kraken" && paperAdjustment(suggestion, c.config).ok) ?? [];
+  const selected = eligible.find((c) => c.id === sourceId) ?? eligible[0];
+  const candidate = paper.data?.candidates.find((c) => c.id === saved?.candidate_id);
+  const reserve = paper.data?.account?.reserveUsd;
+
+  async function submit(action: "paper" | "reject") {
+    setBusy(true);
+    setError(null);
+    try {
+      const result = await decide({ data: { reviewId, index, action, ...(action === "paper" && selected ? { sourceCandidateId: selected.id } : {}) } });
+      if (!result.ok) setError(result.reason);
+      else {
+        setConfirming(false);
+        await Promise.all([qc.invalidateQueries({ queryKey: ["review-decisions", reviewId] }), qc.invalidateQueries({ queryKey: ["paper-tournament"] })]);
+      }
+    } catch {
+      setError("The decision could not be saved. Live settings are unchanged.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  if (saved) return (
+    <div className="mt-3 border-t-2 border-line-soft pt-2 font-mono text-xs">
+      {saved.action === "reject" ? <p>Rejected · {new Date(saved.created_at).toLocaleString()}</p> : <>
+        <p className="font-bold">PAPER · {candidate?.name ?? "Research agent started"}</p>
+        {candidate && <p className="mt-1">{candidate.stats.trades} closed trades · net after fees ${candidate.stats.netUsd.toFixed(2)} · drawdown ${candidate.stats.maxDrawdownUsd.toFixed(2)} · {candidate.gate.label}</p>}
+        <Link className="mt-2 inline-block underline" to="/strategy/$venue/$category" params={{ venue: "kraken", category: "crypto" }}>View paper research results</Link>
+      </>}
+    </div>
+  );
+
+  return (
+    <div className="mt-3 space-y-2">
+      {eligible.length > 0 && <label className="block font-mono text-xs">Paper research agent
+        <select aria-label={`Paper research agent for suggestion ${index + 1}`} value={selected?.id ?? ""} onChange={(e) => { setSourceId(e.target.value); setConfirming(false); }} className="mt-1 block w-full min-w-0 border-2 border-line bg-paper p-2">
+          {eligible.map((c) => <option key={c.id} value={c.id}>{c.name} · PAPER</option>)}
+        </select>
+      </label>}
+      <div className="flex flex-wrap gap-2">
+        <Button variant="outline" className="min-h-11 rounded-none border-2 border-line bg-lime font-mono text-xs" disabled={busy || !decisions.isSuccess || !selected || reserve === undefined || reserve < 250} onClick={() => setConfirming(true)}><FlaskConical />Trade paper</Button>
+        <Button variant="outline" title={REVIEW_LIVE_BLOCKER} className="min-h-11 rounded-none border-2 font-mono text-xs" disabled><LockKeyhole />Go live</Button>
+        <Button variant="outline" className="min-h-11 rounded-none border-2 border-line font-mono text-xs" disabled={busy || !decisions.isSuccess} onClick={() => void submit("reject")}><X />{busy ? "Saving..." : "Reject"}</Button>
+      </div>
+      <p className="font-mono text-xs text-ink-muted">{REVIEW_LIVE_BLOCKER}</p>
+      {paper.isError || decisions.isError ? <p role="alert" className="font-mono text-xs text-tie">Paper research or saved decisions could not be read. Retry by reopening this review.</p> : !paper.isPending && !selected ? <p className="font-mono text-xs text-ink-muted">No running paper research agent matches this exact adjustment.</p> : reserve !== undefined && reserve < 250 ? <p className="font-mono text-xs text-ink-muted">PAPER reserve ${reserve.toFixed(2)}. A new research agent needs $250.</p> : null}
+      {confirming && selected && <div className="border-t-2 border-line pt-2 font-mono text-xs">
+        <p>Start a separate PAPER copy of {selected.name} with this adjustment? $250 comes from your paper reserve, with $10 per trade. Your live strategy and existing trades stay unchanged. Entries wait for real market signals.</p>
+        <div className="mt-2 flex flex-wrap gap-2"><Button variant="outline" className="min-h-11 rounded-none border-2 border-line bg-lime" disabled={busy} onClick={() => void submit("paper")}><FlaskConical />{busy ? "Starting..." : "Confirm paper"}</Button><Button variant="ghost" className="min-h-11 rounded-none" disabled={busy} onClick={() => setConfirming(false)}>Cancel</Button></div>
+      </div>}
+      {error && <p role="alert" className="font-mono text-xs text-tie">{error}</p>}
+    </div>
+  );
+}

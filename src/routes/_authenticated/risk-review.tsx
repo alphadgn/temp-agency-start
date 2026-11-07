@@ -6,6 +6,7 @@ import { useEffect, useMemo, useState } from "react";
 
 import { SectionTabs } from "@/components/SectionTabs";
 import { RiskManagementPanel } from "@/components/RiskManagementPanel";
+import { ReviewSuggestionActions } from "@/components/ReviewSuggestionActions";
 import { foldRoster } from "@/domain/roster";
 import { padTokenId } from "@/domain/token";
 import { tidyReview } from "@/domain/risk-review";
@@ -68,7 +69,7 @@ function ReviewView({ rec, baseText }: { rec: ReviewRecord; baseText: string | n
       </ul>
       <h3 className="mt-3 text-base">Suggested adjustments</h3>
       <p className="text-xs text-ink-muted">
-        Every suggestion is checked by the app first. A holder choice can be applied: Apply opens the strategy form pre-filled and you confirm and save there. Anything the app already enforces is marked and has no Apply.
+        Holder choices are not applied automatically. Paper research is separate from live funds.
       </p>
       {r.adjustments.length === 0 && <p className="text-sm text-ink-muted">None left after the check.</p>}
       <ul className="mt-1 space-y-2">
@@ -85,6 +86,8 @@ function ReviewView({ rec, baseText }: { rec: ReviewRecord; baseText: string | n
             <p className="mt-1">{a.why}</p>
             <p className="mt-1 text-xs text-ink-muted">Expected effect: {a.expectedEffect}</p>
             {a.label !== "applied by the app" && (
+              <>
+              <ReviewSuggestionActions reviewId={rec.id} index={i} suggestion={a} />
               <button
                 type="button"
                 className="stencil mt-2 min-h-11 border-2 border-line bg-lime px-3 py-1"
@@ -102,6 +105,7 @@ function ReviewView({ rec, baseText }: { rec: ReviewRecord; baseText: string | n
               >
                 Apply
               </button>
+              </>
             )}
           </li>
         ))}
