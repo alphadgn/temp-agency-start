@@ -44,6 +44,8 @@ Agency Settings `/agency`: solo or team, what a solo agent does when it needs in
 
 ## Agency Settings now steer real trading
 
+My Desk's Agent schedules shows each active TEMP's independent interval, last run, next due and last outcome or failure reason. Pause or resume an agent there without changing live settings. Default inherits the holder interval (Hedge Point inherits one minute). The existing scheduled checks pick up due agents without an open browser; browser and manual entry runs share the same holder lock. Agent timing never turns on live or Automatic. Protective exits and the separate paper research tournament keep their own timing. A failed run is recorded and retried at the agent's next interval; abandoned locks expire. No new recurring job is created.
+
 Every desk run, the schedule and every order decision read your saved Agency Settings fresh. Nothing is cached between runs.
 
 - Solo: every posted TEMP trades. Team: Research Desk II, Copilot, The Floor and "auto" roles may propose or place orders. Research and Training roles log their work and never place an order. My Desk shows each TEMP's role, whether it may trade, and why it did not trade on its last run if the settings stopped it.
