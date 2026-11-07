@@ -219,3 +219,13 @@
 - [x] 3 Collection Performance built: stored snapshots, floor points and sales; floor/avg sale/volume/sales chart; headline numbers; ranges 24H-ALL; View on OpenSea
 - [ ] 4 OpenSea key (`OPENSEA_API_KEY`) to be added by the founder in Project Settings -> Secrets; until then the chart says data is not connected
 - [ ] 5 Publish so the 5-minute job starts reading OpenSea (on request)
+
+## 2026-11-07: port of local Next.js fixes (paper first, no publish)
+- [x] Item 10: tab renamed "Daily risk review & updates"; bubble update icon
+- [x] Item 12: Current Market Conditions, NFA (4h, BTC/ETH/SOL, Kraken public, orange "market" notices, informational only)
+- [ ] Item 1: autonomy root causes: waits on CHANGES.md Round 1 (owner chose to build from summary; current cron already runs agents)
+- [ ] Item 2: per-agent editable schedules
+- [ ] Items 3, 5, 7: typed desks, 5x leverage cap, US perps geo gating. Owner chose to change the no-leverage rule; live leverage still needs a risk review and new live order paths, so paper first
+- [ ] Items 8, 9: perps funding-trend (paper), three-stage strategy team
+- [ ] Items 6, 11: suggestions and Trade paper / Go live / Reject decisions
+- [ ] Paper demo of every item on preview, diff review, owner approves publish
