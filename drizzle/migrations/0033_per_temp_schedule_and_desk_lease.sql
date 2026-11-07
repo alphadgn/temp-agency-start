@@ -1,0 +1,9 @@
+ALTER TABLE public.assignments ADD COLUMN schedule_enabled boolean NOT NULL DEFAULT true, ADD COLUMN schedule_interval_minutes integer, ADD COLUMN schedule_last_run_at timestamptz, ADD COLUMN schedule_status text NOT NULL DEFAULT 'not_run', ADD COLUMN schedule_reason text;
+ALTER TABLE public.assignments ADD CONSTRAINT assignments_schedule_interval CHECK (schedule_interval_minutes IS NULL OR schedule_interval_minutes BETWEEN 1 AND 1440);
+ALTER TABLE public.automation_settings ADD COLUMN run_lease_token uuid, ADD COLUMN run_lease_until timestamptz;
+CREATE OR REPLACE FUNCTION public.claim_desk_run(_user_id uuid, _token uuid) RETURNS boolean LANGUAGE plpgsql SECURITY DEFINER SET search_path = public AS $$ BEGIN UPDATE public.automation_settings SET run_lease_token = _token, run_lease_until = now() + interval '10 minutes' WHERE user_id = _user_id AND (run_lease_until IS NULL OR run_lease_until <= now()); RETURN FOUND; END; $$;
+REVOKE ALL ON FUNCTION public.claim_desk_run(uuid,uuid) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.claim_desk_run(uuid,uuid) TO service_role;
+CREATE OR REPLACE FUNCTION public.finish_desk_run(_user_id uuid, _token uuid, _assignment_id uuid, _status text, _reason text) RETURNS boolean LANGUAGE plpgsql SECURITY DEFINER SET search_path = public AS $$ BEGIN IF NOT EXISTS (SELECT 1 FROM public.automation_settings WHERE user_id = _user_id AND run_lease_token = _token AND run_lease_until > now()) THEN RETURN false; END IF; UPDATE public.assignments SET schedule_last_run_at = now(), schedule_status = _status, schedule_reason = left(_reason,2000) WHERE id = _assignment_id AND user_id = _user_id; RETURN FOUND; END; $$;
+REVOKE ALL ON FUNCTION public.finish_desk_run(uuid,uuid,uuid,text,text) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.finish_desk_run(uuid,uuid,uuid,text,text) TO service_role;

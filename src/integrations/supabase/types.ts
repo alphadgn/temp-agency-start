@@ -120,6 +120,11 @@ export type Database = {
           id: string
           job: string
           mode: string
+          schedule_enabled: boolean
+          schedule_interval_minutes: number | null
+          schedule_last_run_at: string | null
+          schedule_reason: string | null
+          schedule_status: string
           temp_id: number
           user_id: string
           venue: string
@@ -130,6 +135,11 @@ export type Database = {
           id?: string
           job: string
           mode?: string
+          schedule_enabled?: boolean
+          schedule_interval_minutes?: number | null
+          schedule_last_run_at?: string | null
+          schedule_reason?: string | null
+          schedule_status?: string
           temp_id: number
           user_id: string
           venue?: string
@@ -140,6 +150,11 @@ export type Database = {
           id?: string
           job?: string
           mode?: string
+          schedule_enabled?: boolean
+          schedule_interval_minutes?: number | null
+          schedule_last_run_at?: string | null
+          schedule_reason?: string | null
+          schedule_status?: string
           temp_id?: number
           user_id?: string
           venue?: string
@@ -153,6 +168,8 @@ export type Database = {
           interval_minutes: number
           last_run_at: string | null
           mode: string
+          run_lease_token: string | null
+          run_lease_until: string | null
           user_id: string
           venue: string
         }
@@ -162,6 +179,8 @@ export type Database = {
           interval_minutes?: number
           last_run_at?: string | null
           mode?: string
+          run_lease_token?: string | null
+          run_lease_until?: string | null
           user_id: string
           venue?: string
         }
@@ -171,6 +190,8 @@ export type Database = {
           interval_minutes?: number
           last_run_at?: string | null
           mode?: string
+          run_lease_token?: string | null
+          run_lease_until?: string | null
           user_id?: string
           venue?: string
         }
@@ -2421,6 +2442,10 @@ export type Database = {
         Args: { p_from?: string; p_interval: number; p_pair: string }
         Returns: Json
       }
+      claim_desk_run: {
+        Args: { _token: string; _user_id: string }
+        Returns: boolean
+      }
       claim_help_desk_message: {
         Args: { p_identity_hash: string; p_limit: number }
         Returns: boolean
@@ -2445,6 +2470,16 @@ export type Database = {
           _user_id: string
         }
         Returns: string
+      }
+      finish_desk_run: {
+        Args: {
+          _assignment_id: string
+          _reason: string
+          _status: string
+          _token: string
+          _user_id: string
+        }
+        Returns: boolean
       }
       go_live: {
         Args: {
