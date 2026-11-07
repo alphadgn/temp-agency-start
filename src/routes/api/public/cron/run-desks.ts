@@ -142,9 +142,7 @@ export const Route = createFileRoute("/api/public/cron/run-desks")({
           console.error("[category-health]", e instanceof Error ? e.message : e);
         }
 
-        // Collection Performance (public home): OpenSea floor, sales and volume
-        // for the TEMP collection, at most every 10 minutes. Public market data
-        // only; never touches a trade, a wallet or a holder's record.
+        // Current Market Conditions (NFA): once per 4-hour slot, public Kraken data, never places.
         try {
           const { runMarketConditions } = await import("@/lib/market-conditions.server");
           const mc = await runMarketConditions(now);
@@ -155,6 +153,9 @@ export const Route = createFileRoute("/api/public/cron/run-desks")({
         } catch (e) {
           console.error("[market-conditions]", e instanceof Error ? e.message : e);
         }
+        // Collection Performance (public home): OpenSea floor, sales and volume
+        // for the TEMP collection, at most every 10 minutes. Public market data
+        // only; never touches a trade, a wallet or a holder's record.
         try {
           const { refreshCollectionMarket } = await import("@/lib/opensea.server");
           const market = await refreshCollectionMarket(supabaseAdmin, now);
