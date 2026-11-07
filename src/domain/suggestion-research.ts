@@ -34,7 +34,8 @@ export function suggestionResearchChecks(input: { config: unknown; trades: reado
     if (!gate.full?.pass) reasons.push(gate.label, ...gate.reasons);
   } else reasons.push("Research and Fact-check must both pass first.");
   if (input.history) reasons.push(...input.history.reasons);
-  return [research, fact, { name: "QC", status: input.history?.status === "blocked" ? "blocked" : "waiting", reasons, ...(input.history ? { history: input.history } : {}) }];
+  if (input.history?.walkForward) reasons.push(...input.history.walkForward.reasons);
+  return [research, fact, { name: "QC", status: input.history?.status === "blocked" || input.history?.walkForward?.status === "blocked" ? "blocked" : "waiting", reasons, ...(input.history ? { history: input.history } : {}) }];
 }
 
 export async function configHash(config: unknown): Promise<string> {
