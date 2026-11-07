@@ -124,6 +124,8 @@ export interface RunDeskInput {
   readonly origin: string;
   /** Which book the holder wants worked. They switch this whenever they like. */
   readonly venue?: VenueChoice;
+  /** A scheduled run works only this holder's active TEMP posting. */
+  readonly tempId?: number;
   /** Operator verification only: run in PAPER whatever the profile says. It can only downgrade live to paper. */
   readonly forcePaper?: true;
   /**
@@ -233,7 +235,7 @@ export async function runDeskFor(input: RunDeskInput): Promise<DeskRunOutcome> {
         .select("temp_id,job")
         .eq("user_id", userId)
         .eq("active", true);
-      const rows = (posted ?? []).map((p) => ({
+      const rows = (posted ?? []).filter((p) => input.tempId === undefined || p.temp_id === input.tempId).map((p) => ({
         user_id: userId,
         temp_id: p.temp_id,
         at: new Date(now).toISOString(),
@@ -293,7 +295,7 @@ export async function runDeskFor(input: RunDeskInput): Promise<DeskRunOutcome> {
       .eq("active", true)
       .eq("mode", mode);
     if (postingError) throw new Error(postingError.message);
-    const assigned = (postings ?? []).filter((p) => rosterHas(roster, p.temp_id));
+    const assigned = (postings ?? []).filter((p) => rosterHas(roster, p.temp_id) && (input.tempId === undefined || p.temp_id === input.tempId));
     if (assigned.length === 0) {
       return {
         proposed: 0, refused: 0, stoodAside: 0, suppressed: 0, capRefused: 0, tooSmall: 0,
@@ -355,7 +357,8 @@ export async function runDeskFor(input: RunDeskInput): Promise<DeskRunOutcome> {
     const ranked = traders
       .map((p) => ({ tempId: p.temp_id, job: p.job, venue: p.venue, career: foldCareer(p.temp_id, events) }))
       .sort((a, b) => b.career.xp - a.career.xp);
-    const worker = ranked[0]!;
+    const worker = ranked[0];
+    if (!worker) throw new Error("No eligible TEMP is available for this run.");
     const workerRole = effectiveRole(plan, worker.tempId).role;
     const wanted = (["research", "research_ii", "copilot", "floor", "training"] as const).includes(
       worker.job as Desk,

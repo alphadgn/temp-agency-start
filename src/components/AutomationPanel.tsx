@@ -9,6 +9,7 @@ import { listProposals } from "@/lib/desk-run.functions";
 import { DESK_TITLE } from "@/domain/events";
 import { padTokenId } from "@/domain/token";
 import { VenueChip } from "@/components/VenueSurface";
+import { AgentScheduleControls } from "@/components/AgentScheduleControls";
 
 /**
  * The schedule, and what every posted TEMP is doing right now. The schedule
@@ -128,6 +129,7 @@ export function AutomationPanel() {
         )}
       </div>
 
+      <AgentScheduleControls />
       <h3 className="mt-6 text-base">Who is working</h3>
       {active.length === 0 ? (
         <p className="mt-2 text-sm">No TEMP is posted to a desk, so nobody is working.</p>

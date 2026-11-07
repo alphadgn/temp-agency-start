@@ -120,17 +120,13 @@ export const runDesk = createServerFn({ method: "POST" })
     z.object({ mode: z.literal("live").default("live") }).parse(data ?? {}),
   )
   .handler(async ({ data, context }): Promise<DeskRunOutcome> => {
-    const { runDeskFor } = await import("@/lib/desk-run.server");
+    const { runScheduledAgents } = await import("@/lib/agent-schedule.server");
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const settings = await settingsFor(supabaseAdmin, context.userId);
-    return runDeskFor({
-      supabase: supabaseAdmin,
-      userId: context.userId,
-      mode: data.mode,
-      now: Date.now(),
-      origin: originOf(),
-      venue: settings.venue,
-    });
+    const result = await runScheduledAgents({ supabase: supabaseAdmin, userId: context.userId, mode: data.mode,
+      now: Date.now(), origin: originOf(), venue: settings.venue, immediate: true });
+    return { proposed: result.proposed, refused: 0, stoodAside: 0, suppressed: 0, capRefused: 0,
+      tooSmall: 0, concentrationSkipped: 0, bookSizeSource: "agent schedules", notes: [result.reason] };
   });
 
 export interface DueRunResult {
@@ -160,39 +156,8 @@ export const runDeskIfDue = createServerFn({ method: "POST" })
     }
 
     const settings = await settingsFor(supabase, userId);
-    if (!settings.enabled) return { ran: false, reason: "the schedule is off", proposed: 0 };
-
-    const now = Date.now();
-    const last = settings.lastRunAt ? Date.parse(settings.lastRunAt) : 0;
-    if (now - last < settings.intervalMinutes * 60_000) {
-      return { ran: false, reason: "the next run is not due yet", proposed: 0 };
-    }
-
-    // Claim the slot before doing any work, exactly as the schedule does: two
-    // open tabs must not both run the same desk.
-    const claimedAt = new Date(now).toISOString();
-    const claim = supabase
-      .from("automation_settings")
-      .update({ last_run_at: claimedAt })
-      .eq("user_id", userId);
-    const { data: claimed } = await (settings.lastRunAt === null
-      ? claim.is("last_run_at", null)
-      : claim.eq("last_run_at", settings.lastRunAt)
-    ).select("user_id");
-    if (!claimed || claimed.length === 0) {
-      return { ran: false, reason: "another run already claimed this slot", proposed: 0 };
-    }
-
-    const { runDeskFor } = await import("@/lib/desk-run.server");
-    const outcome = await runDeskFor({
-      supabase,
-      userId,
-      mode: settings.mode,
-      now: Date.now(),
-      origin: originOf(),
-      venue: settings.venue,
-    });
-    return { ran: true, reason: "the desk worked", proposed: outcome.proposed };
+    const { runScheduledAgents } = await import("@/lib/agent-schedule.server");
+    return runScheduledAgents({ supabase, userId, mode: settings.mode, now: Date.now(), origin: originOf(), venue: settings.venue });
   });
 
 export interface ProposalRow {
@@ -335,31 +300,8 @@ export const runDeskNow = createServerFn({ method: "POST" })
     }
 
     const settings = await settingsFor(supabase, userId);
-    if (!settings.enabled) return { ran: false, reason: "the schedule is off", proposed: 0 };
-
-    const claimedAt = new Date().toISOString();
-    const claim = supabase
-      .from("automation_settings")
-      .update({ last_run_at: claimedAt })
-      .eq("user_id", userId);
-    const { data: claimed } = await (settings.lastRunAt === null
-      ? claim.is("last_run_at", null)
-      : claim.eq("last_run_at", settings.lastRunAt)
-    ).select("user_id");
-    if (!claimed || claimed.length === 0) {
-      return { ran: false, reason: "a run is already under way", proposed: 0 };
-    }
-
-    const { runDeskFor } = await import("@/lib/desk-run.server");
-    const outcome = await runDeskFor({
-      supabase,
-      userId,
-      mode: settings.mode,
-      now: Date.now(),
-      origin: originOf(),
-      venue: settings.venue,
-    });
-    return { ran: true, reason: "the desk worked", proposed: outcome.proposed };
+    const { runScheduledAgents } = await import("@/lib/agent-schedule.server");
+    return runScheduledAgents({ supabase, userId, mode: settings.mode, now: Date.now(), origin: originOf(), venue: settings.venue, immediate: true });
   });
 
 export interface WorkerStatus {

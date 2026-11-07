@@ -104,7 +104,7 @@ export const setVenue = createServerFn({ method: "POST" })
     const { error } = await (await import("@/integrations/supabase/client.server")).supabaseAdmin.from("automation_settings").upsert(
       {
         user_id: context.userId,
-        enabled: current?.enabled ?? true,
+        enabled: current?.enabled ?? false,
         interval_minutes: current?.interval_minutes ?? DEFAULT_INTERVAL_MINUTES,
         mode: "live",
         venue: data.venue,

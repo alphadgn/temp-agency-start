@@ -38,7 +38,7 @@ export const Route = createFileRoute("/api/public/cron/run-desks")({
           allowed = cfg?.value !== undefined && sameSecret(given, cfg.value);
         }
         if (!allowed) return new Response("Unauthorized", { status: 401 });
-        const { runDeskFor } = await import("@/lib/desk-run.server");
+        const { runScheduledAgents } = await import("@/lib/agent-schedule.server");
 
         const now = Date.now();
         const url = new URL(request.url);
@@ -65,10 +65,6 @@ export const Route = createFileRoute("/api/public/cron/run-desks")({
           .eq("enabled", true);
         if (error) return new Response(error.message, { status: 500 });
 
-        const due = (rows ?? []).filter((r) => {
-          const last = r.last_run_at ? Date.parse(r.last_run_at) : 0;
-          return now - last >= (r.interval_minutes ?? 15) * 60_000;
-        });
 
         // Playbook first: every tick matches each holder's Active entries
         // (always taken on paper; for live, queued so the desk run below sizes
@@ -89,26 +85,9 @@ export const Route = createFileRoute("/api/public/cron/run-desks")({
         }
 
         const results: { userId: string; proposed?: number; error?: string; skipped?: string }[] = [];
-        for (const row of due) {
-          // Claim the row before doing any work: two overlapping schedule ticks
-          // would otherwise both run the same holder's desk and propose twice.
-          // The claim only lands if last_run_at is still what we read.
-          const claimedAt = new Date().toISOString();
-          const claim = supabaseAdmin
-            .from("automation_settings")
-            .update({ last_run_at: claimedAt })
-            .eq("user_id", row.user_id);
-          const { data: claimed } = await (row.last_run_at === null
-            ? claim.is("last_run_at", null)
-            : claim.eq("last_run_at", row.last_run_at)
-          ).select("user_id");
-          if (!claimed || claimed.length === 0) {
-            results.push({ userId: row.user_id, skipped: "another run already claimed this holder" });
-            continue;
-          }
-
+        for (const row of (rows ?? []).slice(0, 20)) {
           try {
-            const outcome = await runDeskFor({
+            const outcome = await runScheduledAgents({
               supabase: supabaseAdmin,
               userId: row.user_id,
               mode: "live",
