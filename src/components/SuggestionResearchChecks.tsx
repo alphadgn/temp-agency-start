@@ -19,7 +19,19 @@ export function SuggestionResearchChecks({ candidateId }: { candidateId: string 
         onClick={async () => { setBusy(true); setError(null); try { await run(); await checks.refetch(); } catch (e) { setError(e instanceof Error ? e.message : "Checks could not be updated."); } finally { setBusy(false); } }}><RefreshCw /></Button>
     </div>
     {!checks.data && !checks.isError && <p>Waiting for the first configuration and evidence check.</p>}
-    {stages.map((s) => <div key={s.name} className="mt-2"><p className="font-bold">{s.name} · {s.status}</p><ul className="list-disc pl-4">{s.reasons.map((r) => <li key={r}>{r}</li>)}</ul></div>)}
+    {stages.map((s) => <div key={s.name} className="mt-2"><p className="font-bold">{s.name} · {s.status}</p><ul className="list-disc pl-4">{s.reasons.map((r) => <li key={r}>{r}</li>)}</ul>
+      {s.history && <div className="mt-2">
+        <p className="font-bold">BACKTEST · exact Re-entry configuration</p>
+        <p>Costs: {s.history.feeSource}</p>
+        <p>Forward holdout starts {new Date(s.history.freezeAt).toLocaleString()}</p>
+        {[...s.history.windows.map((w) => ({ ...w, label: "Historical window" })), ...(s.history.holdout ? [{ ...s.history.holdout, label: "Forward holdout" }] : [])].map((w) => <dl key={`${w.label}-${w.from}`} className="mt-2 border-t border-line-soft pt-2">
+          <dt className="font-bold">{w.label} · {new Date(w.from).toLocaleDateString()} to {new Date(w.to).toLocaleDateString()}</dt>
+          <dd>{w.trades} closed trades · closed net ${w.netUsd.toFixed(2)} · closed drawdown ${w.drawdownUsd.toFixed(2)}</dd>
+          <dd>Cash baseline ${w.cashNetUsd.toFixed(2)} · buy and hold {w.buyHoldNetUsd === null ? "comparison incomplete" : `$${w.buyHoldNetUsd.toFixed(2)}`}</dd>
+          {w.openAtEnd > 0 && <dd className="text-tie">{w.openAtEnd} positions unresolved at the boundary. Total result unknown.</dd>}
+        </dl>)}
+      </div>}
+    </div>)}
     {checks.data && <p className="mt-2 text-ink-muted">Checked {new Date(checks.data.checked_at).toLocaleString()}</p>}
     {(error || checks.error) && <p role="alert" className="mt-2 text-tie">{error || checks.error?.message}</p>}
   </div>;
