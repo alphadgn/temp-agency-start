@@ -241,5 +241,5 @@
 - [ ] Complete Research → Fact-check → QC strategy generation, exact-config walk-forward/holdout/DSR/benchmarks, retry policy, and live qualification handoff; implementation remains unfinished
 - [x] Exact Re-entry bounded historical replay, separated forward holdout and fee-adjusted cash/buy-and-hold evidence on recorded checks; missing history and unsupported settings block, unresolved positions flagged; 84 focused tests pass, build OK
 - [ ] Full historical selector/DSR, three-stage generation with retries, other typed desks and live qualification handoff remain unfinished; authenticated readback still blocked by verified-wallet session
-- [ ] Continue 2026-11-07: bounded train-only Re-entry exit selector and tests; report insufficient daily history honestly, preserve forward holdout and live authority
+- [x] Continue 2026-11-07: bounded train-only Re-entry exit selector; declared hashed take-profit family, 12-month training / 3-month tests, censoring blocks comparison, forward holdout excluded. Daily 45-day history explicitly waits; no agent/strategy changes or live authority. Selection and isolation tests added.
 - [ ] Publish only after separate owner approval; no real orders during implementation
