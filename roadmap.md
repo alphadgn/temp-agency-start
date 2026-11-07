@@ -231,8 +231,9 @@
 - [ ] Paper demo of every item on preview, diff review, owner approves publish
 
 ## Approved 2026-11-07: suggestion-to-paper milestone
-- [ ] Add persistent Trade paper / Reject decisions to saved review suggestions, with duplicate protection and no edits to armed strategies
-- [ ] Show paper-copy results and route qualified live requests through the existing Go live checks only
-- [ ] Test suggestion guards and paper isolation; verify the signed-in flow when a holder session is available
+- [x] Persistent Trade paper / Reject for exact matched exit-percentage review suggestions; atomic reserve allocation, duplicate protection, no armed strategy edits
+- [x] Show paper research results; Go live stays unavailable until three-stage research and full qualification exist (no new live switch)
+- [x] 77 focused suggestion/risk-review/tournament/isolation tests pass; preview build OK; additive schema verified
+- [ ] Signed-in suggestion-to-paper confirmation and results readback: minted requester session is redirected by verified-wallet gate; needs holder's wallet session in preview, no test trade placed
 - [ ] Continue per-agent schedules, three-stage research and remaining typed desks after the first paper workflow
 - [ ] Publish only after separate owner approval; no real orders during implementation
