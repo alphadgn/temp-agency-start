@@ -53,10 +53,14 @@ export async function suggestionWalkForward(input: {
       return { ...result, status: "blocked", reasons: ["This exit selector requires the same exact entry configuration across the declared family."] };
     }
   }
-  const coverage = replaySuggestionHistory({ config: input.configs[0], pairs: input.pairs, budget: input.budget,
-    freezeAt: input.freezeAt, now: input.now, feeSource: input.feeSource });
-  if (coverage.status === "blocked") return { ...result, status: "blocked", reasons: coverage.reasons };
   const tfMs = first.data.signal.tf * 60_000;
+  const historicalPairs = input.pairs.map((p) => ({ ...p,
+    minute: p.minute.filter((b) => b.t + 60_000 <= input.freezeAt),
+    signal: p.signal.filter((b) => b.t + tfMs <= input.freezeAt),
+  }));
+  const coverage = replaySuggestionHistory({ config: input.configs[0], pairs: historicalPairs, budget: input.budget,
+    freezeAt: input.freezeAt, now: input.freezeAt, feeSource: input.feeSource });
+  if (coverage.status === "blocked") return { ...result, status: "blocked", reasons: coverage.reasons };
   const warmup = Math.max(first.data.signal.meanBars, first.data.signal.rsiPeriod + 1);
   const availableFrom = Math.max(...input.pairs.map((p) => Math.max(p.minute[0]?.t ?? Infinity,
     (p.signal[warmup]?.t ?? Infinity) + tfMs)));
