@@ -956,6 +956,48 @@ export type Database = {
         }
         Relationships: []
       }
+      market_conditions: {
+        Row: {
+          asset: string
+          confidence: string
+          created_at: string
+          entry_idea: string | null
+          id: string
+          indicators: Json
+          invalidation: number | null
+          lean: string
+          price: number | null
+          reason: string
+          run_id: string
+        }
+        Insert: {
+          asset: string
+          confidence: string
+          created_at?: string
+          entry_idea?: string | null
+          id?: string
+          indicators?: Json
+          invalidation?: number | null
+          lean: string
+          price?: number | null
+          reason?: string
+          run_id: string
+        }
+        Update: {
+          asset?: string
+          confidence?: string
+          created_at?: string
+          entry_idea?: string | null
+          id?: string
+          indicators?: Json
+          invalidation?: number | null
+          lean?: string
+          price?: number | null
+          reason?: string
+          run_id?: string
+        }
+        Relationships: []
+      }
       market_snapshots: {
         Row: {
           at: string
