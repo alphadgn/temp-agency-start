@@ -39,6 +39,7 @@
   --color-sev-low: var(--sev-low);
   --color-sev-severe: var(--sev-severe);
   --color-sev-critical: var(--sev-critical);
+  --color-sev-market: var(--sev-market);
   --color-terminal: var(--terminal-bg);
   --color-terminal-foreground: var(--terminal-fg);
   --color-terminal-line: var(--terminal-line);
@@ -82,6 +83,7 @@
   --sev-low: oklch(0.8442 0.1687 101.12);
   --sev-severe: oklch(0.7 0.19 52);
   --sev-critical: oklch(0.5968 0.2228 29.91);
+  --sev-market: oklch(0.6 0.2 40);
   /* Strategy line colours on the owner chart (venue strategies use the venue colours). */
   --strat-pullback: oklch(0.6 0.12 200);
   --strat-short: oklch(0.62 0.2 350);

@@ -13,6 +13,7 @@ const FILL: Record<Severity, string> = {
   live_severe: "bg-sev-severe text-ink",
   live_low: "bg-sev-low text-ink",
   paper: "bg-sev-paper text-paper",
+  market: "bg-sev-market text-paper ring-2 ring-sev-market ring-offset-2 ring-offset-paper",
 };
 const KEY = ["notifications-unread"] as const;
 
@@ -91,8 +92,8 @@ export function FloatingNotifications() {
           className={cn("hard relative grid size-[52px] place-items-center rounded-full border-2 border-line sm:size-[60px]", FILL[top], top === "critical" && "sev-pulse")}
         >
           {/* One badge per level with unread items, in a fixed 2 x 2 grid: four badges never overlap. */}
-          <span aria-hidden="true" className="grid grid-cols-2 grid-rows-2 gap-[2px]">
-            {SEVERITY_ORDER.map((sev) => {
+          <span aria-hidden="true" className="flex max-w-[44px] flex-wrap justify-center gap-[2px]">
+            {badges.map(({ severity: sev }) => {
               const b = badges.find((x) => x.severity === sev);
               return (
                 <span
@@ -107,6 +108,12 @@ export function FloatingNotifications() {
               );
             })}
           </span>
+          {/* Update icon: shown while a market or risk review update is unread. */}
+          {unread.some((u) => u.severity === "market" || u.kind === "risk_review") && (
+            <span aria-hidden="true" title="Update" className="absolute -right-1 -top-1 grid size-5 place-items-center rounded-full border-2 border-line bg-sev-market font-mono text-[11px] font-bold leading-none text-paper">
+              ↻
+            </span>
+          )}
         </button>
       </div>
       {open && (
