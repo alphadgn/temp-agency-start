@@ -224,7 +224,7 @@
 - [x] Item 10: tab renamed "Daily risk review & updates"; bubble update icon
 - [x] Item 12: Current Market Conditions, NFA (4h, BTC/ETH/SOL, Kraken public, orange "market" notices, informational only)
 - [ ] Item 1: autonomy root causes: build from the owner's summary; preserve armed live settings and audit scheduled runs
-- [ ] Item 2: per-agent editable schedules
+- [x] Item 2: per-agent editable intervals/pause, last run, next due and reason; shared holder lease across cron/browser/manual; existing minute job, no added cron
 - [ ] Items 3, 5, 7: typed desks, 5x leverage cap, US perps geo gating. Owner chose to change the no-leverage rule; live leverage still needs a risk review and new live order paths, so paper first
 - [ ] Items 8, 9: perps funding-trend (paper), three-stage strategy team
 - [ ] Items 6, 11: suggestions and Trade paper / Go live / Reject decisions
@@ -236,5 +236,7 @@
 - [x] 77 focused suggestion/risk-review/tournament/isolation tests pass; preview build OK; additive schema verified
 - [ ] Signed-in suggestion-to-paper confirmation and results readback: minted requester session is redirected by verified-wallet gate; needs holder's wallet session in preview, no test trade placed
 - [ ] Continue per-agent schedules, three-stage research and remaining typed desks after the first paper workflow
-- [ ] Continue 2026-11-07: implement durable per-TEMP timing and shared scheduled-run claims, then the research team; preserve existing live authority and publish only on approval
+- [x] Continue 2026-11-07: durable per-TEMP timing and shared scheduled-run claims; live authority unchanged
+- [x] Recorded paper-suggestion Research configuration / Fact-check fee checks / QC blockers, bound to exact configuration and day; not the complete strategy-generation team
+- [ ] Complete Research → Fact-check → QC strategy generation, exact-config walk-forward/holdout/DSR/benchmarks, retry policy, and live qualification handoff; implementation remains unfinished
 - [ ] Publish only after separate owner approval; no real orders during implementation

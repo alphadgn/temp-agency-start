@@ -1,4 +1,3 @@
-import type { Database } from "@/integrations/supabase/types";
 import { agentDue, scheduledOutcome } from "@/domain/agent-schedule";
 import { runDeskFor, type RunDeskInput } from "@/lib/desk-run.server";
 

@@ -11,9 +11,9 @@ function fakeDb(options: { claim?: boolean; enabled?: boolean; failRun?: boolean
     from: (table: string) => {
       const q: Record<string, unknown> = {};
       let projection = "";
-      q.select = (s: string) => { projection = s; return q; };
+      q["select"] = (s: string) => { projection = s; return q; };
       for (const method of ["eq", "order", "limit"]) q[method] = () => q;
-      q.update = (data: unknown) => { calls.push({ name: `update:${table}`, data }); return q; };
+      q["update"] = (data: unknown) => { calls.push({ name: `update:${table}`, data }); return q; };
       const result = () => ({ error: null, data: table === "automation_settings"
         ? projection === "run_lease_until" ? { run_lease_until: new Date(now + 600_000).toISOString() } : { enabled: options.enabled !== false, interval_minutes: 15, venue: "kraken" }
         : table === "strategies" ? [{ kind: "reentry" }]
@@ -22,8 +22,8 @@ function fakeDb(options: { claim?: boolean; enabled?: boolean; failRun?: boolean
           { id: "b", temp_id: 26, schedule_enabled: false, schedule_interval_minutes: 1, schedule_last_run_at: null },
           { id: "c", temp_id: 27, schedule_enabled: true, schedule_interval_minutes: 60, schedule_last_run_at: new Date(now).toISOString() },
         ] });
-      q.maybeSingle = async () => result();
-      q.then = (resolve: (v: unknown) => unknown) => resolve(result());
+      q["maybeSingle"] = async () => result();
+      q["then"] = (resolve: (v: unknown) => unknown) => resolve(result());
       return q;
     },
   };
