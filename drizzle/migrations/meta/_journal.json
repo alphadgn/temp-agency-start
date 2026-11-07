@@ -211,6 +211,13 @@
       "when": 1793571703444,
       "tag": "0029_collection_secondary_market",
       "breakpoints": true
+    },
+    {
+      "idx": 30,
+      "version": "7",
+      "when": 1794046555372,
+      "tag": "0030_market_conditions",
+      "breakpoints": true
     }
   ]
 }
