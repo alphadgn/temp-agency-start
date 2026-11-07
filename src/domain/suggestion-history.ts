@@ -1,6 +1,6 @@
 import { z } from "zod";
 import type { Candle } from "./indicators";
-import { reentryCandidates, reportOf, type ConfigTrade } from "./exit-config-backtest";
+import { reentryCandidates } from "./exit-config-backtest";
 import { runSweep, withSignalFeatures, type SweepBars, type SweepCosts, type SweepTrade } from "./exit-sweep";
 
 const pctStop = z.object({ kind: z.literal("pct"), pct: z.number().positive().max(50) }).strict();
@@ -63,8 +63,9 @@ export function replaySuggestionHistory(input: { config: unknown; pairs: readonl
         buyHold += qty * last.c * (1 - slip) * (1 - p.costs.takerFee) - allocation;
       }
     }
-    const report = reportOf(trades.map((t): ConfigTrade => ({ ...t, entry: 1, exit: 1, netPct: 0 })));
-    return { from: start, to: end, trades: trades.length, netUsd: report.netPnlUsd, drawdownUsd: report.maxDrawdownUsd, openAtEnd, cashNetUsd: 0, buyHoldNetUsd: buyHold };
+    let net = 0, peak = 0, drawdown = 0;
+    for (const t of trades.sort((a, b) => a.closedAt - b.closedAt)) { net += t.pnlUsd; peak = Math.max(peak, net); drawdown = Math.max(drawdown, peak - net); }
+    return { from: start, to: end, trades: trades.length, netUsd: net, drawdownUsd: drawdown, openAtEnd, cashNetUsd: 0, buyHoldNetUsd: openAtEnd ? null : buyHold };
   };
   const historyEnd = Math.min(to, input.freezeAt);
   for (let start = from; start + 30 * DAY <= historyEnd; start += 30 * DAY) result.windows.push(evaluate(start, start + 30 * DAY));
