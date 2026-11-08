@@ -35,6 +35,11 @@ export const decideReviewSuggestion = createServerFn({ method: "POST" })
       const prepared = paperAdjustment(suggestion, source.config);
       if (!prepared.ok) return prepared;
       config = prepared.config as Json;
+      const { configHash } = await import("@/domain/suggestion-research");
+      const hash = await configHash(config);
+      const { data: opportunity, error: opportunityError } = await context.supabase.from("review_paper_opportunities").select("ready_for_paper,expires_at,source_config_hash")
+        .eq("user_id", context.userId).eq("review_id", data.reviewId).eq("suggestion_index", data.index).eq("source_candidate_id", data.sourceCandidateId).eq("config_hash", hash).maybeSingle();
+      if (opportunityError || !opportunity?.ready_for_paper || Date.parse(opportunity.expires_at) <= Date.now() || opportunity.source_config_hash !== await configHash(source.config)) return { ok: false, reason: "Run the opportunity's Research, Fact-check and pre-paper QC checks before Trade paper. Stale or changed evidence requires a new review." };
     }
     const { supabaseAdmin: db } = await import("@/integrations/supabase/client.server");
     const { error: saveError } = await db.rpc("decide_review_suggestion", { _user_id: context.userId, _review_id: data.reviewId, _suggestion_index: data.index, _action: data.action, ...(data.sourceCandidateId ? { _source_candidate_id: data.sourceCandidateId } : {}), _config: config, _suggestion: suggestion as Json });
