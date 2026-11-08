@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { HolderBalanceConfirmation } from "@/components/HolderBalanceConfirmation";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 
@@ -219,6 +220,7 @@ export function GoLiveActions({
               </div>
             </AlertDialogDescription>
           </AlertDialogHeader>
+          {open && <HolderBalanceConfirmation venue={venue} onConfirmed={() => void openDialog()} />}
           <AlertDialogFooter className="gap-2">
             <button type="button" className={cn(btn, "bg-paper")} disabled={busy !== null} onClick={() => setOpen(false)}>
               {blockers.length > 0 ? "Close" : "Cancel"}

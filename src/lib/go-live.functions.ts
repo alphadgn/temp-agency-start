@@ -26,6 +26,9 @@ export const goLive = createServerFn({ method: "POST" })
   .handler(async ({ data, context }): Promise<{ ok: boolean; blockers: readonly string[]; detail: string }> => {
     const { readGoLive } = await import("@/lib/go-live.server");
     // Re-read on the server: the dialog's copy is never trusted.
+    const { requireBalanceConfirmation } = await import("@/lib/balance-gate.server");
+    const confirmationProblem = await requireBalanceConfirmation(context.userId, data.venue);
+    if (confirmationProblem) return { ok: false, blockers: [confirmationProblem], detail: "Nothing was changed." };
     const ready = await readGoLive(context.userId, data.strategyId, data.venue);
     if (ready.blockers.length > 0) {
       return { ok: false, blockers: ready.blockers, detail: "Nothing was changed." };
