@@ -44,8 +44,9 @@ export const planVsResult = createServerFn({ method: "GET" })
     if (data.summary) {
       const { latestTradePerAgent } = await import("@/domain/agent-trade-summary");
       const { fetchAllPages } = await import("@/lib/paged");
-      const complete = await fetchAllPages((a, b) => context.supabase.from("positions").select("*").eq("user_id", context.userId).in("status", ["open", "closed"]).not("opened_at", "is", null).order("opened_at", { ascending: false }).order("id").range(a, b));
-      positions = latestTradePerAgent((complete ?? []).map(p => ({ ...p, tempId: p.temp_id, openedAt: p.opened_at, exitAt: p.closed_at })));
+      const complete = await fetchAllPages<(typeof positions)[number]>((a, b) => context.supabase.from("positions").select("*").eq("user_id", context.userId).in("status", ["open", "closed"]).not("opened_at", "is", null).order("opened_at", { ascending: false }).order("id").range(a, b));
+      const ids = new Set(latestTradePerAgent(complete.map(p => ({ id: p.id, status: p.status, tempId: p.temp_id, openedAt: p.opened_at, exitAt: p.closed_at }))).map(p => p.id));
+      positions = complete.filter(p => ids.has(p.id));
     }
     const out: PlanVsResultRow[] = [];
     for (const p of positions) {
