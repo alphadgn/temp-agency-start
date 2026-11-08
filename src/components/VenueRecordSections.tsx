@@ -43,7 +43,7 @@ export function VenueRecordSections() {
   const planFn = useServerFn(planVsResult);
   const record = useQuery({ queryKey: ["venue-record"], queryFn: () => recordFn(), refetchInterval: 60_000 });
   const positions = useQuery({ queryKey: ["open-positions"], queryFn: () => positionsFn(), refetchInterval: 60_000 });
-  const plans = useQuery({ queryKey: ["plan-vs-result"], queryFn: () => planFn(), staleTime: 60_000 });
+  const plans = useQuery({ queryKey: ["plan-vs-result"], queryFn: () => planFn({ data: { summary: false } }), staleTime: 60_000 });
 
   if (record.isLoading) return <p className="mt-6 font-mono text-xs text-ink-muted">Reading each venue.</p>;
   if (record.error || !record.data) {

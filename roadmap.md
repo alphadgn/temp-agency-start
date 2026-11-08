@@ -1,13 +1,16 @@
 # Roadmap
 
 ## Requested 2026-11-08: holder workflow and homepage
-- [ ] Real opportunity -> Research -> Fact-check -> QC -> Trade paper, with Daily risk review readback
-- [ ] Wallet-gated real venue balance confirmation before suggestion live activation, preserving existing live safeguards
-- [ ] One strategy choice per TEMP/cycle with competing choices greyed out; no silent change to holder-wide live arming
-- [ ] First-time paper/live illustrated modal carousel; Help Desk top choices 'Tutorial paper trade' and 'Tutorial live' launch it directly
-- [ ] Daily risk review unread bubbles at icon bottom edge; click opens corresponding notices
-- [ ] Signed-in home roster before performance; one newest open trade per TEMP, otherwise most recent completed trade
-- [ ] Focused tests and wallet-verified phone/desktop readback; no publish or real orders
+- [x] Pre-paper opportunity observations -> Research -> Fact-check -> explicitly paper-only QC -> gated Trade paper; durable cycle readback on Daily risk review
+- [x] Wallet-gated real venue balance confirmation in existing Go live; fresh holder/venue confirmation rechecked server-side, no live settings changed
+- [x] Frozen per-TEMP paper strategy choice, atomic holder-lease/open-cycle locking, other choices greyed out; live still uses single holder-wide armed strategy
+- [x] Six-frame paper/live illustrated modal carousel; both Help Desk top choices launch directly; phone/desktop carousel tested
+- [x] Unread bubbles at floating review/update icon bottom edge; each opens its severity group, main icon shows all, shared read-state feed
+- [x] Signed-in home roster before performance; newest open trade per TEMP, otherwise most recent completed; paged summary leaves full chart/history intact
+- [x] 157 focused workflow/paper-isolation/trading-safety tests pass; preview build clean; no publish or real orders
+- [ ] Real holder suggestion cycle, decision and balance readback: managed requester session redirects to home through existing wallet gate; requires holder's wallet-verified preview session, not a gate bypass
+- [ ] Signed-in mobile/desktop roster, strategy choice and real notification acceptance: same verified-holder session blocker
+- [ ] Full qualification remains waiting for genuine holdout/walk-forward/DSR evidence; pre-paper QC never claims live qualification
 
 ## Done 2026-10-01
 - [x] Practice money removed everywhere; practice tables dropped; L2 desk is Research Desk II

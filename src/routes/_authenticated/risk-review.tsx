@@ -1,5 +1,6 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { MarketConditionsPanel } from "@/components/MarketConditionsPanel";
+import { SuggestionCycles } from "@/components/SuggestionCycles";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { useEffect, useMemo, useState } from "react";
@@ -271,6 +272,7 @@ function RiskReviewPage() {
         const latest = current ?? past.data?.[0] ?? null;
         return latest ? <ReviewView rec={latest} baseText={baseText} /> : null;
       })()}
+      <SuggestionCycles />
     </main>
   );
 }

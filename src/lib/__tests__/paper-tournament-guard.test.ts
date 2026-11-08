@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 
 /** The paper tournament can never reach a venue order API, a key, or the trading state. */
 describe("paper tournament guard", () => {
-  for (const file of ["../paper-tournament.server.ts", "../paper-market.server.ts", "../suggestion-history.server.ts", "../suggestion-research.server.ts"]) {
+  for (const file of ["../paper-tournament.server.ts", "../paper-market.server.ts", "../suggestion-history.server.ts", "../suggestion-research.server.ts", "../review-opportunity.server.ts"]) {
     const src = readFileSync(new URL(file, import.meta.url), "utf8");
     const imports = src.split("\n").filter((l) => /^\s*import|import\(/.test(l));
     it.each([

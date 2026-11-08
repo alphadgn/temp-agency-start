@@ -10,6 +10,11 @@
 <!-- LOVABLE:END -->
 
 ## Architecture rules
+- Holder tutorials share one root-mounted carousel; holder-scoped server progress is informational only and never changes trading authority.
+- TEMP paper-cycle choices are frozen assignment snapshots, updated through service-only `choose_temp_paper_strategy` under the holder lease and open-paper-cycle checks; live still uses the single holder-armed strategy and existing positions retain their exits.
+- Live activation requires an append-only, wallet/venue-bound balance confirmation plus current ownership and fresh shared venue balance reads; confirmation never replaces execution-time funds checks or qualifies a suggestion.
+- Review pre-paper opportunities preserve actual public observations, exact configuration hashes and explicitly pre-paper stage statuses; only matching unexpired records allow the paper decision, while post-paper qualification stays separate.
+- Homepage trade summaries use `latestTradePerAgent` after paged owner reads; display limits never truncate performance history or change holdings.
 - Paper suggestion research checks are immutable daily records bound to a canonical configuration hash; deterministic signal/fee checks never stand in for missing holdout, walk-forward or benchmark evidence and never grant live authority.
 - Suggestion historical replay uses the exact Re-entry configuration through `runSweep`, with hashed bars/costs, declared bounded coverage, and a forward holdout starting at the first recorded config check; historical windows are descriptive only and censored positions block complete comparisons, so partial replay never qualifies live.
 - Suggestion exit selection uses a declared hashed family with identical entries, complete calendar train/test windows and train-only ranking; censored trials block selection, forward holdout is excluded, and bounded daily reads never claim full-history or live qualification.
