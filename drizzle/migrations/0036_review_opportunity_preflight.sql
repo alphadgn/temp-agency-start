@@ -1,0 +1,6 @@
+CREATE TABLE public.review_paper_opportunities (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), user_id uuid NOT NULL REFERENCES public.profiles(id), review_id uuid NOT NULL REFERENCES public.risk_reviews(id), suggestion_index integer NOT NULL CHECK(suggestion_index>=0), source_candidate_id uuid NOT NULL REFERENCES public.paper_tournament_candidates(id), source_config_hash text NOT NULL, config_hash text NOT NULL, config jsonb NOT NULL, observation jsonb NOT NULL, stages jsonb NOT NULL, ready_for_paper boolean NOT NULL DEFAULT false, created_at timestamptz NOT NULL DEFAULT now(), expires_at timestamptz NOT NULL, UNIQUE(user_id,review_id,suggestion_index,source_candidate_id,config_hash));
+GRANT SELECT ON public.review_paper_opportunities TO authenticated;
+GRANT ALL ON public.review_paper_opportunities TO service_role;
+ALTER TABLE public.review_paper_opportunities ENABLE ROW LEVEL SECURITY;
+CREATE POLICY opportunity_owner_read ON public.review_paper_opportunities FOR SELECT TO authenticated USING(auth.uid()=user_id);
+CREATE TRIGGER opportunity_immutable BEFORE UPDATE OR DELETE ON public.review_paper_opportunities FOR EACH ROW EXECUTE FUNCTION public.keep_review_decision();
