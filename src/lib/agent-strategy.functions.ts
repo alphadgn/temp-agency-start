@@ -6,9 +6,9 @@ export const readAgentStrategyChoices = createServerFn({ method: "GET" }).middle
   const [{ data: assignments, error }, { data: strategies, error: strategyError }, { data: positions }, { data: proposals }, { data: schedule }] = await Promise.all([
     context.supabase.from("assignments").select("id,temp_id,paper_strategy_id,paper_strategy_selected_at").eq("user_id", context.userId).eq("active", true).order("temp_id"),
     context.supabase.from("strategies").select("id,name,armed,kind").eq("user_id", context.userId).order("created_at"),
-    context.supabase.from("positions").select("temp_id").eq("user_id", context.userId).eq("mode", "paper").eq("status", "open"),
-    context.supabase.from("proposals").select("temp_id").eq("user_id", context.userId).eq("mode", "paper").in("state", ["pending", "approved", "placing", "placed", "resting"]),
-    context.supabase.from("automation_settings").select("run_lease_until").eq("user_id", context.userId).maybeSingle(),
+    context.supabase.from("positions").select("temp_id").eq("user_id", context.userId).eq("mode", "paper").eq("status", "open").throwOnError(),
+    context.supabase.from("proposals").select("temp_id").eq("user_id", context.userId).eq("mode", "paper").in("state", ["pending", "approved", "placing", "placed", "resting"]).throwOnError(),
+    context.supabase.from("automation_settings").select("run_lease_until").eq("user_id", context.userId).maybeSingle().throwOnError(),
   ]);
   if (error || strategyError) throw new Error("Agent strategy choices could not be read.");
   return { strategies: strategies ?? [], assignments: (assignments ?? []).map(a => ({ ...a, locked: !!strategyChoiceProblem({ cycleRunning: !!schedule?.run_lease_until && Date.parse(schedule.run_lease_until) > Date.now(), openPaperPosition: (positions ?? []).some(p => p.temp_id === a.temp_id), pendingPaperProposal: (proposals ?? []).some(p => p.temp_id === a.temp_id) }) })) };

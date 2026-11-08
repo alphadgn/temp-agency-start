@@ -17,7 +17,10 @@ export const goLiveReadiness = createServerFn({ method: "POST" })
   .inputValidator((d: unknown) => input.parse(d))
   .handler(async ({ data, context }): Promise<GoLiveReadiness> => {
     const { readGoLive } = await import("@/lib/go-live.server");
-    return readGoLive(context.userId, data.strategyId, data.venue);
+    const readiness = await readGoLive(context.userId, data.strategyId, data.venue);
+    const { requireBalanceConfirmation } = await import("@/lib/balance-gate.server");
+    const problem = await requireBalanceConfirmation(context.userId, data.venue);
+    return problem ? { ...readiness, blockers: [...readiness.blockers, problem] } : readiness;
   });
 
 export const goLive = createServerFn({ method: "POST" })
