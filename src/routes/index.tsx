@@ -88,23 +88,6 @@ function Home() {
 
   return (
     <main className="mx-auto max-w-6xl px-4 py-6">
-      <OwnerOrCollectionChart />
-
-      {user && (
-      <section className="mt-6">
-        <h1 className="text-xl">Work log</h1>
-        <p className="mt-1 text-sm text-ink-muted">
-          Every line below was folded from the append-only record. Stand-asides are logged
-          decisions, not idleness.
-        </p>
-        <p className="mt-1 font-mono text-xs text-ink-faint">
-          {appendedCount} event{appendedCount === 1 ? "" : "s"} appended this session.{" "}
-          {SESSION_NOTICE}
-        </p>
-        <WorkLogTerminal className="mt-3" events={events} statuses={statuses} />
-      </section>
-      )}
-
       {user && (
       <section className="mt-8">
         <h2 className="text-xl">Roster</h2>
@@ -199,6 +182,25 @@ function Home() {
       </section>
       )}
 
+
+      <div className={user ? "mt-8" : ""}><OwnerOrCollectionChart /></div>
+
+      {user && (
+      <section className="mt-6">
+        <h1 className="text-xl">Work log</h1>
+        <p className="mt-1 text-sm text-ink-muted">
+          Every line below was folded from the append-only record. Stand-asides are logged
+          decisions, not idleness.
+        </p>
+        <p className="mt-1 font-mono text-xs text-ink-faint">
+          {appendedCount} event{appendedCount === 1 ? "" : "s"} appended this session.{" "}
+          {SESSION_NOTICE}
+        </p>
+        <WorkLogTerminal className="mt-3" events={events} statuses={statuses} />
+      </section>
+      )}
+
+
       <section className="panel mt-8 max-w-2xl p-5">
         <h2 className="text-base">What is a TEMP?</h2>
         <p className="mt-2 text-sm">
@@ -221,7 +223,7 @@ function Home() {
 }
 
 /**
- * Signed in: the holder's own per-strategy chart, first on the page. Signed
+ * Signed in: the holder's own per-strategy chart, after their roster. Signed
  * out: the public collection aggregate. Until the session is known, neither:
  * a signed-in holder never sees the public chart flash first.
  */

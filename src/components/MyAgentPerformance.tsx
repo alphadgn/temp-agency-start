@@ -140,7 +140,7 @@ export function MyAgentPerformance() {
         Colour = venue{venuesShown.length > 0 ? ` (${venuesShown.map((v) => v.label).join(", ")})` : ""}; strategies on the same venue differ by dash pattern or shade, and each label says LIVE or PAPER. Lighter band = open positions at the latest venue price, estimated. Your own records only.
       </p>
 
-      <PlanVsResultTable />
+      <PlanVsResultTable summary />
     </section>
   );
 }

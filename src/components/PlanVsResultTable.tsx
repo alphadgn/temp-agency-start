@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 
 import { planVsResult, type PlanVsResultRow } from "@/lib/plan-vs-result.functions";
+import { latestTradePerAgent } from "@/domain/agent-trade-summary";
 import { useAuth } from "@/lib/auth";
 
 const t = (iso: string | null) => (iso ? new Date(iso).toISOString().replace("T", " ").slice(0, 16) : "not reached");
@@ -10,14 +11,14 @@ const px = (n: number | null) => (n === null ? "none" : `$${Number(n.toPrecision
 const HEADS = ["Trade", "Side · entry", "Stop", "Target", "Stop loss", "Take profit", "Exit", "Slippage", "Result"] as const;
 
 /** Per-trade plan vs result: levels, first crossing from stored candles, the exit, and whether it followed the plan. */
-export function PlanVsResultTable() {
+export function PlanVsResultTable({ summary = false }: { summary?: boolean } = {}) {
   const { user, ready } = useAuth();
   const read = useServerFn(planVsResult);
-  const q = useQuery({ queryKey: ["plan-vs-result"], queryFn: () => read(), enabled: ready && !!user, refetchInterval: 60_000 });
+  const q = useQuery({ queryKey: ["plan-vs-result", user?.id, summary], queryFn: () => read({ data: { summary } }), enabled: ready && !!user, refetchInterval: 60_000 });
   if (!user) return null;
   return (
     <PlanVsResultView
-      rows={q.data ?? null}
+      rows={q.data ? (summary ? latestTradePerAgent(q.data) : q.data) : null}
       loading={q.isLoading}
       error={q.error ? (q.error instanceof Error ? q.error.message : "the read failed") : null}
     />
