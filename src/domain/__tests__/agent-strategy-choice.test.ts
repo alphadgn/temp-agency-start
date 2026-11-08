@@ -1,0 +1,5 @@
+import { expect, it } from "vitest";
+import { strategyChoiceProblem } from "../agent-strategy-choice";
+it("locks the choice for the duration of a running paper cycle", () => { expect(strategyChoiceProblem({ cycleRunning: true, openPaperPosition: false, pendingPaperProposal: false })).not.toBeNull(); });
+it("keeps one choice while a paper position or proposal is outstanding", () => { expect(strategyChoiceProblem({ cycleRunning: false, openPaperPosition: true, pendingPaperProposal: false })).not.toBeNull(); expect(strategyChoiceProblem({ cycleRunning: false, openPaperPosition: false, pendingPaperProposal: true })).not.toBeNull(); });
+it("allows an explicit change before a cycle starts or after it ends", () => { expect(strategyChoiceProblem({ cycleRunning: false, openPaperPosition: false, pendingPaperProposal: false })).toBeNull(); });

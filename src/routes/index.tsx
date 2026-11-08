@@ -11,6 +11,7 @@ import { useAuth } from "@/lib/auth";
 import { SESSION_NOTICE, useLedger } from "@/lib/ledger";
 import { CollectionChart } from "@/components/CollectionChart";
 import { MyAgentPerformance } from "@/components/MyAgentPerformance";
+import { AgentStrategyChoice } from "@/components/AgentStrategyChoice";
 import { ShiftControls } from "@/components/ShiftControls";
 import { cn } from "@/lib/utils";
 import { requestWalletDialog } from "@/lib/wallet-slots";
@@ -134,6 +135,7 @@ function Home() {
                   <span>{career.standAsides} aside</span>
                 </div>
                 <ShiftControls career={career} className="mt-3 border-t-2 border-line-soft pt-3" />
+                <AgentStrategyChoice tempId={temp.tempId} />
               </div>
             );
           })}
