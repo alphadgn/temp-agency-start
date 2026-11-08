@@ -253,6 +253,13 @@
       "when": 1794160952028,
       "tag": "0035_holder_tutorial_and_balance_confirmations",
       "breakpoints": true
+    },
+    {
+      "idx": 36,
+      "version": "7",
+      "when": 1794162384807,
+      "tag": "0036_review_opportunity_preflight",
+      "breakpoints": true
     }
   ]
 }

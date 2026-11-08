@@ -2063,6 +2063,76 @@ export type Database = {
         }
         Relationships: []
       }
+      review_paper_opportunities: {
+        Row: {
+          config: Json
+          config_hash: string
+          created_at: string
+          expires_at: string
+          id: string
+          observation: Json
+          ready_for_paper: boolean
+          review_id: string
+          source_candidate_id: string
+          source_config_hash: string
+          stages: Json
+          suggestion_index: number
+          user_id: string
+        }
+        Insert: {
+          config: Json
+          config_hash: string
+          created_at?: string
+          expires_at: string
+          id?: string
+          observation: Json
+          ready_for_paper?: boolean
+          review_id: string
+          source_candidate_id: string
+          source_config_hash: string
+          stages: Json
+          suggestion_index: number
+          user_id: string
+        }
+        Update: {
+          config?: Json
+          config_hash?: string
+          created_at?: string
+          expires_at?: string
+          id?: string
+          observation?: Json
+          ready_for_paper?: boolean
+          review_id?: string
+          source_candidate_id?: string
+          source_config_hash?: string
+          stages?: Json
+          suggestion_index?: number
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "review_paper_opportunities_review_id_fkey"
+            columns: ["review_id"]
+            isOneToOne: false
+            referencedRelation: "risk_reviews"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "review_paper_opportunities_source_candidate_id_fkey"
+            columns: ["source_candidate_id"]
+            isOneToOne: false
+            referencedRelation: "paper_tournament_candidates"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "review_paper_opportunities_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       review_suggestion_decisions: {
         Row: {
           action: string
