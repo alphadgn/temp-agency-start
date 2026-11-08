@@ -1,5 +1,14 @@
 # Roadmap
 
+## Requested 2026-11-08: holder workflow and homepage
+- [ ] Real opportunity -> Research -> Fact-check -> QC -> Trade paper, with Daily risk review readback
+- [ ] Wallet-gated real venue balance confirmation before suggestion live activation, preserving existing live safeguards
+- [ ] One strategy choice per TEMP/cycle with competing choices greyed out; no silent change to holder-wide live arming
+- [ ] First-time paper/live illustrated modal carousel; Help Desk top choices 'Tutorial paper trade' and 'Tutorial live' launch it directly
+- [ ] Daily risk review unread bubbles at icon bottom edge; click opens corresponding notices
+- [ ] Signed-in home roster before performance; one newest open trade per TEMP, otherwise most recent completed trade
+- [ ] Focused tests and wallet-verified phone/desktop readback; no publish or real orders
+
 ## Done 2026-10-01
 - [x] Practice money removed everywhere; practice tables dropped; L2 desk is Research Desk II
 - [x] Kraken connect shows the real cause; one shared balance reader (USD/USDC/USDT/fiat, suffixes merged)
