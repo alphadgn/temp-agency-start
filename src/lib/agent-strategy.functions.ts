@@ -21,6 +21,12 @@ export const chooseAgentPaperStrategy = createServerFn({ method: "POST" }).middl
     const { strategyRuleSchema } = await import("@/domain/strategy");
     const rules = (strategy.params as { rules?: unknown[] } | null)?.rules;
     if (strategy.kind === "reentry" && (!Array.isArray(rules) || rules.length === 0 || rules.some(r => !strategyRuleSchema.safeParse(r).success))) throw new Error("The selected strategy's rules could not be verified.");
+    if (strategy.kind === "reentry" && Array.isArray(rules)) {
+      const { rulesStopProblem } = await import("@/domain/stop-required");
+      const parsedRules = rules.flatMap(r => { const result = strategyRuleSchema.safeParse(r); return result.success ? [result.data] : []; });
+      const problem = rulesStopProblem(parsedRules);
+      if (problem) throw new Error(problem);
+    }
     const { supabaseAdmin: db } = await import("@/integrations/supabase/client.server");
     const { error } = await db.rpc("choose_temp_paper_strategy", { _user_id: context.userId, _assignment_id: data.assignmentId, _strategy_id: data.strategyId });
     if (error) throw new Error(/cycle|assignment|strategy/i.test(error.message) ? error.message : "The choice could not be saved.");
