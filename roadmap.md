@@ -7,7 +7,7 @@
 - [x] Six-frame paper/live illustrated modal carousel; both Help Desk top choices launch directly; phone/desktop carousel tested
 - [x] Unread bubbles at floating review/update icon bottom edge; each opens its severity group, main icon shows all, shared read-state feed
 - [x] Signed-in home roster before performance; newest open trade per TEMP, otherwise most recent completed; paged summary leaves full chart/history intact
-- [x] 156 focused workflow/paper-isolation/trading-safety tests pass; preview build clean; no publish or real orders
+- [x] 157 focused workflow/paper-isolation/trading-safety tests pass; preview build clean; no publish or real orders
 - [ ] Real holder suggestion cycle, decision and balance readback: managed requester session redirects to home through existing wallet gate; requires holder's wallet-verified preview session, not a gate bypass
 - [ ] Signed-in mobile/desktop roster, strategy choice and real notification acceptance: same verified-holder session blocker
 - [ ] Full qualification remains waiting for genuine holdout/walk-forward/DSR evidence; pre-paper QC never claims live qualification
