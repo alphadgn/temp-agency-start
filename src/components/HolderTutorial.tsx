@@ -26,6 +26,8 @@ export function HolderTutorialProvider({ children }: { children: ReactNode }) {
   const [error, setError] = useState("");
   const offered = useRef<string | null>(null);
   const queue = useRef<Promise<unknown>>(Promise.resolve());
+  const currentUser = useRef(user?.id);
+  currentUser.current = user?.id;
   useEffect(() => {
     if (!user) { offered.current = null; setOpen(false); return; }
     if (!q.isSuccess || offered.current === user.id) return;
@@ -38,7 +40,8 @@ export function HolderTutorialProvider({ children }: { children: ReactNode }) {
   }, [user, q.isSuccess, q.data]);
   function persist(nextMode: TutorialMode, nextStep: number, dismissed: boolean) {
     if (!user) return;
-    queue.current = queue.current.catch(() => {}).then(() => save({ data: { mode: nextMode, step: nextStep, dismissed } })).then(() => qc.invalidateQueries({ queryKey: ["holder-tutorial", user.id] })).catch(() => setError("Progress could not be saved. You can reopen this tutorial from Help Desk."));
+    const ownerId = user.id;
+    queue.current = queue.current.catch(() => {}).then(() => currentUser.current === ownerId ? save({ data: { mode: nextMode, step: nextStep, dismissed } }) : undefined).then(() => qc.invalidateQueries({ queryKey: ["holder-tutorial", ownerId] })).catch(() => setError("Progress could not be saved. You can reopen this tutorial from Help Desk."));
   }
   function launch(nextMode: TutorialMode) { setMode(nextMode); setStep(0); setError(""); setOpen(true); }
   function close() { setOpen(false); persist(mode, step, true); }
