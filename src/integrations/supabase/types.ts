@@ -734,6 +734,76 @@ export type Database = {
         }
         Relationships: []
       }
+      holder_balance_confirmations: {
+        Row: {
+          balance: Json
+          confirmed_at: string
+          id: string
+          read_at: string
+          user_id: string
+          venue: string
+          wallet_address: string
+        }
+        Insert: {
+          balance: Json
+          confirmed_at?: string
+          id?: string
+          read_at: string
+          user_id: string
+          venue: string
+          wallet_address: string
+        }
+        Update: {
+          balance?: Json
+          confirmed_at?: string
+          id?: string
+          read_at?: string
+          user_id?: string
+          venue?: string
+          wallet_address?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "holder_balance_confirmations_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      holder_tutorial_progress: {
+        Row: {
+          dismissed_at: string | null
+          mode: string
+          step: number
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          dismissed_at?: string | null
+          mode?: string
+          step?: number
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          dismissed_at?: string | null
+          mode?: string
+          step?: number
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "holder_tutorial_progress_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: true
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       kalshi_credentials: {
         Row: {
           account_label: string

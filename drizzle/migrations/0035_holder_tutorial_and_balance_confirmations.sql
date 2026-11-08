@@ -1,0 +1,12 @@
+CREATE TABLE public.holder_tutorial_progress (user_id uuid PRIMARY KEY REFERENCES public.profiles(id), mode text NOT NULL DEFAULT 'paper' CHECK(mode IN ('paper','live')), step integer NOT NULL DEFAULT 0 CHECK(step BETWEEN 0 AND 5), dismissed_at timestamptz, updated_at timestamptz NOT NULL DEFAULT now());
+GRANT SELECT ON public.holder_tutorial_progress TO authenticated;
+GRANT ALL ON public.holder_tutorial_progress TO service_role;
+ALTER TABLE public.holder_tutorial_progress ENABLE ROW LEVEL SECURITY;
+CREATE POLICY tutorial_owner_read ON public.holder_tutorial_progress FOR SELECT TO authenticated USING (auth.uid() = user_id);
+CREATE TABLE public.holder_balance_confirmations (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), user_id uuid NOT NULL REFERENCES public.profiles(id), venue text NOT NULL CHECK(venue IN ('kraken','robinhood','kalshi')), wallet_address text NOT NULL, balance jsonb NOT NULL, read_at timestamptz NOT NULL, confirmed_at timestamptz NOT NULL DEFAULT now());
+GRANT SELECT ON public.holder_balance_confirmations TO authenticated;
+GRANT ALL ON public.holder_balance_confirmations TO service_role;
+ALTER TABLE public.holder_balance_confirmations ENABLE ROW LEVEL SECURITY;
+CREATE POLICY balance_confirmation_owner_read ON public.holder_balance_confirmations FOR SELECT TO authenticated USING (auth.uid() = user_id);
+CREATE INDEX holder_balance_latest ON public.holder_balance_confirmations(user_id,venue,confirmed_at DESC);
+CREATE TRIGGER holder_balance_confirmation_immutable BEFORE UPDATE OR DELETE ON public.holder_balance_confirmations FOR EACH ROW EXECUTE FUNCTION public.keep_review_decision();

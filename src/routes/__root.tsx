@@ -13,6 +13,7 @@ import { useEffect, type ReactNode } from "react";
 import appCss from "../styles.css?url";
 import { reportLovableError } from "../lib/lovable-error-reporting";
 import { TopNav } from "@/components/TopNav";
+import { HolderTutorialProvider } from "@/components/HolderTutorial";
 import { HelpDesk } from "@/components/HelpDesk";
 import { FloatingNotifications } from "@/components/FloatingNotifications";
 import { StackTableLabels } from "@/components/StackTableLabels";
@@ -188,6 +189,7 @@ function RootComponent() {
       <AuthProvider>
         <LedgerProvider>
           <PlanProvider>
+          <HolderTutorialProvider>
             <RouteProgress />
             <AccentSync />
             <TopNav />
@@ -201,6 +203,7 @@ function RootComponent() {
             <HelpDesk />
             <FloatingNotifications />
             <StackTableLabels />
+          </HolderTutorialProvider>
           </PlanProvider>
         </LedgerProvider>
         <WalletRuntime />

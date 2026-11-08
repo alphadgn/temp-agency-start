@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { strategyPagePaths } from "@/domain/strategy-sources";
+import { useTutorial } from "@/components/HolderTutorial";
 import { useConfirm } from "@/components/ConfirmDialog";
 import { createPortal } from "react-dom";
 import { useLocation, Link } from "@tanstack/react-router";
@@ -104,6 +105,7 @@ function HelpDeskChat({ close, visible, onUnread, onCount }: { close: () => void
  * reload clears it.
  */
 export function HelpDesk() {
+  const launchTutorial = useTutorial();
   const [open, setOpen] = useState(false);
   /** The chat has been started this page load and stays mounted while minimized. */
   const [started, setStarted] = useState(false);
@@ -160,6 +162,10 @@ export function HelpDesk() {
         <div className="min-w-0 flex-1"><h2 className="text-base">Help Desk</h2><span className="stencil text-ink-muted">TEMP Agency</span></div>
         <Button variant="ghost" size="icon" aria-label="Minimize Help Desk" title="Minimize" onClick={minimize} className="rounded-none"><Minus /></Button>
         <Button variant="ghost" size="icon" aria-label="Close Help Desk" title="Close" onClick={closeAndClear} className="rounded-none"><X /></Button>
+      </div>
+      <div className="flex shrink-0 flex-wrap gap-2 border-b-2 border-line-soft bg-paper p-3">
+        <Button variant="outline" className="min-h-11 rounded-none border-2 font-mono text-xs" onClick={() => { minimize(); launchTutorial("paper"); }}>Tutorial paper trade</Button>
+        <Button variant="outline" className="min-h-11 rounded-none border-2 font-mono text-xs" onClick={() => { minimize(); launchTutorial("live"); }}>Tutorial live</Button>
       </div>
       <HelpDeskChat key={thread} close={close} visible={open} onUnread={() => setUnread(true)} onCount={onCount} />
     </section>}
