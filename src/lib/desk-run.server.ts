@@ -198,13 +198,27 @@ export async function runDeskFor(input: RunDeskInput): Promise<DeskRunOutcome> {
     const prefs = await prefsFor(userId);
     const emailing = !automatic && prefs.proposalsEmail && Boolean(process.env["RESEND_API_KEY"]) && Boolean(approvalEmail);
 
-    const { data: strategyRows, error: strategyError } = await supabase
+    let { data: strategyRows, error: strategyError } = await supabase
       .from("strategies")
       .select("id,name,params,kind")
       .eq("user_id", userId)
       .eq("armed", true)
       .eq("mode", mode);
     if (strategyError) throw new Error(strategyError.message);
+    // Explicit per-TEMP paper choices are frozen snapshots, never live arming.
+    let chosenPaperId: string | null = null;
+    if (execution === "paper" && input.tempId !== undefined) {
+      const { data: posting, error: choiceError } = await supabase.from("assignments").select("paper_strategy_id,paper_strategy_snapshot")
+        .eq("user_id", userId).eq("temp_id", input.tempId).eq("active", true).maybeSingle();
+      if (choiceError) throw new Error("The TEMP's paper strategy could not be read.");
+      if (posting?.paper_strategy_id) {
+        const { z } = await import("zod");
+        const snapshot = z.object({ id: z.string().uuid(), name: z.string(), kind: z.string(), params: z.unknown() }).safeParse(posting.paper_strategy_snapshot);
+        if (!snapshot.success || snapshot.data.id !== posting.paper_strategy_id) throw new Error("The TEMP's frozen paper strategy is invalid. Nothing was evaluated.");
+        chosenPaperId = snapshot.data.id;
+        strategyRows = [{ id: snapshot.data.id, name: snapshot.data.name, kind: snapshot.data.kind, params: snapshot.data.params as Database["public"]["Tables"]["strategies"]["Row"]["params"] }];
+      }
+    }
     // A paper-only strategy (a Back 2 the Future copy that failed the gate) never trades real funds:
     // with live on, the same run happens on paper instead.
     if (execution === "live" && (strategyRows ?? []).some((r) => Boolean((r.params as { paper_only?: unknown } | null)?.paper_only))) {
@@ -462,7 +476,9 @@ export async function runDeskFor(input: RunDeskInput): Promise<DeskRunOutcome> {
 
     // Exactly one strategy is armed (a unique index guarantees it). It is the
     // only rule set used anywhere on this run.
-    const strategy = strategies[0]!;
+    const strategy = strategies[0];
+    if (!strategy) throw new Error("No strategy governs this cycle.");
+    if (chosenPaperId && worker.tempId !== input.tempId) throw new Error("The selected paper strategy belongs to another TEMP.");
     const checklist: string[] = [];
     const calibrated = edgeFloorFor(worker.tempId, events);
     const ledgerInserts: ReturnType<typeof ledgerRow>[] = [];

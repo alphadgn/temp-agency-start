@@ -9,7 +9,7 @@ export const readReviewDecisions = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: unknown) => z.object({ reviewId: z.string().uuid() }).parse(d))
   .handler(async ({ context, data }) => {
-    const { data: rows, error } = await context.supabase.from("review_suggestion_decisions").select("suggestion_index,action,candidate_id,created_at").eq("user_id", context.userId).eq("review_id", data.reviewId);
+    const { data: rows, error } = await context.supabase.from("review_suggestion_decisions").select("suggestion_index,action,candidate_id,source_candidate_id,created_at").eq("user_id", context.userId).eq("review_id", data.reviewId);
     if (error) throw new Error("Suggestion decisions could not be read.");
     return rows ?? [];
   });

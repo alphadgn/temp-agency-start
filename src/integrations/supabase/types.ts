@@ -120,6 +120,9 @@ export type Database = {
           id: string
           job: string
           mode: string
+          paper_strategy_id: string | null
+          paper_strategy_selected_at: string | null
+          paper_strategy_snapshot: Json | null
           schedule_enabled: boolean
           schedule_interval_minutes: number | null
           schedule_last_run_at: string | null
@@ -135,6 +138,9 @@ export type Database = {
           id?: string
           job: string
           mode?: string
+          paper_strategy_id?: string | null
+          paper_strategy_selected_at?: string | null
+          paper_strategy_snapshot?: Json | null
           schedule_enabled?: boolean
           schedule_interval_minutes?: number | null
           schedule_last_run_at?: string | null
@@ -150,6 +156,9 @@ export type Database = {
           id?: string
           job?: string
           mode?: string
+          paper_strategy_id?: string | null
+          paper_strategy_selected_at?: string | null
+          paper_strategy_snapshot?: Json | null
           schedule_enabled?: boolean
           schedule_interval_minutes?: number | null
           schedule_last_run_at?: string | null
@@ -159,7 +168,15 @@ export type Database = {
           user_id?: string
           venue?: string
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "assignments_paper_strategy_id_fkey"
+            columns: ["paper_strategy_id"]
+            isOneToOne: false
+            referencedRelation: "strategies"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       automation_settings: {
         Row: {
@@ -2637,6 +2654,10 @@ export type Database = {
       candle_series: {
         Args: { p_from?: string; p_interval: number; p_pair: string }
         Returns: Json
+      }
+      choose_temp_paper_strategy: {
+        Args: { _assignment_id: string; _strategy_id: string; _user_id: string }
+        Returns: boolean
       }
       claim_desk_run: {
         Args: { _token: string; _user_id: string }
