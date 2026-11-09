@@ -34,11 +34,20 @@ import {
   type PresetLimits,
 } from "@/domain/presets";
 import { DeskStatusPanel } from "@/components/DeskStatusPanel";
-import { KrakenPortfolioPanel } from "@/components/KrakenPortfolioPanel";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { useLedger } from "@/lib/ledger";
 import { cn } from "@/lib/utils";
 import { venueSelectedClass } from "@/lib/venue-style";
 import { SectionTabs } from "@/components/SectionTabs";
+
+type TradingStyle = "" | "spot" | "perps" | "margin" | "futures" | "options";
+const TRADING_STYLES = [
+  ["spot", "Spot"],
+  ["perps", "Perps"],
+  ["margin", "Margin"],
+  ["futures", "Futures"],
+  ["options", "Options"],
+] as const;
 
 export const Route = createFileRoute("/_authenticated/hire")({
   head: () => ({
@@ -129,6 +138,8 @@ function HirePage() {
   const [perTemp, setPerTemp] = useState<Record<number, Desk>>({});
   const mode = "live" as const;
   const [venue, setVenueChoice] = useState<"polymarket" | "kraken" | "robinhood" | "both">("both");
+  const [tradingStyle, setTradingStyle] = useState<TradingStyle>("");
+  const [rulesOpen, setRulesOpen] = useState(false);
   const [strategyChoice, setStrategyChoice] = useState<PresetId | "own">("balanced");
   const [hired, setHired] = useState(false);
   const [limitInputs, setLimitInputs] = useState<LimitInputs>(defaultLimitInputs);
@@ -340,8 +351,7 @@ function HirePage() {
         )}
       </section>
 
-      <KrakenPortfolioPanel className="mt-6" />
-
+      <div className="flex flex-col">
       <section className="mt-8">
         <h2 className="text-xl">What this wallet holds</h2>
         {!connected ? (
@@ -449,7 +459,7 @@ function HirePage() {
       </section>
 
       {held.length > 0 && (
-        <section className="panel mt-8 p-4">
+        <section className={cn("panel mt-8 p-4", selected.size > 0 && "order-first")}>
           <h2 className="text-xl">Give them their tasks</h2>
           <div className="mt-3 flex flex-wrap gap-2">
             {(
@@ -569,6 +579,43 @@ function HirePage() {
 
           <div className="mt-4">
             <div className="stencil text-ink-muted">Rules to work to</div>
+            <label className="mt-2 block font-mono text-xs">
+              <span className="block text-ink-muted">Trading style</span>
+              <select
+                value={tradingStyle}
+                onChange={(e) => {
+                  setTradingStyle(e.target.value as TradingStyle);
+                  setRulesOpen(e.target.value !== "");
+                }}
+                className="mt-1 w-full max-w-xs border-2 border-line bg-background px-2 py-2 text-sm"
+              >
+                <option value="">Choose a trading style</option>
+                {TRADING_STYLES.map(([k, label]) => (
+                  <option key={k} value={k}>{label}</option>
+                ))}
+              </select>
+            </label>
+            {tradingStyle && (
+              <button
+                type="button"
+                onClick={() => setRulesOpen(true)}
+                className="stencil mt-2 border-2 border-line bg-paper px-3 py-1.5 text-[11px] hard-sm"
+              >
+                Edit {TRADING_STYLES.find(([k]) => k === tradingStyle)?.[1]} values
+              </button>
+            )}
+            <Dialog open={rulesOpen} onOpenChange={setRulesOpen}>
+              <DialogContent className="max-h-[90vh] max-w-3xl overflow-y-auto">
+                <DialogHeader>
+                  <DialogTitle>
+                    Rules to work to: {TRADING_STYLES.find(([k]) => k === tradingStyle)?.[1]}
+                  </DialogTitle>
+                </DialogHeader>
+            {tradingStyle !== "spot" ? (
+              <p className="border-2 border-line bg-sunk p-3 font-mono text-xs">
+                No connected venue places {TRADING_STYLES.find(([k]) => k === tradingStyle)?.[1].toLowerCase()} orders for hiring yet, so there are no values to edit here. Choose Spot to set this hire's rules.
+              </p>
+            ) : (<>
             <div className="mt-2 grid gap-3 lg:grid-cols-[3fr_1fr]">
             <fieldset className="border-2 border-line p-3">
               <legend className="stencil px-1">{PRESET_FAMILY}</legend>
@@ -689,6 +736,9 @@ function HirePage() {
               </StrategyLink>{" "}
               and arm it there.
             </p>
+            </>)}
+              </DialogContent>
+            </Dialog>
           </div>
 
           <div className="mt-4">
@@ -748,6 +798,7 @@ function HirePage() {
           </p>
         </section>
       )}
+      </div>
 
       {(hired || (postingQuery.data ?? []).some((a) => a.active)) && (
         <DeskStatusPanel className="mt-8" />
