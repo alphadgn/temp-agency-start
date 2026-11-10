@@ -54,7 +54,7 @@ export function venueLabel(r: Pick<StyleRules, "style" | "mode">): string {
 }
 
 export function defaultStyleRules(style: NonSpotStyle): StyleRules {
-  const base = { style, mode: STYLE_MODES[style][0], chain: null as WalletChain | null, leverage: 1, stakeUsd: 10, dailyCapUsd: 50, stopLossPct: 3.5, takeProfitPct: 7 };
+  const base = { style, mode: (STYLE_MODES[style][0] ?? "wallet") as LiveMode, chain: null as WalletChain | null, leverage: 1, stakeUsd: 10, dailyCapUsd: 50, stopLossPct: 3.5, takeProfitPct: 7 };
   if (style === "perps") return { ...base, fundingGuardPct: 0.05, liquidationBufferPct: 20 };
   if (style === "margin") return { ...base, chain: "base", borrowLimitUsd: 50 };
   if (style === "futures") return { ...base, chain: "ethereum", expiry: "nearest" };

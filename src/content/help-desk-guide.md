@@ -193,3 +193,9 @@ Picking a venue in the Strategy menu sets the app's highlight colour (active tab
 
 ## Current Market Conditions, NFA
 On Daily risk review & updates. Every 4 hours the app reads BTC, ETH and SOL from Kraken public 4h candles and gives each one a lean (long, short or NO TRADE), a confidence, an entry idea, an invalidation level and the readings behind it (RSI 14, trend, volume). Each update puts a deep orange notice on the notifications button. It is informational only and never places or proposes an order. Not financial advice.
+
+## Hire Your TEMPs: rules for Perps, Margin, Futures and Options
+Pick a trading style under "Rules to work to" and a window opens with that style's values. Margin uses your wallet's collateral-backed borrowing on Ethereum, Base or Arbitrum, or Kraken or Robinhood, at 1x to 5x. Options go to Robinhood (stock, ETF and index options; your Robinhood options approval is required). Futures go to Kraken Derivatives US. Wallet perpetuals are not available to US users. The rules save with the hire. Live trading is off, so nothing is placed.
+
+## Suggestions must qualify before Trade paper
+Research, Fact-check and QC run on each suggestion. QC needs at least two complete walk-forward tests, an untouched forward holdout with five closed trades, wins over cash and buy-and-hold, drawdown within 8.5% of the budget and a deflated Sharpe of at least 0.95. Only then does Trade paper unlock. This is paper only.
