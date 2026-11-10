@@ -83,3 +83,6 @@
 - Kalshi model features are built only by `kalshiSample` in `src/domain/kalshi-model.ts`, for training and live scoring alike: a live decision reads exactly what the model was trained on.
 
 - Current Market Conditions (NFA) are computed only by `assess` in `src/domain/market-conditions.ts` and run once per 4-hour slot by `src/lib/market-conditions.server.ts` from the desk cron, reading Kraken public OHLC into server-only `market_conditions`; notices use their own `market` severity: informational only, never an order path.
+
+- Non-spot hire rules: `styleRulesProblem` (`style-rules.ts`) routes/caps only via `live-route.ts`, stored on `assignments.style_rules`: one source, never places.
+- Suggestion QC before Trade paper: `qcQualification` in `prepareReviewOpportunity`: paper only.

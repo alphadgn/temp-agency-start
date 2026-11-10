@@ -6,6 +6,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { useEffect, useMemo, useState } from "react";
 
 import { SectionTabs } from "@/components/SectionTabs";
+import { HashFocus } from "@/components/HashFocus";
 import { RiskManagementPanel } from "@/components/RiskManagementPanel";
 import { ReviewSuggestionActions } from "@/components/ReviewSuggestionActions";
 import { foldRoster } from "@/domain/roster";
@@ -68,14 +69,14 @@ function ReviewView({ rec, baseText }: { rec: ReviewRecord; baseText: string | n
           </li>
         ))}
       </ul>
-      <h3 className="mt-3 text-base">Suggested adjustments</h3>
+      <h3 id={`suggestions-${rec.id}`} className="mt-3 text-base">Suggested adjustments</h3>
       <p className="text-xs text-ink-muted">
         Holder choices are not applied automatically. Paper research is separate from live funds.
       </p>
       {r.adjustments.length === 0 && <p className="text-sm text-ink-muted">None left after the check.</p>}
       <ul className="mt-1 space-y-2">
         {r.adjustments.map((a, i) => (
-          <li key={i} className="border-2 border-line p-2 text-sm">
+          <li key={i} data-actionable-suggestion={a.label !== "applied by the app" ? "" : undefined} className="scroll-mt-24 border-2 border-line p-2 text-sm">
             <div className="flex flex-wrap items-baseline justify-between gap-2">
               <span className="font-mono text-xs">
                 {a.setting}: {a.current} {"->"} <strong>{a.suggested}</strong>
@@ -201,6 +202,7 @@ function RiskReviewPage() {
 
   return (
     <main className="mx-auto max-w-6xl px-4 py-6">
+      <HashFocus />
       <SectionTabs section="agency" />
       <h1 className="text-2xl">Daily risk review & updates</h1>
       <RiskManagementPanel />

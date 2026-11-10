@@ -106,7 +106,7 @@ export async function recordFills(
           event: payload.side === "buy" ? { kind: "fill_buy", mode } : { kind: "fill_sell", mode, reason: why },
           title: `${mode === "paper" ? "PAPER " : ""}${payload.side === "buy" ? "Bought" : "Sold"} ${payload.size} ${payload.symbol}`,
           body: `TEMP #${tempId} on ${payload.venue}, at ${payload.price}${payload.side === "sell" && why !== "other" ? ` (${why === "stop" ? "stop-loss" : "take-profit"})` : ""}.`,
-          link: "/dashboard#open-positions",
+          link: `/dashboard#${(await import("@/domain/notification-routing")).tradeAnchor(tempId, String(payload.symbol))}`,
           dedupeKey: `fill:${payload.venue}:${payload.tradeId}`,
         });
       }

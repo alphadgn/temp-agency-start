@@ -73,8 +73,10 @@ export function ProposalsSection() {
 
   // Old /proposals links land here: scroll once the list has loaded.
   useEffect(() => {
-    if (isLoading || window.location.hash !== "#proposals") return;
-    document.getElementById("proposals")?.scrollIntoView({ block: "start" });
+    const h = window.location.hash;
+    if (isLoading || !(h === "#proposals" || h.startsWith("#proposal-"))) return;
+    const el = document.getElementById(h.slice(1)) ?? document.getElementById("proposals");
+    el?.scrollIntoView({ block: "start" });
   }, [isLoading]);
 
   const pending = (data ?? []).filter((p) => p.state === "pending");
@@ -120,7 +122,7 @@ export function ProposalsSection() {
               </thead>
               <tbody aria-live="polite">
                 {pending.map((p) => (
-                  <tr key={p.id} className="border-b-2 border-line-soft align-top last:border-b-0">
+                  <tr key={p.id} id={`proposal-${p.id}`} className="scroll-mt-24 border-b-2 border-line-soft align-top last:border-b-0 target:bg-lime">
                     <td className="p-2 uppercase">{p.venue}</td>
                     <td className="p-2">{padTokenId(p.tempId)}</td>
                     <td className="max-w-[260px] p-2">

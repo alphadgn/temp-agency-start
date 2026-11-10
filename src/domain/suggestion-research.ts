@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { candidateStats, gateStatus, type ClosedTrade } from "./paper-tournament";
 import type { SuggestionHistory } from "./suggestion-history";
+import { qcQualification } from "./suggestion-qualification";
 
 export type ResearchStage = { name: "Research" | "Fact-check" | "QC"; status: "passed" | "blocked" | "waiting"; reasons: string[]; history?: SuggestionHistory };
 const configSchema = z.object({
@@ -27,7 +28,7 @@ export function suggestionResearchChecks(input: { config: unknown; trades: reado
     if (Math.abs(net - t.netUsd) > 0.01) { problems.push("Recorded net does not match the entry, exit and both fees."); break; }
   }
   const fact: ResearchStage = { name: "Fact-check", status: problems.length ? "blocked" : !input.trades.length ? "waiting" : "passed", reasons: problems.length ? problems : !input.trades.length ? ["Waiting for actual closed paper trades."] : [`Recomputed ${input.trades.length} closed spot trades after both fees.`] };
-  const reasons = ["Exact-configuration walk-forward, untouched holdout, deflated Sharpe and buy-and-hold/cash comparisons are not yet available."];
+  const reasons: string[] = [];
   if (parsed.success && fact.status === "passed") {
     const stats = candidateStats(input.trades, input.budget, input.startedAt, input.now);
     const gate = gateStatus({ stats, trades: input.trades, budgetUsd: input.budget, stakeUsd: input.stake, startedAt: input.startedAt, now: input.now, pLoss90: input.pLoss90 });
@@ -35,7 +36,10 @@ export function suggestionResearchChecks(input: { config: unknown; trades: reado
   } else reasons.push("Research and Fact-check must both pass first.");
   if (input.history) reasons.push(...input.history.reasons);
   if (input.history?.walkForward) reasons.push(...input.history.walkForward.reasons);
-  return [research, fact, { name: "QC", status: input.history?.status === "blocked" || input.history?.walkForward?.status === "blocked" ? "blocked" : "waiting", reasons, ...(input.history ? { history: input.history } : {}) }];
+  const qc = parsed.success ? qcQualification(input.history, input.budget) : null;
+  if (qc) reasons.push(...qc.reasons);
+  const qcStatus = !parsed.success ? "waiting" : qc?.status ?? "waiting";
+  return [research, fact, { name: "QC", status: qcStatus, reasons: qc?.pass ? qc.reasons : reasons, ...(input.history ? { history: input.history } : {}) }];
 }
 
 export async function configHash(config: unknown): Promise<string> {

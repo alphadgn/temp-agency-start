@@ -6,6 +6,7 @@ import type { AssignmentChangedEvent, Desk, EmploymentEvent, HiredEvent } from "
 import { DESK_TITLE } from "@/domain/events";
 import { foldCareer } from "@/domain/career";
 import { deskGateReason, rankReaches } from "@/domain/desks";
+import { styleRulesProblem, type StyleRules } from "@/domain/style-rules";
 
 /**
  * Hiring and posting. Hiring a TEMP writes a `hired` event; putting it on a
@@ -88,11 +89,19 @@ export const hireTemps = createServerFn({ method: "POST" })
         desk: z.enum(DESKS),
         mode: z.literal("live").default("live"),
         venue: z.enum(["polymarket", "kraken", "robinhood", "both"]).default("both"),
+        styleRules: z.record(z.string(), z.unknown()).nullable().optional(),
       })
       .parse(data),
   )
   .handler(async ({ data, context }): Promise<{ hired: number; posted: number; skipped: string[] }> => {
     const { supabase, userId } = context;
+    let styleRules: StyleRules | null = null;
+    if (data.styleRules) {
+      styleRules = data.styleRules as unknown as StyleRules;
+      const { data: prof } = await supabase.from("profiles").select("trading_country").eq("id", userId).maybeSingle();
+      const issue = styleRulesProblem(styleRules, prof?.trading_country ?? null);
+      if (issue) throw new Error(issue);
+    }
     // Reads run as the holder; writes go through server code only.
     const { supabaseAdmin: db } = await import("@/integrations/supabase/client.server");
 
@@ -171,7 +180,10 @@ export const hireTemps = createServerFn({ method: "POST" })
       }
 
       const current = activeByTemp.get(tempId);
-      if (current && current.job === desk && current.mode === data.mode) continue;
+      if (current && current.job === desk && current.mode === data.mode) {
+        if (styleRules) await db.from("assignments").update({ style_rules: styleRules as never }).eq("id", current.id);
+        continue;
+      }
 
       if (current) {
         await db.from("assignments").update({ active: false }).eq("id", current.id);
@@ -185,6 +197,7 @@ export const hireTemps = createServerFn({ method: "POST" })
           venue: data.venue,
           mode: data.mode,
           active: true,
+          style_rules: (styleRules ?? null) as never,
         })
         .select("id")
         .single();

@@ -7,6 +7,7 @@ import { foldRoster } from "@/domain/roster";
 import { deskSummary, toLedgers, type ExcludedPosition } from "@/domain/dashboard";
 import { ProposalsSection } from "@/components/ProposalsSection";
 import { OpenPositionsPanel } from "@/components/OpenPositionsPanel";
+import { HashFocus } from "@/components/HashFocus";
 import { FundsPanel } from "@/components/FundsPanel";
 import { KrakenPortfolioPanel } from "@/components/KrakenPortfolioPanel";
 import { DeskStatusPanel } from "@/components/DeskStatusPanel";
@@ -208,8 +209,9 @@ function Dashboard() {
 
       <section className="-mx-4 bg-[#0b0f14] px-4 py-6 text-white sm:mx-0 sm:border-2 sm:border-line sm:px-6">
         <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
-          <h1 className="font-display text-[clamp(1.5rem,8vw,2.25rem)] font-black uppercase leading-none tracking-tight text-white">
-            Your agents. <span className="text-lime">One home desk.</span>
+          <h1 className="w-full text-center font-display text-[clamp(1.5rem,8vw,2.25rem)] font-black uppercase leading-tight tracking-tight text-white lg:w-auto">
+            <span className="block">Your agents</span>
+            <span className="block text-lime">One home desk</span>
           </h1>
           <dl className="grid grid-cols-3 border border-white/15 font-mono">
             <div className="border-r border-white/15 p-2.5 sm:p-3">
@@ -386,6 +388,7 @@ function Dashboard() {
         )}
       </section>
 
+      <HashFocus />
       <OpenPositionsPanel />
       <ProposalsSection />
     </main>
