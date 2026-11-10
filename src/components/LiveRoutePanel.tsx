@@ -61,16 +61,16 @@ export function LiveRoutePanel() {
         Location: <span className="stencil">{ctx.data?.country ?? "unknown"}</span> · Trading state: <span className="stencil">{ctx.data?.tradingState ?? "unknown"}</span>
         <div className="mt-2 flex gap-2">
           <input aria-label="Country code" maxLength={2} value={country} onChange={(e) => setCountry(e.target.value)} placeholder="US" className="w-20 border-2 border-foreground bg-background px-2 py-1 uppercase" />
-          <button className={btn(false)} disabled={country.length !== 2} onClick={async () => { await saveCountry({ data: { country } }); setCountry(""); await qc.invalidateQueries({ queryKey: ["live-route"] }); }}>Save country</button>
+          <Button variant="outline" className={btn(false)} disabled={country.length !== 2} onClick={async () => { await saveCountry({ data: { country } }); setCountry(""); await qc.invalidateQueries({ queryKey: ["live-route"] }); }}>Save country</Button>
         </div>
       </div>
 
       <h3 className="mt-4 stencil text-xs">1. Select trading mode</h3>
       <div className="mt-2 grid gap-2 sm:grid-cols-3">
         {MODES.map((m) => (
-          <button key={m.id} className={btn(mode === m.id)} onClick={() => { setMode(m.id); setChain(null); setType(null); setResult(null); }}>
+          <Button variant="outline" key={m.id} className={btn(mode === m.id)} onClick={() => { setMode(m.id); setChain(null); setType(null); setResult(null); }}>
             <div className="font-bold">{m.label}</div><div className="text-xs">{m.note}</div>
-          </button>
+          </Button>
         ))}
       </div>
 
@@ -89,7 +89,7 @@ export function LiveRoutePanel() {
           <h3 className="mt-4 stencil text-xs">2. Select chain</h3>
           <div className="mt-2 grid gap-2 sm:grid-cols-4">
             {WALLET_CHAINS.map((c) => (
-              <button key={c.id} className={btn(chain === c.id)} onClick={() => { setChain(c.id); setResult(null); }}>{c.label}</button>
+              <Button variant="outline" key={c.id} className={btn(chain === c.id)} onClick={() => { setChain(c.id); setResult(null); }}>{c.label}</Button>
             ))}
           </div>
           {chain && (
@@ -97,11 +97,11 @@ export function LiveRoutePanel() {
               <h3 className="mt-4 stencil text-xs">3. Select trading type</h3>
               <div className="mt-2 grid gap-2 sm:grid-cols-5">
                 {TYPES.map((t) => (
-                  <button key={t.id} className={btn(type === t.id)} onClick={() => { setType(t.id); setResult(null); }}>
+                  <Button variant="outline" key={t.id} className={btn(type === t.id)} onClick={() => { setType(t.id); setResult(null); }}>
                     <div className="font-bold">{t.label}</div>
                     <div className={`stencil text-xs ${type === t.id ? "" : t.tone}`}>{t.status}</div>
                     <div className="text-xs">{t.note}</div>
-                  </button>
+                  </Button>
                 ))}
               </div>
             </>
@@ -120,7 +120,7 @@ export function LiveRoutePanel() {
             )}
           </label>
           <p className="mt-2 text-sm">Safety gates: {gates.join(", ")}.</p>
-          <button className={`${btn(true)} mt-3`} disabled={busy} onClick={run}>{busy ? "Checking…" : "Check gates and save setup"}</button>
+          <Button variant="outline" className={`${btn(true)} mt-3`} disabled={busy} onClick={run}>{busy ? "Checking…" : "Check gates and save setup"}</Button>
         </div>
       )}
 

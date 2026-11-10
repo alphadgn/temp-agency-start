@@ -25,7 +25,7 @@ export function StyleRulesEditor({ rules, onChange, country }: { rules: StyleRul
         <label className="block font-mono text-xs">
           <span className="block text-ink-muted">Trading mode</span>
           <select value={rules.mode} disabled={STYLE_MODES[rules.style].length === 1}
-            onChange={(e) => { const mode = e.target.value as LiveMode; set({ mode, chain: mode === "wallet" ? rules.chain ?? "base" : null, leverage: Math.min(rules.leverage, 5) }); }}
+            onChange={(e) => { const mode = e.target.value as LiveMode; const nextRoute = styleRoute({ style: rules.style, mode }); const ceiling = nextRoute ? leverageCeiling(nextRoute) : null; set({ mode, chain: mode === "wallet" ? rules.chain ?? "base" : null, leverage: ceiling === null ? rules.leverage : Math.min(rules.leverage, ceiling) }); }}
             className="mt-1 w-full border-2 border-line bg-background px-2 py-1.5 text-sm">
             {STYLE_MODES[rules.style].map((m) => <option key={m} value={m}>{MODE_LABEL[m]}</option>)}
           </select>
