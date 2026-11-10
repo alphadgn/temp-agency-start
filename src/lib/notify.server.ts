@@ -58,7 +58,7 @@ export async function prefsFor(userId: string): Promise<NotificationPrefs> {
  */
 export async function notifyProposal(userId: string, p: { proposalId: string; mode: "live" | "paper"; title: string; automatic: boolean }): Promise<void> {
   const body = p.automatic ? "Automatic is on: the server decides it inside your caps." : "Waiting for your decision on My Desk.";
-  await notify(userId, { event: { kind: "proposal", mode: p.mode }, title: `${p.mode === "paper" ? "PAPER " : ""}Proposal: ${p.title}`, body, link: "/dashboard#proposals", dedupeKey: `proposal:${p.proposalId}` });
+  await notify(userId, { event: { kind: "proposal", mode: p.mode }, title: `${p.mode === "paper" ? "PAPER " : ""}Proposal: ${p.title}`, body, link: `/dashboard#proposal-${p.proposalId}`, dedupeKey: `proposal:${p.proposalId}` });
   try {
     const prefs = await prefsFor(userId);
     if (!prefs.proposalsPush) return;

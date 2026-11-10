@@ -9,6 +9,16 @@ import { useAuth } from "@/lib/auth";
 import { Button } from "@/components/ui/button";
 import { Bell, RefreshCw } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { notificationHref, RISK_REVIEW_HREF } from "@/domain/notification-routing";
+
+/** Badge spots on the lower semicircle of the round button (7, 6 and 5 o'clock), then outward. */
+const ARC: readonly React.CSSProperties[] = [
+  { left: "50%", bottom: "-8px", transform: "translateX(-50%)" },
+  { left: "-4px", bottom: "2px" },
+  { right: "-4px", bottom: "2px" },
+  { left: "-12px", bottom: "18px" },
+  { right: "-12px", bottom: "18px" },
+];
 
 const FILL: Record<Severity, string> = {
   critical: "bg-sev-critical text-paper",
@@ -82,7 +92,8 @@ export function FloatingNotifications() {
   const openItem = async (item: FeedItem) => {
     try {
       await markRead([item.id]);
-      if (item.link) window.location.assign(item.link);
+      const href = notificationHref(item);
+      if (href) window.location.assign(href);
     } catch { /* Keep the feed open with the error. */ }
   };
   const summary = badges.map((b) => `${b.count} ${SEVERITY_LABEL[b.severity].toLowerCase()}`).join(", ");
@@ -92,14 +103,21 @@ export function FloatingNotifications() {
       <div className="fixed bottom-[calc(22px+env(safe-area-inset-bottom))] left-4 z-[60] sm:left-6" ref={panelRef}>
         <Button ref={buttonRef} type="button" aria-haspopup="dialog" aria-expanded={open}
           aria-label={`Daily risk review and notifications: ${summary} unread`} title="Daily risk review & updates"
-          onClick={() => { setFilter(null); setOpen((v) => !v); }}
+          onClick={() => {
+            const review = unread.filter((u) => u.kind === "risk_review");
+            if (review.length > 0 && review.length === unread.length) {
+              void markRead(review.map((u) => u.id)).catch(() => {}).finally(() => window.location.assign(RISK_REVIEW_HREF));
+              return;
+            }
+            setFilter(null); setOpen((v) => !v);
+          }}
           className={cn("hard relative grid size-[52px] place-items-center rounded-full border-2 border-line p-0 sm:size-[60px]", FILL[top], top === "critical" && "sev-pulse")}>
           {unread.some((u) => u.severity === "market" || u.kind === "risk_review") ? <RefreshCw className="size-6" /> : <Bell className="size-6" />}
         </Button>
-        <div className="absolute -bottom-3 left-0 flex items-center gap-0.5">
-          {badges.map(({ severity, count }) => <Button key={severity} type="button" aria-label={`${count} unread ${SEVERITY_LABEL[severity]} notifications`}
+        <div className="pointer-events-none absolute inset-0">
+          {badges.map(({ severity, count }, i) => <Button key={severity} type="button" style={ARC[i % ARC.length]} aria-label={`${count} unread ${SEVERITY_LABEL[severity]} notifications`}
             title={SEVERITY_LABEL[severity]} onClick={() => { setFilter(severity); setOpen(true); }}
-            className={cn("grid size-5 min-w-5 place-items-center rounded-full border border-line p-0 font-mono text-[9px] font-bold leading-none", FILL[severity])}>{count > 9 ? "9+" : count}</Button>)}
+            className={cn("pointer-events-auto absolute grid size-5 min-w-5 place-items-center rounded-full border border-line p-0 font-mono text-[9px] font-bold leading-none", FILL[severity])}>{count > 9 ? "9+" : count}</Button>)}
         </div>
       </div>
       {open && (

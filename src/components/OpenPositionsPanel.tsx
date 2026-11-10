@@ -1,3 +1,4 @@
+import { tradeAnchor } from "@/domain/notification-routing";
 import { useQuery } from "@tanstack/react-query";
 import { VenueSurface } from "@/components/VenueSurface";
 import { useServerFn } from "@tanstack/react-start";
@@ -32,7 +33,7 @@ export function OpenPositionsPanel({ id = "open-positions" }: { id?: string }) {
       {q.data && q.data.length > 0 && (
         <div className="mt-3 grid gap-3 md:grid-cols-2">
           {q.data.map((p) => (
-            <VenueSurface as="article" key={p.id} venue={surfaceVenueOf(p.venue)} className="panel p-3 font-mono text-xs">
+            <VenueSurface as="article" key={p.id} id={tradeAnchor(p.tempId, p.pair)} venue={surfaceVenueOf(p.venue)} className="panel p-3 font-mono text-xs">
               <div className="flex flex-wrap items-baseline justify-between gap-2">
                 <span className="stencil">{p.pair}{p.side === "short" ? " · SHORT" : ""} · TEMP #{p.tempId}</span>
                 <span className={`stencil border-2 border-line px-2 py-0.5 ${p.mode === "paper" ? "bg-paper" : "accent-fill"}`}>
