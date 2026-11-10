@@ -2,7 +2,8 @@ import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 
-import { WALLET_CHAINS, routeFor, isHandoff, leverageCeiling, PERPS_VENUE_LABEL, type LiveMode, type WalletChain, type WalletTradingType } from "@/domain/live-route";
+import { WALLET_CHAINS, routeFor, isHandoff, leverageCeiling, modesForType, LIVE_MAX_LEVERAGE, PERPS_VENUE_LABEL, type LiveMode, type WalletChain, type WalletTradingType } from "@/domain/live-route";
+import { Button } from "@/components/ui/button";
 import { readLiveRouteContext, setTradingCountry, submitLiveRoute } from "@/lib/live-route.functions";
 
 const MODES: { id: LiveMode; label: string; note: string }[] = [
@@ -35,7 +36,7 @@ export function LiveRoutePanel() {
   const [busy, setBusy] = useState(false);
 
   const route = mode ? routeFor(mode, type) : null;
-  const cap = route ? leverageCeiling(route) : 5;
+  const cap = route ? leverageCeiling(route) : LIVE_MAX_LEVERAGE;
   const ready = mode === "kraken" || mode === "robinhood" || (mode === "wallet" && chain && type);
   const gates = route && isHandoff(route) ? ["Location rules", "Kill switch"] : ["Leverage up to 5x", "Location rules", "Kill switch"];
 
@@ -72,6 +73,16 @@ export function LiveRoutePanel() {
           </button>
         ))}
       </div>
+
+      {mode && mode !== "wallet" && (
+        <label className="mt-4 block text-sm">
+          Trading type
+          <select aria-label="Venue trading type" value={type ?? "spot"} onChange={(e) => { setType(e.target.value as WalletTradingType); setResult(null); }} className="mt-1 block w-full border-2 border-foreground bg-background px-2 py-2">
+            {TYPES.filter((t) => modesForType(t.id).includes(mode)).map((t) => <option key={t.id} value={t.id}>{t.label}</option>)}
+          </select>
+          {type === "perpetuals" && <span className="mt-1 block font-mono text-xs">{PERPS_VENUE_LABEL}</span>}
+        </label>
+      )}
 
       {mode === "wallet" && (
         <>
