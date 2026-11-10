@@ -52,8 +52,8 @@ export function leverageCeiling(route: LiveRoute): number | null {
 
 export interface LiveRouteRequest {
   mode: LiveMode;
-  chain?: WalletChain | null;
-  type?: WalletTradingType | null;
+  chain?: WalletChain | null | undefined;
+  type?: WalletTradingType | null | undefined;
   leverage: number;
   country: string | null;
   tradingState: TradingState;
