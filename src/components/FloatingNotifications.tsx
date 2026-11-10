@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { createPortal } from "react-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
@@ -12,7 +12,7 @@ import { cn } from "@/lib/utils";
 import { notificationHref, RISK_REVIEW_HREF } from "@/domain/notification-routing";
 
 /** Badge spots on the lower semicircle of the round button (7, 6 and 5 o'clock), then outward. */
-const ARC: readonly React.CSSProperties[] = [
+const ARC: readonly CSSProperties[] = [
   { left: "50%", bottom: "-8px", transform: "translateX(-50%)" },
   { left: "-4px", bottom: "2px" },
   { right: "-4px", bottom: "2px" },
