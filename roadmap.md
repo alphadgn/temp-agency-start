@@ -255,3 +255,5 @@
 - [ ] Full historical selector/DSR, three-stage generation with retries, other typed desks and live qualification handoff remain unfinished; authenticated readback still blocked by verified-wallet session
 - [x] Continue 2026-11-07: bounded train-only Re-entry exit selector; declared hashed take-profit family, 12-month training / 3-month tests, censoring blocks comparison, forward holdout excluded. Daily 45-day history explicitly waits; no agent/strategy changes or live authority. Selection and isolation tests added.
 - [ ] Publish only after separate owner approval; no real orders during implementation
+- [x] Build sheet (Nov 10): v5 venue rule editors on Hire, QC qualification gate, dashboard header, notification routing, curved bubbles
+- [ ] Kalshi Perps paper section still exists (conflicts with v5 perps venues); awaiting owner decision
