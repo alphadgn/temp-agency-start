@@ -5,6 +5,8 @@ import { GRID, TRAIN_MONTHS, TEST_MONTHS } from "./exit-sweep";
 export type WalkForwardFold = {
   trainFrom: number; trainTo: number; testTo: number;
   selectedHash: string | null; train: HistoryWindow | null; test: HistoryWindow | null;
+  /** Every declared trial's training net, by configuration hash (for the deflated Sharpe). */
+  trialTrainNets?: Record<string, number>;
   reasons: string[];
 };
 export type SuggestionWalkForward = {
@@ -86,6 +88,7 @@ export async function suggestionWalkForward(input: {
       t.replay.holdout.from !== trainFrom || t.replay.holdout.to !== trainTo)) {
       fold.reasons.push("Incomplete or censored training in the declared family prevents a trustworthy selection.");
     } else {
+      fold.trialTrainNets = Object.fromEntries(training.map((t) => [t.hash, t.replay.holdout?.netUsd ?? 0]));
       const eligible = training.filter((t) => (t.replay.holdout?.trades ?? 0) >= 20)
         .sort((a, b) => (b.replay.holdout?.netUsd ?? 0) - (a.replay.holdout?.netUsd ?? 0) || a.hash.localeCompare(b.hash));
       const pick = eligible[0];
