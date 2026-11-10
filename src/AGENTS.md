@@ -50,7 +50,6 @@
 - Chart value labels go through `layoutEndLabels` (`src/domain/chart-labels.ts`): identical labels at one height draw once, and every y is a whole pixel.
 
 ## Kalshi, asset groups and backtests
-- Leverage is allowed only on Kalshi perps after the holder's Go-live acknowledgment (`perpsAcknowledgments`), capped at 3x by `cappedLeverage`; spot venues stay unleveraged. Live perps orders stay blocked by `perpsGoLiveBlockers` until isolated margin per position exists without the app moving funds.
 - Kalshi calls go only through `src/lib/kalshi-api.server.ts` (read-only today) signed by `src/lib/kalshi-sign.ts`; the key lives encrypted in `kalshi_credentials` (service role only) via `kalshi-credentials.server.ts` and is never returned or logged.
 - Asset groups live only in `src/domain/asset-groups.ts`; they are the Strategy categories (`STRATEGY_CATEGORIES`), and every strategy names its `group`: add a group there, never in the menu.
 - Backtests are simulations stored in `backtests` and shown with a BACKTEST label; their history uses `CB:*` candle keys that no live indicator reads. They never mix with real or paper records.
@@ -86,3 +85,6 @@
 
 - Non-spot hire rules: `styleRulesProblem` (`style-rules.ts`) routes/caps only via `live-route.ts`, stored on `assignments.style_rules`: one source, never places.
 - Suggestion QC before Trade paper: `qcQualification` in `prepareReviewOpportunity`: paper only.
+
+- Perps selection and refusal rules live only in `live-route.ts`; Hire and Live Trading import them, so Robinhood and wallet modes cannot become alternative perps execution venues. Retired Kalshi perps rows stay stored and are no longer strategy sections or health targets.
+- Owner confirmed on 2026-11-10 the existing paper QC thresholds unchanged: at least 2 complete walk-forwards, untouched holdout with at least 5 closed trades, beat cash and buy-and-hold, drawdown <= 8.5% of budget, deflated Sharpe >= 0.95. Passing never grants live authority.

@@ -53,7 +53,6 @@ export interface BuilderScope {
  * - template "venue": the house strategies of `kinds`, wired to the venue.
  * - template "builder": the upload / spreadsheet / plain-English builder.
  * - template "paper": a kind that only ever trades paper (Short); Go live refused.
- * - template "perps": Kalshi Perps for the category's markets.
  * - template "prediction": the probability-edge strategy family.
  * - template "hedge": The Hedge Point (Full or Order Flow Only); paper only off Kraken.
  */
@@ -66,7 +65,7 @@ export interface StrategySource {
   readonly group: AssetGroupId;
   /** Colours the section; null = neutral ink. */
   readonly venue: "kraken" | "robinhood" | "kalshi" | null;
-  readonly template: "venue" | "builder" | "paper" | "perps" | "prediction" | "hedge";
+  readonly template: "venue" | "builder" | "paper" | "prediction" | "hedge";
   readonly kinds: readonly StrategyKind[];
   readonly intro: string;
   /** In-page anchor (e.g. #short). */
@@ -97,17 +96,9 @@ const BUILDER_SCOPE: Record<AssetGroupId, BuilderScope> = {
     venues: [null],
     note: "Leave venue blank: probability-edge rules run on the prediction market picked on My Desk (Polymarket). Kraken, Robinhood and paper are spot venues and are refused here.",
   },
-  metals: { assets: [], venues: [], note: "No venue the builder can trade on offers Metals yet, so every row is refused here. Kalshi Perps for Metals is on Kalshi CLI." },
-  energy: { assets: [], venues: [], note: "No venue the builder can trade on offers Energy yet, so every row is refused here. Kalshi Perps for Energy is on Kalshi CLI." },
-  indices: { assets: [], venues: [], note: "No venue the builder can trade on offers Indices yet, so every row is refused here. Kalshi Perps for Indices is on Kalshi CLI." },
-};
-
-const PERPS_INTRO: Record<"crypto" | "metals" | "energy" | "indices", string> = {
-  crypto:
-    "Long and short perpetual futures on Kalshi for BTC, ETH and SOL: EMA crossover and RSI, an ATR stop placed at the venue on every entry, holder-set leverage (1x default, 3x most), a liquidation buffer and a funding check.",
-  metals: "Gold, silver, platinum, palladium, copper and aluminum on Kalshi Perps: trend and mean reversion, long and short.",
-  energy: "WTI oil on Kalshi Perps: trend and mean reversion, long and short.",
-  indices: "US Tech 100 and US Large Cap on Kalshi Perps: trend and mean reversion, long and short.",
+  metals: { assets: [], venues: [], note: "No venue the builder can trade on offers Metals yet, so every row is refused here." },
+  energy: { assets: [], venues: [], note: "No venue the builder can trade on offers Energy yet, so every row is refused here." },
+  indices: { assets: [], venues: [], note: "No venue the builder can trade on offers Indices yet, so every row is refused here." },
 };
 
 export const STRATEGY_SOURCES: readonly StrategySource[] = [
@@ -171,18 +162,6 @@ export const STRATEGY_SOURCES: readonly StrategySource[] = [
     intro:
       "The same Re-entry strategies, wired to Robinhood Crypto through your stored Robinhood API key. Perfect Pullback is not offered here yet: Robinhood publishes no candles and no stop order type for the exits.",
   },
-  ...(["crypto", "metals", "energy", "indices"] as const).map(
-    (g): StrategySource => ({
-      id: `kalshi-perps-${g}`,
-      label: "Kalshi Perps",
-      venueId: "kalshi",
-      group: g,
-      venue: "kalshi",
-      template: "perps",
-      kinds: [],
-      intro: PERPS_INTRO[g],
-    }),
-  ),
   ...(["full", "flow"] as const).map(
     (variant): StrategySource => ({
       id: variant === "full" ? "the-hedge-point-kalshi" : "the-hedge-point-flow-kalshi",
@@ -195,7 +174,7 @@ export const STRATEGY_SOURCES: readonly StrategySource[] = [
       anchor: variant === "full" ? "the-hedge-point" : "the-hedge-point-flow",
       tags: variant === "full" ? HEDGE_TAGS : HEDGE_TAGS.filter((t) => t !== "Dealer Positioning"),
       hedge: { variant, venue: "kalshi" },
-      intro: `${HEDGE_INTRO[variant]} Paper only, for future Kalshi perps, priced from Kraken public data. Shorts only after the Kalshi acknowledgments.`,
+      intro: `${HEDGE_INTRO[variant]} Paper research only, priced from Kraken public data. Shorts only after the Kalshi acknowledgments.`,
     }),
   ),
   {
@@ -313,7 +292,6 @@ export function pageForStrategy(s: { readonly source: string; readonly kind: Str
  */
 export function legacyStrategyPage(id: string): StrategyPage | null {
   if (id === "user") return { venue: "user-data", category: "crypto" };
-  if (id === "kalshi-perps") return { venue: "kalshi", category: "crypto" };
   const venue = strategyVenueById(id);
   if (venue) {
     const first = STRATEGY_CATEGORIES.find((c) => pairAvailable(venue.id, c.id)) ?? STRATEGY_CATEGORIES[0]!;

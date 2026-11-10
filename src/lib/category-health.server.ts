@@ -3,8 +3,7 @@ import type { HealthStatus } from "@/domain/category-health";
 
 /**
  * The Category health agent. Run by the per-minute schedule at most every
- * RUN_EVERY_MS; reviews every armed strategy, every saved Kalshi Perps
- * strategy and every saved Kalshi event setting, and appends one report row
+ * RUN_EVERY_MS; reviews every armed strategy and saved Kalshi event setting, and appends one report row
  * each. Reads only; it never changes a strategy or places anything.
  */
 
@@ -31,7 +30,7 @@ interface Target {
 const SPOT_SERIES = ["XBT/USDC", "ETH/USDC", "SOL/USDC"].map((pair) => ({ pair, interval: 1 }));
 
 async function targets(db: Db): Promise<Target[]> {
-  const { categoryOfStrategy, categoryForGroup } = await import("@/domain/category-rules");
+  const { categoryOfStrategy } = await import("@/domain/category-rules");
   const { strategyRuleSchema } = await import("@/domain/strategy");
   const readRules = (params: unknown) => {
     const raw = (params as { rules?: unknown } | null)?.rules;
@@ -51,21 +50,6 @@ async function targets(db: Db): Promise<Target[]> {
     const total = s.kind === "reentry" ? rules.length : 1;
     const withStop = s.kind === "reentry" ? rules.filter((r) => ruleHasStop(r)).length : 1;
     out.push({ userId: s.user_id, ref: s.id, name: strategyDisplayName(s.name), category, strategyId: s.id, rulesTotal: total, rulesWithStop: withStop, venuePrefix: "kraken", series: SPOT_SERIES });
-  }
-  const { data: perps } = await db.from("perps_strategies").select("user_id,group_id,updated_at");
-  for (const p of perps ?? []) {
-    const category: TradingCategoryId = p.group_id === "crypto" ? "perps" : categoryForGroup(p.group_id);
-    out.push({
-      userId: p.user_id,
-      ref: `perps:${p.group_id}`,
-      name: `Kalshi Perps (${p.group_id})`,
-      category,
-      strategyId: null,
-      rulesTotal: 1,
-      rulesWithStop: 1,
-      venuePrefix: "kalshi",
-      series: p.group_id === "crypto" ? SPOT_SERIES : [],
-    });
   }
   const { data: events } = await db.from("event_edge_settings").select("user_id");
   for (const e of events ?? []) {
