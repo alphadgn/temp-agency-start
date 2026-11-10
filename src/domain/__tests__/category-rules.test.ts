@@ -10,6 +10,11 @@ describe("category rule sets", () => {
     expect(HOUSE_STOP_LOSS_PCT).toBe(3.5);
     expect(categoryRuleSet("crypto_spot").houseStopPct).toBe(3.5);
   });
+  it("Kraken perps uses the 5x route cap; retired asset-group perps cannot be saved", () => {
+    expect(categoryRuleSet("perps").maxLeverage).toBe(5);
+    for (const category of ["metals", "energy", "indices"] as const)
+      expect(categoryRulesProblem(category, [spot({ stop_loss_pct: 3.5, trailing_stop_pct: 3.5 })])).toMatch(/no connected venue/);
+  });
   it("lists the eight categories, each once", () => {
     expect(CATEGORY_RULE_SETS.map((c) => c.id).sort()).toEqual(["crypto_spot", "energy", "futures", "indices", "metals", "options", "perps", "prediction"]);
   });

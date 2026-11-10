@@ -33,4 +33,13 @@ describe("hire style rules (v5 venues)", () => {
     expect(STYLE_MODES.futures).toEqual(["wallet"]);
     expect(STYLE_MODES.options).toEqual(["wallet"]);
   });
+  it("perps defaults to Kraken and refuses Robinhood or non-US wallet execution", () => {
+    expect(defaultStyleRules("perps").mode).toBe("kraken");
+    expect(STYLE_MODES.perps).toEqual(["kraken", "wallet"]);
+    expect(styleRulesProblem({ ...defaultStyleRules("perps"), mode: "robinhood" }, "GB")).not.toBeNull();
+    expect(styleRulesProblem({ ...defaultStyleRules("perps"), mode: "wallet", chain: "base" }, "GB")).toMatch(/Kraken only/);
+  });
+  it("Kraken perps saves both slider endpoints 1x and 5x", () => {
+    for (const leverage of [1, 5]) expect(styleRulesProblem({ ...defaultStyleRules("perps"), leverage }, "US")).toBeNull();
+  });
 });
