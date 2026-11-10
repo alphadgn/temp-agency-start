@@ -41,7 +41,7 @@ import { venueSelectedClass } from "@/lib/venue-style";
 import { SectionTabs } from "@/components/SectionTabs";
 import { StyleRulesEditor } from "@/components/StyleRulesEditor";
 import { defaultStyleRules, styleRulesProblem, type NonSpotStyle, type StyleRules } from "@/domain/style-rules";
-import { readLiveRoute } from "@/lib/live-route.functions";
+import { readLiveRouteContext } from "@/lib/live-route.functions";
 
 type TradingStyle = "" | "spot" | "perps" | "margin" | "futures" | "options";
 const TRADING_STYLES = [
@@ -146,7 +146,7 @@ function HirePage() {
   const [tradingStyle, setTradingStyle] = useState<TradingStyle>("");
   const [rulesOpen, setRulesOpen] = useState(false);
   const [styleRules, setStyleRules] = useState<Partial<Record<NonSpotStyle, StyleRules>>>({});
-  const liveRouteFn = useServerFn(readLiveRoute);
+  const liveRouteFn = useServerFn(readLiveRouteContext);
   const liveRouteQ = useQuery({ queryKey: ["live-route"], queryFn: () => liveRouteFn() });
   const country = liveRouteQ.data?.country ?? null;
   const activeStyleRules: StyleRules | null =
@@ -252,6 +252,7 @@ function HirePage() {
       const ids = [...selected];
       if (ids.length === 0) throw new Error("Pick at least one TEMP.");
       const messages: string[] = [];
+      if (styleIssue) throw new Error(styleIssue);
 
       // The rules come first: a TEMP with nothing to work to cannot act.
       if (strategyChoice === "own") {
