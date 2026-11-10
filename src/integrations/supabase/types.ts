@@ -128,6 +128,7 @@ export type Database = {
           schedule_last_run_at: string | null
           schedule_reason: string | null
           schedule_status: string
+          style_rules: Json | null
           temp_id: number
           user_id: string
           venue: string
@@ -146,6 +147,7 @@ export type Database = {
           schedule_last_run_at?: string | null
           schedule_reason?: string | null
           schedule_status?: string
+          style_rules?: Json | null
           temp_id: number
           user_id: string
           venue?: string
@@ -164,6 +166,7 @@ export type Database = {
           schedule_last_run_at?: string | null
           schedule_reason?: string | null
           schedule_status?: string
+          style_rules?: Json | null
           temp_id?: number
           user_id?: string
           venue?: string

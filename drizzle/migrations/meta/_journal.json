@@ -274,6 +274,13 @@
       "when": 1794337391486,
       "tag": "0038_live_route_setups",
       "breakpoints": true
+    },
+    {
+      "idx": 39,
+      "version": "7",
+      "when": 1794343498643,
+      "tag": "0039_assignment_style_rules",
+      "breakpoints": true
     }
   ]
 }
