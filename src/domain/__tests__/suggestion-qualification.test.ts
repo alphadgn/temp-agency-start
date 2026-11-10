@@ -8,7 +8,7 @@ const fold = (net: number, trials: Record<string, number>) => ({ trainFrom: 0, t
 function history(nets: number[], holdout = w(40, { trades: 8 })): SuggestionHistory {
   return { version: "reentry-fixed-v1", status: "available", reasons: [], freezeAt: 0, windows: [], holdout, feeSource: "t",
     walkForward: { version: "reentry-selector-v1", status: "available", familyHash: "f", configurations: 5, trainMonths: 12, testMonths: 3, reasons: [],
-      folds: nets.map((n, i) => fold(n, { a: 5 + i, b: -3 + i * 2, c: 1 - i, d: -6 + i * 3, e: 2 })) } };
+      folds: nets.map((n, i) => fold(n, { a: [5, -4, 3, -2][i % 4]!, b: [-3, 4, -1, 2][i % 4]!, c: [1, -2, 2, -1][i % 4]!, d: [2, 1, -3, 1][i % 4]!, e: [-1, 3, 0, -2][i % 4]! })) } };
 }
 
 describe("QC qualification before Trade paper", () => {
