@@ -1043,6 +1043,57 @@ export type Database = {
         }
         Relationships: []
       }
+      live_trade_setups: {
+        Row: {
+          allowed: boolean
+          blocked_reasons: string[]
+          chain: string | null
+          country: string | null
+          created_at: string
+          id: string
+          leverage: number
+          live_mode: string
+          live_xp: number
+          placed: boolean
+          route: string
+          token_id: number | null
+          trading_type: string | null
+          user_id: string
+        }
+        Insert: {
+          allowed: boolean
+          blocked_reasons?: string[]
+          chain?: string | null
+          country?: string | null
+          created_at?: string
+          id?: string
+          leverage: number
+          live_mode: string
+          live_xp?: number
+          placed?: boolean
+          route: string
+          token_id?: number | null
+          trading_type?: string | null
+          user_id: string
+        }
+        Update: {
+          allowed?: boolean
+          blocked_reasons?: string[]
+          chain?: string | null
+          country?: string | null
+          created_at?: string
+          id?: string
+          leverage?: number
+          live_mode?: string
+          live_xp?: number
+          placed?: boolean
+          route?: string
+          token_id?: number | null
+          trading_type?: string | null
+          user_id?: string
+        }
+        Relationships: []
+      }
       mail_test_limits: {
         Row: {
           key_hash: string
@@ -1835,6 +1886,7 @@ export type Database = {
           live_enabled: boolean
           prediction_markets_changed_at: string | null
           prediction_markets_on: boolean
+          trading_country: string | null
           trading_state: string
           trading_state_changed_at: string
         }
@@ -1851,6 +1903,7 @@ export type Database = {
           live_enabled?: boolean
           prediction_markets_changed_at?: string | null
           prediction_markets_on?: boolean
+          trading_country?: string | null
           trading_state?: string
           trading_state_changed_at?: string
         }
@@ -1867,6 +1920,7 @@ export type Database = {
           live_enabled?: boolean
           prediction_markets_changed_at?: string | null
           prediction_markets_on?: boolean
+          trading_country?: string | null
           trading_state?: string
           trading_state_changed_at?: string
         }
@@ -2727,6 +2781,14 @@ export type Database = {
           _user_id: string
         }
         Returns: boolean
+      }
+      live_leaderboard: {
+        Args: never
+        Returns: {
+          live_xp: number
+          placed_trades: number
+          token_id: number
+        }[]
       }
       next_venue_nonce: {
         Args: { _floor: number; _scope: string }
