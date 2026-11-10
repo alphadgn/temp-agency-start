@@ -256,4 +256,8 @@
 - [x] Continue 2026-11-07: bounded train-only Re-entry exit selector; declared hashed take-profit family, 12-month training / 3-month tests, censoring blocks comparison, forward holdout excluded. Daily 45-day history explicitly waits; no agent/strategy changes or live authority. Selection and isolation tests added.
 - [ ] Publish only after separate owner approval; no real orders during implementation
 - [x] Build sheet (Nov 10): v5 venue rule editors on Hire, QC qualification gate, dashboard header, notification routing, curved bubbles
-- [ ] Kalshi Perps paper section still exists (conflicts with v5 perps venues); awaiting owner decision
+## Approved 2026-11-10: Kraken-only perps and legacy section retirement
+- [ ] Centralize Kraken-only perps selection and validation; preserve wallet US/territory block and inactive live route
+- [ ] Remove old Kalshi Perps strategy section and related venue listings without deleting stored data
+- [ ] Record owner confirmation of existing QC thresholds without changing QC code
+- [ ] Run affected tests and verify preview; no publish, deployment or orders

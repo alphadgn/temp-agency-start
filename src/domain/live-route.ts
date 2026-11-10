@@ -23,12 +23,22 @@ export const WALLET_CHAINS: readonly { id: WalletChain; label: string; chainId: 
 ];
 export const MARGIN_CHAINS: readonly WalletChain[] = ["ethereum", "base", "arbitrum"];
 export const US_CODES: readonly string[] = ["US", "PR", "GU", "VI", "AS", "MP", "UM"];
+export const PERPS_MODE: LiveMode = "kraken";
+export const PERPS_VENUE_LABEL = "Kraken perpetuals via Kraken API";
+
+/** Wallet remains visible for its location refusal, never as an execution venue. */
+export function modesForType(type: WalletTradingType): readonly LiveMode[] {
+  if (type === "perpetuals") return [PERPS_MODE, "wallet"];
+  if (type === "options" || type === "futures") return ["wallet"];
+  return ["wallet", "kraken", "robinhood"];
+}
 
 export function isUsLocation(country: string | null | undefined): boolean {
   return !!country && US_CODES.includes(country.trim().toUpperCase());
 }
 
 export function routeFor(mode: LiveMode, type?: WalletTradingType | null): LiveRoute | null {
+  if (type === "perpetuals" && mode === "robinhood") return null;
   if (mode === "kraken") return "kraken";
   if (mode === "robinhood") return "robinhood";
   switch (type) {
@@ -64,7 +74,7 @@ export function evaluateLiveRoute(r: LiveRouteRequest): LiveRouteDecision {
   const reasons: string[] = [];
   if (r.mode === "wallet" && !r.chain) reasons.push("Pick a chain first.");
   const route = routeFor(r.mode, r.type);
-  if (!route) return { route: null, allowed: false, reasons: [...reasons, "Pick a trading type first."] };
+  if (!route) return { route: null, allowed: false, reasons: [...reasons, r.type === "perpetuals" ? "Perpetuals use Kraken only. Robinhood has no perpetuals API/MCP." : "Pick a trading type first."] };
   if (route === "wallet_margin" && r.chain && !MARGIN_CHAINS.includes(r.chain))
     reasons.push("Wallet margin borrows on Ethereum, Base or Arbitrum only.");
   if (!Number.isFinite(r.leverage) || r.leverage < 1) reasons.push("Leverage must be at least 1x.");
@@ -73,6 +83,7 @@ export function evaluateLiveRoute(r: LiveRouteRequest): LiveRouteDecision {
   if (!r.country) reasons.push("Location unknown: set your country before trading live.");
   if (route === "blocked_us_perps" && (isUsLocation(r.country) || !r.country))
     reasons.push("Wallet perpetuals are blocked for US users (US and territories).");
+  else if (route === "blocked_us_perps") reasons.push("Perpetuals use Kraken only. Select Kraken trading.");
   if (r.tradingState !== "running") reasons.push(`Kill switch: trading is ${r.tradingState}.`);
   return { route, allowed: reasons.length === 0, reasons };
 }
