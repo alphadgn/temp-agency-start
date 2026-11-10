@@ -131,8 +131,8 @@
 - [x] 2 Security: zero findings; revoke public/authenticated reads on flagged tables; serve via server functions
 - [x] 3 Mandatory stop-loss on every strategy and trade (validation, native Kraken stop + QueryOrders confirm, alerts, Kalshi, Robinhood paper, paper backfill)
 - [x] 4 Venue rules module + admin table (Kraken AssetPairs live, Kalshi market data, Robinhood when connected); strategies size through it
-- [ ] 3b Kalshi perps native stop/TP/trailing orders: blocked, no Kalshi order path exists (transport is read-only; live perps were blocked by isolated-margin funding)
-- [ ] 4b Kalshi perps venue values (leverage max, size step): the perps instrument endpoint is not wired
+- [x] 3b Retired legacy perps order-path work; stored data preserved (Nov 10)
+- [x] 4b Retired legacy perps venue listings (Nov 10)
 - [x] 5 Employment Record: section per venue (balance, open positions, trade history) + TEMP Agent total, read times, venue colours, phone width
 
 ## 2026-10-25: founder batch (in order, verify each; ask before deciding)
@@ -158,7 +158,7 @@
 - [x] 5 Risk paragraph deleted; Pause/Stop verified with tests (Robinhood cancel added); floating Kill switch; Help Desk question
 - [x] 6 Glossary signals table hidden; formula comparison reported
 - [x] 7 Badge "NOT FINANCIAL ADVICE"; "an AI" -> "an agent"
-- [ ] 7b Founder decisions: live Kalshi perps blocker, stale "only your signature" desk copy, "no API key" paragraph, glossary formula consolidation
+- [ ] 7b Founder decisions: stale "only your signature" desk copy, "no API key" paragraph, glossary formula consolidation
 
 ## 2026-10-27: founder batch (kill switch, venue cancels, review fixes)
 - [x] 1 Kill switch as a circle above Help with a state dot (checked signed out at 320/390/1280)
