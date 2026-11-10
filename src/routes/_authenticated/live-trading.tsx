@@ -6,6 +6,7 @@ import { KrakenPanel } from "@/components/KrakenPanel";
 import { RobinhoodPanel } from "@/components/RobinhoodPanel";
 import { LiveOptIn } from "@/components/LiveOptIn";
 import { KalshiPanel } from "@/components/KalshiPanel";
+import { LiveRoutePanel } from "@/components/LiveRoutePanel";
 
 export const Route = createFileRoute("/_authenticated/live-trading")({
   head: () => ({
@@ -35,6 +36,7 @@ function LiveTradingPage() {
         market through the signing key, Kraken spot through your API key, and Robinhood through its API key. Disconnect any one
         at any time and nothing more is placed there.
       </p>
+      <LiveRoutePanel />
       <div className="mt-6 grid gap-6 lg:grid-cols-2">
         <SigningKeyPanel />
         <KrakenPanel />
