@@ -6,7 +6,7 @@ import { readProbability } from "@/lib/probability.functions";
 import { Term } from "@/components/Term";
 import { useAuth } from "@/lib/auth";
 
-type Kind = "reentry" | "pullback" | "short" | "kalshi_perps" | "hedge_point_flow";
+type Kind = "reentry" | "pullback" | "short" | "hedge_point_flow";
 
 const pct = (v: number | null | undefined, d = 1) => (v === null || v === undefined ? "n/a" : `${(v * 100).toFixed(d)}%`);
 const usd = (v: number | null | undefined) =>

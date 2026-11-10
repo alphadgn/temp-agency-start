@@ -40,8 +40,6 @@ export function KalshiPanel() {
       {s?.connected && (
         <dl className="mt-2 grid grid-cols-2 gap-x-3 gap-y-1 font-mono text-xs">
           <dt>Event-contract cash</dt><dd>{usd(s.balanceUsd)}</dd>
-          <dt>Perps</dt><dd>{s.perpsEnabled === true ? "enabled" : s.perpsEnabled === false ? "not enabled for this account" : "unknown"}</dd>
-          {s.perpsEnabled && (<><dt>Perps equity</dt><dd>{usd(s.perpsEquityUsd)}</dd><dt>Perps available</dt><dd>{usd(s.perpsAvailableUsd)}</dd></>)}
         </dl>
       )}
       {s?.connected && <p className="mt-2 text-[11px]">{s.permissions}</p>}

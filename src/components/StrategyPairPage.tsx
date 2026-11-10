@@ -54,7 +54,7 @@ export function StrategyPairPage({ venueId, categoryId }: { venueId: string; cat
                 <HedgePointSection source={s} />
                 {s.id === "the-hedge-point-flow" && <Back2TheFuturePanel strategy="hedge" />}
               </div>
-            ) : s.template === "perps" || s.template === "prediction" ? (
+            ) : s.template === "prediction" ? (
               <GroupStrategyPage key={s.id} source={s} />
             ) : (
               <div key={s.id}>

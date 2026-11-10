@@ -3,7 +3,7 @@
  * Routing and leverage ceilings come only from live-route.ts.
  */
 import {
-  MARGIN_CHAINS, WALLET_CHAINS, leverageCeiling, routeFor, isUsLocation,
+  WALLET_CHAINS, leverageCeiling, routeFor, evaluateLiveRoute, modesForType, PERPS_VENUE_LABEL,
   type LiveMode, type LiveRoute, type WalletChain, type WalletTradingType,
 } from "@/domain/live-route";
 
@@ -30,10 +30,10 @@ export const STYLE_TYPE: Record<NonSpotStyle, WalletTradingType> = {
 
 /** Venue modes a style may use (v5). Futures and options are wallet-mode handoffs. */
 export const STYLE_MODES: Record<NonSpotStyle, readonly LiveMode[]> = {
-  perps: ["kraken", "robinhood", "wallet"],
-  margin: ["wallet", "kraken", "robinhood"],
-  futures: ["wallet"],
-  options: ["wallet"],
+  perps: modesForType(STYLE_TYPE.perps),
+  margin: modesForType(STYLE_TYPE.margin),
+  futures: modesForType(STYLE_TYPE.futures),
+  options: modesForType(STYLE_TYPE.options),
 };
 
 export function styleRoute(r: Pick<StyleRules, "style" | "mode">): LiveRoute | null {
@@ -43,7 +43,7 @@ export function styleRoute(r: Pick<StyleRules, "style" | "mode">): LiveRoute | n
 export function venueLabel(r: Pick<StyleRules, "style" | "mode">): string {
   const route = styleRoute(r);
   switch (route) {
-    case "kraken": return "Kraken";
+    case "kraken": return r.style === "perps" ? PERPS_VENUE_LABEL : "Kraken";
     case "robinhood": return "Robinhood";
     case "wallet_margin": return "Your wallet: collateral-backed borrowing (Aave-style)";
     case "handoff_robinhood": return "Robinhood options (stock, ETF, index)";
@@ -67,15 +67,11 @@ export function styleRulesProblem(r: StyleRules, country: string | null = null):
   if (!STYLE_MODES[r.style].includes(r.mode)) return "This trading style does not use that venue.";
   const route = styleRoute(r);
   if (!route) return "Pick a venue first.";
-  if (r.mode === "wallet" && !r.chain) return "Pick a chain first.";
   if (r.chain && !WALLET_CHAINS.some((c) => c.id === r.chain)) return "Unknown chain.";
-  if (route === "wallet_margin" && r.chain && !MARGIN_CHAINS.includes(r.chain))
-    return "Wallet margin borrows on Ethereum, Base or Arbitrum only.";
-  if (route === "blocked_us_perps" && (!country || isUsLocation(country)))
-    return "Wallet perpetuals are blocked for US users (US and territories).";
-  if (!Number.isFinite(r.leverage) || r.leverage < 1) return "Leverage must be at least 1x.";
-  const cap = leverageCeiling(route);
-  if (cap !== null && r.leverage > cap) return `Leverage ${r.leverage}x is above the ${cap}x limit for this route.`;
+  const decision = evaluateLiveRoute({ mode: r.mode, type: STYLE_TYPE[r.style], chain: r.chain, leverage: r.leverage, country, tradingState: "running" });
+  // Drafts may be saved before country confirmation; execution still requires it.
+  const problem = decision.reasons.find((reason) => !reason.startsWith("Location unknown:"));
+  if (problem) return problem;
   if (!pos(r.stakeUsd) || !pos(r.dailyCapUsd)) return "Stake and daily cap must be above $0.";
   if (r.dailyCapUsd < r.stakeUsd) return "Daily cap must be at least one stake.";
   if (!pos(r.stopLossPct) || r.stopLossPct >= 100) return "Stop-loss must be between 0% and 100%.";

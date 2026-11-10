@@ -1,6 +1,5 @@
 import {
   kalshiEventRules,
-  kalshiPerpRules,
   krakenSpotRules,
   robinhoodSpotRules,
   unavailableRules,
@@ -8,7 +7,6 @@ import {
   type VenueRules,
 } from "@/domain/venue-rules";
 import { EVENT_SERIES } from "@/domain/kalshi-event-edge";
-import { PERPS_MAX_LEVERAGE } from "@/domain/kalshi-perps";
 
 /**
  * Reads venue trade rules from the venues themselves. Public data (Kraken
@@ -125,7 +123,7 @@ export async function kalshiRules(): Promise<VenueRules[]> {
     }
     return out;
   });
-  return [...crypto, ...others, kalshiPerpRules("BTC perp", PERPS_MAX_LEVERAGE), kalshiPerpRules("ETH perp", PERPS_MAX_LEVERAGE)];
+  return [...crypto, ...others];
 }
 
 export async function robinhoodRules(userId: string): Promise<VenueRules[]> {

@@ -184,7 +184,7 @@ function SavedHedge({ s, status }: { s: StoredStrategy; status: HedgeStatus | un
           strategyId={s.id}
           venue="kraken"
           armed={s.armed}
-          paperOnly={p?.venue === "kraken" ? null : "The Hedge Point on Kalshi CLI is paper only: Kalshi perps are not live in this app."}
+          paperOnly={p?.venue === "kraken" ? null : "The Hedge Point on Kalshi CLI is paper research only; no live order path exists."}
         />
       </div>
     </section>

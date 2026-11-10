@@ -84,7 +84,7 @@
 - [x] 3 trade_features table; "What's working" panel; history fed to risk review with deterministic suggestion (>=20 closed trades)
 - [x] 4 Capacity-based open-position limit: minimum account balance, risk budget, optional max_open; remove hidden 4% ceiling; tests
 - [x] 5 Asset groups (Crypto, Metals, Energy, Indices, Prediction markets) in the registry, venues per group, Kalshi green surface
-- [x] 6 Kalshi venue: encrypted key panel, RSA-PSS signing, event contracts; perps if public API has them; Kalshi Perps strategy (1x default, 3x cap, liquidation buffer, funding check); Go-live acknowledgments; AGENTS rule; backtests for Short and Kalshi Perps; tests
+- [x] 6 Kalshi venue: encrypted key panel, RSA-PSS signing, event contracts; legacy perps section retired Nov 10 without deleting stored data; Short backtests; tests
 - [x] 7 Reown AppKit: REOWN_PROJECT_ID secret, Explorer API links, Rabby via WalletConnect if listed
 - [x] 7a Re-enter REOWN_PROJECT_ID (the first one was wrong) and re-check Rabby in the Reown registry
 - [x] 7b Add the Reown AppKit skill (reown-com/skills, appkit)
@@ -131,8 +131,8 @@
 - [x] 2 Security: zero findings; revoke public/authenticated reads on flagged tables; serve via server functions
 - [x] 3 Mandatory stop-loss on every strategy and trade (validation, native Kraken stop + QueryOrders confirm, alerts, Kalshi, Robinhood paper, paper backfill)
 - [x] 4 Venue rules module + admin table (Kraken AssetPairs live, Kalshi market data, Robinhood when connected); strategies size through it
-- [ ] 3b Kalshi perps native stop/TP/trailing orders: blocked, no Kalshi order path exists (transport is read-only; live perps were blocked by isolated-margin funding)
-- [ ] 4b Kalshi perps venue values (leverage max, size step): the perps instrument endpoint is not wired
+- [x] 3b Retired legacy perps order-path work; stored data preserved (Nov 10)
+- [x] 4b Retired legacy perps venue listings (Nov 10)
 - [x] 5 Employment Record: section per venue (balance, open positions, trade history) + TEMP Agent total, read times, venue colours, phone width
 
 ## 2026-10-25: founder batch (in order, verify each; ask before deciding)
@@ -158,7 +158,7 @@
 - [x] 5 Risk paragraph deleted; Pause/Stop verified with tests (Robinhood cancel added); floating Kill switch; Help Desk question
 - [x] 6 Glossary signals table hidden; formula comparison reported
 - [x] 7 Badge "NOT FINANCIAL ADVICE"; "an AI" -> "an agent"
-- [ ] 7b Founder decisions: live Kalshi perps blocker, stale "only your signature" desk copy, "no API key" paragraph, glossary formula consolidation
+- [ ] 7b Founder decisions: stale "only your signature" desk copy, "no API key" paragraph, glossary formula consolidation
 
 ## 2026-10-27: founder batch (kill switch, venue cancels, review fixes)
 - [x] 1 Kill switch as a circle above Help with a state dot (checked signed out at 320/390/1280)
@@ -256,4 +256,9 @@
 - [x] Continue 2026-11-07: bounded train-only Re-entry exit selector; declared hashed take-profit family, 12-month training / 3-month tests, censoring blocks comparison, forward holdout excluded. Daily 45-day history explicitly waits; no agent/strategy changes or live authority. Selection and isolation tests added.
 - [ ] Publish only after separate owner approval; no real orders during implementation
 - [x] Build sheet (Nov 10): v5 venue rule editors on Hire, QC qualification gate, dashboard header, notification routing, curved bubbles
-- [ ] Kalshi Perps paper section still exists (conflicts with v5 perps venues); awaiting owner decision
+## Approved 2026-11-10: Kraken-only perps and legacy section retirement
+- [x] Centralize Kraken-only perps selection and validation; preserve wallet US/territory block and inactive live route
+- [x] Remove old Kalshi Perps strategy section and related venue listings without deleting stored data
+- [x] Record owner confirmation of existing QC thresholds without changing QC code
+- [x] Full suite: 1,037 tests pass; preview compiles; no publish, deployment or orders
+- [ ] Wallet-verified hands-on Hire/Live Trading check: requester session reaches the wallet gate, so no signed-in editor flow was verified

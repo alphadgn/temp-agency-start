@@ -1,3 +1,5 @@
+import { PERPS_MODE, PERPS_VENUE_LABEL } from "./live-route";
+
 /**
  * Asset groups, modelled on Kalshi's catalogue. Pure, no imports.
  *
@@ -26,13 +28,6 @@ export interface AssetGroup {
   readonly venues: readonly GroupVenueLine[];
 }
 
-const PERPS_LINE = (what: string): GroupVenueLine => ({
-  venue: "kalshi",
-  what,
-  status: "read",
-  note: "Kalshi Perps: settings and backtests are live; placing leveraged orders is blocked until isolated margin per position is possible (see the Kalshi Perps page).",
-});
-
 const TREND_MR = [
   "EMA crossover (fast over slow = long, under = short)",
   "RSI (period, overbought and oversold levels)",
@@ -46,7 +41,7 @@ export const ASSET_GROUPS: readonly AssetGroup[] = [
     id: "crypto",
     label: "Crypto",
     assets: ["BTC", "ETH", "SOL"],
-    approach: "Re-entry, Perfect Pullback and Short (paper) on spot; Kalshi Perps for long and short.",
+    approach: "Re-entry, Perfect Pullback and Short (paper) on spot; Kraken perpetuals are preview-only.",
     indicators: [
       "Distance from the mean (lookback, candle interval)",
       "RSI buy and sell levels",
@@ -57,7 +52,7 @@ export const ASSET_GROUPS: readonly AssetGroup[] = [
     ],
     venues: [
       { venue: "kraken", what: "Spot, long only", status: "live" },
-      PERPS_LINE("Perpetual futures, long and short"),
+      { venue: PERPS_MODE, what: PERPS_VENUE_LABEL, status: "later", note: "Live trading is not active. Venue availability must be verified." },
       { venue: "robinhood", what: "Spot, long only", status: "later", note: "Needs a Robinhood Crypto API key." },
     ],
   },
@@ -65,25 +60,25 @@ export const ASSET_GROUPS: readonly AssetGroup[] = [
     id: "metals",
     label: "Metals",
     assets: ["Gold", "Silver", "Platinum", "Palladium", "Copper", "Aluminum"],
-    approach: "Trend and mean reversion on Kalshi Perps.",
+    approach: "Trend and mean reversion; no active strategy venue for this group.",
     indicators: TREND_MR,
-    venues: [PERPS_LINE("Perpetual futures, long and short")],
+    venues: [],
   },
   {
     id: "energy",
     label: "Energy",
     assets: ["WTI oil"],
-    approach: "Trend and mean reversion on Kalshi Perps.",
+    approach: "Trend and mean reversion; no active strategy venue for this group.",
     indicators: TREND_MR,
-    venues: [PERPS_LINE("Perpetual futures, long and short")],
+    venues: [],
   },
   {
     id: "indices",
     label: "Indices",
     assets: ["US Tech 100", "US Large Cap"],
-    approach: "Trend and mean reversion on Kalshi Perps.",
+    approach: "Trend and mean reversion; no active strategy venue for this group.",
     indicators: TREND_MR,
-    venues: [PERPS_LINE("Perpetual futures, long and short")],
+    venues: [],
   },
   {
     id: "prediction",

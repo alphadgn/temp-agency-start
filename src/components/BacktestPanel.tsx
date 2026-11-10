@@ -7,7 +7,7 @@ const usd = (n: number) => `${n < 0 ? "-" : ""}$${Math.abs(n).toLocaleString("en
 const day = (ms: number | null) => (ms === null ? "unknown" : new Date(ms).toISOString().slice(0, 10));
 
 /** A labelled BACKTEST: equity curve, win rate, max drawdown and trade count. Never mixed with real or paper records. */
-export function BacktestPanel({ kind, title }: { kind: "short" | "kalshi_perps"; title: string }) {
+export function BacktestPanel({ kind, title }: { kind: "short"; title: string }) {
   const read = useServerFn(readBacktest);
   const q = useQuery({ queryKey: ["backtest", kind], queryFn: () => read({ data: { kind } }), staleTime: 10 * 60_000 });
   const s = q.data?.summary;

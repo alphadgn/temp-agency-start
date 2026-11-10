@@ -144,15 +144,15 @@ describe("every Strategy venue/category page renders for a signed-in holder", { 
 
   it.each(PAGES)("/strategy/%s/%s", async (venue, category, heading) => {
     const { StrategyPairPage } = await import("@/components/StrategyPairPage");
-    const { pairAvailable } = await import("@/domain/strategy-sources");
+    const { pairAvailable, venuesOffering } = await import("@/domain/strategy-sources");
     const html = (
       await renderAt(`/strategy/${venue}/${category}`, () => <StrategyPairPage venueId={venue} categoryId={category} />, "/strategy/$venue/$category")
     ).replaceAll("<!-- -->", "");
     expect(html).toContain(heading);
     if (!pairAvailable(venue, category)) {
       // A "not on this exchange" page explains, links to the venue that has it, and has nothing to arm.
-      expect(html).toMatch(/not on (Kraken|Robinhood) yet/);
-      expect(html).toContain(`href="/strategy/kalshi/${category}"`);
+      expect(html).toMatch(/not on (Kraken|Robinhood|Kalshi) yet/);
+      for (const offered of venuesOffering(category)) expect(html).toContain(`href="/strategy/${offered.id}/${category}"`);
       expect(html).not.toMatch(/Go live|Go paper|Save strategy|Arm/);
     }
   });
@@ -179,9 +179,6 @@ describe("old strategy routes redirect to the new pages", () => {
     ["kraken", { venue: "kraken", category: "crypto" }, undefined],
     ["user-data", { venue: "user-data", category: "crypto" }, undefined],
     ["short", { venue: "kraken", category: "crypto" }, "short"],
-    ["metals", { venue: "kalshi", category: "metals" }, undefined],
-    ["energy", { venue: "kalshi", category: "energy" }, undefined],
-    ["indices", { venue: "kalshi", category: "indices" }, undefined],
   ])("/strategy/%s", async (old, params, hash) => {
     const { Route } = await import("@/routes/_authenticated/strategy.$venue.index");
     const beforeLoad = Route.options.beforeLoad as unknown as (a: unknown) => unknown;

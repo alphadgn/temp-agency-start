@@ -37,7 +37,7 @@ describe("Strategy menu generated from the registry", () => {
     expect(notes).toEqual({
       kraken: ["metals: not on Kraken yet", "energy: not on Kraken yet", "indices: not on Kraken yet", "prediction: not on Kraken yet"],
       robinhood: ["metals: not on Robinhood yet", "energy: not on Robinhood yet", "indices: not on Robinhood yet", "prediction: not on Robinhood yet"],
-      kalshi: [],
+      kalshi: ["metals: not on Kalshi yet", "energy: not on Kalshi yet", "indices: not on Kalshi yet"],
       "user-data": [],
     });
   });
@@ -46,9 +46,9 @@ describe("Strategy menu generated from the registry", () => {
     expect(strategiesFor("kraken", "crypto").map((s) => s.label)).toEqual(["Re-entry and Perfect Pullback", "Short (paper)", "The Hedge Point", "The Hedge Point — Order Flow Only"]);
     expect(strategiesFor("kraken", "crypto").flatMap((s) => s.kinds)).toEqual(["reentry", "pullback", "short", "hedge_point", "hedge_point"]);
     expect(strategiesFor("robinhood", "crypto").map((s) => s.template)).toEqual(["venue"]);
-    expect(strategiesFor("kalshi", "crypto").map((s) => s.template)).toEqual(["perps", "hedge", "hedge"]);
+    expect(strategiesFor("kalshi", "crypto").map((s) => s.template)).toEqual(["hedge", "hedge"]);
     for (const g of ["metals", "energy", "indices"]) {
-      expect(strategiesFor("kalshi", g).map((s) => s.template)).toEqual(["perps"]);
+      expect(strategiesFor("kalshi", g)).toEqual([]);
     }
     expect(strategiesFor("kalshi", "prediction").map((s) => s.template)).toEqual(["prediction"]);
     for (const g of CATS) expect(strategiesFor("user-data", g).map((s) => s.template)).toEqual(["builder"]);
@@ -74,10 +74,6 @@ describe("old strategy links redirect to the matching page", () => {
     ["robinhood", { venue: "robinhood", category: "crypto" }],
     ["user-data", { venue: "user-data", category: "crypto" }],
     ["short", { venue: "kraken", category: "crypto", hash: "short" }],
-    ["kalshi-perps", { venue: "kalshi", category: "crypto" }],
-    ["metals", { venue: "kalshi", category: "metals" }],
-    ["energy", { venue: "kalshi", category: "energy" }],
-    ["indices", { venue: "kalshi", category: "indices" }],
     ["prediction", { venue: "kalshi", category: "prediction" }],
   ])("/strategy/%s", (old, page) => {
     expect(legacyStrategyPage(old)).toEqual(page);
@@ -85,6 +81,8 @@ describe("old strategy links redirect to the matching page", () => {
 
   it("unknown ids have no page", () => {
     expect(legacyStrategyPage("coinbase")).toBeNull();
+    expect(legacyStrategyPage("kalshi-perps")).toBeNull();
+    for (const id of ["metals", "energy", "indices"]) expect(legacyStrategyPage(id)).toBeNull();
   });
 
   it("/strategy honours old ?tab= links first", () => {

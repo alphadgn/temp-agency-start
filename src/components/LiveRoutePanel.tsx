@@ -2,7 +2,8 @@ import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 
-import { WALLET_CHAINS, routeFor, isHandoff, leverageCeiling, type LiveMode, type WalletChain, type WalletTradingType } from "@/domain/live-route";
+import { WALLET_CHAINS, routeFor, isHandoff, leverageCeiling, modesForType, LIVE_MAX_LEVERAGE, PERPS_VENUE_LABEL, type LiveMode, type WalletChain, type WalletTradingType } from "@/domain/live-route";
+import { Button } from "@/components/ui/button";
 import { readLiveRouteContext, setTradingCountry, submitLiveRoute } from "@/lib/live-route.functions";
 
 const MODES: { id: LiveMode; label: string; note: string }[] = [
@@ -15,7 +16,7 @@ const TYPES: { id: WalletTradingType; label: string; status: string; tone: strin
   { id: "margin", label: "Margin", status: "AVAILABLE", tone: "text-on", note: "Borrow against collateral on Ethereum, Base, Arbitrum." },
   { id: "options", label: "Options", status: "SENT TO ROBINHOOD", tone: "text-primary", note: "Stock, ETF and index options via the Robinhood MCP. Needs your Robinhood options approval." },
   { id: "futures", label: "Futures", status: "SENT TO KRAKEN", tone: "text-primary", note: "Kraken Derivatives US crypto and CME futures." },
-  { id: "perpetuals", label: "Perpetuals", status: "BLOCKED FOR US USERS", tone: "text-destructive", note: "US block on wallet perps kept." },
+  { id: "perpetuals", label: "Perpetuals", status: "BLOCKED FOR US USERS", tone: "text-destructive", note: `${PERPS_VENUE_LABEL}. Wallet perps are blocked for US users and territories.` },
 ];
 
 const btn = (on: boolean) => `border-2 border-foreground px-3 py-2 text-left text-sm ${on ? "bg-foreground text-background" : "bg-card"}`;
@@ -35,7 +36,7 @@ export function LiveRoutePanel() {
   const [busy, setBusy] = useState(false);
 
   const route = mode ? routeFor(mode, type) : null;
-  const cap = route ? leverageCeiling(route) : 5;
+  const cap = route ? leverageCeiling(route) : LIVE_MAX_LEVERAGE;
   const ready = mode === "kraken" || mode === "robinhood" || (mode === "wallet" && chain && type);
   const gates = route && isHandoff(route) ? ["Location rules", "Kill switch"] : ["Leverage up to 5x", "Location rules", "Kill switch"];
 
@@ -60,25 +61,35 @@ export function LiveRoutePanel() {
         Location: <span className="stencil">{ctx.data?.country ?? "unknown"}</span> · Trading state: <span className="stencil">{ctx.data?.tradingState ?? "unknown"}</span>
         <div className="mt-2 flex gap-2">
           <input aria-label="Country code" maxLength={2} value={country} onChange={(e) => setCountry(e.target.value)} placeholder="US" className="w-20 border-2 border-foreground bg-background px-2 py-1 uppercase" />
-          <button className={btn(false)} disabled={country.length !== 2} onClick={async () => { await saveCountry({ data: { country } }); setCountry(""); await qc.invalidateQueries({ queryKey: ["live-route"] }); }}>Save country</button>
+          <Button variant="outline" className={btn(false)} disabled={country.length !== 2} onClick={async () => { await saveCountry({ data: { country } }); setCountry(""); await qc.invalidateQueries({ queryKey: ["live-route"] }); }}>Save country</Button>
         </div>
       </div>
 
       <h3 className="mt-4 stencil text-xs">1. Select trading mode</h3>
       <div className="mt-2 grid gap-2 sm:grid-cols-3">
         {MODES.map((m) => (
-          <button key={m.id} className={btn(mode === m.id)} onClick={() => { setMode(m.id); setChain(null); setType(null); setResult(null); }}>
+          <Button variant="outline" key={m.id} className={btn(mode === m.id)} onClick={() => { setMode(m.id); setChain(null); setType(null); setResult(null); }}>
             <div className="font-bold">{m.label}</div><div className="text-xs">{m.note}</div>
-          </button>
+          </Button>
         ))}
       </div>
+
+      {mode && mode !== "wallet" && (
+        <label className="mt-4 block text-sm">
+          Trading type
+          <select aria-label="Venue trading type" value={type ?? "spot"} onChange={(e) => { setType(e.target.value as WalletTradingType); setResult(null); }} className="mt-1 block w-full border-2 border-foreground bg-background px-2 py-2">
+            {TYPES.filter((t) => modesForType(t.id).includes(mode)).map((t) => <option key={t.id} value={t.id}>{t.label}</option>)}
+          </select>
+          {type === "perpetuals" && <span className="mt-1 block font-mono text-xs">{PERPS_VENUE_LABEL}</span>}
+        </label>
+      )}
 
       {mode === "wallet" && (
         <>
           <h3 className="mt-4 stencil text-xs">2. Select chain</h3>
           <div className="mt-2 grid gap-2 sm:grid-cols-4">
             {WALLET_CHAINS.map((c) => (
-              <button key={c.id} className={btn(chain === c.id)} onClick={() => { setChain(c.id); setResult(null); }}>{c.label}</button>
+              <Button variant="outline" key={c.id} className={btn(chain === c.id)} onClick={() => { setChain(c.id); setResult(null); }}>{c.label}</Button>
             ))}
           </div>
           {chain && (
@@ -86,11 +97,11 @@ export function LiveRoutePanel() {
               <h3 className="mt-4 stencil text-xs">3. Select trading type</h3>
               <div className="mt-2 grid gap-2 sm:grid-cols-5">
                 {TYPES.map((t) => (
-                  <button key={t.id} className={btn(type === t.id)} onClick={() => { setType(t.id); setResult(null); }}>
+                  <Button variant="outline" key={t.id} className={btn(type === t.id)} onClick={() => { setType(t.id); setResult(null); }}>
                     <div className="font-bold">{t.label}</div>
                     <div className={`stencil text-xs ${type === t.id ? "" : t.tone}`}>{t.status}</div>
                     <div className="text-xs">{t.note}</div>
-                  </button>
+                  </Button>
                 ))}
               </div>
             </>
@@ -109,7 +120,7 @@ export function LiveRoutePanel() {
             )}
           </label>
           <p className="mt-2 text-sm">Safety gates: {gates.join(", ")}.</p>
-          <button className={`${btn(true)} mt-3`} disabled={busy} onClick={run}>{busy ? "Checking…" : "Check gates and save setup"}</button>
+          <Button variant="outline" className={`${btn(true)} mt-3`} disabled={busy} onClick={run}>{busy ? "Checking…" : "Check gates and save setup"}</Button>
         </div>
       )}
 
@@ -125,13 +136,13 @@ export function LiveRoutePanel() {
         <div>
           <h3 className="stencil text-xs">Saved setups</h3>
           {(ctx.data?.recent ?? []).length === 0 ? <p className="text-sm">None yet.</p> : (
-            <ul className="text-xs">{ctx.data!.recent.map((s) => <li key={s.id} className="stencil">{s.created_at.slice(0, 16)} · {s.route} · {s.leverage}x · {s.allowed ? "allowed" : "blocked"} · {s.placed ? "placed" : "not placed"}</li>)}</ul>
+            <ul className="text-xs">{ctx.data?.recent.map((s) => <li key={s.id} className="stencil">{s.created_at.slice(0, 16)} · {s.route} · {s.leverage}x · {s.allowed ? "allowed" : "blocked"} · {s.placed ? "placed" : "not placed"}</li>)}</ul>
           )}
         </div>
         <div>
           <h3 className="stencil text-xs">Live Leaderboard (Live XP)</h3>
           {(ctx.data?.leaderboard ?? []).length === 0 ? <p className="text-sm">No live trades placed yet.</p> : (
-            <ol className="text-xs">{ctx.data!.leaderboard.map((b) => <li key={b.token_id} className="stencil">TEMP #{b.token_id} · {b.live_xp} XP · {b.placed_trades} trades</li>)}</ol>
+            <ol className="text-xs">{ctx.data?.leaderboard.map((b) => <li key={b.token_id} className="stencil">TEMP #{b.token_id} · {b.live_xp} XP · {b.placed_trades} trades</li>)}</ol>
           )}
         </div>
       </div>
