@@ -64,7 +64,7 @@ export function StyleRulesEditor({ rules, onChange, country }: { rules: StyleRul
         {rules.style === "futures" && (
           <label className="block font-mono text-xs">
             <span className="block text-ink-muted">Contract expiry</span>
-            <select value={rules.expiry ?? "nearest"} onChange={(e) => set({ expiry: e.target.value as StyleRules["expiry"] })}
+            <select value={rules.expiry ?? "nearest"} onChange={(e) => set({ expiry: e.target.value as "nearest" | "next" | "quarterly" })}
               className="mt-1 w-full border-2 border-line bg-background px-2 py-1.5 text-sm">
               <option value="nearest">Nearest</option><option value="next">Next</option><option value="quarterly">Quarterly</option>
             </select>
