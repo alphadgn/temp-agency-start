@@ -39,6 +39,9 @@ import { useLedger } from "@/lib/ledger";
 import { cn } from "@/lib/utils";
 import { venueSelectedClass } from "@/lib/venue-style";
 import { SectionTabs } from "@/components/SectionTabs";
+import { StyleRulesEditor } from "@/components/StyleRulesEditor";
+import { defaultStyleRules, styleRulesProblem, type NonSpotStyle, type StyleRules } from "@/domain/style-rules";
+import { readLiveRoute } from "@/lib/live-route.functions";
 
 type TradingStyle = "" | "spot" | "perps" | "margin" | "futures" | "options";
 const TRADING_STYLES = [
@@ -86,6 +89,8 @@ interface HireDraft {
   venue: "polymarket" | "kraken" | "robinhood" | "both";
   strategyChoice: PresetId | "own";
   limits: LimitInputs;
+  tradingStyle?: TradingStyle;
+  styleRules?: Partial<Record<NonSpotStyle, StyleRules>>;
 }
 
 function defaultLimitInputs(): LimitInputs {
@@ -140,6 +145,13 @@ function HirePage() {
   const [venue, setVenueChoice] = useState<"polymarket" | "kraken" | "robinhood" | "both">("both");
   const [tradingStyle, setTradingStyle] = useState<TradingStyle>("");
   const [rulesOpen, setRulesOpen] = useState(false);
+  const [styleRules, setStyleRules] = useState<Partial<Record<NonSpotStyle, StyleRules>>>({});
+  const liveRouteFn = useServerFn(readLiveRoute);
+  const liveRouteQ = useQuery({ queryKey: ["live-route"], queryFn: () => liveRouteFn() });
+  const country = liveRouteQ.data?.country ?? null;
+  const activeStyleRules: StyleRules | null =
+    tradingStyle && tradingStyle !== "spot" ? styleRules[tradingStyle] ?? defaultStyleRules(tradingStyle) : null;
+  const styleIssue = activeStyleRules ? styleRulesProblem(activeStyleRules, country) : null;
   const [strategyChoice, setStrategyChoice] = useState<PresetId | "own">("balanced");
   const [hired, setHired] = useState(false);
   const [limitInputs, setLimitInputs] = useState<LimitInputs>(defaultLimitInputs);
@@ -156,6 +168,8 @@ function HirePage() {
       if (d.venue) setVenueChoice(d.venue);
       if (d.strategyChoice) setStrategyChoice(d.strategyChoice);
       if (d.limits) setLimitInputs({ ...defaultLimitInputs(), ...d.limits });
+      if (d.tradingStyle) setTradingStyle(d.tradingStyle);
+      if (d.styleRules) setStyleRules(d.styleRules);
     }
     setRestored(true);
   }, []);
@@ -169,8 +183,10 @@ function HirePage() {
       venue,
       strategyChoice,
       limits: limitInputs,
+      tradingStyle,
+      styleRules,
     });
-  }, [restored, selected, everything, oneDesk, perTemp, venue, strategyChoice, limitInputs]);
+  }, [restored, selected, everything, oneDesk, perTemp, venue, strategyChoice, limitInputs, tradingStyle, styleRules]);
 
   const chosenLimits = strategyChoice === "own" ? null : parseLimits(limitInputs[strategyChoice]);
   const limitsIssue = chosenLimits ? limitsProblem(chosenLimits) : null;
@@ -255,12 +271,12 @@ function HirePage() {
       }
 
       if (everything) {
-        const res = await hire({ data: { tempIds: ids, desk: oneDesk, mode, venue } });
+        const res = await hire({ data: { tempIds: ids, desk: oneDesk, mode, venue, styleRules: activeStyleRules as never } });
         messages.push(`${res.hired} hired, ${res.posted} posted.`, ...res.skipped);
       } else {
         for (const id of ids) {
           const desk = perTemp[id] ?? "research";
-          const res = await hire({ data: { tempIds: [id], desk, mode, venue } });
+          const res = await hire({ data: { tempIds: [id], desk, mode, venue, styleRules: activeStyleRules as never } });
           messages.push(
             `${padTokenId(id)}: ${res.hired} hired, ${res.posted} posted.`,
             ...res.skipped,
@@ -612,9 +628,13 @@ function HirePage() {
                   </DialogTitle>
                 </DialogHeader>
             {tradingStyle !== "spot" ? (
-              <p className="border-2 border-line bg-sunk p-3 font-mono text-xs">
-                No connected venue places {TRADING_STYLES.find(([k]) => k === tradingStyle)?.[1].toLowerCase()} orders for hiring yet, so there are no values to edit here. Choose Spot to set this hire's rules.
-              </p>
+              activeStyleRules && (
+                <StyleRulesEditor
+                  rules={activeStyleRules}
+                  country={country}
+                  onChange={(r) => setStyleRules((prev) => ({ ...prev, [r.style]: r }))}
+                />
+              )
             ) : (<>
             <div className="mt-2 grid gap-3 lg:grid-cols-[3fr_1fr]">
             <fieldset className="border-2 border-line p-3">
