@@ -11,8 +11,8 @@ const MODES: { id: LiveMode; label: string; note: string }[] = [
   { id: "wallet", label: "User strategy", note: "Trades from your own connected personal wallet." },
 ];
 const TYPES: { id: WalletTradingType; label: string; status: string; tone: string; note: string }[] = [
-  { id: "spot", label: "Spot", status: "AVAILABLE", tone: "text-status-on", note: "Wallet swaps through a DEX aggregator, more pairs across 4 chains." },
-  { id: "margin", label: "Margin", status: "AVAILABLE", tone: "text-status-on", note: "Borrow against collateral on Ethereum, Base, Arbitrum." },
+  { id: "spot", label: "Spot", status: "AVAILABLE", tone: "text-on", note: "Wallet swaps through a DEX aggregator, more pairs across 4 chains." },
+  { id: "margin", label: "Margin", status: "AVAILABLE", tone: "text-on", note: "Borrow against collateral on Ethereum, Base, Arbitrum." },
   { id: "options", label: "Options", status: "SENT TO ROBINHOOD", tone: "text-primary", note: "Stock, ETF and index options via the Robinhood MCP. Needs your Robinhood options approval." },
   { id: "futures", label: "Futures", status: "SENT TO KRAKEN", tone: "text-primary", note: "Kraken Derivatives US crypto and CME futures." },
   { id: "perpetuals", label: "Perpetuals", status: "BLOCKED FOR US USERS", tone: "text-destructive", note: "US block on wallet perps kept." },
@@ -114,7 +114,7 @@ export function LiveRoutePanel() {
       )}
 
       {result && (
-        <div className={`mt-3 border-2 p-3 text-sm ${result.allowed ? "border-status-on" : "border-destructive"}`}>
+        <div className={`mt-3 border-2 p-3 text-sm ${result.allowed ? "border-on" : "border-destructive"}`}>
           <div className="font-bold">{result.allowed ? "Allowed" : "Trade not allowed"}</div>
           {result.reasons.map((r) => <div key={r}>{r}</div>)}
           <div className="mt-1 text-muted-foreground">{result.note}</div>
