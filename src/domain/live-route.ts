@@ -23,8 +23,8 @@ export const WALLET_CHAINS: readonly { id: WalletChain; label: string; chainId: 
 ];
 export const MARGIN_CHAINS: readonly WalletChain[] = ["ethereum", "base", "arbitrum"];
 export const US_CODES: readonly string[] = ["US", "PR", "GU", "VI", "AS", "MP", "UM"];
-export const PERPS_MODE: LiveMode = "kraken";
-export const PERPS_VENUE_LABEL = "Kraken perpetuals via Kraken API";
+export const PERPS_MODE = "kraken" as const;
+export const PERPS_VENUE_LABEL = "Kraken Derivatives US perps via Kraken API";
 
 /** Wallet remains visible for its location refusal, never as an execution venue. */
 export function modesForType(type: WalletTradingType): readonly LiveMode[] {

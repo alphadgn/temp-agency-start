@@ -152,7 +152,7 @@ describe("asset groups in the Strategy menu", () => {
     for (const v of strategyMenu()) {
       expect(v.categories.map((c) => c.label)).toEqual(["Crypto", "Metals", "Energy", "Indices", "Prediction markets"]);
     }
-    const kalshi = strategyMenu().find((v) => v.id === "kalshi")!;
-    expect(kalshi.categories.every((c) => c.available)).toBe(true);
+    const kalshi = strategyMenu().find((v) => v.id === "kalshi");
+    expect(kalshi?.categories.filter((c) => c.available).map((c) => c.id)).toEqual(["crypto", "prediction"]);
   });
 });
