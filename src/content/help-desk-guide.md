@@ -198,3 +198,6 @@ Pick a trading style under "Rules to work to" and a window opens with that style
 
 ## Suggestions must qualify before Trade paper
 Research, Fact-check and QC run on each suggestion. QC needs at least two complete walk-forward tests, an untouched forward holdout with five closed trades, wins over cash and buy-and-hold, drawdown within 8.5% of the budget and a deflated Sharpe of at least 0.95. Only then does Trade paper unlock. This is paper only.
+
+## Building your own strategy (User data)
+Pick a Strategy first (Think Tank, Playbook-proven, your saved ones, or Upload a file; the file picker appears only for uploads). Then pick Trade through. Kraken or Robinhood handle asset, direction, entries and exits for you. Wallet asks for asset, direction, chain, trading type, entry, size and risk, and exits. Review and save, then choose Paper trade or Go live. Go live runs the safety gates and kill switch; live trading is not active, so nothing is placed. Only Crypto and Prediction markets are listed for now.

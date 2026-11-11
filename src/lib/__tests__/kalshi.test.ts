@@ -146,11 +146,11 @@ describe("backtests", () => {
 });
 
 describe("asset groups in the Strategy menu", () => {
-  it("every strategy belongs to a group and every venue lists every group from the registry", () => {
+  it("every strategy belongs to a group and every venue lists only supported groups", () => {
     const ids = new Set(ASSET_GROUPS.map((g) => g.id));
     for (const s of STRATEGY_SOURCES) expect(ids.has(s.group)).toBe(true);
     for (const v of strategyMenu()) {
-      expect(v.categories.map((c) => c.label)).toEqual(["Crypto", "Metals", "Energy", "Indices", "Prediction markets"]);
+      expect(v.categories.map((c) => c.label)).toEqual(["Crypto", "Prediction markets"]);
     }
     const kalshi = strategyMenu().find((v) => v.id === "kalshi");
     expect(kalshi?.categories.filter((c) => c.available).map((c) => c.id)).toEqual(["crypto", "prediction"]);

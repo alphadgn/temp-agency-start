@@ -88,3 +88,5 @@
 
 - Perps selection and refusal rules live only in `live-route.ts`; Hire and Live Trading import them, so Robinhood and wallet modes cannot become alternative perps execution venues. Retired Kalshi perps rows stay stored and are no longer strategy sections or health targets.
 - Owner confirmed on 2026-11-10 the existing paper QC thresholds unchanged: at least 2 complete walk-forwards, untouched holdout with at least 5 closed trades, beat cash and buy-and-hold, drawdown <= 8.5% of budget, deflated Sharpe >= 0.95. Passing never grants live authority.
+- Strategy categories shown anywhere come from `SUPPORTED_CATEGORY_IDS` in `strategy-sources.ts`: a category without a venue that trades it has no menu entry, page or link. User data pages build through `StrategyStepFlow` (Strategy, Trade through, wallet-only steps), whose routing and leverage come from `live-route.ts`/`style-rules.ts`; Go live there only calls `submitLiveRoute`.
+- Price-store coverage reaches the browser only through `readCandleCoverage` (aggregate rows, service role inside the handler); `candles` keeps no anon/authenticated grant.

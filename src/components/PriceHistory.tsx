@@ -1,16 +1,19 @@
 import { useQuery } from "@tanstack/react-query";
 
-import { supabase } from "@/integrations/supabase/client";
+import { useServerFn } from "@tanstack/react-start";
+
+import { readCandleCoverage } from "@/lib/candle-coverage.functions";
 import { coverageLine, STORE_PAIRS } from "@/domain/candles";
 
 /** "price history: N candles since <date>" per pair, from the public price store. */
 export function PriceHistory({ className = "" }: { className?: string }) {
+  const read = useServerFn(readCandleCoverage);
   const q = useQuery({
     queryKey: ["candle-coverage"],
     queryFn: async () => {
-      const { data, error } = await supabase.rpc("candle_coverage");
-      if (error) throw new Error(error.message);
-      return (data ?? []).map((r) => ({ pair: r.pair, candles: Number(r.candles), since: r.since }));
+      const res = await read();
+      if (res.error) throw new Error(res.error);
+      return res.rows;
     },
     staleTime: 60_000,
   });

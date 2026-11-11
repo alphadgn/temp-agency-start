@@ -135,9 +135,6 @@ describe("every Strategy venue/category page renders for a signed-in holder", { 
   ].flatMap(([v, vl]) =>
     [
       ["crypto", "Crypto"],
-      ["metals", "Metals"],
-      ["energy", "Energy"],
-      ["indices", "Indices"],
       ["prediction", "Prediction markets"],
     ].map(([c, cl]) => [v!, c!, `Strategy: ${vl} · ${cl}`] as const),
   );
