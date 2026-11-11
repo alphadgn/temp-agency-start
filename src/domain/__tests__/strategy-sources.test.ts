@@ -13,7 +13,7 @@ import {
 } from "@/domain/strategy-sources";
 import { toLedgerEvent } from "@/domain/ledger-rows";
 
-const CATS = ["crypto", "metals", "energy", "indices", "prediction"];
+const CATS = ["crypto", "prediction"];
 
 describe("Strategy menu generated from the registry", () => {
   it("first level: the four venues in order, each in its colour", () => {
@@ -25,19 +25,19 @@ describe("Strategy menu generated from the registry", () => {
     ]);
   });
 
-  it("second level: every venue lists the same five categories", () => {
+  it("second level: every venue lists only categories with a supported venue", () => {
     for (const v of strategyMenu()) {
       expect(v.categories.map((c) => c.id)).toEqual(CATS);
-      expect(v.categories.map((c) => c.label)).toEqual(["Crypto", "Metals", "Energy", "Indices", "Prediction markets"]);
+      expect(v.categories.map((c) => c.label)).toEqual(["Crypto", "Prediction markets"]);
     }
   });
 
   it("marks the categories a venue does not offer", () => {
     const notes = Object.fromEntries(strategyMenu().map((v) => [v.id, v.categories.filter((c) => !c.available).map((c) => `${c.id}: ${c.note}`)]));
     expect(notes).toEqual({
-      kraken: ["metals: not on Kraken yet", "energy: not on Kraken yet", "indices: not on Kraken yet", "prediction: not on Kraken yet"],
-      robinhood: ["metals: not on Robinhood yet", "energy: not on Robinhood yet", "indices: not on Robinhood yet", "prediction: not on Robinhood yet"],
-      kalshi: ["metals: not on Kalshi yet", "energy: not on Kalshi yet", "indices: not on Kalshi yet"],
+      kraken: ["prediction: not on Kraken yet"],
+      robinhood: ["prediction: not on Robinhood yet"],
+      kalshi: [],
       "user-data": [],
     });
   });
@@ -48,7 +48,7 @@ describe("Strategy menu generated from the registry", () => {
     expect(strategiesFor("robinhood", "crypto").map((s) => s.template)).toEqual(["venue"]);
     expect(strategiesFor("kalshi", "crypto").map((s) => s.template)).toEqual(["hedge", "hedge"]);
     for (const g of ["metals", "energy", "indices"]) {
-      expect(strategiesFor("kalshi", g)).toEqual([]);
+      for (const v of ["kraken", "robinhood", "kalshi", "user-data"]) expect(strategiesFor(v, g)).toEqual([]);
     }
     expect(strategiesFor("kalshi", "prediction").map((s) => s.template)).toEqual(["prediction"]);
     for (const g of CATS) expect(strategiesFor("user-data", g).map((s) => s.template)).toEqual(["builder"]);
@@ -56,12 +56,12 @@ describe("Strategy menu generated from the registry", () => {
   });
 
   it("one page path per venue and category", () => {
-    expect(strategyPagePaths()).toHaveLength(20);
-    expect(strategyPagePaths()).toContain("/strategy/kalshi/metals");
+    expect(strategyPagePaths()).toHaveLength(8);
+    for (const g of ["metals", "energy", "indices"]) expect(strategyPagePaths().some((p) => p.endsWith(`/${g}`))).toBe(false);
   });
 
   it("the tab names the venue and category it is on", () => {
-    expect(strategyTabLabel("/strategy/kalshi/metals")).toBe("Strategy: Kalshi CLI · Metals");
+    expect(strategyTabLabel("/strategy/kalshi/prediction")).toBe("Strategy: Kalshi CLI · Prediction markets");
     expect(strategyTabLabel("/strategy/kraken/crypto")).toBe("Strategy: Kraken CLI · Crypto");
     expect(strategyTabLabel("/strategy/kraken")).toBe("Strategy");
     expect(strategyTabLabel("/dashboard")).toBe("Strategy");
@@ -125,10 +125,8 @@ describe("User data builder scoped to the category", () => {
     expect(r.rules).toHaveLength(1);
     expect(r.refused[0]!.reason).toBe("venue kraken does not trade Prediction markets");
   });
-  it("metals refuses crypto rows", () => {
-    const r = scopeBuilderRules([{ asset: "BTC", venue: null }], scope("metals"), "Metals");
-    expect(r.rules).toHaveLength(0);
-    expect(r.refused[0]!.reason).toBe("BTC is not a Metals market");
+  it("Metals, Energy and Indices have no User data page until a venue trades them", () => {
+    for (const g of ["metals", "energy", "indices"]) expect(strategiesFor("user-data", g)).toEqual([]);
   });
 });
 
