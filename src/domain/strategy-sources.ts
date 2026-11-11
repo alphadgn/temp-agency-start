@@ -36,7 +36,9 @@ export interface StrategyCategory {
   readonly label: string;
 }
 
-export const STRATEGY_CATEGORIES: readonly StrategyCategory[] = ASSET_GROUPS.map((g) => ({ id: g.id, label: g.label }));
+/** Categories with a venue that can trade them; Metals, Energy and Indices stay hidden until one exists. */
+export const SUPPORTED_CATEGORY_IDS: readonly AssetGroupId[] = ["crypto", "prediction"];
+export const STRATEGY_CATEGORIES: readonly StrategyCategory[] = ASSET_GROUPS.filter((g) => SUPPORTED_CATEGORY_IDS.includes(g.id)).map((g) => ({ id: g.id, label: g.label }));
 
 /** What the User data builder accepts on a category page. */
 export interface BuilderScope {
