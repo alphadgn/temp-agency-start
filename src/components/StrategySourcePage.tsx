@@ -32,6 +32,7 @@ import { RobinhoodNotConnected } from "@/components/RobinhoodNotConnected";
 import { VenueChip, VenueSurface } from "@/components/VenueSurface";
 import type { StoredStrategy } from "@/lib/strategy.functions";
 import { PriceHistory } from "@/components/PriceHistory";
+import { StrategyStepFlow } from "@/components/StrategyStepFlow";
 import { ReentrySettings, SavedPullbackSettings } from "@/components/StrategySettings";
 import { StrategyWarnings } from "@/components/StrategyWarnings";
 import { getSweepPanel } from "@/lib/back2future.functions";
@@ -375,38 +376,24 @@ export function StrategySourcePage({ source }: { source: StrategySource }) {
       <section className="panel mt-6 p-4">
         <p className="text-sm text-ink-muted">{source.intro}</p>
         <PriceHistory className="mt-3" />
-        <h2 className="mt-4 text-xl">Upload</h2>
-        <p className="mt-1 font-mono text-xs text-ink-muted">
-          Canonical headers: {CANONICAL_HEADERS.join(", ")}
-        </p>
-        <p className="mt-1 font-mono text-xs text-ink-muted">
-          Optional: {OPTIONAL_HEADERS.join(", ")}. Left out, the symbol cap is the daily cap and the
-          bucket cap is half of it. A bucket is one symbol and one settlement date: six barriers on
-          the same expiry are one opinion, not six edges.
-        </p>
-        <p className="mt-1 font-mono text-xs text-ink-muted">
-          Exits: take_profit_pct, stop_loss_pct, trailing_stop_pct (percent) and max_hold_hours. A rule with any of
-          them puts its buys on the automatic exits engine, the same one Perfect Pullback uses.{" "}
-          {source.builder?.note ?? "venue is kraken, robinhood or paper; left out, the market picked on My Desk is used."}
-        </p>
-        <label className="mt-3 block">
-          <span className="stencil text-ink-muted">CSV or spreadsheet file</span>
-          <input
-            type="file"
-            accept=".csv,text/csv,.xlsx,.xls,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel"
-            className="mt-1 block w-full border-2 border-line bg-paper p-2 font-mono text-xs"
-
-            onChange={(e) => {
-              const file = e.target.files?.[0];
-              if (file) void onFile(file);
-            }}
-          />
-        </label>
-        <p className="mt-2 font-mono text-xs text-ink-muted">
-          A spreadsheet is read on the server, from a sheet named "rules" if there is one, otherwise
-          the first sheet that is not documentation. A cell holding a formula that has not been
-          calculated refuses that row rather than being guessed at.
-        </p>
+        <h2 className="mt-4 text-xl">Build a strategy</h2>
+        <StrategyStepFlow
+          assets={source.builder?.assets ?? []}
+          filePicker={
+            <label className="block">
+              <span className="stencil text-ink-muted">CSV or spreadsheet file</span>
+              <input
+                type="file"
+                accept=".csv,text/csv,.xlsx,.xls,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel"
+                className="mt-1 block w-full border-2 border-line bg-paper p-2 font-mono text-xs"
+                onChange={(e) => {
+                  const file = e.target.files?.[0];
+                  if (file) void onFile(file);
+                }}
+              />
+            </label>
+          }
+        />
         <details className="mt-3 border-2 border-line-soft p-3">
           <summary className="stencil cursor-pointer text-ink-muted">An example file</summary>
           <pre className="mt-2 overflow-x-auto font-mono text-[11px]">{EXAMPLE_CSV}</pre>
