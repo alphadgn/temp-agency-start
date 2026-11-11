@@ -6,7 +6,6 @@ import { useEffect, useState } from "react";
 import {
   CANONICAL_HEADERS,
   EXIT_HEADERS,
-  OPTIONAL_HEADERS,
   EXAMPLE_CSV,
   parseStrategyCsv,
   ruleHasExits,
