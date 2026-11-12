@@ -15,6 +15,7 @@ import { ShiftControls } from "@/components/ShiftControls";
 import { cn } from "@/lib/utils";
 import { requestWalletDialog } from "@/lib/wallet-slots";
 import { DisplayControl } from "@/components/DisplayControl";
+import socialPreview from "@/assets/temp-agency-social.jpg.asset.json";
 
 export const Route = createFileRoute("/")({
   head: () => ({
@@ -32,7 +33,12 @@ export const Route = createFileRoute("/")({
           "Digital workers that price prediction markets. Career is earned from logged work; profit never buys rank.",
       },
       { property: "og:type", content: "website" },
+      { property: "og:image", content: `https://temp-agency-start.lovable.app${socialPreview.url}` },
+      { property: "og:image:width", content: "1200" },
+      { property: "og:image:height", content: "630" },
+      { property: "og:image:alt", content: "TEMP Agency coin with digital workers on the trading floor" },
       { name: "twitter:card", content: "summary_large_image" },
+      { name: "twitter:image", content: `https://temp-agency-start.lovable.app${socialPreview.url}` },
     ],
   }),
   component: Home,
