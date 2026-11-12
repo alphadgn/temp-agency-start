@@ -14,6 +14,7 @@ import { MyAgentPerformance } from "@/components/MyAgentPerformance";
 import { ShiftControls } from "@/components/ShiftControls";
 import { cn } from "@/lib/utils";
 import { requestWalletDialog } from "@/lib/wallet-slots";
+import { DisplayControl } from "@/components/DisplayControl";
 
 export const Route = createFileRoute("/")({
   head: () => ({
@@ -87,7 +88,8 @@ function Home() {
   );
 
   return (
-    <main className="mx-auto max-w-6xl px-4 py-6">
+    <main className="home-page mx-auto max-w-6xl px-4 py-6">
+      <DisplayControl />
       {user && (
       <section className="mt-8">
         <h2 className="text-xl">Roster</h2>
@@ -100,7 +102,7 @@ function Home() {
           {roster.map(({ temp, career, verdict }) => {
             const cells = floorProgressCells(career);
             return (
-              <div key={temp.tempId} className="panel p-3">
+              <div key={temp.tempId} className="roster-card panel p-3">
                 <Link to="/temps/$id" params={{ id: String(temp.tempId) }} className="block">
                   <TempPortrait tokenId={temp.tempId} />
                   <div className="mt-3 flex items-baseline justify-between">
@@ -140,7 +142,7 @@ function Home() {
 
         </div>
         <div className="mt-4">
-          <div className="border-2 border-line bg-line">
+          <div className="roster-totals border-2 border-line bg-line">
         <div className="grid grid-cols-2 gap-[2px] md:grid-cols-4">
           <Tile label="TEMPs hired" value={String(roster.length)} note="of 2,222 issued" />
           <Tile
@@ -166,7 +168,7 @@ function Home() {
           </div>
 
           {user ? (
-            <Link to="/hire" className="mt-2 inline-block border-2 border-line bg-lime px-3 py-1 font-mono text-xs hard-sm">
+            <Link to="/hire" className="hire-another mt-2 inline-block border-2 border-line bg-lime px-3 py-1 font-mono text-xs hard-sm">
               + Hire another
             </Link>
           ) : (

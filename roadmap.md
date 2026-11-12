@@ -1,5 +1,13 @@
 # Roadmap
 
+## 2026-11-12: preview-only Classic / Smooth display
+- [x] Landing-only Display switch, device persistence and before-paint html preference, independent light/dark theme.
+- [x] Smooth semantic tokens and grouped presentation across app; existing artwork, banner and scroll retained.
+- [x] Tappable unavailable Assign with brief orange shake, no assignment write on blocked taps.
+- [x] Display tests and desktop/mobile public checks, both themes at 320/390px, reload/navigation; actual Assign feedback checked in isolation without writes.
+- [ ] Signed-in job-board acceptance remains blocked by the lack of a verified holder session; no auth bypass or authenticated exchange calls.
+- No publish, migrations, production writes, live activation or changes to separate v14 work.
+
 ## Requested 2026-11-08: holder workflow and homepage
 - [x] Pre-paper opportunity observations -> Research -> Fact-check -> explicitly paper-only QC -> gated Trade paper; durable cycle readback on Daily risk review
 - [x] Wallet-gated real venue balance confirmation in existing Go live; fresh holder/venue confirmation rechecked server-side, no live settings changed

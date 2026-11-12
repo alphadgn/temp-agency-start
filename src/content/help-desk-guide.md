@@ -8,6 +8,7 @@ Only describe existing app behavior. TEMP Agency is an employment and trading wo
 The Kill switch panel lists Kraken, Kalshi and Robinhood: connected or not connected, orders found, cancelled, failed (with the venue's own error text) and protective stops kept, the time of the last check, and an overall line ("All trading stopped at HH:MM:SS" or "Stopped with errors, see below"). A line starting "Stop path check" is a read-only check that listed open orders at each venue without cancelling anything or changing the trading state.
 
 ## Getting around
+Home has a Display control with Classic and Smooth. Classic retains the sharp paperwork style; Smooth uses rounded groups and softer typography across every screen. The choice stays on this device after navigation and reload. The header sun/moon theme control is independent. On the Job board, tapping an unavailable Assign highlights and briefly shakes the short reason without assigning the job.
 Signed-in Home starts with the holder's Roster, followed by My Agent's Performance and the Work log. The homepage Plan vs result shows one trade per TEMP: newest open trade if any are open, otherwise the most recently completed trade. This does not remove history or change chart calculations. Employment Record retains its broader trade history.
 
 ## Interactive tutorials

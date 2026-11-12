@@ -116,14 +116,14 @@ export function TradingControl() {
   if (!c) return null;
 
   return (
-    <div className="border-b-2 border-line bg-sunk">
+    <div className="trading-control border-b-2 border-line bg-sunk">
       <div className="mx-auto max-w-6xl px-4 py-2">
-        <div className="flex flex-wrap items-center gap-1.5">
+        <div className="trading-controls-row flex flex-wrap items-center gap-1.5">
           <span
             title={`${LABEL[c.state]} since ${when(c.changedAtIso)}`}
             className={cn(
               CHIP,
-              "gap-1.5",
+              "trading-state-current gap-1.5",
               c.state === "running"
                 ? "bg-lime"
                 : c.state === "paused"
@@ -148,7 +148,7 @@ export function TradingControl() {
                   void change(s);
                 }}
                 title={s === "stopped" ? "Stop all trading, or pick jobs to stop" : undefined}
-                className={cn(CHIP, "bg-paper disabled:opacity-50")}
+                className={cn(CHIP, "trading-state-action bg-paper disabled:opacity-50")}
               >
                 {s === "running" ? "Resume" : s === "paused" ? "Pause" : "Stop"}
               </button>
@@ -191,7 +191,7 @@ export function TradingControl() {
           </div>
 
           {c.automatic && (
-            <label className="ml-1 flex min-h-11 items-center gap-1.5 font-mono text-[10px] sm:min-h-7">
+            <label className="trade-email ml-1 flex min-h-11 items-center gap-1.5 font-mono text-[10px] sm:min-h-7">
               <input
                 type="checkbox"
                 checked={c.automaticNotices}
