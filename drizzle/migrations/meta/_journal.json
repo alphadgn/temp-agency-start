@@ -309,6 +309,13 @@
       "when": 1794449447209,
       "tag": "0043_v14_restrict_shared_ledger_access",
       "breakpoints": true
+    },
+    {
+      "idx": 44,
+      "version": "7",
+      "when": 1794449547773,
+      "tag": "0044_v14_public_account_standing_summary",
+      "breakpoints": true
     }
   ]
 }

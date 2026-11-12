@@ -3380,6 +3380,15 @@ export type Database = {
         }
         Returns: number
       }
+      v14_public_boards: {
+        Args: { p_at: string }
+        Returns: {
+          account_label: string
+          all_time_points: number
+          period_points: number
+          pool: string
+        }[]
+      }
       v14_watch_owner: {
         Args: { p_address: string; p_token: number; p_user: string }
         Returns: undefined
