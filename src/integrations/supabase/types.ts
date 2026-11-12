@@ -7,13 +7,175 @@ export type Json =
   | Json[]
 
 export type Database = {
-  // Allows to automatically instantiate createClient with right options
-  // instead of createClient<Database, { PostgrestVersion: 'XX' }>(URL, KEY)
-  __InternalSupabase: {
-    PostgrestVersion: "14.17"
-  }
   public: {
     Tables: {
+      account_balances: {
+        Row: {
+          active: boolean
+          cash_usd: number
+          epoch: number
+          id: string
+          research: boolean
+          user_id: string | null
+          week_start: string | null
+        }
+        Insert: {
+          active?: boolean
+          cash_usd?: number
+          epoch?: number
+          id?: string
+          research?: boolean
+          user_id?: string | null
+          week_start?: string | null
+        }
+        Update: {
+          active?: boolean
+          cash_usd?: number
+          epoch?: number
+          id?: string
+          research?: boolean
+          user_id?: string | null
+          week_start?: string | null
+        }
+        Relationships: []
+      }
+      account_daily_scores: {
+        Row: {
+          ny_day: string
+          pool: string
+          scoring_count: number
+          user_id: string
+        }
+        Insert: {
+          ny_day: string
+          pool: string
+          scoring_count?: number
+          user_id: string
+        }
+        Update: {
+          ny_day?: string
+          pool?: string
+          scoring_count?: number
+          user_id?: string
+        }
+        Relationships: []
+      }
+      account_open_counts: {
+        Row: {
+          open_count: number
+          pool: string
+          user_id: string
+        }
+        Insert: {
+          open_count?: number
+          pool: string
+          user_id: string
+        }
+        Update: {
+          open_count?: number
+          pool?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      account_trade_events: {
+        Row: {
+          at: string
+          id: string
+          kind: string
+          payload: Json
+          trade_id: string
+          user_id: string | null
+        }
+        Insert: {
+          at?: string
+          id?: string
+          kind: string
+          payload?: Json
+          trade_id: string
+          user_id?: string | null
+        }
+        Update: {
+          at?: string
+          id?: string
+          kind?: string
+          payload?: Json
+          trade_id?: string
+          user_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "account_trade_events_trade_id_fkey"
+            columns: ["trade_id"]
+            isOneToOne: false
+            referencedRelation: "account_trades"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      account_trades: {
+        Row: {
+          closed_at: string | null
+          entry_fee: number
+          entry_price: number
+          epoch: number
+          event_key: string
+          exit_fee: number | null
+          exit_price: number | null
+          forced_reason: string | null
+          id: string
+          net_usd: number | null
+          opened_at: string
+          pool: string
+          quantity: number
+          research: boolean
+          strategy_id: string | null
+          symbol: string
+          user_id: string | null
+          venue: string
+        }
+        Insert: {
+          closed_at?: string | null
+          entry_fee?: number
+          entry_price: number
+          epoch?: number
+          event_key: string
+          exit_fee?: number | null
+          exit_price?: number | null
+          forced_reason?: string | null
+          id?: string
+          net_usd?: number | null
+          opened_at?: string
+          pool: string
+          quantity: number
+          research?: boolean
+          strategy_id?: string | null
+          symbol: string
+          user_id?: string | null
+          venue: string
+        }
+        Update: {
+          closed_at?: string | null
+          entry_fee?: number
+          entry_price?: number
+          epoch?: number
+          event_key?: string
+          exit_fee?: number | null
+          exit_price?: number | null
+          forced_reason?: string | null
+          id?: string
+          net_usd?: number | null
+          opened_at?: string
+          pool?: string
+          quantity?: number
+          research?: boolean
+          strategy_id?: string | null
+          symbol?: string
+          user_id?: string | null
+          venue?: string
+        }
+        Relationships: []
+      }
       admin_audit: {
         Row: {
           action: string
@@ -59,6 +221,96 @@ export type Database = {
           plan?: Json
           updated_at?: string
           user_id?: string
+        }
+        Relationships: []
+      }
+      agent_ownership_watch: {
+        Row: {
+          override_live: boolean
+          owner_address: string
+          rank: string
+          read_at: string
+          token_id: number
+          training_epoch: number
+          user_id: string | null
+        }
+        Insert: {
+          override_live?: boolean
+          owner_address: string
+          rank?: string
+          read_at?: string
+          token_id: number
+          training_epoch?: number
+          user_id?: string | null
+        }
+        Update: {
+          override_live?: boolean
+          owner_address?: string
+          rank?: string
+          read_at?: string
+          token_id?: number
+          training_epoch?: number
+          user_id?: string | null
+        }
+        Relationships: []
+      }
+      agent_promotion_paid: {
+        Row: {
+          at: string
+          id: string
+          rank: string
+          status: string
+          token_id: number
+          user_id: string
+        }
+        Insert: {
+          at?: string
+          id?: string
+          rank: string
+          status: string
+          token_id: number
+          user_id: string
+        }
+        Update: {
+          at?: string
+          id?: string
+          rank?: string
+          status?: string
+          token_id?: number
+          user_id?: string
+        }
+        Relationships: []
+      }
+      agent_transfer_reviews: {
+        Row: {
+          at: string
+          id: string
+          next_address: string
+          previous_address: string | null
+          reason: string
+          status: string
+          token_id: number
+          user_id: string | null
+        }
+        Insert: {
+          at?: string
+          id?: string
+          next_address: string
+          previous_address?: string | null
+          reason: string
+          status?: string
+          token_id: number
+          user_id?: string | null
+        }
+        Update: {
+          at?: string
+          id?: string
+          next_address?: string
+          previous_address?: string | null
+          reason?: string
+          status?: string
+          token_id?: number
+          user_id?: string | null
         }
         Relationships: []
       }
@@ -382,6 +634,39 @@ export type Database = {
           strategy_name?: string
           strategy_ref?: string
           user_id?: string
+        }
+        Relationships: []
+      }
+      champion_titles: {
+        Row: {
+          at: string
+          id: string
+          period_start: string
+          points: number
+          pool: string
+          research: boolean
+          title: string
+          user_id: string | null
+        }
+        Insert: {
+          at?: string
+          id?: string
+          period_start: string
+          points: number
+          pool: string
+          research?: boolean
+          title: string
+          user_id?: string | null
+        }
+        Update: {
+          at?: string
+          id?: string
+          period_start?: string
+          points?: number
+          pool?: string
+          research?: boolean
+          title?: string
+          user_id?: string | null
         }
         Relationships: []
       }
@@ -791,6 +1076,96 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
+      }
+      holder_liquidation_queue: {
+        Row: {
+          attempts: number
+          epoch: number
+          id: string
+          preview_only: boolean
+          reason: string
+          retry_at: string
+          status: string
+          user_id: string
+        }
+        Insert: {
+          attempts?: number
+          epoch: number
+          id?: string
+          preview_only?: boolean
+          reason?: string
+          retry_at?: string
+          status?: string
+          user_id: string
+        }
+        Update: {
+          attempts?: number
+          epoch?: number
+          id?: string
+          preview_only?: boolean
+          reason?: string
+          retry_at?: string
+          status?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      holder_ownership_state: {
+        Row: {
+          epoch: number
+          held_count: number | null
+          live_approved: boolean
+          live_unlock: boolean
+          read_at: string | null
+          source: string | null
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          epoch?: number
+          held_count?: number | null
+          live_approved?: boolean
+          live_unlock?: boolean
+          read_at?: string | null
+          source?: string | null
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          epoch?: number
+          held_count?: number | null
+          live_approved?: boolean
+          live_unlock?: boolean
+          read_at?: string | null
+          source?: string | null
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      holder_strategy_setups: {
+        Row: {
+          config: Json
+          created_at: string
+          id: string
+          source: string
+          user_id: string
+        }
+        Insert: {
+          config: Json
+          created_at?: string
+          id?: string
+          source: string
+          user_id: string
+        }
+        Update: {
+          config?: Json
+          created_at?: string
+          id?: string
+          source?: string
+          user_id?: string
+        }
+        Relationships: []
       }
       holder_tutorial_progress: {
         Row: {
@@ -1264,6 +1639,39 @@ export type Database = {
           read_at?: string | null
           severity?: string
           title?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      owner_points_ledger: {
+        Row: {
+          at: string
+          epoch: number
+          event_key: string
+          id: string
+          points: number
+          pool: string
+          reason: string
+          user_id: string
+        }
+        Insert: {
+          at?: string
+          epoch: number
+          event_key: string
+          id?: string
+          points: number
+          pool: string
+          reason: string
+          user_id: string
+        }
+        Update: {
+          at?: string
+          epoch?: number
+          event_key?: string
+          id?: string
+          points?: number
+          pool?: string
+          reason?: string
           user_id?: string
         }
         Relationships: []
@@ -2525,6 +2933,82 @@ export type Database = {
         }
         Relationships: []
       }
+      think_tank_events: {
+        Row: {
+          at: string
+          event_key: string
+          id: string
+          kind: string
+          payload: Json
+          points: number
+          trade_id: string | null
+          week_start: string
+        }
+        Insert: {
+          at?: string
+          event_key: string
+          id?: string
+          kind: string
+          payload?: Json
+          points?: number
+          trade_id?: string | null
+          week_start: string
+        }
+        Update: {
+          at?: string
+          event_key?: string
+          id?: string
+          kind?: string
+          payload?: Json
+          points?: number
+          trade_id?: string | null
+          week_start?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "think_tank_events_trade_id_fkey"
+            columns: ["trade_id"]
+            isOneToOne: false
+            referencedRelation: "account_trades"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      think_tank_runs: {
+        Row: {
+          cycle_at: string
+          designated_trade_id: string | null
+          id: string
+          research_data: Json
+          status: string
+          week_start: string
+        }
+        Insert: {
+          cycle_at: string
+          designated_trade_id?: string | null
+          id?: string
+          research_data?: Json
+          status?: string
+          week_start: string
+        }
+        Update: {
+          cycle_at?: string
+          designated_trade_id?: string | null
+          id?: string
+          research_data?: Json
+          status?: string
+          week_start?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "think_tank_runs_designated_trade_id_fkey"
+            columns: ["designated_trade_id"]
+            isOneToOne: false
+            referencedRelation: "account_trades"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       trade_features: {
         Row: {
           at: string
@@ -2666,6 +3150,30 @@ export type Database = {
           last_nonce?: number
           scope?: string
           updated_at?: string
+        }
+        Relationships: []
+      }
+      wallet_link_history: {
+        Row: {
+          address: string
+          event_key: string
+          id: string
+          linked_at: string
+          user_id: string
+        }
+        Insert: {
+          address: string
+          event_key: string
+          id?: string
+          linked_at?: string
+          user_id: string
+        }
+        Update: {
+          address?: string
+          event_key?: string
+          id?: string
+          linked_at?: string
+          user_id?: string
         }
         Relationships: []
       }
@@ -2932,3 +3440,4 @@ export const Constants = {
     },
   },
 } as const
+

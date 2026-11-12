@@ -205,19 +205,6 @@ export async function runDeskFor(input: RunDeskInput): Promise<DeskRunOutcome> {
       .eq("armed", true)
       .eq("mode", mode);
     if (strategyError) throw new Error(strategyError.message);
-    // Explicit per-TEMP paper choices are frozen snapshots, never live arming.
-    let chosenPaperId: string | null = null;
-    if (execution === "paper" && input.tempId !== undefined) {
-      const { data: posting, error: choiceError } = await supabase.from("assignments").select("paper_strategy_id,paper_strategy_snapshot")
-        .eq("user_id", userId).eq("temp_id", input.tempId).eq("active", true).maybeSingle();
-      if (choiceError) throw new Error("The TEMP's paper strategy could not be read.");
-      if (posting?.paper_strategy_id) {
-        const { frozenPaperStrategy } = await import("@/domain/agent-strategy-choice");
-        const snapshot = frozenPaperStrategy(posting.paper_strategy_id, posting.paper_strategy_snapshot);
-        chosenPaperId = snapshot.id;
-        strategyRows = [{ id: snapshot.id, name: snapshot.name, kind: snapshot.kind, params: snapshot.params as Database["public"]["Tables"]["strategies"]["Row"]["params"] }];
-      }
-    }
     // A paper-only strategy (a Back 2 the Future copy that failed the gate) never trades real funds:
     // with live on, the same run happens on paper instead.
     if (execution === "live" && (strategyRows ?? []).some((r) => Boolean((r.params as { paper_only?: unknown } | null)?.paper_only))) {
@@ -477,7 +464,6 @@ export async function runDeskFor(input: RunDeskInput): Promise<DeskRunOutcome> {
     // only rule set used anywhere on this run.
     const strategy = strategies[0];
     if (!strategy) throw new Error("No strategy governs this cycle.");
-    if (chosenPaperId && worker.tempId !== input.tempId) throw new Error("The selected paper strategy belongs to another TEMP.");
     const checklist: string[] = [];
     const calibrated = edgeFloorFor(worker.tempId, events);
     const ledgerInserts: ReturnType<typeof ledgerRow>[] = [];
