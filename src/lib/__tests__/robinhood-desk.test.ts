@@ -62,6 +62,7 @@ describe("paper never hits the order API", () => {
     vi.doMock("@/lib/robinhood-api.server", () => ({ placeLimitBuy }));
     const recorded: unknown[] = [];
     vi.doMock("@/lib/fills.server", () => ({ recordFills: async (_u: string, _t: number, f: unknown[]) => { recorded.push(...f); return f.length; } }));
+    vi.doMock("@/lib/holder-policy.server", () => ({ holderEntryProblem: async () => null }));
     const { simulatePaperFill } = await import("@/lib/paper.server");
     const inserts: Record<string, unknown>[] = [];
     const supabase = {
@@ -82,6 +83,7 @@ describe("paper never hits the order API", () => {
     expect(recorded[0]).toMatchObject({ mode: "paper", venue: "robinhood", side: "buy" });
     vi.doUnmock("@/lib/robinhood-api.server");
     vi.doUnmock("@/lib/fills.server");
+    vi.doUnmock("@/lib/holder-policy.server");
   });
 });
 
