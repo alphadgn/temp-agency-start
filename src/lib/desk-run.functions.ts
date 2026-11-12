@@ -499,9 +499,11 @@ export const countersignPromotion = createServerFn({ method: "POST" })
         .order("id", { ascending: true })
         .range(from, to),
     );
-    const events = rows.map((r) => r.payload as unknown as EmploymentEvent);
+    let events = rows.map((r) => r.payload as unknown as EmploymentEvent);
     const { syncHeldAgents, recordPromotionBonus } = await import("@/lib/ownership-watch.server");
     const heldAgents = await syncHeldAgents(userId, events);
+    const refreshed = await fetchAllPages((from, to) => supabase.from("employment_events").select("payload").eq("user_id", userId).eq("temp_id", data.tempId).order("at", { ascending: true }).order("id", { ascending: true }).range(from, to));
+    events = refreshed.map((r) => r.payload as unknown as EmploymentEvent);
     const { data: watch } = await supabase.from("agent_ownership_watch").select("override_live").eq("token_id", data.tempId).eq("user_id", userId).maybeSingle();
     if (!heldAgents.includes(data.tempId) || watch?.override_live) return { ok: false, detail: "Current ownership is required and an active override pauses rank climb." };
     const { pendingPromotion, grantFromEarned } = await import("@/domain/promotion-sign");

@@ -292,3 +292,6 @@
 - [ ] Signed-in central flow blocked: draft example session did not reveal signed-in tutorial controls; protected holder flow still needs a wallet-verified session. No auth bypass.
 - [ ] Runtime cutover still needed: ownership token watch/sold training reset, promotion writer integration/override UI, account-ledger execution/close integration, independent scheduled Think Tank, Admin review/history and champion reset/UI. New storage/functions are not proof these flows run.
 - [ ] Remaining copy/registry audit includes old venue strategy menu, glossary and legacy paper pages; no claim of app-wide completion.
+- [x] Further slice: public account boards and Competition now read weekly paper/calendar-month live aggregates, desktop/mobile checked; anonymous shared-table grants revoked and verified.
+- [x] Sold-agent career/module reset boundary and ownership watch added to training/countersign, with promotion bonus hooks and override-climb refusal; tested reset preserves unsold rank/history.
+- [ ] Automatic watch cadence/rebuy recovery across every path and end-to-end promotion/zero transition remain unverified; legacy open trade accounting still awaits cutover.

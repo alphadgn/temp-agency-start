@@ -113,9 +113,12 @@ export async function trainHolder(input: {
       .order("id", { ascending: true })
       .range(from, to),
   );
-  const events = rows.map((r) => r.payload as unknown as EmploymentEvent);
+  let events = rows.map((r) => r.payload as unknown as EmploymentEvent);
   const { syncHeldAgents, recordPromotionBonus } = await import("@/lib/ownership-watch.server");
   const heldAgents = new Set(await syncHeldAgents(userId, events));
+  // The watch may have appended a transfer reset: never train from pre-reset work.
+  const refreshed = await fetchAllPages((from, to) => supabase.from("employment_events").select("payload").eq("user_id", userId).order("at", { ascending: true }).order("id", { ascending: true }).range(from, to));
+  events = refreshed.map((r) => r.payload as unknown as EmploymentEvent);
   const { data: watched } = await supabase.from("agent_ownership_watch").select("token_id,override_live").eq("user_id", userId);
 
   const appended: EmploymentEvent[] = [];
