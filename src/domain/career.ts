@@ -52,6 +52,7 @@ const ZERO_SKILLS: Record<Skill, number> = {
  * `financial_result` is deliberately not matched.
  */
 export function foldCareer(tempId: number, events: readonly EmploymentEvent[]): CareerRecord {
+  events = currentCareerEvents(tempId, events);
   let rank: Rank = "intern";
   let xp = 0;
   const xpBySkill: Record<Skill, number> = { ...ZERO_SKILLS };
@@ -169,6 +170,12 @@ export function foldCareer(tempId: number, events: readonly EmploymentEvent[]): 
     openAssignments: [...openAssignments.values()],
     xpAwards,
   };
+}
+
+/** A rehire after an observed transfer starts fresh; older history is retained. */
+export function currentCareerEvents(tempId: number, events: readonly EmploymentEvent[]) {
+  const resetAt = events.filter((e) => e.tempId === tempId && e.type === "hired").reduce((at, e) => Math.max(at, e.at), -Infinity);
+  return events.filter((e) => e.tempId !== tempId || e.at >= resetAt);
 }
 
 export interface PromotionRequirement {
