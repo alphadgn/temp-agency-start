@@ -8,13 +8,13 @@ export function normalizeDisplay(value: unknown): Display {
 export const DISPLAY_BOOT_SCRIPT = `(function(){var d="classic";try{d=localStorage.getItem("${DISPLAY_KEY}")==="smooth"?"smooth":"classic";}catch(e){}document.documentElement.dataset.display=d;})();`;
 const listeners = new Set<() => void>();
 function current(): Display {
-  return normalizeDisplay(document.documentElement.dataset.display);
+  return normalizeDisplay(document.documentElement.dataset["display"]);
 }
 function subscribe(listener: () => void) {
   listeners.add(listener);
   const onStorage = (event: StorageEvent) => {
     if (event.key !== DISPLAY_KEY && event.key !== null) return;
-    document.documentElement.dataset.display = normalizeDisplay(event.newValue);
+    document.documentElement.dataset["display"] = normalizeDisplay(event.newValue);
     listener();
   };
   window.addEventListener("storage", onStorage);
@@ -24,7 +24,7 @@ function subscribe(listener: () => void) {
   };
 }
 export function setDisplay(display: Display) {
-  document.documentElement.dataset.display = display;
+  document.documentElement.dataset["display"] = display;
   try { localStorage.setItem(DISPLAY_KEY, display); } catch { /* Device storage may be unavailable. */ }
   for (const listener of listeners) listener();
 }
