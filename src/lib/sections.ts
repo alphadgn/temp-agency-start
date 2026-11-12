@@ -40,6 +40,7 @@ export const SECTIONS: Record<
       { label: "Training", to: "/training" },
       { label: "Employment Record", to: "/performance" },
       { label: "Competition", to: "/competition" },
+      { label: "Account boards", to: "/boards" },
     ],
   },
   agency: {
