@@ -92,3 +92,5 @@
 - Price-store coverage reaches the browser only through `readCandleCoverage` (aggregate rows, service role inside the handler); `candles` keeps no anon/authenticated grant.
 
 - V14 holder counts retain durable last-known all-wallet totals through `v14_observe_holdings`; entry adapters share `holderEntryProblem`, and live confirm/activation remain blocked by `LIVE_ROUTE_ACTIVE=false`. Account scoring writers are atomic and append-only; protective exits must not be gated on rank.
+
+- Public account boards use only the service-role `v14_public_boards` summary via `readAccountBoards`; anonymous callers never get raw trade, wallet, points or research tables. Competition uses account points, not legacy per-agent XP.
