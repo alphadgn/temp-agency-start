@@ -290,9 +290,12 @@
 - [x] Builder five choices, conditional Upload/RSI/chain margin, validated account storage replacing device-only save.
 - [x] Public six-step paper/live tutorials, exact badges, popup links, desktop1280/mobile390 access verified without page errors or horizontal overflow.
 - [ ] Signed-in central flow blocked: draft example session did not reveal signed-in tutorial controls; protected holder flow still needs a wallet-verified session. No auth bypass.
-- [ ] Runtime cutover still needed: ownership token watch/sold training reset, promotion writer integration/override UI, account-ledger execution/close integration, independent scheduled Think Tank, Admin review/history and champion reset/UI. New storage/functions are not proof these flows run.
+- [ ] Runtime cutover still needed: automatic ownership watch coverage/rebuy, override UI, account-ledger execution/close integration, independent scheduled Think Tank, bonus-review decisions and champion reset/title UI. New storage/functions are not proof these flows run.
 - [ ] Remaining copy/registry audit includes old venue strategy menu, glossary and legacy paper pages; no claim of app-wide completion.
 - [x] Further slice: public account boards and Competition now read weekly paper/calendar-month live aggregates, desktop/mobile checked; anonymous shared-table grants revoked and verified.
 - [x] Sold-agent career/module reset boundary and ownership watch added to training/countersign, with promotion bonus hooks and override-climb refusal; tested reset preserves unsold rank/history.
 - [ ] Automatic watch cadence/rebuy recovery across every path and end-to-end promotion/zero transition remain unverified; legacy open trade accounting still awaits cutover.
 - [x] Numeric/rank foundation suite now covers holder minimum, Intern override refusal, $5/+100/20 caps,50x5 promotion bonus, separate slots, reset/rebuy,100 research slots,4-hour constant,9AM DST, weekly10000 reset and paper-only placing-job classification.
+- [x] Staff-only read-only Think Tank history and pending transfer/bonus lists added with server role recheck and audit. Review approval remains unfinished.
+- [x] Latest verification:1053 tests across102 files pass; preview build OK; public tutorials and account boards1280/390 verified. No production publishing, authenticated exchange calls or orders.
+- [ ] Database atomic writer concurrency/numeric integration tests and real wallet holder save/readback are still required before calling v14 complete.
