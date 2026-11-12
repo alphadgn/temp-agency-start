@@ -40,7 +40,9 @@ export async function killSwitchActive(): Promise<boolean> {
     .maybeSingle();
   // Fail closed: if the switch cannot be read, live placement does not proceed.
   if (error) return true;
-  return (data as { active?: boolean } | null)?.active === true;
+  // Missing controls are never an authorization to place live orders.
+  if (!data) return true;
+  return (data as { active?: boolean }).active !== false;
 }
 
 /** One line in the system health log. Never throws. */
