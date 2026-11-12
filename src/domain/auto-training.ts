@@ -1,4 +1,4 @@
-import { evaluatePromotion, foldCareer } from "./career";
+import { evaluatePromotion, foldCareer, currentCareerEvents } from "./career";
 import type {
   AssignmentGivenEvent,
   AssignmentSealedEvent,
@@ -313,6 +313,7 @@ export function trainingProgress(
   tempId: number,
   events: readonly EmploymentEvent[],
 ): TrainingProgress {
+  events = currentCareerEvents(tempId, events);
   const career = foldCareer(tempId, events);
   const done = modulesCompleted(tempId, events);
   const probation = openProbation(tempId, events);

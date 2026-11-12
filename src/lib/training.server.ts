@@ -114,6 +114,9 @@ export async function trainHolder(input: {
       .range(from, to),
   );
   const events = rows.map((r) => r.payload as unknown as EmploymentEvent);
+  const { syncHeldAgents, recordPromotionBonus } = await import("@/lib/ownership-watch.server");
+  const heldAgents = new Set(await syncHeldAgents(userId, events));
+  const { data: watched } = await supabase.from("agent_ownership_watch").select("token_id,override_live").eq("user_id", userId);
 
   const appended: EmploymentEvent[] = [];
   const promoted: number[] = [];
@@ -125,6 +128,7 @@ export async function trainHolder(input: {
   const plan = await loadRosterPlan(userId);
 
   for (const { tempId } of foldRoster(events)) {
+    if (!heldAgents.has(tempId) || watched?.some((a) => a.token_id === tempId && a.override_live)) continue;
     const record = [...events, ...appended];
     // An earned promotion waits for the holder. If the holder has since let
     // earned ranks be taken, apply it now, after re-checking the same gate.
@@ -165,6 +169,7 @@ export async function trainHolder(input: {
       })),
     );
     if (insertError) throw new Error(insertError.message);
+    for (const e of appended) if (e.type === "promotion_granted") await recordPromotionBonus(userId, e.tempId, e.to);
   }
 
   return { appended: appended.length, promoted };

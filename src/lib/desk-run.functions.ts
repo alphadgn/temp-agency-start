@@ -485,6 +485,8 @@ export const countersignPromotion = createServerFn({ method: "POST" })
   .inputValidator((d: unknown) => z.object({ tempId: z.number().int().min(1).max(2222) }).parse(d))
   .handler(async ({ data, context }): Promise<{ ok: boolean; detail: string }> => {
     const { userId } = context;
+    const { requireHolder } = await import("@/lib/holder-policy.server");
+    await requireHolder(userId);
     const { supabaseAdmin: supabase } = await import("@/integrations/supabase/client.server");
     const { fetchAllPages } = await import("@/lib/paged");
     const rows = await fetchAllPages((from, to) =>
@@ -498,6 +500,10 @@ export const countersignPromotion = createServerFn({ method: "POST" })
         .range(from, to),
     );
     const events = rows.map((r) => r.payload as unknown as EmploymentEvent);
+    const { syncHeldAgents, recordPromotionBonus } = await import("@/lib/ownership-watch.server");
+    const heldAgents = await syncHeldAgents(userId, events);
+    const { data: watch } = await supabase.from("agent_ownership_watch").select("override_live").eq("token_id", data.tempId).eq("user_id", userId).maybeSingle();
+    if (!heldAgents.includes(data.tempId) || watch?.override_live) return { ok: false, detail: "Current ownership is required and an active override pauses rank climb." };
     const { pendingPromotion, grantFromEarned } = await import("@/domain/promotion-sign");
     const { foldCareer, evaluatePromotion } = await import("@/domain/career");
     const earned = pendingPromotion(data.tempId, events);
@@ -520,5 +526,6 @@ export const countersignPromotion = createServerFn({ method: "POST" })
       })),
     );
     if (insErr) throw new Error(insErr.message);
+    await recordPromotionBonus(userId, data.tempId, earned.to);
     return { ok: true, detail: `Promotion countersigned: ${earned.from} to ${earned.to}.` };
   });
