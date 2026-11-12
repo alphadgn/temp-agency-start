@@ -88,7 +88,7 @@ export function evaluateLiveRoute(r: LiveRouteRequest): LiveRouteDecision {
   return { route, allowed: reasons.length === 0, reasons };
 }
 
-/** Live XP for a placed live trade; zero for anything not placed. */
-export function liveXpFor(placed: boolean): number {
-  return placed ? 10 : 0;
+/** Setup/placement earns no points; only qualifying account closes score. */
+export function liveXpFor(_placed: boolean): number {
+  return 0;
 }
