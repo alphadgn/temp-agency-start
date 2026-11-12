@@ -5,6 +5,8 @@ import { balanceConfirmationProblem } from "@/domain/balance-confirmation";
 const venueInput = z.object({ venue: z.enum(["kraken", "robinhood", "kalshi"]) });
 export const readHolderBalance = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth]).inputValidator((d: unknown) => venueInput.parse(d))
   .handler(async ({ context, data }) => {
+    const { LIVE_ROUTE_ACTIVE } = await import("@/domain/live-route");
+    if (!LIVE_ROUTE_ACTIVE) throw new Error("Real balance reads are disabled in this preview. Live remains inactive.");
     const { holderTempCount } = await import("@/lib/holder-count.server");
     const ownership = await holderTempCount(context.supabase, context.userId);
     if (ownership.unreadable || (ownership.held ?? 0) < 1) throw new Error("A verified wallet holding a TEMP is required to confirm balances.");
@@ -14,6 +16,8 @@ export const readHolderBalance = createServerFn({ method: "POST" }).middleware([
 export const confirmHolderBalance = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth])
   .inputValidator((d: unknown) => venueInput.extend({ totalUsd: z.number().finite(), availableUsd: z.number().finite(), readAtMs: z.number().finite() }).parse(d))
   .handler(async ({ context, data }) => {
+    const { LIVE_ROUTE_ACTIVE } = await import("@/domain/live-route");
+    if (!LIVE_ROUTE_ACTIVE) throw new Error("Real balance confirmation is disabled in this preview.");
     const { holderTempCount } = await import("@/lib/holder-count.server");
     const owner = await holderTempCount(context.supabase, context.userId);
     if (owner.unreadable || (owner.held ?? 0) < 1) throw new Error("A verified wallet holding a TEMP is required.");

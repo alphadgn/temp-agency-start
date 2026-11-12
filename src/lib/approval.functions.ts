@@ -513,6 +513,11 @@ async function confirmCore(
       };
     }
     const shape = shapeOf(proposal);
+    const { LIVE_ROUTE_ACTIVE } = await import("@/domain/live-route");
+    if (!LIVE_ROUTE_ACTIVE) return { state: "already_decided", headline: "Live trading is inactive", detail: "No order was sent.", ...shape, liveCents: null };
+    const { holderEntryProblem } = await import("@/lib/holder-policy.server");
+    const eligibility = await holderEntryProblem(proposal.user_id, "live");
+    if (eligibility) return { state: "already_decided", headline: "Live eligibility blocked", detail: eligibility, ...shape, liveCents: null };
 
     // GUARD: a PAPER proposal can never reach a venue order API.
     if ((proposal as { mode?: string }).mode !== "live") {

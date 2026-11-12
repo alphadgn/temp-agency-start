@@ -93,6 +93,8 @@ export const hireTemps = createServerFn({ method: "POST" })
   )
   .handler(async ({ data, context }): Promise<{ hired: number; posted: number; skipped: string[] }> => {
     const { supabase, userId } = context;
+    const { requireHolder } = await import("@/lib/holder-policy.server");
+    await requireHolder(userId);
     // Reads run as the holder; writes go through server code only.
     const { supabaseAdmin: db } = await import("@/integrations/supabase/client.server");
 

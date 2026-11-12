@@ -27,6 +27,8 @@ export const goLive = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: unknown) => input.extend({ accepted: z.literal(true) }).parse(d))
   .handler(async ({ data, context }): Promise<{ ok: boolean; blockers: readonly string[]; detail: string }> => {
+    const { LIVE_ROUTE_ACTIVE } = await import("@/domain/live-route");
+    if (!LIVE_ROUTE_ACTIVE) return { ok: false, blockers: ["Live trading is inactive in this preview."], detail: "Nothing was changed." };
     const { readGoLive } = await import("@/lib/go-live.server");
     // Re-read on the server: the dialog's copy is never trusted.
     const { requireBalanceConfirmation } = await import("@/lib/balance-gate.server");
@@ -56,6 +58,9 @@ export const goPaper = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: unknown) => input.parse(d))
   .handler(async ({ data, context }): Promise<{ ok: boolean; detail: string }> => {
+    const { holderEntryProblem } = await import("@/lib/holder-policy.server");
+    const eligibility = await holderEntryProblem(context.userId, "paper");
+    if (eligibility) return { ok: false, detail: eligibility };
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { data: ok, error } = await supabaseAdmin.rpc("go_paper", {
       _user_id: context.userId,

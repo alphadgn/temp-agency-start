@@ -357,6 +357,8 @@ export const saveStrategy = createServerFn({ method: "POST" })
       .parse(data),
   )
   .handler(async ({ data, context }): Promise<{ id: string }> => {
+    const { requireHolder } = await import("@/lib/holder-policy.server");
+    await requireHolder(context.userId);
     const { takeProfitShortfall } = await import("@/domain/fees");
     for (const [i, rule] of data.rules.entries()) {
       const tp = takeProfitShortfall(rule.take_profit_pct, slippageBps(rule));
@@ -396,6 +398,8 @@ export const setStrategyNumbers = createServerFn({ method: "POST" })
       .parse(data),
   )
   .handler(async ({ data, context }): Promise<{ ok: true } | { ok: false; reason: string }> => {
+    const { requireHolder } = await import("@/lib/holder-policy.server");
+    await requireHolder(context.userId);
     const { setRuleNumbers } = await import("@/domain/stake");
     const db = (await import("@/integrations/supabase/client.server")).supabaseAdmin;
     const { data: row, error } = await db
@@ -440,6 +444,8 @@ export const setStrategyParams = createServerFn({ method: "POST" })
       .parse(data),
   )
   .handler(async ({ data, context }): Promise<{ ok: true } | { ok: false; reason: string }> => {
+    const { requireHolder } = await import("@/lib/holder-policy.server");
+    await requireHolder(context.userId);
     const { saveReentryValues } = await import("@/lib/strategy-store.server");
     const r = await saveReentryValues(context.userId, data.id, data.values, data.detail ?? "holder changed strategy settings");
     return r.ok ? { ok: true } : r;
@@ -450,6 +456,8 @@ export const setPullbackSettings = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((data: unknown) => z.object({ id: z.string().uuid(), params: z.unknown(), caps: z.unknown() }).parse(data))
   .handler(async ({ data, context }): Promise<{ ok: true } | { ok: false; reason: string }> => {
+    const { requireHolder } = await import("@/lib/holder-policy.server");
+    await requireHolder(context.userId);
     const p = pullbackParamsSchema.safeParse(data.params);
     if (!p.success) return { ok: false, reason: p.error.issues.map((i) => `${i.path.join(".") || "settings"}: ${i.message}`)[0] ?? "Those settings are not valid." };
     const c = pullbackCaps.safeParse(data.caps);
@@ -474,6 +482,8 @@ export const saveShortStrategy = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((data: unknown) => z.object({ params: z.unknown() }).parse(data))
   .handler(async ({ data, context }): Promise<{ id: string }> => {
+    const { requireHolder } = await import("@/lib/holder-policy.server");
+    await requireHolder(context.userId);
     const { shortParamsSchema, SHORT_NAME, SHORT_THEME } = await import("@/domain/short");
     const parsed = shortParamsSchema.safeParse(data.params);
     if (!parsed.success) throw new Error(parsed.error.issues[0]?.message ?? "Those settings are not valid.");
@@ -501,6 +511,8 @@ export const setShortParams = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((data: unknown) => z.object({ id: z.string().uuid(), params: z.unknown() }).parse(data))
   .handler(async ({ data, context }): Promise<{ ok: true } | { ok: false; reason: string }> => {
+    const { requireHolder } = await import("@/lib/holder-policy.server");
+    await requireHolder(context.userId);
     const { shortParamsSchema } = await import("@/domain/short");
     const parsed = shortParamsSchema.safeParse(data.params);
     if (!parsed.success) return { ok: false, reason: parsed.error.issues[0]?.message ?? "Those settings are not valid." };
@@ -551,6 +563,8 @@ export const setStrategyStake = createServerFn({ method: "POST" })
     z.object({ id: z.string().uuid(), usd: z.number().finite() }).parse(data),
   )
   .handler(async ({ data, context }): Promise<{ ok: true; usd: number } | { ok: false; reason: string }> => {
+    const { requireHolder } = await import("@/lib/holder-policy.server");
+    await requireHolder(context.userId);
     const { setPerTradeStake } = await import("@/domain/stake");
     const db = (await import("@/integrations/supabase/client.server")).supabaseAdmin;
     const { data: row, error } = await db
@@ -589,6 +603,8 @@ export const setStrategyEntry = createServerFn({ method: "POST" })
     z.object({ id: z.string().uuid(), entry: z.enum(["dip", "breakout", "both"]) }).parse(data),
   )
   .handler(async ({ data, context }): Promise<{ ok: true; entry: "dip" | "breakout" | "both" } | { ok: false; reason: string }> => {
+    const { requireHolder } = await import("@/lib/holder-policy.server");
+    await requireHolder(context.userId);
     const { setSpotEntry } = await import("@/domain/stake");
     const db = (await import("@/integrations/supabase/client.server")).supabaseAdmin;
     const { data: row, error } = await db
@@ -627,6 +643,8 @@ export const setStrategyRsi = createServerFn({ method: "POST" })
     z.object({ id: z.string().uuid(), buyBelow: z.number().finite(), sellAbove: z.number().finite() }).parse(data),
   )
   .handler(async ({ data, context }): Promise<{ ok: true } | { ok: false; reason: string }> => {
+    const { requireHolder } = await import("@/lib/holder-policy.server");
+    await requireHolder(context.userId);
     const { setRsiLevels } = await import("@/domain/stake");
     const db = (await import("@/integrations/supabase/client.server")).supabaseAdmin;
     const { data: row, error } = await db
@@ -669,6 +687,8 @@ export const setStrategyArmed = createServerFn({ method: "POST" })
       .parse(data),
   )
   .handler(async ({ data, context }): Promise<{ armed: boolean; mode: StrategyMode }> => {
+    const { requireHolder } = await import("@/lib/holder-policy.server");
+    await requireHolder(context.userId);
     const db = (await import("@/integrations/supabase/client.server")).supabaseAdmin;
     if (data.armed) {
       // A Pullback strategy sells on its own: the holder must agree to that first.
@@ -718,6 +738,8 @@ export const useHouseStrategy = createServerFn({ method: "POST" })
       .parse(data),
   )
   .handler(async ({ data, context }): Promise<{ id: string; name: string }> => {
+    const { requireHolder } = await import("@/lib/holder-policy.server");
+    await requireHolder(context.userId);
     if (data.limits) {
       const { limitsProblem } = await import("@/domain/presets");
       const problem = limitsProblem(data.limits);
@@ -824,6 +846,8 @@ export const savePullbackStrategy = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((data: unknown) => z.object({ params: z.unknown(), caps: z.unknown() }).parse(data))
   .handler(async ({ data: raw, context }): Promise<{ id: string }> => {
+    const { requireHolder } = await import("@/lib/holder-policy.server");
+    await requireHolder(context.userId);
     const p = pullbackParamsSchema.safeParse(raw.params);
     if (!p.success) throw new Error(p.error.issues.map((i) => `${i.path.join(".") || "settings"}: ${i.message}`)[0] ?? "Those settings are not valid.");
     const c = pullbackCaps.safeParse(raw.caps);

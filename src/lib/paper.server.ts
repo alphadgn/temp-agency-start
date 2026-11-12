@@ -46,6 +46,9 @@ export interface PaperFill {
 }
 
 export async function simulatePaperFill(input: PaperFillInput): Promise<PaperFill> {
+  const { holderEntryProblem } = await import("@/lib/holder-policy.server");
+  const problem = await holderEntryProblem(input.userId, "paper");
+  if (problem) throw new Error(problem);
   if (!(input.askPrice > 0) || !(input.volume > 0)) {
     throw new Error("PAPER fill refused: no usable quote");
   }
@@ -177,6 +180,9 @@ export async function simulatePaperSell(input: {
  * buy) instead of against any long lot.
  */
 export async function simulatePaperShortOpen(input: Omit<PaperFillInput, "askPrice"> & { readonly bidPrice: number }): Promise<PaperFill> {
+  const { holderEntryProblem } = await import("@/lib/holder-policy.server");
+  const problem = await holderEntryProblem(input.userId, "paper");
+  if (problem) throw new Error(problem);
   if (!(input.bidPrice > 0) || !(input.volume > 0)) throw new Error("PAPER short refused: no usable quote");
   // Slippage always works against the seller.
   const filled = input.bidPrice * (1 - Math.max(0, input.slippagePoints) / 10_000);

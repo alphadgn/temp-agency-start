@@ -9,7 +9,6 @@ import {
 } from "@/domain/live-route";
 import { venueLabel, type NonSpotStyle } from "@/domain/style-rules";
 import { useStrategies } from "@/lib/strategies";
-import { readPlaybook } from "@/lib/tournament.functions";
 import { readLiveRouteContext, submitLiveRoute } from "@/lib/live-route.functions";
 import { HOLDER_STRATEGY_CHOICES } from "@/domain/holder-strategy";
 import { saveHolderStrategySetup } from "@/lib/holder-strategy.functions";
@@ -32,7 +31,6 @@ const EMPTY: WalletSteps = {
   size: { stake: "10", dailyCap: "50", maxOpen: "3", leverage: "1" },
   exits: { tp: "7", sl: "3.5", trail: "3.5", hold: "48" },
 };
-const KEY = "temp-userdata-flow-v1";
 
 function Sel({ label, value, onChange, options }: { label: string; value: string; onChange: (v: string) => void; options: readonly { v: string; l: string; disabled?: boolean }[] }) {
   return (
@@ -57,8 +55,6 @@ function Num({ label, value, onChange, max }: { label: string; value: string; on
 /** User data builder: Strategy, then Trade through, then (wallet only) the remaining steps. */
 export function StrategyStepFlow({ assets, filePicker }: { assets: readonly string[]; filePicker: ReactNode }) {
   const strategies = useStrategies();
-  const readPb = useServerFn(readPlaybook);
-  const pb = useQuery({ queryKey: ["playbook"], queryFn: () => readPb() });
   const readCtx = useServerFn(readLiveRouteContext);
   const ctx = useQuery({ queryKey: ["live-route-context"], queryFn: () => readCtx() });
   const submit = useServerFn(submitLiveRoute);
@@ -77,14 +73,14 @@ export function StrategyStepFlow({ assets, filePicker }: { assets: readonly stri
   const list =
     source === "think_tank" ? all.filter((s) => s.source === "house").map((s) => ({ v: s.id, l: s.label }))
     : source === "user" ? all.filter((s) => s.source !== "house").map((s) => ({ v: s.id, l: s.label }))
-    : source === "kraken" || source === "robinhood" ? all.filter((s) => s.venue === source).map((s) => ({ v: s.id, l: s.label }))
+    : source === "kraken" || source === "robinhood" ? all.filter((s) => s.rules.some((r) => r.venue === source)).map((s) => ({ v: s.id, l: s.label }))
     : [];
   const strategyDone = source === "kalshi" || source === "think_tank" || source === "kraken" || source === "robinhood" || (source === "user" && (userInput === "build" || strategyId !== ""));
 
   const route = through === "wallet" && w.type ? routeFor("wallet", w.type) : null;
   const cap = route ? leverageCeiling(route) : null;
   const walletDone = !!(w.asset && w.direction && w.chain && w.type && w.entry.logic && w.size.stake && w.exits.sl);
-  const ready = strategyDone && (through === "kraken" || through === "robinhood" || (through === "wallet" && walletDone));
+  const ready = strategyDone && (through === "research" || through === "kraken" || through === "robinhood" || (through === "wallet" && walletDone));
   const lev = Number(w.size.leverage) || 1;
   const mode: LiveMode | null = through === "kraken" || through === "robinhood" || through === "wallet" ? through : null;
   const gate = mode ? evaluateLiveRoute({
@@ -115,7 +111,7 @@ export function StrategyStepFlow({ assets, filePicker }: { assets: readonly stri
 
   return (
     <div>
-      <Sel label="1. Strategy" value={source} onChange={(v) => { setSource(v as Pick1); reset("source"); if (v === "kraken" || v === "robinhood") setThrough(v); }} options={HOLDER_STRATEGY_CHOICES} />
+      <Sel label="1. Strategy" value={source} onChange={(v) => { setSource(v as Pick1); reset("source"); if (v === "kraken" || v === "robinhood") setThrough(v); else if (v === "think_tank") setThrough("research"); }} options={HOLDER_STRATEGY_CHOICES} />
       {source === "user" && <Sel label="User strategy" value={userInput} onChange={setUserInput} options={[{ v: "build", l: "Build rules" }, { v: "saved", l: "Saved strategy" }, { v: "upload", l: "Upload" }]} />}
       {source && (source !== "user" || userInput === "saved") && (
         list.length === 0
@@ -140,7 +136,7 @@ export function StrategyStepFlow({ assets, filePicker }: { assets: readonly stri
         <>
           <Sel label="a. Asset" value={w.asset} onChange={(v) => set({ asset: v })} options={assets.map((a) => ({ v: a, l: a }))} />
           {w.asset && <Sel label="b. Direction" value={w.direction} onChange={(v) => set({ direction: v as WalletSteps["direction"] })} options={[{ v: "long", l: "Long" }, { v: "short", l: "Short" }]} />}
-          {w.direction && <Sel label="c. Chain" value={w.chain} onChange={(v) => set({ chain: v as WalletChain })} options={WALLET_CHAINS.map((c) => ({ v: c.id, l: c.label }))} />}
+          {w.direction && <Sel label="c. Chain" value={w.chain} onChange={(v) => set({ chain: v as WalletChain, type: "" })} options={WALLET_CHAINS.map((c) => ({ v: c.id, l: c.label }))} />}
           {w.chain && <Sel label="d. Trading type" value={w.type} onChange={(v) => set({ type: v as WalletTradingType, size: { ...w.size, leverage: "1" } })} options={TYPES.filter((t) => t !== "margin" || w.chain !== "robinhood_chain").map((t) => ({ v: t, l: t.charAt(0).toUpperCase() + t.slice(1) }))} />}
           {w.type && <p className="mt-1 font-mono text-[11px] text-ink-muted">Venue: {w.type === "spot" ? "Your wallet" : venueLabel({ style: w.type === "perpetuals" ? "perps" : w.type, mode: "wallet" })}</p>}
           {w.type && (

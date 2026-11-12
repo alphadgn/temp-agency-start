@@ -101,6 +101,8 @@ export async function trainHolder(input: {
   readonly board: BoardSource;
 }): Promise<TrainingRun> {
   const { supabase, userId, now } = input;
+  const { requireHolder } = await import("@/lib/holder-policy.server");
+  await requireHolder(userId);
   const { fetchAllPages } = await import("@/lib/paged");
   const rows = await fetchAllPages((from, to) =>
     supabase
