@@ -288,6 +288,13 @@
       "when": 1794448374622,
       "tag": "0040_v14_account_ledgers_and_ownership",
       "breakpoints": true
+    },
+    {
+      "idx": 41,
+      "version": "7",
+      "when": 1794448438754,
+      "tag": "0041_v14_atomic_account_lifecycle",
+      "breakpoints": true
     }
   ]
 }

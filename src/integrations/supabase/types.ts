@@ -3306,6 +3306,57 @@ export type Database = {
         Returns: number
       }
       stop_live: { Args: { _audit: Json; _user_id: string }; Returns: boolean }
+      v14_close_trade: {
+        Args: {
+          p_fee: number
+          p_forced?: string
+          p_price: number
+          p_trade: string
+        }
+        Returns: number
+      }
+      v14_observe_holdings: {
+        Args: { p_count: number; p_source: string; p_user: string }
+        Returns: {
+          epoch: number
+          held_count: number | null
+          live_approved: boolean
+          live_unlock: boolean
+          read_at: string | null
+          source: string | null
+          updated_at: string
+          user_id: string
+        }
+        SetofOptions: {
+          from: "*"
+          to: "holder_ownership_state"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
+      v14_open_paper: {
+        Args: {
+          p_fee: number
+          p_key: string
+          p_price: number
+          p_qty: number
+          p_strategy: string
+          p_strategy_max?: number
+          p_symbol: string
+          p_user: string
+          p_venue: string
+        }
+        Returns: string
+      }
+      v14_promotion: {
+        Args: {
+          p_rank: string
+          p_related: boolean
+          p_token: number
+          p_user: string
+        }
+        Returns: number
+      }
     }
     Enums: {
       app_role: "admin" | "moderator" | "user" | "super_admin" | "support"
