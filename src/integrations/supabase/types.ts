@@ -3306,6 +3306,16 @@ export type Database = {
         Returns: number
       }
       stop_live: { Args: { _audit: Json; _user_id: string }; Returns: boolean }
+      v14_account_board: {
+        Args: { p_from: string; p_pool: string; p_until: string }
+        Returns: {
+          account_id: string
+          all_time_points: number
+          period_points: number
+          research: boolean
+        }[]
+      }
+      v14_begin_research_cycle: { Args: { p_at: string }; Returns: string }
       v14_close_trade: {
         Args: {
           p_fee: number
@@ -3348,6 +3358,19 @@ export type Database = {
         }
         Returns: string
       }
+      v14_open_research: {
+        Args: {
+          p_fee: number
+          p_key: string
+          p_price: number
+          p_qty: number
+          p_run: string
+          p_strategy: string
+          p_symbol: string
+          p_venue: string
+        }
+        Returns: string
+      }
       v14_promotion: {
         Args: {
           p_rank: string
@@ -3356,6 +3379,10 @@ export type Database = {
           p_user: string
         }
         Returns: number
+      }
+      v14_watch_owner: {
+        Args: { p_address: string; p_token: number; p_user: string }
+        Returns: undefined
       }
     }
     Enums: {
