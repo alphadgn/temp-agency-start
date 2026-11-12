@@ -43,6 +43,8 @@ import { Route as AuthenticatedWalletRouteImport } from './routes/_authenticated
 import { Route as ApiHelpDeskRouteImport } from './routes/api/help-desk'
 import { Route as ApproveTokenRouteImport } from './routes/approve/$token'
 import { Route as RejectTokenRouteImport } from './routes/reject/$token'
+import { Route as TutorialLiveRouteImport } from './routes/tutorial.live'
+import { Route as TutorialPaperRouteImport } from './routes/tutorial.paper'
 import { Route as DotlovableOauthConsentRouteImport } from './routes/[.]lovable.oauth.consent'
 import { Route as AuthenticatedStrategyIndexRouteImport } from './routes/_authenticated/strategy.index'
 import { Route as AuthenticatedTempsIdRouteImport } from './routes/_authenticated/temps.$id'
@@ -228,6 +230,16 @@ const RejectTokenRoute = RejectTokenRouteImport.update({
   path: '/reject/$token',
   getParentRoute: () => rootRouteImport,
 } as any)
+const TutorialLiveRoute = TutorialLiveRouteImport.update({
+  id: '/tutorial/live',
+  path: '/tutorial/live',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const TutorialPaperRoute = TutorialPaperRouteImport.update({
+  id: '/tutorial/paper',
+  path: '/tutorial/paper',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const DotlovableOauthConsentRoute = DotlovableOauthConsentRouteImport.update({
   id: '/.lovable/oauth/consent',
   path: '/.lovable/oauth/consent',
@@ -318,6 +330,8 @@ export interface FileRoutesByFullPath {
   '/api/help-desk': typeof ApiHelpDeskRoute
   '/approve/$token': typeof ApproveTokenRoute
   '/reject/$token': typeof RejectTokenRoute
+  '/tutorial/live': typeof TutorialLiveRoute
+  '/tutorial/paper': typeof TutorialPaperRoute
   '/.lovable/oauth/consent': typeof DotlovableOauthConsentRoute
   '/temps/$id': typeof AuthenticatedTempsIdRoute
   '/strategy/': typeof AuthenticatedStrategyIndexRoute
@@ -363,6 +377,8 @@ export interface FileRoutesByTo {
   '/api/help-desk': typeof ApiHelpDeskRoute
   '/approve/$token': typeof ApproveTokenRoute
   '/reject/$token': typeof RejectTokenRoute
+  '/tutorial/live': typeof TutorialLiveRoute
+  '/tutorial/paper': typeof TutorialPaperRoute
   '/.lovable/oauth/consent': typeof DotlovableOauthConsentRoute
   '/temps/$id': typeof AuthenticatedTempsIdRoute
   '/strategy': typeof AuthenticatedStrategyIndexRoute
@@ -410,6 +426,8 @@ export interface FileRoutesById {
   '/api/help-desk': typeof ApiHelpDeskRoute
   '/approve/$token': typeof ApproveTokenRoute
   '/reject/$token': typeof RejectTokenRoute
+  '/tutorial/live': typeof TutorialLiveRoute
+  '/tutorial/paper': typeof TutorialPaperRoute
   '/.lovable/oauth/consent': typeof DotlovableOauthConsentRoute
   '/_authenticated/temps/$id': typeof AuthenticatedTempsIdRoute
   '/_authenticated/strategy/': typeof AuthenticatedStrategyIndexRoute
@@ -457,6 +475,8 @@ export interface FileRouteTypes {
     | '/api/help-desk'
     | '/approve/$token'
     | '/reject/$token'
+    | '/tutorial/live'
+    | '/tutorial/paper'
     | '/.lovable/oauth/consent'
     | '/temps/$id'
     | '/strategy/'
@@ -502,6 +522,8 @@ export interface FileRouteTypes {
     | '/api/help-desk'
     | '/approve/$token'
     | '/reject/$token'
+    | '/tutorial/live'
+    | '/tutorial/paper'
     | '/.lovable/oauth/consent'
     | '/temps/$id'
     | '/strategy'
@@ -548,6 +570,8 @@ export interface FileRouteTypes {
     | '/api/help-desk'
     | '/approve/$token'
     | '/reject/$token'
+    | '/tutorial/live'
+    | '/tutorial/paper'
     | '/.lovable/oauth/consent'
     | '/_authenticated/temps/$id'
     | '/_authenticated/strategy/'
@@ -574,6 +598,8 @@ export interface RootRouteChildren {
   ApiHelpDeskRoute: typeof ApiHelpDeskRoute
   ApproveTokenRoute: typeof ApproveTokenRoute
   RejectTokenRoute: typeof RejectTokenRoute
+  TutorialLiveRoute: typeof TutorialLiveRoute
+  TutorialPaperRoute: typeof TutorialPaperRoute
   DotlovableOauthConsentRoute: typeof DotlovableOauthConsentRoute
   ApiPublicCronPaperTournamentRoute: typeof ApiPublicCronPaperTournamentRoute
   ApiPublicCronReconcileOrdersRoute: typeof ApiPublicCronReconcileOrdersRoute
@@ -822,6 +848,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof RejectTokenRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/tutorial/live': {
+      id: '/tutorial/live'
+      path: '/tutorial/live'
+      fullPath: '/tutorial/live'
+      preLoaderRoute: typeof TutorialLiveRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/tutorial/paper': {
+      id: '/tutorial/paper'
+      path: '/tutorial/paper'
+      fullPath: '/tutorial/paper'
+      preLoaderRoute: typeof TutorialPaperRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/.lovable/oauth/consent': {
       id: '/.lovable/oauth/consent'
       path: '/.lovable/oauth/consent'
@@ -970,6 +1010,8 @@ const rootRouteChildren: RootRouteChildren = {
   ApiHelpDeskRoute: ApiHelpDeskRoute,
   ApproveTokenRoute: ApproveTokenRoute,
   RejectTokenRoute: RejectTokenRoute,
+  TutorialLiveRoute: TutorialLiveRoute,
+  TutorialPaperRoute: TutorialPaperRoute,
   DotlovableOauthConsentRoute: DotlovableOauthConsentRoute,
   ApiPublicCronPaperTournamentRoute: ApiPublicCronPaperTournamentRoute,
   ApiPublicCronReconcileOrdersRoute: ApiPublicCronReconcileOrdersRoute,
