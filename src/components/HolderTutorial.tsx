@@ -9,6 +9,8 @@ import { readTutorialProgress, saveTutorialProgress } from "@/lib/holder-tutoria
 import { TUTORIAL_FRAMES, tutorialStep, type TutorialMode } from "@/domain/holder-tutorial";
 import paperImage from "@/assets/tutorial-paper.jpg";
 import liveImage from "@/assets/tutorial-live.jpg";
+import { Link } from "@tanstack/react-router";
+import { HOLDER_BADGES } from "@/domain/holder-policy";
 
 const TutorialContext = createContext<(mode: TutorialMode) => void>(() => {});
 export const useTutorial = () => useContext(TutorialContext);
@@ -65,6 +67,8 @@ export function HolderTutorialProvider({ children }: { children: ReactNode }) {
           <div className="flex items-center gap-3"><Icon className="size-7 shrink-0 text-ink" /><h2 className="text-xl">{frame.title}</h2></div>
           <p className="mt-3 border-l-4 border-line-soft pl-3 font-mono text-xs text-ink-muted">{frame.location}</p>
           <p className="mt-3 text-sm leading-relaxed">{frame.text}</p>
+          <p className="stencil mt-3">{HOLDER_BADGES[mode]}</p>
+          <Link to={mode === "paper" ? "/tutorial/paper" : "/tutorial/live"} className="mt-3 block font-mono text-xs underline" onClick={close}>Read all six steps</Link>
           {error && <p role="alert" className="mt-2 font-mono text-xs text-tie">{error}</p>}
         </div>
         <div className="flex flex-wrap items-center justify-between gap-2 border-t-2 border-line p-3">

@@ -6,7 +6,7 @@ import { balanceOf, cachedOwnerMap, OWNER_MAP_TTL_MS } from "@/lib/chain.server"
 
 export interface HolderCount {
   held: number | null;
-  source: "Alchemy" | "chain" | "cached chain" | "no linked wallet" | "unavailable";
+  source: "Alchemy" | "chain" | "cached chain" | "no linked wallet" | "unavailable" | "last known";
   readAt: string | null;
   unreadable: boolean;
 }
