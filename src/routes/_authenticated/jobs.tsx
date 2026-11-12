@@ -4,12 +4,13 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { DESK_TITLE, RANK_TITLE } from "@/domain/events";
 import { foldCareer } from "@/domain/career";
-import { DESK_BRIEF, rankAtLeast, rungGap } from "@/domain/desks";
+import { DESK_BRIEF, rankAtLeast } from "@/domain/desks";
+import { RANK_ORDER } from "@/domain/events";
+import { AssignAction } from "@/components/AssignAction";
 import { JOBS } from "@/domain/jobs";
 import { padTokenId } from "@/domain/token";
 import { foldRoster } from "@/domain/roster";
 import { SESSION_NOTICE, useLedger } from "@/lib/ledger";
-import { cn } from "@/lib/utils";
 import { SectionTabs } from "@/components/SectionTabs";
 import { myTemps } from "@/lib/chain.functions";
 import { hireTemps } from "@/lib/assignments.functions";
@@ -106,7 +107,7 @@ function JobBoard() {
   };
 
   return (
-    <main className="mx-auto max-w-6xl px-4 py-6">
+    <main className="jobs-page mx-auto max-w-6xl px-4 py-6">
       <SectionTabs section="jobs" />
       <h1 className="text-2xl">Job board</h1>
       <p className="mt-2 max-w-2xl text-sm text-ink-muted">
@@ -192,10 +193,14 @@ function JobBoard() {
       <div className="mt-6 grid grid-cols-1 gap-4 lg:grid-cols-2">
         {JOBS.map((job) => {
           const qualifies = rankAtLeast(career.rank, job.rankFloor);
-          const gap = rungGap(career.rank, job.desk);
+          const gap = Math.max(0, RANK_ORDER.indexOf(job.rankFloor) - RANK_ORDER.indexOf(career.rank));
           const already = openJobIds.has(job.jobId);
+          const reason = activeId === null ? "Choose a TEMP first."
+            : hiring ? "Hiring in progress."
+            : already ? "Already assigned."
+            : !qualifies ? `Needs ${RANK_TITLE[job.rankFloor]} · ${gap} rung${gap === 1 ? "" : "s"} short.` : null;
           return (
-            <article key={job.jobId} className="panel flex flex-col p-4">
+            <article key={job.jobId} className="job-card panel flex flex-col p-4">
               <div className="flex items-baseline justify-between gap-3">
                 <h2 className="text-base">{job.title}</h2>
                 <span className="shrink-0 whitespace-nowrap font-mono text-xs text-ink-muted">
@@ -205,8 +210,8 @@ function JobBoard() {
               <div className="mt-1 font-mono text-xs text-ink-muted">
                 {DESK_TITLE[job.desk]} desk · floor {RANK_TITLE[job.rankFloor]}
               </div>
-              <p className="mt-2 text-sm">{job.brief}</p>
-              <p className="mt-1 text-xs text-ink-faint">{DESK_BRIEF[job.desk]}</p>
+              <p className="job-brief mt-2 text-sm">{job.brief}</p>
+              <p className="job-desk-brief mt-1 text-xs text-ink-faint">{DESK_BRIEF[job.desk]}</p>
 
               <dl className="mt-3 grid grid-cols-2 gap-x-4 font-mono text-xs">
                 <dt className="text-ink-muted">Decisions required</dt>
@@ -227,28 +232,7 @@ function JobBoard() {
                 </dd>
               </dl>
 
-              <div className="mt-4 flex items-center gap-3">
-                <button
-                  type="button"
-                  disabled={!qualifies || already || hiring || activeId === null}
-                  onClick={() => void give(job.jobId)}
-                  className={cn(
-                    "stencil border-2 border-line px-3 py-2",
-                    qualifies && !already
-                      ? "bg-lime text-ink hard-sm"
-                      : "cursor-not-allowed bg-sunk text-ink-faint",
-                  )}
-                >
-                  {already ? "Already assigned" : "Assign"}
-                </button>
-                {!qualifies && (
-                  <span className="font-mono text-xs text-ink-muted">
-                    Unavailable: {RANK_TITLE[career.rank]} is below the {RANK_TITLE[job.rankFloor]}{" "}
-                    floor
-                    {gap > 0 ? `, ${gap} rung${gap === 1 ? "" : "s"} short` : ""}.
-                  </span>
-                )}
-              </div>
+              <AssignAction reason={reason} onAssign={() => void give(job.jobId)} />
             </article>
           );
         })}

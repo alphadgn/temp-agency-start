@@ -26,6 +26,7 @@ import { AuthProvider } from "@/lib/auth";
 import { AccentSync } from "@/lib/accent";
 import { WalletRuntime } from "@/components/WalletRuntime";
 import { THEME_BOOT_SCRIPT } from "@/lib/theme";
+import { DISPLAY_BOOT_SCRIPT } from "@/lib/display";
 import { LedgerProvider, useLedger } from "@/lib/ledger";
 import { PlanProvider } from "@/lib/plan";
 import { foldCareer } from "@/domain/career";
@@ -139,8 +140,9 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
 
 function RootShell({ children }: { children: ReactNode }) {
   return (
-    <html lang="en" suppressHydrationWarning>
+    <html lang="en" data-display="classic" suppressHydrationWarning>
       <head>
+        <script dangerouslySetInnerHTML={{ __html: DISPLAY_BOOT_SCRIPT }} />
         <script dangerouslySetInnerHTML={{ __html: THEME_BOOT_SCRIPT }} />
         <HeadContent />
       </head>
