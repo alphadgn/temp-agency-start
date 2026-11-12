@@ -664,6 +664,12 @@ html[data-display="smooth"] .roster-totals { border: 0; background: transparent;
 html[data-display="smooth"] .roster-totals > .grid { gap: 12px; }
 html[data-display="smooth"] .roster-totals > .grid > div { border-radius: 18px; padding: 18px; }
 html[data-display="smooth"] .roster-totals .text-2xl { font-weight: 700; }
+html[data-display="smooth"] .collection-stats { border: 0; background: transparent; }
+html[data-display="smooth"] .collection-stats > .grid { gap: 10px; }
+html[data-display="smooth"] .collection-stats > .grid > div { border-radius: 12px; background: var(--bg-sunk); padding: 12px; }
+html[data-display="smooth"] [role="group"][aria-label="Range"] { border: 0; border-radius: 12px; padding: 4px; background: var(--bg-sunk); }
+html[data-display="smooth"] [role="group"][aria-label="Range"] button { background: transparent; }
+html[data-display="smooth"] [role="group"][aria-label="Range"] button[aria-pressed="true"] { background: var(--smooth-selected); color: var(--fg); }
 html[data-display="smooth"] .hire-another { display: block; text-align: center; border: 0; border-radius: 18px; padding: 16px; font-size: 16px; font-weight: 600; margin-top: 16px; }
 html[data-display="smooth"] .job-card h2 { font-size: 20px; }
 html[data-display="smooth"] .job-card > .font-mono { font-size: 14px; }

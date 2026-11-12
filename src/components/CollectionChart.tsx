@@ -172,7 +172,7 @@ export function CollectionChart() {
         <p className="mt-3 border-2 border-line-soft bg-sunk p-3 font-mono text-xs text-ink-muted">{status}</p>
       ) : m ? (
         <>
-          <div className="mt-3 border-2 border-line bg-line">
+          <div className="collection-stats mt-3 border-2 border-line bg-line">
             <div className="grid grid-cols-2 gap-[2px] sm:grid-cols-4">
               <Stat label="Floor" value={price(h?.floor ?? null, h?.floorSymbol ?? null)} note={h?.floor == null ? "nothing listed" : h.floorUsd != null ? `≈ ${usd(h.floorUsd)}` : "USD not available"} />
               <Stat label="Volume 24h" value={vol("24h")} />
