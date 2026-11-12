@@ -61,10 +61,14 @@
   --color-border: var(--line);
   --color-input: var(--line);
   --color-ring: var(--accent-ring);
+  --color-assign-warning: var(--assign-warning);
 }
 
 :root {
   --radius: 2px;
+  --assign-warning: #FF9F0A;
+  --display-selected: #B5E425;
+  --display-selected-fg: #222834;
   --background: oklch(0.958 0.0124 91.52); /* #f4f1e8 cream */
   --foreground: oklch(0.2764 0.0239 264.07); /* #222834 ink */
   --bg-raised: oklch(1 0 0); /* #ffffff */
@@ -102,6 +106,7 @@
 }
 
 .dark {
+  --display-selected: #c8f04a;
   --background: oklch(0.226 0.0083 264.39);
   --foreground: oklch(0.958 0.0124 91.52);
   --bg-raised: oklch(0.2764 0.0239 264.07);
@@ -545,4 +550,166 @@
 .venue-chip-robinhood {
   background-color: var(--venue-robinhood);
   color: var(--venue-robinhood-fg);
+}
+
+/* Device-only display preference. Classic keeps all existing theme tokens. */
+.display-control {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px;
+  margin-bottom: 24px;
+  border: 2px solid var(--line);
+  background: var(--bg-raised);
+}
+.display-segments { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); border: 2px solid var(--line); }
+.display-segment { min-width: 84px; min-height: 40px; border-radius: 0; box-shadow: none; }
+.display-segment[aria-pressed="true"] { background: var(--display-selected); color: var(--display-selected-fg); }
+.assign-feedback { color: var(--assign-warning); animation: assign-shake 360ms ease-out; }
+@keyframes assign-shake {
+  0%, 100% { transform: translateX(0); }
+  20%, 60% { transform: translateX(-4px); }
+  40%, 80% { transform: translateX(4px); }
+}
+@media (prefers-reduced-motion: reduce) { .assign-feedback { animation: none; } }
+
+:root[data-display="smooth"] {
+  --radius: 18px;
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 18px;
+  --radius-xl: 18px;
+  --font-display: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-sans: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --background: #F4F1E8;
+  --foreground: #222834;
+  --bg-raised: #ffffff;
+  --bg-sunk: #eeeef2;
+  --fg: #222834;
+  --fg-muted: #67686e;
+  --fg-faint: #72737a;
+  --line: #dedee3;
+  --line-soft: #e6e6eb;
+  --lime: #34C759;
+  --status-on: #248A3D;
+  --accent: #34C759;
+  --accent-fg: #102616;
+  --accent-ring: #248A3D;
+  --display-selected: #ffffff;
+  --display-selected-fg: #222834;
+  --smooth-segments: #e8e8ed;
+  --smooth-selected: #ffffff;
+  --smooth-unavailable: #e5e5ea;
+  --terminal-bg: #ffffff;
+  --terminal-fg: #222834;
+  --terminal-line: #e6e6eb;
+}
+:root.dark[data-display="smooth"] {
+  --background: #111112;
+  --foreground: #f5f5f7;
+  --bg-raised: #1C1C1E;
+  --bg-sunk: #2C2C2E;
+  --fg: #f5f5f7;
+  --fg-muted: #a0a0a7;
+  --fg-faint: #9999a1;
+  --line: #3a3a3e;
+  --line-soft: #38383c;
+  --lime: #30D158;
+  --status-on: #30D158;
+  --accent: #30D158;
+  --accent-fg: #102616;
+  --accent-ring: #30D158;
+  --display-selected: #3a3a3c;
+  --display-selected-fg: #f5f5f7;
+  --smooth-segments: #2C2C2E;
+  --smooth-selected: #3a3a3c;
+  --smooth-unavailable: #3a3a3c;
+  --terminal-bg: #151517;
+  --terminal-fg: #c3c6b6;
+  --terminal-line: #38383c;
+}
+html[data-display="smooth"] :is(h1, h2, h3, h4, .stencil, .uppercase) {
+  text-transform: none;
+  letter-spacing: 0;
+}
+html[data-display="smooth"] :is(h1, h2, h3, h4) { font-weight: 700; }
+html[data-display="smooth"] :is(.stencil, .font-mono) { font-family: var(--font-sans); letter-spacing: 0; }
+html[data-display="smooth"] .stencil { line-height: 1.4; }
+html[data-display="smooth"] :is(.panel, .hard, .hard-sm) { box-shadow: none; }
+html[data-display="smooth"] :is(.panel, main section.border-2, main article.border-2, main div.border-2.bg-paper, main div.border-2.bg-sunk, [role="dialog"], [role="alertdialog"]) {
+  border-radius: 18px;
+  border-width: 0;
+}
+html[data-display="smooth"] .panel { padding: 20px; }
+html[data-display="smooth"] :is(.border-t-2, .border-b-2, .border-l-2, .border-r-2) { border-width: 1px; }
+html[data-display="smooth"] :is(button, input:not([type="checkbox"]):not([type="radio"]):not([type="range"]), select, textarea, a.border-2) {
+  border-radius: 10px;
+  border-width: 1px;
+  box-shadow: none;
+}
+html[data-display="smooth"] :is(button, a).bg-lime { color: var(--accent-fg); font-weight: 600; }
+html[data-display="smooth"] [data-site-header] { background: transparent; border: 0; }
+html[data-display="smooth"] [data-site-header] > .relative { border-radius: 18px; margin: 12px 16px; background: var(--bg-raised); }
+html[data-display="smooth"] [data-site-header] a.font-display { text-transform: uppercase; letter-spacing: 0; }
+html[data-display="smooth"] [data-site-header] .bg-cover { opacity: 0.65; }
+html[data-display="smooth"] .display-control { border: 0; border-radius: 18px; padding: 10px 14px; }
+html[data-display="smooth"] .display-control > span { font-size: 14px; font-weight: 600; }
+html[data-display="smooth"] .display-segments { background: var(--smooth-segments); border: 0; border-radius: 12px; padding: 4px; }
+html[data-display="smooth"] .display-segment { font-size: 14px; font-weight: 600; border: 0; border-radius: 9px; }
+html[data-display="smooth"] .roster-card h3 { text-decoration: none; }
+html[data-display="smooth"] .roster-card .h-3 { height: 6px; }
+html[data-display="smooth"] .roster-card .flex.border-2 { border: 0; border-radius: 6px; overflow: hidden; }
+html[data-display="smooth"] .roster-totals { border: 0; background: transparent; }
+html[data-display="smooth"] .roster-totals > .grid { gap: 12px; }
+html[data-display="smooth"] .roster-totals > .grid > div { border-radius: 18px; padding: 18px; }
+html[data-display="smooth"] .roster-totals .text-2xl { font-weight: 700; }
+html[data-display="smooth"] .hire-another { display: block; text-align: center; border: 0; border-radius: 18px; padding: 16px; font-size: 16px; font-weight: 600; margin-top: 16px; }
+html[data-display="smooth"] .job-card h2 { font-size: 20px; }
+html[data-display="smooth"] .job-card > .font-mono { font-size: 14px; }
+html[data-display="smooth"] .job-card .job-brief { color: var(--fg-muted); font-size: 15px; }
+html[data-display="smooth"] .job-card .job-desk-brief { display: none; }
+html[data-display="smooth"] .job-card dl {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-rows: auto auto;
+  grid-auto-flow: column;
+  gap: 3px 0;
+  background: var(--bg-sunk);
+  border-radius: 12px;
+  padding: 12px 4px;
+  margin-top: 16px;
+}
+html[data-display="smooth"] .job-card dt { grid-row: 2; font-size: 10px; text-align: center; }
+html[data-display="smooth"] .job-card dd { grid-row: 1; text-align: center; font-size: 12px; font-weight: 600; padding: 0 3px; }
+html[data-display="smooth"] .assign-action { align-items: stretch; gap: 12px; }
+html[data-display="smooth"] .assign-button { border: 0; min-height: 46px; font-size: 18px; border-radius: 14px; }
+html[data-display="smooth"] .assign-button.bg-sunk { background: var(--smooth-unavailable); }
+html[data-display="smooth"] .assign-reason { text-align: center; font-size: 13px; }
+html[data-display="smooth"] .trading-control { background: transparent; border: 0; }
+html[data-display="smooth"] .trading-controls-row {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px 0;
+}
+html[data-display="smooth"] .trading-controls-row > :is(.trading-state-current, .trading-state-action) {
+  justify-content: center; background: var(--bg-raised); color: var(--fg); min-height: 42px; font-size: 13px; border: 0; border-radius: 0;
+}
+html[data-display="smooth"] .trading-controls-row > .trading-state-current { background: var(--bg-sunk); border-radius: 12px 0 0 12px; }
+html[data-display="smooth"] .trading-controls-row > .trading-state-action:nth-child(3) { border-radius: 0 12px 12px 0; }
+html[data-display="smooth"] .trading-controls-row > span[aria-hidden] { display: none; }
+html[data-display="smooth"] .trading-controls-row > [role="radiogroup"] { grid-column: 1 / -1; background: var(--bg-raised); border-radius: 12px; padding: 4px; }
+html[data-display="smooth"] .trading-controls-row [role="radio"] { flex: 1; justify-content: center; min-height: 40px; font-size: 14px; border: 0; background: transparent; }
+html[data-display="smooth"] .trading-controls-row [role="radio"][aria-checked="true"] { background: var(--lime); color: var(--accent-fg); }
+html[data-display="smooth"] .auto-glow { animation: none; box-shadow: none; }
+html[data-display="smooth"] .trade-email { grid-column: 1 / -1; font-size: 14px; gap: 10px; }
+html[data-display="smooth"] .trade-email input { appearance: none; width: 42px; height: 26px; border-radius: 20px; background: var(--smooth-unavailable); position: relative; flex-shrink: 0; }
+html[data-display="smooth"] .trade-email input:checked { background: var(--lime); }
+html[data-display="smooth"] .trade-email input::after { content: ""; position: absolute; width: 22px; height: 22px; border-radius: 50%; left: 2px; top: 2px; background: var(--display-selected); }
+html[data-display="smooth"] .trade-email input:checked::after { left: 18px; }
+html[data-display="smooth"] .stack-sm tr { border-color: var(--line-soft); border-radius: 12px; }
+html[data-display="smooth"] :focus-visible { border-radius: 8px; }
+@media (max-width: 359px) {
+  .display-control { padding: 8px; gap: 8px; }
+  .display-segment { min-width: 70px; }
 }
