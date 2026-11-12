@@ -276,8 +276,19 @@
 - [ ] 10 Recorded live unlock, Analyst+ override/pause, approval and current Analyst+; LIVE_ROUTE_ACTIVE=false.
 - [ ] 11 Kalshi BYO design disabled, official MCP read-only, no new order wiring.
 - [ ] 12 Exactly five strategy choices, conditional Upload/RSI/margin, account database save, retire per-TEMP strategy reads.
-- [ ] 13 Hire Option A, retire assignment style_rules reads/writes, Choose your strategy.
+- [x] 13 Hire Option A, retire assignment style_rules reads/writes, Choose your strategy.
 - [ ] 14 Public paper/live tutorial tabs, existing six-frame popup/progress, exact badges and copy audit.
 - [ ] New data: private additive ledgers/counters/watch/history/bonuses/unlocks/champions/Think Tank storage and atomic writers.
 - [ ] Tests for every rule; compile logs; public desktop/mobile tutorials; signed-in central flow without private venue requests.
 - [ ] final-set-v13.md visuals unavailable: preserve existing style; do not claim exact wireframe matching.
+
+### Verified v14 foundation slice
+- [x] Full source read; lasting v14 rules replace older per-agent choice/Think Tank memory; Nov7 pending work untouched.
+- [x] Private additive account ledgers, ownership snapshots, bonus/transfer reviews, unlock fields, champion storage, Think Tank run/designation/reset storage; atomic paper open/close/score and snapshot functions.
+- [x] Durable last-known total connected to holder count. Common eligibility adapter blocks Intern paper entries and live setup/confirm; nonholder guards added to hire, training and main strategy saves.
+- [x] Per-agent picker removed and legacy endpoints disabled; desk no longer reads assignment paper strategy fields; no legacy data deleted.
+- [x] Builder five choices, conditional Upload/RSI/chain margin, validated account storage replacing device-only save.
+- [x] Public six-step paper/live tutorials, exact badges, popup links, desktop1280/mobile390 access verified without page errors or horizontal overflow.
+- [ ] Signed-in central flow blocked: draft example session did not reveal signed-in tutorial controls; protected holder flow still needs a wallet-verified session. No auth bypass.
+- [ ] Runtime cutover still needed: ownership token watch/sold training reset, promotion writer integration/override UI, account-ledger execution/close integration, independent scheduled Think Tank, Admin review/history and champion reset/UI. New storage/functions are not proof these flows run.
+- [ ] Remaining copy/registry audit includes old venue strategy menu, glossary and legacy paper pages; no claim of app-wide completion.

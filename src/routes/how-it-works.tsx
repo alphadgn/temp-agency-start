@@ -129,19 +129,9 @@ function HowItWorksPage() {
         </p>
       </Section>
 
-      <Section id="xp" title="How XP is earned, and why profit never counts">
-        <p>
-          XP comes from work quality alone: units of work completed, decision coverage against what
-          an assignment required, peak drawdown against the mandate ceiling, and turnover against
-          the mandate ceiling. Every XP award carries its reason inside the event that granted it.
-          There is no function anywhere that sets XP directly.
-        </p>
-        <p>
-          Profit contributes nothing. A TEMP that made money by breaching its mandate is a worse
-          employee than one that stood aside all week, and the ladder says so. Career state and
-          financial state are separate types folded by separate functions; the career fold does not
-          match the financial event at all, so a profit figure cannot reach a rank even by accident.
-        </p>
+      <Section id="xp" title="Account points and work-quality ranks">
+        <p>Agents earn rank from training, paper-desk decisions and finished jobs, never profit. Agents earn no trade XP. Interns research and train only.</p>
+        <p>A close with at least $5 net after fees earns 100 account points, up to 20 scoring closes per New York day independently on paper and live. First promotions from Analyst through Floor Trader pay 50 account points each, up to 250 per account and agent.</p>
       </Section>
 
       <Section id="record" title="The append-only record">
@@ -166,34 +156,13 @@ function HowItWorksPage() {
         </p>
       </Section>
 
-      <Section id="desk" title="What the work actually is">
-        <p>
-          TEMP Agency puts your digital workers to work researching markets, identifying potential
-          opportunities, and managing trades within your chosen permissions and risk limits. The
-          platform supports Kraken trading, a limited connected-wallet trading route on Robinhood
-          Chain, and a separate Polymarket prediction desk. TEMPs can practice with simulated funds
-          or trade real funds when properly connected and authorized, with automatic execution
-          available on supported routes and wallet approval required for current Polymarket orders.
-          Activity and results are recorded so you can review each TEMP&apos;s work, monitor
-          performance, and pause or stop trading.
-        </p>
+      <Section id="desk" title="Holder eligibility">
+        <p>A holder owns at least one TEMP across all linked wallets. Failed ownership reads retain the last-known count. Nonholders may browse, read tutorials and view boards, but cannot hire, train, save strategies, trade or earn points.</p>
+        <p>Paper needs a currently held Analyst-or-higher agent, not a live unlock. Live needs a recorded Floor Trader unlock or Analyst-or-higher override, a currently held Analyst-or-higher agent and approval. An override pauses that agent's climb. Live remains inactive in this preview.</p>
+        <p>Each paper and live open-slot pool equals the number of NFTs held, tightened by strategy limits. Selling some NFTs never closes positions early. Selling all ends paper funds, clears points and live unlock, and queues positions flat without scores. Rebuy starts fresh $10,000 paper with Intern rank; history and titles stay.</p>
       </Section>
-
-      <Section id="no-funds" title="Why the app can never move funds">
-        <p>
-          There is no API key, no private key and no credential anywhere in this codebase, and no
-          withdrawal or transfer path exists to call. An order is an EIP-712 typed-data struct
-          authorising one order, at one price, for one size. Your own wallet signs it and you see
-          the whole struct before you do. Your TEMP trades in a sandbox.
-        </p>
-        <p>
-          That is also why a promotion changes what a TEMP may propose, never what it may move.
-          Start on{" "}
-          <Link to="/hire" className="underline">
-            the hire page
-          </Link>
-          .
-        </p>
+      <Section id="no-funds" title="Trading authority">
+        <p>Choose your strategy on the account Strategy page. Kraken, Robinhood and wallet routes reuse the same location, leverage, approval, revocation and kill-switch checks. No withdrawal path is provided. This preview does not activate or place real trades.</p>
       </Section>
       <Section id="risk" title="Risk: what stops a bad trade">
         <p>
@@ -219,7 +188,7 @@ function HowItWorksPage() {
           </li>
           <li>
             <strong>Manual or Automatic.</strong> On Manual every trade waits for you. On Automatic
-            the caps above are the only brake, so set them to what you can afford to lose.
+            every eligibility and safety gate still applies.
           </li>
           <li>
             <strong>The kill switch.</strong> Pause stops new trades; Stop also cancels open orders.

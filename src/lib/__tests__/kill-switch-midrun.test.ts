@@ -15,6 +15,9 @@ const passedGate: string[] = [];
 
 vi.mock("@/integrations/supabase/auth-middleware", () => ({ requireSupabaseAuth: {} }));
 vi.mock("@/lib/admin.server", () => ({ killSwitchActive: async () => false }));
+// Exercise the historical post-activation switch path using no venue calls.
+vi.mock("@/domain/live-route", async (orig) => ({ ...(await orig<object>()), LIVE_ROUTE_ACTIVE: true }));
+vi.mock("@/lib/holder-policy.server", () => ({ holderEntryProblem: async () => null }));
 vi.mock("@/lib/agency-plan.server", () => ({ loadRosterPlan: async () => ({}) }));
 vi.mock("@/domain/plan", async (orig) => ({
   ...(await orig<object>()),

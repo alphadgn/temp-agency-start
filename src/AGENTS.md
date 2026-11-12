@@ -83,10 +83,12 @@
 
 - Current Market Conditions (NFA) are computed only by `assess` in `src/domain/market-conditions.ts` and run once per 4-hour slot by `src/lib/market-conditions.server.ts` from the desk cron, reading Kraken public OHLC into server-only `market_conditions`; notices use their own `market` severity: informational only, never an order path.
 
-- Non-spot hire rules: `styleRulesProblem` (`style-rules.ts`) routes/caps only via `live-route.ts`, stored on `assignments.style_rules`: one source, never places.
+- V14 Hire no longer reads/writes assignment style rules; account builder persistence uses `holder_strategy_setups` through authenticated functions and v5 route validators. Legacy columns remain.
 - Suggestion QC before Trade paper: `qcQualification` in `prepareReviewOpportunity`: paper only.
 
 - Perps selection and refusal rules live only in `live-route.ts`; Hire and Live Trading import them, so Robinhood and wallet modes cannot become alternative perps execution venues. Retired Kalshi perps rows stay stored and are no longer strategy sections or health targets.
 - Owner confirmed on 2026-11-10 the existing paper QC thresholds unchanged: at least 2 complete walk-forwards, untouched holdout with at least 5 closed trades, beat cash and buy-and-hold, drawdown <= 8.5% of budget, deflated Sharpe >= 0.95. Passing never grants live authority.
 - Strategy categories shown anywhere come from `SUPPORTED_CATEGORY_IDS` in `strategy-sources.ts`: a category without a venue that trades it has no menu entry, page or link. User data pages build through `StrategyStepFlow` (Strategy, Trade through, wallet-only steps), whose routing and leverage come from `live-route.ts`/`style-rules.ts`; Go live there only calls `submitLiveRoute`.
 - Price-store coverage reaches the browser only through `readCandleCoverage` (aggregate rows, service role inside the handler); `candles` keeps no anon/authenticated grant.
+
+- V14 holder counts retain durable last-known all-wallet totals through `v14_observe_holdings`; entry adapters share `holderEntryProblem`, and live confirm/activation remain blocked by `LIVE_ROUTE_ACTIVE=false`. Account scoring writers are atomic and append-only; protective exits must not be gated on rank.

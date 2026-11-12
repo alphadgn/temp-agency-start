@@ -157,6 +157,11 @@ export async function runDeskFor(input: RunDeskInput): Promise<DeskRunOutcome> {
     // PAPER is the default. Real funds only once the holder has opted in;
     // every other live gate below still applies on top of this one.
     const execution: "paper" | "live" = input.forcePaper !== true && profile?.live_enabled === true ? "live" : "paper";
+    const { LIVE_ROUTE_ACTIVE } = await import("@/domain/live-route");
+    if (execution === "live" && !LIVE_ROUTE_ACTIVE) return { proposed: 0, refused: 0, stoodAside: 0, suppressed: 0, capRefused: 0, tooSmall: 0, concentrationSkipped: 0, bookSizeSource: "live inactive", notes: ["Live trading is inactive in this preview. No exchange was contacted."] };
+    const { holderEntryProblem } = await import("@/lib/holder-policy.server");
+    const eligibility = await holderEntryProblem(userId, execution);
+    if (eligibility) return { proposed: 0, refused: 0, stoodAside: 0, suppressed: 0, capRefused: 0, tooSmall: 0, concentrationSkipped: 0, bookSizeSource: "eligibility blocked", notes: [eligibility] };
     // Polymarket has no paper path yet, so with live off it is not worked at all.
     const spotOnly = venueChoice === "kraken" || venueChoice === "robinhood";
     const workPolymarket = !spotOnly && execution === "live";
@@ -333,7 +338,7 @@ export async function runDeskFor(input: RunDeskInput): Promise<DeskRunOutcome> {
     const traders: typeof assigned = [];
     for (const p of assigned) {
       const r = effectiveRole(plan, p.temp_id);
-      if (r.trades) traders.push(p);
+      if (r.trades && foldCareer(p.temp_id, events).rank !== "intern") traders.push(p);
       else {
         const postedDesk = (["research", "research_ii", "copilot", "floor", "training"] as const).includes(p.job as Desk)
           ? (p.job as Desk)
@@ -370,7 +375,7 @@ export async function runDeskFor(input: RunDeskInput): Promise<DeskRunOutcome> {
     if (ownerCleared && desk !== wanted) {
       notes.push(`TEMP #${worker.tempId} is posted to ${wanted}; Automatic is on, so it works ${desk} inside your strategy caps.`);
     } else if (desk === "research" || desk === "training") {
-      notes.push(`TEMP #${worker.tempId} works ${desk}, which places nothing at rank ${worker.career.rank}. Turn on Automatic (autonomous authority) or finish training to let it trade.`);
+      notes.push(`TEMP #${worker.tempId} works ${desk}, which places nothing at rank ${worker.career.rank}. Interns must finish training to Analyst before trading.`);
     } else if (!rankReaches(worker.career.rank, wanted)) {
       notes.push(`TEMP #${worker.tempId} is posted to ${wanted}; its rank ${worker.career.rank} works ${desk} until promoted.`);
     }

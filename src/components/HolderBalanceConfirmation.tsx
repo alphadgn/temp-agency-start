@@ -27,6 +27,7 @@ export function HolderBalanceConfirmation({ venue, onConfirmed }: { venue: Balan
   return <section className="my-3 border-y-2 border-line-soft py-3" aria-label="Real balance confirmation">
     <h3 className="text-sm">Real balance confirmation</h3>
     <p className="mt-1 font-mono text-xs">LIVE · real funds · {venue}</p>
+    <p className="mt-1 font-mono text-xs text-ink-muted">Live unlock + Analyst agent. Approval and every safety gate still apply; confirmation never activates trading.</p>
     {b && <dl className="mt-2 grid grid-cols-2 gap-2 font-mono text-xs"><dt>Total value</dt><dd>{b.totalUsd === null ? "unknown" : formatUsd(b.totalUsd)}</dd><dt>Available funds</dt><dd>{b.availableUsd === null ? "unknown" : formatUsd(b.availableUsd)}</dd><dt>Source</dt><dd className="break-words">{b.note}</dd><dt>Read time</dt><dd>{b.readAtMs === null ? "unknown" : `${new Date(b.readAtMs).toISOString().slice(0,19).replace("T", " ")} UTC`}</dd></dl>}
     {problem && <p className="mt-2 font-mono text-xs text-ink-muted">{problem}</p>}
     {q.error && <p role="alert" className="mt-2 font-mono text-xs text-tie">{q.error.message}</p>}

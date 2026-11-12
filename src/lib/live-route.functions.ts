@@ -9,7 +9,6 @@ const input = z.object({
   chain: z.enum(["robinhood_chain", "ethereum", "base", "arbitrum"]).nullable().optional(),
   type: z.enum(["spot", "margin", "options", "futures", "perpetuals"]).nullable().optional(),
   leverage: z.number().finite(),
-  tokenId: z.number().int().nullable().optional(),
 });
 
 export const readLiveRouteContext = createServerFn({ method: "POST" })
@@ -44,10 +43,14 @@ export const submitLiveRoute = createServerFn({ method: "POST" })
     const { data: p } = await supabaseAdmin.from("profiles").select("trading_country").eq("id", context.userId).maybeSingle();
     const country = p?.trading_country ?? null;
     const decision = evaluateLiveRoute({ ...data, country, tradingState: control.state });
+    const { requireHolder, holderEntryProblem } = await import("@/lib/holder-policy.server");
+    await requireHolder(context.userId);
+    const eligibility = await holderEntryProblem(context.userId, "live");
+    if (eligibility) { decision.allowed = false; decision.reasons.push(eligibility); }
     // Placement stays off in this build; the setup is still recorded.
     const placed = decision.allowed && LIVE_ROUTE_ACTIVE;
     await supabaseAdmin.from("live_trade_setups").insert({
-      user_id: context.userId, token_id: data.tokenId ?? null, live_mode: data.mode, chain: data.chain ?? null,
+      user_id: context.userId, live_mode: data.mode, chain: data.chain ?? null,
       trading_type: data.type ?? null, route: decision.route ?? "incomplete", leverage: data.leverage, country,
       allowed: decision.allowed, blocked_reasons: decision.reasons, placed, live_xp: liveXpFor(placed),
     });

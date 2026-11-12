@@ -118,6 +118,7 @@ describe("exactly one armed strategy", () => {
 
   it("no strategy armed means no proposal and a logged 'no strategy armed'", async () => {
     vi.resetModules();
+    vi.doMock("@/lib/holder-policy.server", () => ({ holderEntryProblem: async () => null }));
     vi.doMock("@/lib/trading-state.server", () => ({
       readTradingControl: async () => ({ state: "running", automatic: false }),
       isRunning: async () => true,
@@ -143,6 +144,7 @@ describe("exactly one armed strategy", () => {
     expect(out.notes.join(" ")).toContain("no strategy armed");
     expect(JSON.stringify(inserts)).toContain("no strategy armed");
     vi.doUnmock("@/lib/trading-state.server");
+    vi.doUnmock("@/lib/holder-policy.server");
     // A fresh module graph is imported here; on a loaded runner that alone can exceed 5s.
   }, 30_000);
 });

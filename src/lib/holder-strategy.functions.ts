@@ -6,6 +6,10 @@ export const saveHolderStrategySetup = createServerFn({ method: "POST" }).middle
   .handler(async ({ data, context }) => {
     const { requireHolder } = await import("@/lib/holder-policy.server");
     await requireHolder(context.userId);
+    if (data.strategyId && data.source !== "think_tank") {
+      const { data: strategy, error } = await context.supabase.from("strategies").select("id").eq("user_id", context.userId).eq("id", data.strategyId).maybeSingle();
+      if (error || !strategy) throw new Error("Choose a strategy saved on your account.");
+    }
     const { supabaseAdmin: db } = await import("@/integrations/supabase/client.server");
     const { data: row, error } = await db.from("holder_strategy_setups").insert({ user_id: context.userId, source: data.source, config: data }).select("id").single();
     if (error) throw new Error("Your strategy could not be saved.");
