@@ -4,7 +4,8 @@
 - [x] Landing-only Display switch, device persistence and before-paint html preference, independent light/dark theme.
 - [x] Smooth semantic tokens and grouped presentation across app; existing artwork, banner and scroll retained.
 - [x] Tappable unavailable Assign with brief orange shake, no assignment write on blocked taps.
-- [ ] Focused tests and desktop/mobile display verification; protected real-holder job flow requires a verified wallet session without exchange calls.
+- [x] Display tests and desktop/mobile public checks, both themes at 320/390px, reload/navigation; actual Assign feedback checked in isolation without writes.
+- [ ] Signed-in job-board acceptance remains blocked by the lack of a verified holder session; no auth bypass or authenticated exchange calls.
 - No publish, migrations, production writes, live activation or changes to separate v14 work.
 
 ## Requested 2026-11-08: holder workflow and homepage

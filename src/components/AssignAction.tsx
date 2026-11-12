@@ -3,6 +3,11 @@ import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
 /** Unavailable taps explain the blocker locally; they never call the assignment writer. */
+export function attemptAssignment(reason: string | null, onAssign: () => void): boolean {
+  if (reason) return false;
+  onAssign();
+  return true;
+}
 export function AssignAction({ reason, onAssign }: { reason: string | null; onAssign: () => void }) {
   const [attempt, setAttempt] = useState(0);
   const [highlight, setHighlight] = useState(false);
@@ -14,7 +19,7 @@ export function AssignAction({ reason, onAssign }: { reason: string | null; onAs
     <div className="assign-action mt-4 flex flex-col items-start gap-2">
       <Button variant="ghost" type="button" aria-describedby={reason ? id : undefined}
         onClick={() => {
-          if (!reason) { onAssign(); return; }
+          if (attemptAssignment(reason, onAssign)) return;
           if (timer.current) clearTimeout(timer.current);
           setAttempt((value) => value + 1);
           setHighlight(true);
