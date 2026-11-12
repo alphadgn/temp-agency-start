@@ -1,4 +1,4 @@
-import { evaluatePromotion, foldCareer } from "./career";
+import { evaluatePromotion, foldCareer, currentCareerEvents } from "./career";
 import type {
   AssignmentGivenEvent,
   AssignmentSealedEvent,
@@ -164,6 +164,7 @@ export function trainingStep(
   markets: readonly PaperMarket[] | null,
   makeId: () => string,
 ): TrainingStep {
+  events = currentCareerEvents(tempId, events);
   const out: EmploymentEvent[] = [];
   const all = () => [...events, ...out];
   const hired = events.some((e) => e.tempId === tempId && e.type === "hired");
@@ -312,6 +313,7 @@ export function trainingProgress(
   tempId: number,
   events: readonly EmploymentEvent[],
 ): TrainingProgress {
+  events = currentCareerEvents(tempId, events);
   const career = foldCareer(tempId, events);
   const done = modulesCompleted(tempId, events);
   const probation = openProbation(tempId, events);

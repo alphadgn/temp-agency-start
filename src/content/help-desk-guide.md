@@ -203,3 +203,8 @@ Research, Fact-check and QC run on each suggestion. QC needs at least two comple
 
 ## Building your own strategy (User data)
 Pick a Strategy first (Think Tank, Playbook-proven, your saved ones, or Upload a file; the file picker appears only for uploads). Then pick Trade through. Kraken or Robinhood handle asset, direction, entries and exits for you. Wallet asks for asset, direction, chain, trading type, entry, size and risk, and exits. Review and save, then choose Paper trade or Go live. Go live runs the safety gates and kill switch; live trading is not active, so nothing is placed. Only Crypto and Prediction markets are listed for now.
+
+## V14 account boards
+Public /boards and Competition display weekly PAPER and calendar-month LIVE account scoring with all-time totals. Nonholders are excluded from standings. Think Tank can appear on paper. Raw trades and wallet addresses are never exposed. Champion title storage exists; automatic winner sealing and title display remain unfinished.
+
+Staff Admin has a read-only Think Tank tab showing v14 runs, reset/scoring history and pending transfer/promotion reviews. It cannot place trades or release a held bonus. Automatic v14 research scheduling remains unfinished.

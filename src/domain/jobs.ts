@@ -1,4 +1,12 @@
 import type { Desk, Rank, Skill } from "./events";
+import { analystOrHigher } from "./holder-policy";
+
+const PAPER_PLACING_JOBS = new Set(["J-PAP-01", "J-PAP-02", "J-COP-01", "J-COP-02", "J-FLR-01"]);
+export function jobExecutionMode(jobId: string, rank: Rank): "paper" | "live" | null {
+  if (!analystOrHigher(rank)) return null;
+  if (PAPER_PLACING_JOBS.has(jobId) && rank !== "floor_trader") return "paper";
+  return "live";
+}
 
 /**
  * The job board. A job is an assignment a holder can give a TEMP. Static
