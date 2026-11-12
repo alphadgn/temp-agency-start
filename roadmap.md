@@ -295,3 +295,4 @@
 - [x] Further slice: public account boards and Competition now read weekly paper/calendar-month live aggregates, desktop/mobile checked; anonymous shared-table grants revoked and verified.
 - [x] Sold-agent career/module reset boundary and ownership watch added to training/countersign, with promotion bonus hooks and override-climb refusal; tested reset preserves unsold rank/history.
 - [ ] Automatic watch cadence/rebuy recovery across every path and end-to-end promotion/zero transition remain unverified; legacy open trade accounting still awaits cutover.
+- [x] Numeric/rank foundation suite now covers holder minimum, Intern override refusal, $5/+100/20 caps,50x5 promotion bonus, separate slots, reset/rebuy,100 research slots,4-hour constant,9AM DST, weekly10000 reset and paper-only placing-job classification.
