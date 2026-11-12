@@ -34,23 +34,10 @@ import {
   type PresetLimits,
 } from "@/domain/presets";
 import { DeskStatusPanel } from "@/components/DeskStatusPanel";
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { useLedger } from "@/lib/ledger";
 import { cn } from "@/lib/utils";
 import { venueSelectedClass } from "@/lib/venue-style";
 import { SectionTabs } from "@/components/SectionTabs";
-import { StyleRulesEditor } from "@/components/StyleRulesEditor";
-import { defaultStyleRules, styleRulesProblem, type NonSpotStyle, type StyleRules } from "@/domain/style-rules";
-import { readLiveRouteContext } from "@/lib/live-route.functions";
-
-type TradingStyle = "" | "spot" | "perps" | "margin" | "futures" | "options";
-const TRADING_STYLES = [
-  ["spot", "Spot"],
-  ["perps", "Perps"],
-  ["margin", "Margin"],
-  ["futures", "Futures"],
-  ["options", "Options"],
-] as const;
 
 export const Route = createFileRoute("/_authenticated/hire")({
   head: () => ({
@@ -89,8 +76,6 @@ interface HireDraft {
   venue: "polymarket" | "kraken" | "robinhood" | "both";
   strategyChoice: PresetId | "own";
   limits: LimitInputs;
-  tradingStyle?: TradingStyle;
-  styleRules?: Partial<Record<NonSpotStyle, StyleRules>>;
 }
 
 function defaultLimitInputs(): LimitInputs {
@@ -143,15 +128,6 @@ function HirePage() {
   const [perTemp, setPerTemp] = useState<Record<number, Desk>>({});
   const mode = "live" as const;
   const [venue, setVenueChoice] = useState<"polymarket" | "kraken" | "robinhood" | "both">("both");
-  const [tradingStyle, setTradingStyle] = useState<TradingStyle>("");
-  const [rulesOpen, setRulesOpen] = useState(false);
-  const [styleRules, setStyleRules] = useState<Partial<Record<NonSpotStyle, StyleRules>>>({});
-  const liveRouteFn = useServerFn(readLiveRouteContext);
-  const liveRouteQ = useQuery({ queryKey: ["live-route"], queryFn: () => liveRouteFn() });
-  const country = liveRouteQ.data?.country ?? null;
-  const activeStyleRules: StyleRules | null =
-    tradingStyle && tradingStyle !== "spot" ? styleRules[tradingStyle] ?? defaultStyleRules(tradingStyle) : null;
-  const styleIssue = activeStyleRules ? styleRulesProblem(activeStyleRules, country) : null;
   const [strategyChoice, setStrategyChoice] = useState<PresetId | "own">("balanced");
   const [hired, setHired] = useState(false);
   const [limitInputs, setLimitInputs] = useState<LimitInputs>(defaultLimitInputs);
@@ -168,8 +144,6 @@ function HirePage() {
       if (d.venue) setVenueChoice(d.venue);
       if (d.strategyChoice) setStrategyChoice(d.strategyChoice);
       if (d.limits) setLimitInputs({ ...defaultLimitInputs(), ...d.limits });
-      if (d.tradingStyle) setTradingStyle(d.tradingStyle);
-      if (d.styleRules) setStyleRules(d.styleRules);
     }
     setRestored(true);
   }, []);
@@ -183,10 +157,8 @@ function HirePage() {
       venue,
       strategyChoice,
       limits: limitInputs,
-      tradingStyle,
-      styleRules,
     });
-  }, [restored, selected, everything, oneDesk, perTemp, venue, strategyChoice, limitInputs, tradingStyle, styleRules]);
+  }, [restored, selected, everything, oneDesk, perTemp, venue, strategyChoice, limitInputs]);
 
   const chosenLimits = strategyChoice === "own" ? null : parseLimits(limitInputs[strategyChoice]);
   const limitsIssue = chosenLimits ? limitsProblem(chosenLimits) : null;
@@ -252,32 +224,14 @@ function HirePage() {
       const ids = [...selected];
       if (ids.length === 0) throw new Error("Pick at least one TEMP.");
       const messages: string[] = [];
-      if (styleIssue) throw new Error(styleIssue);
-
-      // The rules come first: a TEMP with nothing to work to cannot act.
-      if (strategyChoice === "own") {
-        if (!armedOwn) {
-          throw new Error(
-            "No strategy of yours is armed. Upload and arm one on the Strategy page, or pick a house strategy here.",
-          );
-        }
-      } else {
-        if (limitsIssue) throw new Error(limitsIssue);
-        const used = await armHouse({
-          data: { preset: strategyChoice, limits: chosenLimits ?? undefined },
-        });
-        messages.push(
-          `Working to ${used.name}: $${chosenLimits?.stakeUsd} a trade, $${chosenLimits?.dailyCapUsd} a day.`,
-        );
-      }
 
       if (everything) {
-        const res = await hire({ data: { tempIds: ids, desk: oneDesk, mode, venue, styleRules: activeStyleRules as never } });
+        const res = await hire({ data: { tempIds: ids, desk: oneDesk, mode, venue } });
         messages.push(`${res.hired} hired, ${res.posted} posted.`, ...res.skipped);
       } else {
         for (const id of ids) {
           const desk = perTemp[id] ?? "research";
-          const res = await hire({ data: { tempIds: [id], desk, mode, venue, styleRules: activeStyleRules as never } });
+          const res = await hire({ data: { tempIds: [id], desk, mode, venue } });
           messages.push(
             `${padTokenId(id)}: ${res.hired} hired, ${res.posted} posted.`,
             ...res.skipped,
@@ -594,172 +548,8 @@ function HirePage() {
             </div>
           )}
 
-          <div className="mt-4">
-            <div className="stencil text-ink-muted">Rules to work to</div>
-            <label className="mt-2 block font-mono text-xs">
-              <span className="block text-ink-muted">Trading style</span>
-              <select
-                value={tradingStyle}
-                onChange={(e) => {
-                  setTradingStyle(e.target.value as TradingStyle);
-                  setRulesOpen(e.target.value !== "");
-                }}
-                className="mt-1 w-full max-w-xs border-2 border-line bg-background px-2 py-2 text-sm"
-              >
-                <option value="">Choose a trading style</option>
-                {TRADING_STYLES.map(([k, label]) => (
-                  <option key={k} value={k}>{label}</option>
-                ))}
-              </select>
-            </label>
-            {tradingStyle && (
-              <button
-                type="button"
-                onClick={() => setRulesOpen(true)}
-                className="stencil mt-2 border-2 border-line bg-paper px-3 py-1.5 text-[11px] hard-sm"
-              >
-                Edit {TRADING_STYLES.find(([k]) => k === tradingStyle)?.[1]} values
-              </button>
-            )}
-            <Dialog open={rulesOpen} onOpenChange={setRulesOpen}>
-              <DialogContent className="max-h-[90vh] max-w-3xl overflow-y-auto">
-                <DialogHeader>
-                  <DialogTitle>
-                    Rules to work to: {TRADING_STYLES.find(([k]) => k === tradingStyle)?.[1]}
-                  </DialogTitle>
-                </DialogHeader>
-            {tradingStyle !== "spot" ? (
-              activeStyleRules && (
-                <StyleRulesEditor
-                  rules={activeStyleRules}
-                  country={country}
-                  onChange={(r) => setStyleRules((prev) => ({ ...prev, [r.style]: r }))}
-                />
-              )
-            ) : (<>
-            <div className="mt-2 grid gap-3 lg:grid-cols-[3fr_1fr]">
-            <fieldset className="border-2 border-line p-3">
-              <legend className="stencil px-1">{PRESET_FAMILY}</legend>
-              <p className="font-mono text-[11px] text-ink-muted">{PRESET_THEME}</p>
-              <div className="mt-2 grid gap-2 sm:grid-cols-3">
-              {PRESET_IDS.map((id) => (
-                <button
-                  key={id}
-                  type="button"
-                  onClick={() => setStrategyChoice(id)}
-                  aria-pressed={strategyChoice === id}
-                  className={cn(
-                    "border-2 border-line p-3 text-left hard-sm",
-                    strategyChoice === id ? "bg-lime" : "bg-paper",
-                  )}
-                >
-                  <div className="stencil">{PRESETS[id].name}</div>
-                  <p className="mt-1 font-mono text-[11px]">{PRESETS[id].summary}</p>
-                  {(limitInputs[id].stake !== String(defaultLimits(id).stakeUsd) ||
-                    limitInputs[id].daily !== String(defaultLimits(id).dailyCapUsd)) && (
-                    <p className="mt-1 font-mono text-[11px] font-bold">
-                      Draft limits: ${limitInputs[id].stake} a trade, ${limitInputs[id].daily} a day
-                      {armedOwn ? " (apply only if you hire with this; the armed strategy's rules are in force)" : ""}.
-                    </p>
-                  )}
-                </button>
-              ))}
-              </div>
-            </fieldset>
-              <button
-                type="button"
-                onClick={() => setStrategyChoice("own")}
-                aria-pressed={strategyChoice === "own"}
-                className={cn(
-                  "border-2 border-line p-3 text-left hard-sm",
-                  strategyChoice === "own" ? "bg-lime" : "bg-paper",
-                )}
-              >
-                <div className="stencil">My own strategy</div>
-                <p className="mt-1 font-mono text-[11px]">
-                  {armedOwn ? `Armed: ${armedOwn.name}.` : "Nothing of yours is armed yet."}
-                </p>
-              </button>
-            </div>
-            {strategyChoice !== "own" && (
-              <div className="mt-3 border-2 border-line bg-paper p-3">
-                <div className="stencil text-ink-muted">
-                  Your limits for {PRESETS[strategyChoice].name}
-                </div>
-                <div className="mt-2 flex flex-wrap items-end gap-3">
-                  {(
-                    [
-                      ["stake", "Per trade"],
-                      ["daily", "Per day"],
-                    ] as const
-                  ).map(([field, label]) => (
-                    <label key={field} className="font-mono text-xs">
-                      <span className="block text-ink-muted">{label}</span>
-                      <span className="mt-1 flex items-center border-2 border-line bg-background">
-                        <span className="px-2">$</span>
-                        <input
-                          type="number"
-                          inputMode="decimal"
-                          min={1}
-                          step={1}
-                          value={limitInputs[strategyChoice][field]}
-                          onChange={(e) =>
-                            setLimitInputs((prev) => ({
-                              ...prev,
-                              [strategyChoice]: {
-                                ...prev[strategyChoice],
-                                [field]: e.target.value,
-                              },
-                            }))
-                          }
-                          className="w-24 bg-transparent py-1.5 pr-2 text-base tabular-nums outline-none"
-                        />
-                      </span>
-                    </label>
-                  ))}
-                  <button
-                    type="button"
-                    onClick={() =>
-                      setLimitInputs((prev) => ({
-                        ...prev,
-                        [strategyChoice]: defaultLimitInputs()[strategyChoice],
-                      }))
-                    }
-                    className="stencil border-2 border-line px-2 py-1.5 text-[11px]"
-                  >
-                    House default
-                  </button>
-                </div>
-                {(() => {
-                  const inForce = limitsInForce(armedOwn, chosenLimits, PRESETS[strategyChoice].name);
-                  return (
-                    <p className="mt-2 border-2 border-line bg-background p-2 font-mono text-[11px]">
-                      <span className="stencil">Effective</span>:{" "}
-                      {inForce.stakeUsd === null ? "no limit in force" : `$${inForce.stakeUsd} a trade, $${inForce.dailyCapUsd} a day.`}{" "}
-                      {inForce.sentence}
-                    </p>
-                  );
-                })()}
-                {limitsIssue ? (
-                  <p className="mt-2 font-mono text-xs text-tie">{limitsIssue}</p>
-                ) : (
-                  <p className="mt-2 font-mono text-[11px] text-ink-muted">
-                    Set these to what you can afford to lose. Higher limits mean bigger trades and
-                    bigger losses: your call, at your own risk.
-                  </p>
-                )}
-              </div>
-            )}
-            <p className="mt-1 font-mono text-xs text-ink-muted">
-              A house strategy is armed for you when you hire. To write your own, upload it on the{" "}
-              <StrategyLink page={{ venue: "user-data", category: "crypto" }} className="underline">
-                Strategy: User data page
-              </StrategyLink>{" "}
-              and arm it there.
-            </p>
-            </>)}
-              </DialogContent>
-            </Dialog>
+          <div className="mt-4 border-y-2 border-line-soft py-3">
+            <StrategyLink page={{ venue: "user-data", category: "crypto" }} className="stencil underline">Choose your strategy</StrategyLink>
           </div>
 
           <div className="mt-4">
@@ -789,16 +579,6 @@ function HirePage() {
             </div>
             <p className="mt-1 font-mono text-xs text-ink-muted">
               You can switch this at any time afterwards.
-            </p>
-          </div>
-
-          <div className="mt-4 border-2 border-line-soft p-3">
-            <div className="stencil text-ink-muted">How they trade</div>
-            <p className="mt-1 font-mono text-xs">
-              Hiring never switches on live money or Automatic. Trade mode now:{" "}
-              <strong>{automaticNow ? "Automatic" : "Manual (you accept each trade)"}</strong>. To let them trade
-              real money on their own, press Go live on a strategy on the <StrategyLink>Strategy</StrategyLink> page:
-              one dialog lists every agreement and cap and switches it all together.
             </p>
           </div>
 
