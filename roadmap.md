@@ -262,3 +262,22 @@
 - [x] Record owner confirmation of existing QC thresholds without changing QC code
 - [x] Full suite: 1,037 tests pass; preview compiles; no publish, deployment or orders
 - [ ] Wallet-verified hands-on Hire/Live Trading check: requester session reaches the wallet gate, so no signed-in editor flow was verified
+
+## BUILD SPEC v14 (approved preview only, source read in full)
+- [ ] 1 Holder across ALL linked wallets, durable last-known counts, nonholder gates.
+- [ ] 2 Atomic account close scoring: $5 net, +100, separate 20/day NY paper/live.
+- [ ] 3 Account promotion +50 first rank, max250/account/agent, no tutorial/trade agent XP.
+- [ ] 4 Work-quality rank lifecycle, Intern never trades, PAP/COP/FLR paper-only.
+- [ ] 5 Atomic separate NFT-count paper/live slot pools; lower strategy limit wins.
+- [ ] 6 Ownership watch, sold-agent reset, sell-down holds exits, zero liquidation queue/retry without preview execution, fresh rebuy $10k.
+- [ ] 7 Wallet link history, transfer flags, per-agent paid records and staff pending review.
+- [ ] 8 Independent Think Tank: public paper, every4h, 100 slots, weekly $10k/reset, first 9AM NY open designation, no forced-reset score, Admin history.
+- [ ] 9 Account weekly paper/monthly live champions, all-time totals, permanent titles.
+- [ ] 10 Recorded live unlock, Analyst+ override/pause, approval and current Analyst+; LIVE_ROUTE_ACTIVE=false.
+- [ ] 11 Kalshi BYO design disabled, official MCP read-only, no new order wiring.
+- [ ] 12 Exactly five strategy choices, conditional Upload/RSI/margin, account database save, retire per-TEMP strategy reads.
+- [ ] 13 Hire Option A, retire assignment style_rules reads/writes, Choose your strategy.
+- [ ] 14 Public paper/live tutorial tabs, existing six-frame popup/progress, exact badges and copy audit.
+- [ ] New data: private additive ledgers/counters/watch/history/bonuses/unlocks/champions/Think Tank storage and atomic writers.
+- [ ] Tests for every rule; compile logs; public desktop/mobile tutorials; signed-in central flow without private venue requests.
+- [ ] final-set-v13.md visuals unavailable: preserve existing style; do not claim exact wireframe matching.
