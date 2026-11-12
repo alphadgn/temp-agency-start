@@ -11,7 +11,7 @@
 
 ## Architecture rules
 - Holder tutorials share one root-mounted carousel; holder-scoped server progress is informational only and never changes trading authority.
-- TEMP paper-cycle choices are frozen assignment snapshots, updated through service-only `choose_temp_paper_strategy` under the holder lease and open-paper-cycle checks; live still uses the single holder-armed strategy and existing positions retain their exits.
+- V14 account policy lives in `holder-policy.ts`; account-only ledgers and atomic writers are separate from legacy paper records until the runtime cutover is verified. Never reactivate per-TEMP strategy choices or claim the unfinished cutover is complete.
 - Live activation requires an append-only, wallet/venue-bound balance confirmation plus current ownership and fresh shared venue balance reads; confirmation never replaces execution-time funds checks or qualifies a suggestion.
 - Review pre-paper opportunities preserve actual public observations, exact configuration hashes and explicitly pre-paper stage statuses; only matching unexpired records allow the paper decision, while post-paper qualification stays separate.
 - Homepage trade summaries use `latestTradePerAgent` after paged owner reads; display limits never truncate performance history or change holdings.
