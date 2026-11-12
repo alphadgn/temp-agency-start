@@ -6,7 +6,7 @@ import { balanceOf, cachedOwnerMap, OWNER_MAP_TTL_MS } from "@/lib/chain.server"
 
 export interface HolderCount {
   held: number | null;
-  source: "Alchemy" | "chain" | "cached chain" | "no linked wallet" | "unavailable";
+  source: "Alchemy" | "chain" | "cached chain" | "no linked wallet" | "unavailable" | "last known";
   readAt: string | null;
   unreadable: boolean;
 }
@@ -16,6 +16,18 @@ const wait = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, 
 
 /** A failed provider read is never interpreted as an empty wallet. */
 export async function holderTempCount(supabase: SupabaseClient<Database>, userId: string): Promise<HolderCount> {
+  const fresh = await readHolderCount(supabase, userId);
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  const { data, error } = await supabaseAdmin.rpc("v14_observe_holdings", { p_user: userId, p_count: fresh.held as number, p_source: fresh.source });
+  if (error) return { ...fresh, held: null, unreadable: true };
+  const snapshot = Array.isArray(data) ? data[0] : data;
+  if (fresh.held === null && snapshot?.held_count !== null && snapshot?.held_count !== undefined) {
+    return { held: snapshot.held_count, source: "last known", readAt: snapshot.read_at, unreadable: false };
+  }
+  return fresh;
+}
+
+async function readHolderCount(supabase: SupabaseClient<Database>, userId: string): Promise<HolderCount> {
   const { data, error } = await supabase.from("wallet_links").select("address").eq("user_id", userId);
   if (error) return unreadable;
   const addresses = [...new Set((data ?? []).map((row) => row.address.toLowerCase()))];
