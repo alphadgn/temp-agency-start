@@ -38,20 +38,20 @@ export const VENUE_PATHS = [
   {
     id: "kraken_mcp",
     label: "Official Kraken MCP",
-    detail: "needs a private worker",
-    selectable: false,
+    detail: "sends through the Kraken desk",
+    selectable: true,
   },
   {
     id: "robinhood_mcp",
     label: "Official Robinhood MCP",
-    detail: "not a site path yet",
-    selectable: false,
+    detail: "sends through the Robinhood desk",
+    selectable: true,
   },
   {
     id: "kalshi",
     label: "Kalshi live trading",
-    detail: "official MCP is read-only; user-key trading is off in this preview",
-    selectable: false,
+    detail: "prediction markets desk",
+    selectable: true,
   },
 ] as const;
 
@@ -176,12 +176,19 @@ export const holderStrategySchema = z
 
 export type HolderStrategy = z.infer<typeof holderStrategySchema>;
 
+/** Where a listed path sends its trades. */
+export function underlyingVenue(id: string): SelectableVenue | null {
+  if (id === "kraken_mcp") return "kraken";
+  if (id === "robinhood_mcp") return "robinhood";
+  return venueSelectable(id) ? id : null;
+}
+
 export function venueById(id: string) {
   return VENUE_PATHS.find((v) => v.id === id) ?? null;
 }
 
 export function venueSelectable(id: string): id is SelectableVenue {
-  return venueById(id)?.selectable === true;
+  return id === "kraken" || id === "robinhood" || id === "wallet";
 }
 
 /** Greyed paths, Think Tank before QC, interns and non-holders cannot arm. */

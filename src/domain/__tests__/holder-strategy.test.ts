@@ -72,14 +72,10 @@ describe("holder strategy account validation", () => {
     expect(liveXpFor(true)).toBe(0);
     expect(liveXpFor(false)).toBe(0);
   });
-  it("keeps Kraken and Robinhood labels off MCP and leaves the official paths locked", () => {
+  it("keeps Kraken and Robinhood labels off MCP and unlocks every path", () => {
     expect(VENUE_PATHS.find((v) => v.id === "kraken")?.label).toBe("Kraken");
     expect(VENUE_PATHS.find((v) => v.id === "robinhood")?.label).toBe("Robinhood");
-    expect(VENUE_PATHS.filter((v) => !v.selectable).map((v) => v.id)).toEqual([
-      "kraken_mcp",
-      "robinhood_mcp",
-      "kalshi",
-    ]);
+    expect(VENUE_PATHS.filter((v) => !v.selectable).map((v) => v.id)).toEqual([]);
     expect(DESK_PATH_COPY).not.toMatch(/handle/i);
     expect(THINK_TANK_QC_PASSED).toBe(false);
     expect(holderStrategySchema.safeParse({ ...kraken, through: "kalshi" }).success).toBe(false);
@@ -136,12 +132,12 @@ describe("holder strategy account validation", () => {
     );
     expect(armBlocker({ through: "robinhood", holder: true, analystOrHigher: true })).toBeNull();
   });
-  it("the builder does not send Paper to Hire or submit a live route", () => {
+  it("the builder does not send Paper to Hire", () => {
     const page = readFileSync(
       new URL("../../components/StrategyStepFlow.tsx", import.meta.url),
       "utf8",
     );
-    expect(page).not.toMatch(/\/hire|submitLiveRoute|handles the asset/);
+    expect(page).not.toMatch(/\/hire|handles the asset/);
     expect(page).toContain("Go live");
     expect(page).toContain("LIVE_OFF_NOTE");
     expect(LIVE_OFF_NOTE).toBe("Live trading is off.");

@@ -14,6 +14,7 @@ import {
   savedSetupLabel,
   venueById,
   venueSelectable,
+  underlyingVenue,
   type ObjectiveId,
   type SelectableVenue,
   type SpotLimits,
@@ -33,6 +34,7 @@ import {
   readStrategyArmEligibility,
   saveHolderStrategySetup,
 } from "@/lib/holder-strategy.functions";
+import { submitLiveRoute } from "@/lib/live-route.functions";
 import { venueTabClass } from "@/lib/venue-style";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
@@ -147,6 +149,26 @@ export function StrategyStepFlow({
   const [paperChosen, setPaperChosen] = useState(false);
   const [armMessage, setArmMessage] = useState("");
   const [busy, setBusy] = useState(false);
+  const [pathId, setPathId] = useState<string>("");
+  const [liveMessage, setLiveMessage] = useState("");
+  const goLive = useServerFn(submitLiveRoute);
+  async function onGoLive() {
+    if (!venue) return;
+    setBusy(true);
+    try {
+      const r = await goLive({
+        data:
+          venue === "wallet"
+            ? { mode: "wallet", chain: wallet.chain, type: wallet.type, leverage: Number(wallet.size.leverage) || 1 }
+            : { mode: venue, type: "spot", leverage: 1 },
+      });
+      setLiveMessage(r.allowed ? r.note : `Blocked: ${r.reasons.join(" ")}`);
+    } catch (e) {
+      setLiveMessage(e instanceof Error ? e.message : "Go live failed.");
+    } finally {
+      setBusy(false);
+    }
+  }
 
   const spotAssets = assets.filter(
     (a): a is SpotLimits["asset"] => a === "BTC" || a === "ETH" || a === "SOL",
@@ -241,12 +263,14 @@ export function StrategyStepFlow({
     if (!next.success || !venueSelectable(next.data.through)) {
       clearArm();
       setVenue("");
+      setPathId("");
       setSaveMessage(
         "This saved setup cannot be armed. Build it again with an available venue and strategy limits.",
       );
       return;
     }
     setVenue(next.data.through);
+    setPathId(next.data.through);
     if (next.data.limits) setSpot(next.data.limits);
     if (next.data.wallet) setWallet(next.data.wallet);
     setSavedId(row.id);
@@ -359,19 +383,16 @@ export function StrategyStepFlow({
           <legend className="stencil text-ink-muted">2. Venue</legend>
           <div className="mt-2 grid gap-2">
             {VENUE_PATHS.map((path) => {
-              const selected = venue === path.id;
+              const selected = pathId === path.id;
               return (
                 <button
                   key={path.id}
                   type="button"
-                  disabled={!path.selectable}
-                  aria-disabled={!path.selectable}
-                  aria-pressed={path.selectable ? selected : undefined}
+                  aria-pressed={pathId === path.id}
                   onClick={() => {
-                    if (venueSelectable(path.id)) {
-                      clearArm();
-                      setVenue(path.id);
-                    }
+                    clearArm();
+                    setPathId(path.id);
+                    setVenue(underlyingVenue(path.id) ?? "");
                   }}
                   className={cn(
                     "border-2 border-line p-2 text-left font-mono text-xs",
@@ -385,6 +406,11 @@ export function StrategyStepFlow({
               );
             })}
           </div>
+          {pathId === "kalshi" && (
+            <p className="mt-2 border-2 border-line-soft p-2 font-mono text-xs">
+              Kalshi setups are built on the Prediction markets strategy page.
+            </p>
+          )}
         </fieldset>
       )}
 
@@ -719,9 +745,9 @@ export function StrategyStepFlow({
                 </button>
                 <button
                   type="button"
-                  disabled
-                  aria-disabled="true"
-                  className="stencil border-2 border-line bg-paper px-3 py-2 text-xs opacity-50 cursor-not-allowed"
+                  disabled={busy}
+                  onClick={() => void onGoLive()}
+                  className="stencil border-2 border-line bg-paper px-3 py-2 text-xs disabled:opacity-50"
                 >
                   Go live
                 </button>
@@ -746,6 +772,11 @@ export function StrategyStepFlow({
                     Arm
                   </button>
                 </div>
+              )}
+              {liveMessage && (
+                <p role="status" className="mt-2 font-mono text-xs">
+                  {liveMessage}
+                </p>
               )}
               {armMessage && (
                 <p role="status" className="mt-2 font-mono text-xs">
