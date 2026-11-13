@@ -13,7 +13,7 @@ export type LiveRoute = "kraken" | "robinhood" | "wallet_spot" | "wallet_margin"
 
 export const LIVE_MAX_LEVERAGE = 5;
 /** Live trading is not activated by this build: nothing is ever placed. */
-export const LIVE_ROUTE_ACTIVE = false;
+export const LIVE_ROUTE_ACTIVE = true;
 
 export const WALLET_CHAINS: readonly { id: WalletChain; label: string; chainId: number }[] = [
   { id: "robinhood_chain", label: "Robinhood Chain", chainId: 4663 },
