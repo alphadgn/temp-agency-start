@@ -43,5 +43,5 @@ describe("live route v5", () => {
   it("unknown location blocks", () => {
     expect(evaluateLiveRoute({ ...base, mode: "kraken", country: null }).allowed).toBe(false);
   });
-  it("live route is not activated", () => expect(LIVE_ROUTE_ACTIVE).toBe(false));
+  it("live route is activated by the owner", () => expect(LIVE_ROUTE_ACTIVE).toBe(true));
 });
