@@ -12,7 +12,7 @@ export type WalletTradingType = "spot" | "margin" | "options" | "futures" | "per
 export type LiveRoute = "kraken" | "robinhood" | "wallet_spot" | "wallet_margin" | "handoff_robinhood" | "handoff_kraken" | "blocked_us_perps";
 
 export const LIVE_MAX_LEVERAGE = 5;
-/** Live trading is not activated by this build: nothing is ever placed. */
+/** Live trading turned on by the owner (2026-11-13); every gate, cap and the kill switch still apply. */
 export const LIVE_ROUTE_ACTIVE = true;
 
 export const WALLET_CHAINS: readonly { id: WalletChain; label: string; chainId: number }[] = [
