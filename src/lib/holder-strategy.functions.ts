@@ -1,22 +1,60 @@
 import { createServerFn } from "@tanstack/react-start";
+import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { holderStrategySchema } from "@/domain/holder-strategy";
-export const saveHolderStrategySetup = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth])
+
+/** Save writes the setup on the account. It does not arm and does not place an order. */
+export const saveHolderStrategySetup = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
   .inputValidator((data: unknown) => holderStrategySchema.parse(data))
   .handler(async ({ data, context }) => {
     const { requireHolder } = await import("@/lib/holder-policy.server");
     await requireHolder(context.userId);
-    if (data.strategyId && data.source !== "think_tank") {
-      const { data: strategy, error } = await context.supabase.from("strategies").select("id").eq("user_id", context.userId).eq("id", data.strategyId).maybeSingle();
+    if (data.strategyId) {
+      const { data: strategy, error } = await context.supabase
+        .from("strategies")
+        .select("id")
+        .eq("user_id", context.userId)
+        .eq("id", data.strategyId)
+        .maybeSingle();
       if (error || !strategy) throw new Error("Choose a strategy saved on your account.");
     }
     const { supabaseAdmin: db } = await import("@/integrations/supabase/client.server");
-    const { data: row, error } = await db.from("holder_strategy_setups").insert({ user_id: context.userId, source: data.source, config: data }).select("id").single();
+    const { data: row, error } = await db
+      .from("holder_strategy_setups")
+      .insert({ user_id: context.userId, source: data.source, config: data })
+      .select("id")
+      .single();
     if (error) throw new Error("Your strategy could not be saved.");
     return { id: row.id };
   });
-export const readHolderStrategySetups = createServerFn({ method: "GET" }).middleware([requireSupabaseAuth]).handler(async ({ context }) => {
-  const { data, error } = await context.supabase.from("holder_strategy_setups").select("id,source,config,created_at").eq("user_id", context.userId).order("created_at", { ascending: false });
-  if (error) throw new Error("Saved strategies could not be read.");
-  return data;
-});
+
+export const readHolderStrategySetups = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const { data, error } = await context.supabase
+      .from("holder_strategy_setups")
+      .select("id,source,config,created_at")
+      .eq("user_id", context.userId)
+      .order("created_at", { ascending: false });
+    if (error) throw new Error("Saved strategies could not be read.");
+    return data;
+  });
+
+/** Paper arm is open only for a holder with an Analyst-or-higher agent. */
+export const readStrategyArmEligibility = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const { holderEntryProblem } = await import("@/lib/holder-policy.server");
+    const reason = await holderEntryProblem(context.userId, "paper");
+    return { paper: reason === null, reason };
+  });
+
+/** Arm this one setup, disarm any other, and wire Kraken or Robinhood paper to the scheduler. */
+export const armHolderStrategySetup = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((data: unknown) => z.object({ id: z.string().uuid() }).parse(data))
+  .handler(async ({ data, context }) => {
+    const { armSavedSetup } = await import("@/lib/holder-strategy.server");
+    return armSavedSetup(context.userId, data.id);
+  });

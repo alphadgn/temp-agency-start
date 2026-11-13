@@ -7,14 +7,14 @@ import { Button } from "@/components/ui/button";
 import { readLiveRouteContext, setTradingCountry, submitLiveRoute } from "@/lib/live-route.functions";
 
 const MODES: { id: LiveMode; label: string; note: string }[] = [
-  { id: "kraken", label: "Kraken trading", note: "Trades run through the Kraken MCP / API." },
-  { id: "robinhood", label: "Robinhood trading", note: "Trades run through the Robinhood MCP / API." },
+  { id: "kraken", label: "Kraken trading", note: "Existing Direct API path. This path is how the trade is sent." },
+  { id: "robinhood", label: "Robinhood trading", note: "Existing stored-key path. This path is how the trade is sent." },
   { id: "wallet", label: "User strategy", note: "Trades from your own connected personal wallet." },
 ];
 const TYPES: { id: WalletTradingType; label: string; status: string; tone: string; note: string }[] = [
   { id: "spot", label: "Spot", status: "AVAILABLE", tone: "text-on", note: "Wallet swaps through a DEX aggregator, more pairs across 4 chains." },
   { id: "margin", label: "Margin", status: "AVAILABLE", tone: "text-on", note: "Borrow against collateral on Ethereum, Base, Arbitrum." },
-  { id: "options", label: "Options", status: "SENT TO ROBINHOOD", tone: "text-primary", note: "Stock, ETF and index options via the Robinhood MCP. Needs your Robinhood options approval." },
+  { id: "options", label: "Options", status: "SENT TO ROBINHOOD", tone: "text-primary", note: "Stock, ETF and index options. Needs your Robinhood options approval." },
   { id: "futures", label: "Futures", status: "SENT TO KRAKEN", tone: "text-primary", note: "Kraken Derivatives US crypto and CME futures." },
   { id: "perpetuals", label: "Perpetuals", status: "BLOCKED FOR US USERS", tone: "text-destructive", note: `${PERPS_VENUE_LABEL}. Wallet perps are blocked for US users and territories.` },
 ];
