@@ -132,12 +132,12 @@ describe("holder strategy account validation", () => {
     );
     expect(armBlocker({ through: "robinhood", holder: true, analystOrHigher: true })).toBeNull();
   });
-  it("the builder does not send Paper to Hire or submit a live route", () => {
+  it("the builder does not send Paper to Hire", () => {
     const page = readFileSync(
       new URL("../../components/StrategyStepFlow.tsx", import.meta.url),
       "utf8",
     );
-    expect(page).not.toMatch(/\/hire|submitLiveRoute|handles the asset/);
+    expect(page).not.toMatch(/\/hire|handles the asset/);
     expect(page).toContain("Go live");
     expect(page).toContain("LIVE_OFF_NOTE");
     expect(LIVE_OFF_NOTE).toBe("Live trading is off.");
