@@ -88,6 +88,21 @@ export function buildTransportCall(
   };
 }
 
+/** Turns a plain-text Robinhood refusal into a readable message (exported for tests). */
+export function robinhoodPlainTextError(status: number, text: string): string {
+  const body = text.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim().slice(0, 300);
+  if (!body) return `Robinhood answered ${status} with no message`;
+  let hint = "";
+  if (/credential matching the passed in api key was not found/i.test(body)) {
+    hint = " Check that the API key starts with rh-api-, is copied in full, is Active (not Pending) in Robinhood, and has no IP allowlist.";
+  } else if (/timestamp is invalid/i.test(body)) {
+    hint = " The request time was rejected; try again in a moment.";
+  } else if (/signature/i.test(body)) {
+    hint = " The private key does not match the public key saved in Robinhood for this API key.";
+  }
+  return `Robinhood answered ${status}: ${body}${hint}`;
+}
+
 async function call(key: RobinhoodKey | null, method: "GET" | "POST", path: string, body?: string): Promise<unknown> {
   const kind = transportKind();
   if (kind === "direct" && !key) throw new Error("Robinhood is not connected: no key is stored");
@@ -103,7 +118,8 @@ async function call(key: RobinhoodKey | null, method: "GET" | "POST", path: stri
   try {
     parsed = text ? JSON.parse(text) : null;
   } catch {
-    throw new Error(`Robinhood answered ${res.status} with an unreadable body`);
+    // Robinhood's gateway answers some refusals (bad key, bad timestamp) in plain text.
+    throw new Error(robinhoodPlainTextError(res.status, text));
   }
   let status = res.status;
   if (kind === "agent") {

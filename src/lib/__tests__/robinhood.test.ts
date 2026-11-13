@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { executionsToFills, parseOrder, robinhoodMessage } from "@/domain/robinhood";
 import { applyFill, dedupeFills, sumPartials, type LotBook } from "@/domain/fills";
 import { signRobinhood } from "@/lib/robinhood-sign.server";
-import { buildTransportCall } from "@/lib/robinhood-api.server";
+import { buildTransportCall, robinhoodPlainTextError } from "@/lib/robinhood-api.server";
 
 describe("Robinhood signing", () => {
   it("reproduces the documented example signature", () => {
@@ -90,5 +90,16 @@ describe("Robinhood worker and MCP interface", () => {
     const c = buildTransportCall("direct", req, {});
     expect(c.url).toBe("https://trading.robinhood.com/api/v1/crypto/trading/accounts/");
     expect((c.init.headers as Record<string, string>)["x-api-key"]).toBe("k");
+  });
+});
+
+describe("Robinhood plain-text errors", () => {
+  it("shows Robinhood's own words for an unknown key", () => {
+    const m = robinhoodPlainTextError(401, "An API credential matching the passed in api key was not found.");
+    expect(m).toContain("Robinhood answered 401: An API credential matching the passed in api key was not found.");
+    expect(m).toContain("rh-api-");
+  });
+  it("empty body says no message", () => {
+    expect(robinhoodPlainTextError(500, "")).toBe("Robinhood answered 500 with no message");
   });
 });
