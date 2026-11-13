@@ -1,3 +1,4 @@
+import type React from "react";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { MarketConditionsPanel } from "@/components/MarketConditionsPanel";
 import { SuggestionCycles } from "@/components/SuggestionCycles";
@@ -43,7 +44,7 @@ export const APPLY_KEY = "temp-risk-apply";
 
 const SEV: Record<string, string> = { high: "bg-tie text-paper", medium: "bg-amber", low: "bg-sunk" };
 
-function ReviewView({ rec, baseText }: { rec: ReviewRecord; baseText: string | null }) {
+function ReviewView({ rec, baseText, controls }: { rec: ReviewRecord; baseText: string | null; controls?: React.ReactNode }) {
   const navigate = useNavigate();
   // Older reviews were stored with raw floats; show money to the cent and other numbers to 2 decimals.
   const r = useMemo(() => tidyReview(rec.review), [rec.review]);
@@ -124,16 +125,7 @@ function ReviewView({ rec, baseText }: { rec: ReviewRecord; baseText: string | n
           </ul>
         </details>
       )}
-      {r.dataGaps.length > 0 && (
-        <>
-          <h3 className="mt-3 text-base">Data gaps</h3>
-          <ul className="ml-4 list-disc text-sm">
-            {r.dataGaps.map((g, i) => (
-              <li key={i}>{g}</li>
-            ))}
-          </ul>
-        </>
-      )}
+      {controls}
       <details className="mt-3">
         <summary className="stencil cursor-pointer">Data the model saw</summary>
         <pre className="mt-2 max-h-80 overflow-auto bg-sunk p-2 font-mono text-[11px]">
@@ -200,21 +192,8 @@ function RiskReviewPage() {
     }
   };
 
-  return (
-    <main className="mx-auto max-w-6xl px-4 py-6">
-      <HashFocus />
-      <SectionTabs section="agency" />
-      <h1 className="text-2xl">Daily risk review & updates</h1>
-      <RiskManagementPanel />
-      <MarketConditionsPanel />
-      <h2 className="mt-8 text-xl">Daily risk review</h2>
-      <p className="mt-2 max-w-3xl text-sm">
-        Every 24 hours an agent reads your armed strategy's settings and the last 30 days on your own record, then names the
-        risks with the numbers behind them. Only the latest review is shown; a new one replaces it. Wallet addresses,
-        emails, keys and order ids are removed before anything is sent.
-      </p>
-      <Countdown nextAt={next.data?.nextAt ?? null} lastAt={next.data?.lastAt ?? null} />
-
+  const controlsNode = (
+    <>
       {access.isLoading ? (
         <p className="mt-4 font-mono text-xs">Checking your wallet on-chain...</p>
       ) : !access.data?.allowed ? (
@@ -267,12 +246,30 @@ function RiskReviewPage() {
         </div>
       )}
 
+    </>
+  );
+
+  return (
+    <main className="mx-auto max-w-6xl px-4 py-6">
+      <HashFocus />
+      <SectionTabs section="agency" />
+      <h1 className="text-2xl">Daily risk review & updates</h1>
+      <RiskManagementPanel />
+      <MarketConditionsPanel />
+      <h2 className="mt-8 text-xl">Daily risk review</h2>
+      <p className="mt-2 max-w-3xl text-sm">
+        Every 24 hours an agent reads your armed strategy's settings and the last 30 days on your own record, then names the
+        risks with the numbers behind them. Only the latest review is shown; a new one replaces it. Wallet addresses,
+        emails, keys and order ids are removed before anything is sent.
+      </p>
+      <Countdown nextAt={next.data?.nextAt ?? null} lastAt={next.data?.lastAt ?? null} />
+
       <h2 className="mt-8 text-xl">Latest review</h2>
       {past.isError && <p className="font-mono text-xs text-tie">The latest review could not be read.</p>}
       {!current && past.data?.length === 0 && <p className="text-sm text-ink-muted">None yet. The first automatic review runs within a few minutes of the schedule picking you up, or press Run now (override).</p>}
       {(() => {
         const latest = current ?? past.data?.[0] ?? null;
-        return latest ? <ReviewView rec={latest} baseText={baseText} /> : null;
+        return latest ? <ReviewView rec={latest} baseText={baseText} controls={controlsNode} /> : controlsNode;
       })()}
       <SuggestionCycles />
     </main>
