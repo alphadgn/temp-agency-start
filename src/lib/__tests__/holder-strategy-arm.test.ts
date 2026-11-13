@@ -154,7 +154,12 @@ beforeEach(() => {
 describe("account paper arm", () => {
   it("wires Kraken to go_paper and does not place a live order", async () => {
     const { db, calls, state } = fakeDb();
-    const result = await armSavedSetup("holder", "setup-1", db);
+    const result = await armSavedSetup("holder", "setup-1", db, {
+      keys: { kraken: true, robinhood: false, kalshi: false },
+      keysKnown: { kraken: true, robinhood: true, kalshi: true },
+      level: { held: 1, analystOrHigher: true, liveUnlocked: false },
+      levelKnown: true,
+    });
     expect(result.ok).toBe(true);
     if (result.ok) expect(result.wired).toBe("paper_scheduler");
     const inserted = calls.find((c) => c.op === "insert" && c.table === "strategies");
@@ -199,12 +204,40 @@ describe("account paper arm", () => {
         },
       },
     ]);
-    const result = await armSavedSetup("holder", "setup-1", db);
+    const result = await armSavedSetup("holder", "setup-1", db, {
+      keys: { kraken: false, robinhood: false, kalshi: false },
+      keysKnown: { kraken: true, robinhood: true, kalshi: true },
+      level: { held: 1, analystOrHigher: true, liveUnlocked: false },
+      levelKnown: true,
+    });
     expect(result.ok && result.wired).toBe("wallet_manual");
     expect(calls.some((c) => c.op === "go_paper" || c.op === "go_live")).toBe(false);
     expect(calls.find((c) => c.table === "profiles")?.payload).toEqual({ live_enabled: false });
     expect(calls.find((c) => c.table === "strategies" && c.op === "update")?.payload).toEqual({
       armed: false,
+    });
+  });
+  it("switches off a saved type the venue cannot use and does not arm it", async () => {
+    const { db, calls, state } = fakeDb([
+      {
+        ...setup,
+        config: { ...setup.config, tradingType: "prediction", armed: true, active: true },
+      },
+    ]);
+    const result = await armSavedSetup("holder", "setup-1", db, {
+      keys: { kraken: true, robinhood: true, kalshi: true },
+      keysKnown: { kraken: true, robinhood: true, kalshi: true },
+      level: { held: 1, analystOrHigher: true, liveUnlocked: true },
+      levelKnown: true,
+    });
+    expect(result.ok).toBe(false);
+    if (result.ok) throw new Error("armed");
+    expect(result.detail).toMatch(/Pick an available trading type/);
+    expect(calls.some((c) => c.op === "go_paper" || c.op === "insert")).toBe(false);
+    expect(state.setups[0]?.config).toMatchObject({
+      armed: false,
+      active: false,
+      tradingType: "prediction",
     });
   });
   it("runs a scheduled paper fill through the paper engine with a supplied quote", async () => {

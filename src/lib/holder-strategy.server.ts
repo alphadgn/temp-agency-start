@@ -1,4 +1,9 @@
 import { deskPlan, holderStrategySchema, type HolderStrategy } from "@/domain/holder-strategy";
+import {
+  planSavedSetupSwitchOff,
+  UNAVAILABLE_SETUP_PROMPT,
+  type SavedSetupFacts,
+} from "@/domain/trading-types";
 
 /**
  * Arm one saved account setup on paper.
@@ -47,10 +52,44 @@ export type ArmResult =
     }
   | { ok: false; detail: string };
 
+export async function applySwitchOffPlans<T extends { id: string; config: unknown }>(
+  userId: string,
+  rows: readonly T[],
+  facts: SavedSetupFacts,
+  db: ArmDb,
+): Promise<(T & { needsType: boolean })[]> {
+  const planned = rows.map((row) => ({ row, plan: planSavedSetupSwitchOff(row.config, facts) }));
+  const next: (T & { needsType: boolean })[] = [];
+  for (const item of planned) {
+    if (item.plan.write) {
+      const updated = await db
+        .from("holder_strategy_setups")
+        .update({ config: item.plan.config })
+        .eq("id", item.row.id)
+        .eq("user_id", userId);
+      if (updated.error) {
+        next.push({ ...item.row, config: item.plan.config, needsType: true });
+        continue;
+      }
+    }
+    next.push({ ...item.row, config: item.plan.config, needsType: item.plan.needsType });
+  }
+  if (planned.some((item) => item.plan.disarmAccountStrategies)) {
+    await db
+      .from("strategies")
+      .update({ armed: false })
+      .eq("user_id", userId)
+      .eq("source", "account")
+      .eq("armed", true);
+  }
+  return next;
+}
+
 export async function armSavedSetup(
   userId: string,
   setupId: string,
   db?: ArmDb,
+  facts?: SavedSetupFacts,
 ): Promise<ArmResult> {
   const { holderEntryProblem } = await import("@/lib/holder-policy.server");
   const eligibility = await holderEntryProblem(userId, "paper");
@@ -65,6 +104,10 @@ export async function armSavedSetup(
     .eq("user_id", userId)
     .maybeSingle();
   if (error || !row) return { ok: false, detail: "That setup is not on your account." };
+  if (facts && planSavedSetupSwitchOff(row.config, facts).needsType) {
+    await applySwitchOffPlans(userId, [row], facts, database);
+    return { ok: false, detail: UNAVAILABLE_SETUP_PROMPT };
+  }
   const parsed = holderStrategySchema.safeParse(row.config);
   if (!parsed.success)
     return {

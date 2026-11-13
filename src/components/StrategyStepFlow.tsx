@@ -14,20 +14,23 @@ import {
   savedSetupLabel,
   venueById,
   venueSelectable,
-  underlyingVenue,
   type ObjectiveId,
   type SelectableVenue,
   type SpotLimits,
   type WalletSetup,
 } from "@/domain/holder-strategy";
-import {
-  WALLET_CHAINS,
-  leverageCeiling,
-  routeFor,
-  type WalletChain,
-  type WalletTradingType,
-} from "@/domain/live-route";
+import { WALLET_CHAINS, leverageCeiling, routeFor, type WalletChain } from "@/domain/live-route";
 import { venueLabel, type NonSpotStyle } from "@/domain/style-rules";
+import {
+  selectTradingType,
+  tradingFactsFrom,
+  tradingTypeChoices,
+  tradingTypeLabel,
+  toLiveRouteType,
+  UNAVAILABLE_SETUP_PROMPT,
+  type TradingTypeChoice,
+  type TradingTypeId,
+} from "@/domain/trading-types";
 import {
   armHolderStrategySetup,
   readHolderStrategySetups,
@@ -39,11 +42,11 @@ import { venueTabClass } from "@/lib/venue-style";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 
-const TYPES: readonly WalletTradingType[] = ["spot", "margin", "options", "futures"];
-const STYLE_OF: Partial<Record<WalletTradingType, NonSpotStyle>> = {
+const STYLE_OF: Partial<Record<string, NonSpotStyle>> = {
   margin: "margin",
   options: "options",
   futures: "futures",
+  perpetuals: "perps",
 };
 const SPOT_CANDLES = ["15m", "1h", "4h"] as const;
 const WALLET_CANDLES = ["1m", "5m", "15m", "1h", "4h", "1d"] as const;
@@ -59,11 +62,57 @@ const EMPTY_WALLET: WalletSetup = {
   asset: "ETH",
   direction: "long",
   chain: "base",
-  type: "spot",
+  type: "crypto_spot",
   entry: { logic: "mean", rsi: "30", candle: "1h", lookback: "20" },
   size: { stake: "10", dailyCap: "50", maxOpen: "3", leverage: "1" },
   exits: { tp: "7", sl: "3.5", trail: "3.5", hold: "48" },
 };
+
+/** The seven trading types. Greyed rows stay visible and do not select. */
+export function TradingTypeOptions({
+  label,
+  choices,
+  venue,
+  pathSelectable,
+  selectedId,
+  onSelect,
+}: {
+  label: string;
+  choices: readonly TradingTypeChoice[];
+  venue: string;
+  pathSelectable: boolean;
+  selectedId: string;
+  onSelect: (id: TradingTypeId) => void;
+}) {
+  return (
+    <div role="listbox" aria-label={label} className="mt-2 grid gap-1">
+      {choices.map((choice) => {
+        const disabled = !pathSelectable || choice.disabled;
+        const selected = !disabled && selectedId === choice.id;
+        return (
+          <button
+            key={choice.id}
+            type="button"
+            role="option"
+            aria-selected={selected}
+            aria-disabled={disabled}
+            disabled={disabled}
+            onClick={() => {
+              const picked = selectTradingType(choice, pathSelectable);
+              if (picked) onSelect(picked);
+            }}
+            className={cn(
+              "border-2 border-line px-2 py-1 text-left font-mono text-xs",
+              disabled ? "cursor-not-allowed bg-sunk text-ink-muted" : venueTabClass(venue),
+            )}
+          >
+            {choice.label}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
 
 function Sel({
   label,
@@ -133,15 +182,23 @@ export function StrategyStepFlow({
   const readEligibility = useServerFn(readStrategyArmEligibility);
   const saveSetup = useServerFn(saveHolderStrategySetup);
   const armSetup = useServerFn(armHolderStrategySetup);
-  const setups = useQuery({ queryKey: ["holder-strategy-setups"], queryFn: () => readSetups() });
+  const fresh = { staleTime: 0, refetchOnMount: "always" as const, refetchOnWindowFocus: true };
+  const setups = useQuery({
+    queryKey: ["holder-strategy-setups"],
+    queryFn: () => readSetups(),
+    ...fresh,
+  });
   const eligibility = useQuery({
     queryKey: ["strategy-arm-eligibility"],
     queryFn: () => readEligibility(),
+    ...fresh,
   });
+  const facts = tradingFactsFrom(eligibility.data);
 
   const [objective, setObjective] = useState<ObjectiveId | "">("");
   const [userPath, setUserPath] = useState<"build" | "upload">("build");
   const [venue, setVenue] = useState<SelectableVenue | "">("");
+  const [tradingType, setTradingType] = useState<TradingTypeId | "">("");
   const [spot, setSpot] = useState<SpotLimits>(EMPTY_SPOT);
   const [wallet, setWallet] = useState<WalletSetup>(EMPTY_WALLET);
   const [savedId, setSavedId] = useState<string | null>(null);
@@ -153,14 +210,24 @@ export function StrategyStepFlow({
   const [liveMessage, setLiveMessage] = useState("");
   const goLive = useServerFn(submitLiveRoute);
   async function onGoLive() {
-    if (!venue) return;
+    if (!venue || tradingType === "") return;
+    const liveType = toLiveRouteType(tradingType);
+    if (!liveType) {
+      setLiveMessage(UNAVAILABLE_SETUP_PROMPT);
+      return;
+    }
     setBusy(true);
     try {
       const r = await goLive({
         data:
           venue === "wallet"
-            ? { mode: "wallet", chain: wallet.chain, type: wallet.type, leverage: Number(wallet.size.leverage) || 1 }
-            : { mode: venue, type: "spot", leverage: 1 },
+            ? {
+                mode: "wallet",
+                chain: wallet.chain,
+                type: liveType,
+                leverage: Number(wallet.size.leverage) || 1,
+              }
+            : { mode: venue, type: liveType, leverage: 1 },
       });
       setLiveMessage(r.allowed ? r.note : `Blocked: ${r.reasons.join(" ")}`);
     } catch (e) {
@@ -174,21 +241,23 @@ export function StrategyStepFlow({
     (a): a is SpotLimits["asset"] => a === "BTC" || a === "ETH" || a === "SOL",
   );
   const payload =
-    venue === "wallet"
+    venue === "wallet" && tradingType !== ""
       ? {
           source: "user" as const,
           objective: "user" as const,
           strategyId: "",
           through: "wallet" as const,
+          tradingType: null,
           limits: null,
-          wallet,
+          wallet: { ...wallet, type: tradingType },
         }
-      : venue === "kraken" || venue === "robinhood"
+      : (venue === "kraken" || venue === "robinhood") && tradingType === "crypto_spot"
         ? {
             source: "user" as const,
             objective: "user" as const,
             strategyId: "",
             through: venue,
+            tradingType: "crypto_spot" as const,
             limits: spot,
             wallet: null,
           }
@@ -215,10 +284,9 @@ export function StrategyStepFlow({
     setWallet((prev) => ({ ...prev, ...patch }));
   }
 
-  const walletStyle = STYLE_OF[wallet.type];
-  const cap = walletStyle
-    ? leverageCeiling(routeFor("wallet", wallet.type) ?? "wallet_spot")
-    : leverageCeiling("wallet_spot");
+  const liveType = toLiveRouteType(wallet.type);
+  const walletStyle = liveType ? STYLE_OF[liveType] : undefined;
+  const cap = leverageCeiling((liveType && routeFor("wallet", liveType)) || "wallet_spot");
   const lev = Number(wallet.size.leverage) || 1;
   const paperAllowed = eligibility.data?.paper === true;
   const paperReason = eligibility.isError
@@ -258,25 +326,48 @@ export function StrategyStepFlow({
     }
   }
 
-  function applySaved(row: { id: string; config: unknown }) {
+  function applySaved(row: { id: string; config: unknown; needsType?: boolean }) {
+    if (row.needsType) {
+      clearArm();
+      setVenue("");
+      setPathId("");
+      setTradingType("");
+      setSaveMessage(UNAVAILABLE_SETUP_PROMPT);
+      return;
+    }
     const next = holderStrategySchema.safeParse(row.config);
     if (!next.success || !venueSelectable(next.data.through)) {
       clearArm();
       setVenue("");
       setPathId("");
-      setSaveMessage(
-        "This saved setup cannot be armed. Build it again with an available venue and strategy limits.",
-      );
+      setTradingType("");
+      setSaveMessage(UNAVAILABLE_SETUP_PROMPT);
       return;
     }
     setVenue(next.data.through);
     setPathId(next.data.through);
     if (next.data.limits) setSpot(next.data.limits);
     if (next.data.wallet) setWallet(next.data.wallet);
+    setTradingType(
+      next.data.through === "wallet"
+        ? (next.data.wallet?.type ?? "")
+        : (next.data.tradingType ?? "crypto_spot"),
+    );
     setSavedId(row.id);
     setSaveMessage("Loaded from your account. Save again if you change it. Nothing is armed yet.");
     setPaperChosen(false);
     setArmMessage("");
+  }
+
+  function chooseType(path: (typeof VENUE_PATHS)[number], type: TradingTypeId) {
+    if (!path.selectable || !venueSelectable(path.id)) return;
+    clearArm();
+    setPathId(path.id);
+    setVenue(path.id);
+    setTradingType(type);
+    if (path.id === "wallet") {
+      setWallet((prev) => ({ ...prev, type, size: { ...prev.size, leverage: "1" } }));
+    }
   }
 
   const showVenue = (objective === "user" && userPath === "build") || objective === "saved";
@@ -296,6 +387,7 @@ export function StrategyStepFlow({
               setUserPath("build");
               clearArm();
               setVenue("");
+              setTradingType("");
             }}
             className={cn(
               "border-2 border-line p-2 text-left font-mono text-xs",
@@ -331,6 +423,7 @@ export function StrategyStepFlow({
               setUserPath("upload");
               clearArm();
               setVenue("");
+              setTradingType("");
             }}
             className={cn(
               "stencil border-2 border-line px-3 py-2 text-xs",
@@ -367,11 +460,15 @@ export function StrategyStepFlow({
                 )}
               >
                 {savedSetupLabel(row.config)}
-                {row.config &&
+                {!row.needsType &&
+                row.config &&
                 typeof row.config === "object" &&
                 (row.config as { armed?: boolean }).armed
                   ? " · armed"
                   : ""}
+                {row.needsType ? (
+                  <span className="mt-1 block">{UNAVAILABLE_SETUP_PROMPT}</span>
+                ) : null}
               </button>
             ))}
           </div>
@@ -384,37 +481,50 @@ export function StrategyStepFlow({
           <div className="mt-2 grid gap-2">
             {VENUE_PATHS.map((path) => {
               const selected = pathId === path.id;
+              const choices = tradingTypeChoices({
+                venue: path.id,
+                keys: facts.keys,
+                level: facts.level,
+              });
               return (
-                <button
-                  key={path.id}
-                  type="button"
-                  aria-pressed={pathId === path.id}
-                  onClick={() => {
-                    clearArm();
-                    setPathId(path.id);
-                    setVenue(underlyingVenue(path.id) ?? "");
-                  }}
-                  className={cn(
-                    "border-2 border-line p-2 text-left font-mono text-xs",
-                    !path.selectable && "cursor-not-allowed opacity-50",
-                    selected ? venueTabClass(path.id) : "bg-paper",
+                <div key={path.id} className="border-2 border-line p-2">
+                  {path.selectable ? (
+                    <div
+                      className={cn(
+                        "p-1 text-left font-mono text-xs",
+                        selected ? venueTabClass(path.id) : "bg-paper",
+                      )}
+                    >
+                      <span className="stencil">{path.label}</span>
+                      <span className="mt-1 block text-[11px]">{path.detail}</span>
+                    </div>
+                  ) : (
+                    <button
+                      type="button"
+                      aria-disabled="true"
+                      disabled
+                      className="w-full cursor-not-allowed bg-sunk p-1 text-left font-mono text-xs text-ink-muted"
+                    >
+                      <span className="stencil">{path.label}</span>
+                      <span className="mt-1 block text-[11px]">{path.detail}</span>
+                    </button>
                   )}
-                >
-                  <span className="stencil">{path.label}</span>
-                  <span className="mt-1 block text-[11px]">{path.detail}</span>
-                </button>
+                  <TradingTypeOptions
+                    label={`${path.label} trading type`}
+                    choices={choices}
+                    venue={path.id}
+                    pathSelectable={path.selectable}
+                    selectedId={selected ? tradingType : ""}
+                    onSelect={(type) => chooseType(path, type)}
+                  />
+                </div>
               );
             })}
           </div>
-          {pathId === "kalshi" && (
-            <p className="mt-2 border-2 border-line-soft p-2 font-mono text-xs">
-              Kalshi setups are built on the Prediction markets strategy page.
-            </p>
-          )}
         </fieldset>
       )}
 
-      {(venue === "kraken" || venue === "robinhood") && (
+      {(venue === "kraken" || venue === "robinhood") && tradingType === "crypto_spot" && (
         <div className="mt-4">
           <p className="stencil text-ink-muted">3. Strategy and risk limits</p>
           <p className="mt-2 border-2 border-line-soft p-2 font-mono text-xs">{DESK_PATH_COPY}</p>
@@ -530,7 +640,7 @@ export function StrategyStepFlow({
         </div>
       )}
 
-      {venue === "wallet" && (
+      {venue === "wallet" && tradingType !== "" && (
         <div className="mt-4">
           <p className="stencil text-ink-muted">3. Strategy and risk limits</p>
           <p className="mt-2 border-2 border-line-soft p-2 font-mono text-xs">
@@ -540,23 +650,16 @@ export function StrategyStepFlow({
           <Sel
             label="Chain"
             value={wallet.chain}
-            onChange={(v) =>
-              patchWallet({
-                chain: v as WalletChain,
-                type: wallet.type === "margin" && v === "robinhood_chain" ? "spot" : wallet.type,
-              })
-            }
+            onChange={(v) => {
+              const chain = v as WalletChain;
+              const nextType =
+                tradingType === "crypto_margin" && chain === "robinhood_chain"
+                  ? "crypto_spot"
+                  : tradingType || wallet.type;
+              if (nextType) setTradingType(nextType);
+              patchWallet({ chain, type: nextType || wallet.type });
+            }}
             options={WALLET_CHAINS.map((c) => ({ v: c.id, l: c.label }))}
-          />
-          <Sel
-            label="Trading type"
-            value={wallet.type}
-            onChange={(v) =>
-              patchWallet({ type: v as WalletTradingType, size: { ...wallet.size, leverage: "1" } })
-            }
-            options={TYPES.filter((t) => t !== "margin" || wallet.chain !== "robinhood_chain").map(
-              (t) => ({ v: t, l: t.charAt(0).toUpperCase() + t.slice(1) }),
-            )}
           />
           <p className="mt-1 font-mono text-[11px] text-ink-muted">
             Venue:{" "}
@@ -710,8 +813,8 @@ export function StrategyStepFlow({
               <li>
                 {payload.wallet.asset} {payload.wallet.direction},{" "}
                 {WALLET_CHAINS.find((c) => c.id === payload.wallet?.chain)?.label},{" "}
-                {payload.wallet.type}, stake ${payload.wallet.size.stake}, {lev}x, TP{" "}
-                {payload.wallet.exits.tp}% SL {payload.wallet.exits.sl}% trail{" "}
+                {tradingTypeLabel(payload.wallet.type)}, stake ${payload.wallet.size.stake}, {lev}x,
+                TP {payload.wallet.exits.tp}% SL {payload.wallet.exits.sl}% trail{" "}
                 {payload.wallet.exits.trail}%
               </li>
             )}
