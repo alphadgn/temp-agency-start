@@ -88,10 +88,32 @@ export function buildTransportCall(
   };
 }
 
-/** Turns a plain-text Robinhood refusal into a readable message (exported for tests). */
-export function robinhoodPlainTextError(status: number, text: string): string {
-  const body = text.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim().slice(0, 300);
-  if (!body) return `Robinhood answered ${status} with no message`;
+/** How much of a refusal body is shown on the holder's card. */
+const REFUSAL_EXCERPT = 200;
+
+/** Robinhood API keys look like rh-api-<uuid>. Never repeat one in an error. */
+const RH_API_KEY = /rh-api-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi;
+
+/** Private keys and signatures are long base64 (or base64url) blobs. Applied only to response text. */
+const LONG_B64 = /[A-Za-z0-9+/_-]{40,}={0,2}/g;
+
+function redactRobinhoodSecrets(text: string): string {
+  return text.replace(RH_API_KEY, "[redacted]").replace(LONG_B64, "[redacted]");
+}
+
+function responseExcerpt(text: string): string {
+  return redactRobinhoodSecrets(text.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim());
+}
+
+/**
+ * A Robinhood refusal whose body is not a JSON error object.
+ * Status, path (no query) and a short excerpt, or statusText when the body is empty.
+ * Exported for tests. Does not include request headers or key material.
+ */
+export function robinhoodPlainTextError(status: number, text: string, path = "", statusText = ""): string {
+  const route = path.split("?")[0];
+  const body = responseExcerpt(text);
+  const excerpt = (body || responseExcerpt(statusText) || "no message").slice(0, REFUSAL_EXCERPT);
   let hint = "";
   if (/credential matching the passed in api key was not found/i.test(body)) {
     hint = " Check that the API key starts with rh-api-, is copied in full, is Active (not Pending) in Robinhood, and has no IP allowlist.";
@@ -100,7 +122,8 @@ export function robinhoodPlainTextError(status: number, text: string): string {
   } else if (/signature/i.test(body)) {
     hint = " The private key does not match the public key saved in Robinhood for this API key.";
   }
-  return `Robinhood answered ${status}: ${body}${hint}`;
+  const where = route ? ` for ${route}` : "";
+  return `Robinhood answered ${status}${where}: ${excerpt}${hint}`;
 }
 
 async function call(key: RobinhoodKey | null, method: "GET" | "POST", path: string, body?: string): Promise<unknown> {
@@ -115,11 +138,13 @@ async function call(key: RobinhoodKey | null, method: "GET" | "POST", path: stri
   const res = await fetch(url, { ...init, signal: AbortSignal.timeout(TIMEOUT_MS) });
   const text = await res.text();
   let parsed: unknown = null;
-  try {
-    parsed = text ? JSON.parse(text) : null;
-  } catch {
-    // Robinhood's gateway answers some refusals (bad key, bad timestamp) in plain text.
-    throw new Error(robinhoodPlainTextError(res.status, text));
+  if (text) {
+    try {
+      parsed = JSON.parse(text);
+    } catch {
+      // Robinhood's gateway answers some refusals (bad key, bad timestamp) in plain text.
+      throw new Error(robinhoodPlainTextError(res.status, text, path, res.statusText));
+    }
   }
   let status = res.status;
   if (kind === "agent") {
@@ -133,9 +158,16 @@ async function call(key: RobinhoodKey | null, method: "GET" | "POST", path: stri
     parsed = p?.result?.structuredContent?.json ?? null;
   }
   if (status < 200 || status >= 300) {
-    const errs = (parsed as { errors?: { detail?: string }[] } | null)?.errors;
-    const detail = errs?.map((e) => e.detail).filter(Boolean).join("; ") || `HTTP ${status}`;
-    throw new Error(`Robinhood refused ${path.split("?")[0]}: ${detail}`);
+    const record = parsed !== null && typeof parsed === "object" ? (parsed as { errors?: { detail?: string }[] }) : null;
+    if (record) {
+      const fromJson = record.errors?.map((e) => e.detail).filter(Boolean).join("; ");
+      const detail = fromJson ? redactRobinhoodSecrets(fromJson) : `HTTP ${status}`;
+      throw new Error(`Robinhood refused ${path.split("?")[0]}: ${detail}`);
+    }
+    // Empty body, or a transport that forwarded the refusal as a string.
+    // statusText is this HTTP response's, so it is used only when the status is too.
+    const statusText = status === res.status ? res.statusText : "";
+    throw new Error(robinhoodPlainTextError(status, typeof parsed === "string" ? parsed : "", path, statusText));
   }
   return parsed;
 }
