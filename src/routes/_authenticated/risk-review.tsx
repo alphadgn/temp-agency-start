@@ -1,3 +1,4 @@
+import type React from "react";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { MarketConditionsPanel } from "@/components/MarketConditionsPanel";
 import { SuggestionCycles } from "@/components/SuggestionCycles";
@@ -43,7 +44,7 @@ export const APPLY_KEY = "temp-risk-apply";
 
 const SEV: Record<string, string> = { high: "bg-tie text-paper", medium: "bg-amber", low: "bg-sunk" };
 
-function ReviewView({ rec, baseText }: { rec: ReviewRecord; baseText: string | null }) {
+function ReviewView({ rec, baseText, controls }: { rec: ReviewRecord; baseText: string | null; controls?: React.ReactNode }) {
   const navigate = useNavigate();
   // Older reviews were stored with raw floats; show money to the cent and other numbers to 2 decimals.
   const r = useMemo(() => tidyReview(rec.review), [rec.review]);

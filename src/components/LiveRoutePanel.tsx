@@ -19,7 +19,7 @@ const TYPES: { id: WalletTradingType; label: string; status: string; tone: strin
   { id: "perpetuals", label: "Perpetuals", status: "BLOCKED FOR US USERS", tone: "text-destructive", note: `${PERPS_VENUE_LABEL}. Wallet perps are blocked for US users and territories.` },
 ];
 
-const btn = (on: boolean) => `border-2 border-foreground px-3 py-2 text-left text-sm ${on ? "bg-foreground text-background" : "bg-card"}`;
+const btn = (on: boolean) => `h-auto min-h-11 w-full min-w-0 flex-col items-start justify-start whitespace-normal break-words border-2 border-foreground px-3 py-2 text-left text-sm ${on ? "bg-foreground text-background" : "bg-card"}`;
 
 export function LiveRoutePanel() {
   const qc = useQueryClient();
@@ -51,7 +51,7 @@ export function LiveRoutePanel() {
   }
 
   return (
-    <section className="mt-6 border-2 border-foreground bg-card p-4">
+    <section className="mt-6 min-w-0 overflow-hidden border-2 border-foreground bg-card p-4">
       <h2 className="text-xl">Live trading route</h2>
       <p className="mt-1 text-sm text-muted-foreground">
         Live trading is not active. Checking a route runs the safety gates and saves the setup; no order is placed.
@@ -59,9 +59,9 @@ export function LiveRoutePanel() {
 
       <div className="mt-3 text-sm">
         Location: <span className="stencil">{ctx.data?.country ?? "unknown"}</span> · Trading state: <span className="stencil">{ctx.data?.tradingState ?? "unknown"}</span>
-        <div className="mt-2 flex gap-2">
+        <div className="mt-2 flex flex-wrap gap-2">
           <input aria-label="Country code" maxLength={2} value={country} onChange={(e) => setCountry(e.target.value)} placeholder="US" className="w-20 border-2 border-foreground bg-background px-2 py-1 uppercase" />
-          <Button variant="outline" className={btn(false)} disabled={country.length !== 2} onClick={async () => { await saveCountry({ data: { country } }); setCountry(""); await qc.invalidateQueries({ queryKey: ["live-route"] }); }}>Save country</Button>
+          <Button variant="outline" className={`${btn(false)} w-auto`} disabled={country.length !== 2} onClick={async () => { await saveCountry({ data: { country } }); setCountry(""); await qc.invalidateQueries({ queryKey: ["live-route"] }); }}>Save country</Button>
         </div>
       </div>
 
@@ -120,7 +120,7 @@ export function LiveRoutePanel() {
             )}
           </label>
           <p className="mt-2 text-sm">Safety gates: {gates.join(", ")}.</p>
-          <Button variant="outline" className={`${btn(true)} mt-3`} disabled={busy} onClick={run}>{busy ? "Checking…" : "Check gates and save setup"}</Button>
+          <Button variant="outline" className={`${btn(true)} mt-3 w-auto`} disabled={busy} onClick={run}>{busy ? "Checking…" : "Check gates and save setup"}</Button>
         </div>
       )}
 
@@ -136,13 +136,13 @@ export function LiveRoutePanel() {
         <div>
           <h3 className="stencil text-xs">Saved setups</h3>
           {(ctx.data?.recent ?? []).length === 0 ? <p className="text-sm">None yet.</p> : (
-            <ul className="text-xs">{ctx.data?.recent.map((s) => <li key={s.id} className="stencil">{s.created_at.slice(0, 16)} · {s.route} · {s.leverage}x · {s.allowed ? "allowed" : "blocked"} · {s.placed ? "placed" : "not placed"}</li>)}</ul>
+            <ul className="break-words text-xs">{ctx.data?.recent.map((s) => <li key={s.id} className="stencil">{s.created_at.slice(0, 16)} · {s.route} · {s.leverage}x · {s.allowed ? "allowed" : "blocked"} · {s.placed ? "placed" : "not placed"}</li>)}</ul>
           )}
         </div>
         <div>
           <h3 className="stencil text-xs">Live Leaderboard (Live XP)</h3>
           {(ctx.data?.leaderboard ?? []).length === 0 ? <p className="text-sm">No live trades placed yet.</p> : (
-            <ol className="text-xs">{ctx.data?.leaderboard.map((b) => <li key={b.token_id} className="stencil">TEMP #{b.token_id} · {b.live_xp} XP · {b.placed_trades} trades</li>)}</ol>
+            <ol className="break-words text-xs">{ctx.data?.leaderboard.map((b) => <li key={b.token_id} className="stencil">TEMP #{b.token_id} · {b.live_xp} XP · {b.placed_trades} trades</li>)}</ol>
           )}
         </div>
       </div>
