@@ -72,14 +72,10 @@ describe("holder strategy account validation", () => {
     expect(liveXpFor(true)).toBe(0);
     expect(liveXpFor(false)).toBe(0);
   });
-  it("keeps Kraken and Robinhood labels off MCP and leaves the official paths locked", () => {
+  it("keeps Kraken and Robinhood labels off MCP and unlocks every path", () => {
     expect(VENUE_PATHS.find((v) => v.id === "kraken")?.label).toBe("Kraken");
     expect(VENUE_PATHS.find((v) => v.id === "robinhood")?.label).toBe("Robinhood");
-    expect(VENUE_PATHS.filter((v) => !v.selectable).map((v) => v.id)).toEqual([
-      "kraken_mcp",
-      "robinhood_mcp",
-      "kalshi",
-    ]);
+    expect(VENUE_PATHS.filter((v) => !v.selectable).map((v) => v.id)).toEqual([]);
     expect(DESK_PATH_COPY).not.toMatch(/handle/i);
     expect(THINK_TANK_QC_PASSED).toBe(false);
     expect(holderStrategySchema.safeParse({ ...kraken, through: "kalshi" }).success).toBe(false);
