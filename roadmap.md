@@ -1,5 +1,10 @@
 # Roadmap
 
+## 2026-11-14: Smooth default and OpenSea Listed
+- [ ] Make Smooth the default, preserving explicit Classic choices and independent theme.
+- [ ] Replace unavailable Listed value with verified OpenSea listing data, never a guessed count.
+- [ ] Run focused tests and check the mobile homepage; no publish or trading changes.
+
 ## 2026-11-12: preview-only Classic / Smooth display
 - [x] Landing-only Display switch, device persistence and before-paint html preference, independent light/dark theme.
 - [x] Smooth semantic tokens and grouped presentation across app; existing artwork, banner and scroll retained.
