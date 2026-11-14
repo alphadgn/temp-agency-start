@@ -209,3 +209,6 @@ Open Objective first: Think Tank, User Strategy, or a saved setup. Think Tank ca
 Public /boards and Competition display weekly PAPER and calendar-month LIVE account scoring with all-time totals. Nonholders are excluded from standings. Think Tank can appear on paper. Raw trades and wallet addresses are never exposed. Champion title storage exists; automatic winner sealing and title display remain unfinished.
 
 Staff Admin has a read-only Think Tank tab showing v14 runs, reset/scoring history and pending transfer/promotion reviews. It cannot place trades or release a held bonus. Automatic v14 research scheduling remains unfinished.
+
+## Review QC inspection and confluence
+Every daily risk review carries a QC inspection verdict (PASSED, PASSED WITH CAUTION, FAILED, BLOCKED) and a health score out of 100, from five checks: input readable, sample relevance (20 closed trades for a deflated Sharpe check), data completeness, suggestion viability and evidence grounding. A FAILED or BLOCKED review holds its suggestions: no Apply and no paper study. The 4-hour market conditions cards add a confluence score out of 5 (market structure, EMA 20/50/200 stack, RSI momentum, key level or EMA20 retest, no opposing RSI divergence), a named setup and a volatility regime. Informational only. Super admins see a 72-hour benchmark improvement checker in the admin console.
