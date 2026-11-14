@@ -10,6 +10,7 @@
 <!-- LOVABLE:END -->
 
 ## Architecture rules
+- Public collection Listed reads use the existing OpenSea server reader with cached complete pagination and unique TEMP identifiers; homepage reads never write snapshots or touch holder trading records.
 - Holder tutorials share one root-mounted carousel; holder-scoped server progress is informational only and never changes trading authority.
 - V14 account policy lives in `holder-policy.ts`; account-only ledgers and atomic writers are separate from legacy paper records until the runtime cutover is verified. Never reactivate per-TEMP strategy choices or claim the unfinished cutover is complete.
 - Live activation requires an append-only, wallet/venue-bound balance confirmation plus current ownership and fresh shared venue balance reads; confirmation never replaces execution-time funds checks or qualifies a suggestion.

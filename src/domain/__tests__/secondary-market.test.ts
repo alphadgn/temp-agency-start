@@ -9,6 +9,7 @@ import {
   parseFloorPoints,
   parseSaleEvent,
   parseStats,
+  parseListingPage,
   rateApplies,
   type MarketSale,
 } from "@/domain/secondary-market";
@@ -34,6 +35,16 @@ const saleEvent = (over: Record<string, unknown> = {}) => ({
 const sale = (soldAtMs: number, amount: number, symbol = "USDG"): MarketSale => ({ soldAtMs, amount, symbol, quantity: 1, usd: amount, txHash: "", tokenId: "", orderHash: "" });
 
 describe("secondary market parsing", () => {
+  it("counts unique listed TEMPs, not duplicate orders", () => {
+    const active = (identifier: string) => ({ status: "ACTIVE", asset: { identifier, contract: "0xc60283ebe17f6a6d7b49c1df3602f440d98f5d25" } });
+    const page = parseListingPage({ listings: [...Array.from({ length: 86 }, (_, i) => active(String(i))), active("0"), { ...active("100"), status: "CANCELLED" }, { status: "ACTIVE", asset: { identifier: "200", contract: "0xother" } }], next: "page2" });
+    expect(page.tokenIds).toHaveLength(86);
+    expect(page.next).toBe("page2");
+  });
+  it("distinguishes a verified empty listing page from an unreadable response", () => {
+    expect(parseListingPage({ listings: [], next: null }).tokenIds).toEqual([]);
+    expect(() => parseListingPage({ error: "unavailable" })).toThrow();
+  });
   it("reads a sale's price from base units and keeps no buyer or seller", () => {
     const s = parseSaleEvent(saleEvent(), () => 1);
     expect(s).toMatchObject({ amount: 3.05, symbol: "USDG", usd: 3.05, tokenId: "17", txHash: "0xabc", soldAtMs: NOW - 600_000 });

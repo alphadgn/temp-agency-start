@@ -67,6 +67,8 @@ export const collectionMarket = createServerFn({ method: "GET" })
       .limit(1)
       .maybeSingle();
     const slug = snap?.slug ?? DEFAULT_SLUG;
+    const { readCollectionListedCount } = await import("@/lib/opensea.server");
+    const listedCount = await readCollectionListedCount(slug);
 
     const saleRows = await fetchAllPages((from, to) =>
       db.from("collection_market_sales").select("sold_at,price_amount,price_symbol,quantity,usd_value").eq("slug", slug).order("sold_at", { ascending: true }).range(from, to),
@@ -118,7 +120,7 @@ export const collectionMarket = createServerFn({ method: "GET" })
       slug,
       openseaUrl: snap?.opensea_url ?? openseaCollectionUrl(slug),
       symbol,
-      headline: headline(stats, snap?.floor_usd == null ? null : Number(snap.floor_usd), snap?.listed_count ?? null, sales, now),
+      headline: headline(stats, snap?.floor_usd == null ? null : Number(snap.floor_usd), listedCount, sales, now),
       buckets: bucketMarket(inRange, floors, win, symbol),
       startMs: win.startMs,
       endMs: win.endMs,
