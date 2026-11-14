@@ -1,5 +1,4 @@
-import { Link } from "@tanstack/react-router";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { useEffect, useState } from "react";
 
@@ -8,8 +7,6 @@ import {
   EXIT_HEADERS,
   EXAMPLE_CSV,
   parseStrategyCsv,
-  ruleHasExits,
-  strategyVenueOf,
   type RejectedRow,
   type StrategyMode,
   type StrategyRule,
@@ -22,19 +19,8 @@ import {
   setStrategyArmed,
 } from "@/lib/strategy.functions";
 import { STRATEGIES_KEY, distinctStrategies, useStrategies } from "@/lib/strategies";
-import { PullbackStrategyCard } from "@/components/PullbackStrategyCard";
-import { PULLBACK_THEME } from "@/domain/pullback";
-import { rsiBuyBelowOf, rsiSellAboveOf, slippageBps, spotEdgeFloorPoints, spotEntryOf } from "@/domain/strategy";
-import { PRESET_THEME } from "@/domain/presets";
-import { GoLiveActions } from "@/components/GoLiveActions";
-import { RobinhoodNotConnected } from "@/components/RobinhoodNotConnected";
-import { VenueChip, VenueSurface } from "@/components/VenueSurface";
-import type { StoredStrategy } from "@/lib/strategy.functions";
-import { PriceHistory } from "@/components/PriceHistory";
+import { HolderStart } from "@/components/start-flow/HolderStart";
 import { StrategyStepFlow } from "@/components/StrategyStepFlow";
-import { ReentrySettings, SavedPullbackSettings } from "@/components/StrategySettings";
-import { StrategyWarnings } from "@/components/StrategyWarnings";
-import { getSweepPanel } from "@/lib/back2future.functions";
 import { BacktestPanel } from "@/components/BacktestPanel";
 import { ProbabilityPanel } from "@/components/ProbabilityPanel";
 import { SavedShortCard, ShortStrategyCard } from "@/components/ShortStrategyCard";
@@ -314,10 +300,9 @@ export function StrategySourcePage({ source }: { source: StrategySource }) {
 
       {paperOnly && (
         <div>
-          <section className="panel mt-6 p-4">
+          <section className="mt-6">
             <h2 className="text-xl">{source.label}</h2>
-            <p className="mt-1 text-sm">{source.intro}</p>
-            <PriceHistory className="mt-3" />
+            <p className="mt-1 text-sm text-ink-muted">{source.intro}</p>
           </section>
           {source.kinds.includes("short") && <ShortStrategyCard />}
           <section className="mt-8">
@@ -341,30 +326,14 @@ export function StrategySourcePage({ source }: { source: StrategySource }) {
 
       {source.template === "venue" && source.venue && source.venue !== "kalshi" && (
         <div>
-          <VenueSurface venue={source.venue} className="panel mt-6 p-4">
-            <h2 className="text-xl">{source.label}</h2>
-            <p className="mt-1 text-sm">{source.intro}</p>
-            {source.venue === "robinhood" && <RobinhoodNotConnected className="mt-3" />}
-            <PriceHistory className="mt-3" />
-          </VenueSurface>
-          {source.kinds.includes("pullback") && <PullbackStrategyCard />}
-          <section className="mt-8">
-            <h2 className="text-xl">Saved {source.label} strategies</h2>
-            {listState}
-            {strategies.data && house.filter((s) => source.kinds.includes(s.kind)).length === 0 && (
-              <p className="mt-2 font-mono text-xs text-ink-muted">
-                No house strategy saved yet. Pick a Re-entry strategy on <Link to="/hire">Hire</Link>
-                {source.kinds.includes("pullback") ? ", or save Perfect Pullback above" : ""}.
-              </p>
-            )}
-            <div className="mt-3 space-y-4">
-              {house
-                .filter((s) => source.kinds.includes(s.kind))
-                .map((s) => (
-                  <StrategyCard key={s.id} s={s} venue={source.venue === "kalshi" ? null : source.venue} busy={busy !== null} onDisarm={onDisarm} />
-                ))}
-            </div>
-          </section>
+          <p className="mt-4 max-w-xl text-sm text-ink-muted">{source.intro}</p>
+          {listState}
+          <HolderStart
+            strategies={house.filter((s) => source.kinds.includes(s.kind))}
+            onDisarm={onDisarm}
+            spotVenue={source.venue === "robinhood" ? "robinhood" : "kraken"}
+            renderRules={(s) => <RuleTable rules={s.rules} columns={CANONICAL_HEADERS} />}
+          />
           {source.kinds.includes("reentry") && <ProbabilityPanel kind="reentry" title="Probability model: Re-entry (default settings)" />}
           {source.kinds.includes("pullback") && <ProbabilityPanel kind="pullback" title="Probability model: Perfect Pullback (simplified hourly replay)" />}
         </div>
@@ -372,9 +341,16 @@ export function StrategySourcePage({ source }: { source: StrategySource }) {
 
       {builder && (
         <div>
-      <section className="panel mt-6 p-4">
+      <HolderStart
+        strategies={userMade}
+        onDisarm={onDisarm}
+        spotVenue="kraken"
+        renderRules={(s) => <RuleTable rules={s.rules} columns={USER_COLUMNS} />}
+      />
+      <details className="mt-6 rounded-xl border border-line p-3">
+        <summary className="cursor-pointer text-sm">Upload a file or write a strategy</summary>
+      <section className="mt-4">
         <p className="text-sm text-ink-muted">{source.intro}</p>
-        <PriceHistory className="mt-3" />
         <h2 className="mt-4 text-xl">Build a strategy</h2>
         <StrategyStepFlow
           assets={source.builder?.assets ?? []}
@@ -509,166 +485,9 @@ export function StrategySourcePage({ source }: { source: StrategySource }) {
           </div>
         </section>
       )}
-
-          <section className="mt-8">
-            <h2 className="text-xl">Your strategies</h2>
-            {listState}
-            {strategies.data && userMade.length === 0 && (
-              <p className="mt-2 font-mono text-xs text-ink-muted">No strategy of your own saved for {categoryLabel} yet.</p>
-            )}
-            <div className="mt-3 space-y-4">
-              {userMade.map((s) => (
-                <StrategyCard key={s.id} s={s} venue={null} busy={busy !== null} onDisarm={onDisarm} />
-              ))}
-            </div>
-          </section>
+      </details>
         </div>
       )}
     </section>
-  );
-}
-
-function StrategyCard({
-  s,
-  venue,
-  busy,
-  onDisarm,
-}: {
-  s: StoredStrategy;
-  /** Fixed by the source page for house strategies; null = read from the strategy's own venue column. */
-  venue: "kraken" | "robinhood" | null;
-  busy: boolean;
-  onDisarm: (id: string, mode: StrategyMode) => void;
-}) {
-  const own = strategyVenueOf(s.rules);
-  const tradesOn: "kraken" | "robinhood" | "paper" | null = venue ?? own;
-  const exits = s.kind === "pullback" || s.rules.some(ruleHasExits);
-  const r = s.rules[0];
-  const status = s.paperOnly ? (s.armed ? "armed · paper only" : "paper only · off") : s.armed ? "armed" : "off";
-  const orderType = s.kind === "pullback" ? s.pullback?.entry_order_type : r?.entry_order_type;
-  return (
-    <VenueSurface venue={venue} as="article" className="panel p-4">
-      <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <h3 className="text-base">{s.label}</h3>
-        <span className="flex flex-wrap gap-2">
-          {venue === null && <VenueChip venue={own ?? "kraken"} />}
-          <span className={`stencil border-2 border-line px-2 py-1 ${s.armed ? "accent-fill" : "bg-paper"}`}>{status}</span>
-          {tradesOn === "kraken" && (s.kind === "reentry" || s.kind === "pullback") && <GateBadge strategy={s.kind} />}
-        </span>
-      </div>
-      {r && (
-        <p className="mt-2 flex flex-wrap gap-x-3 gap-y-1 font-mono text-xs" aria-label="Key numbers">
-          <span>Stake ≤${r.max_stake_usd}</span>
-          {s.kind === "pullback" ? (
-            <span>Stop: under the trigger candle (+{s.pullback?.stop_buffer_pct ?? 0}%)</span>
-          ) : (
-            <>
-              <span>Stop {r.stop_loss_pct ?? "none"}%</span>
-              <span>Trailing {r.trail_mode === "atr" ? `${r.trail_atr_mult ?? 3}× ATR(14)` : `${r.trailing_stop_pct ?? "none"}%`}{r.trail_start_after_r ? ", from +1R" : ""}</span>
-              <span>Take-profit {r.take_profit_pct === null ? "none (let winners run)" : `${r.take_profit_pct}%`}</span>
-            </>
-          )}
-          <span>Order: {orderType === "limit_post_only" ? "Limit (maker, post-only)" : "Market"}</span>
-        </p>
-      )}
-      <StrategyWarnings rules={s.rules} kraken={tradesOn === "kraken"} rewardRisk={s.kind !== "pullback"} />
-      <div className="mt-3">
-        {tradesOn === "paper" ? <p className="mb-2 font-mono text-xs">This strategy's venue column is paper, so it can only Go paper.</p> : null}
-        <GoLiveActions strategyId={s.id} venue={tradesOn === "robinhood" ? "robinhood" : "kraken"} armed={s.armed} />
-        {s.armed && (
-          <button
-            type="button"
-            onClick={() => onDisarm(s.id, s.mode)}
-            disabled={busy}
-            className="stencil mt-2 min-h-11 border-2 border-line bg-paper px-3 py-2 text-xs hard-sm disabled:opacity-50"
-          >
-            Disarm
-          </button>
-        )}
-      </div>
-      {r && s.kind === "reentry" && <ReentrySettings s={s} rule={r} />}
-      {s.kind === "pullback" && s.pullback && <SavedPullbackSettings s={s} params={s.pullback} rule={r} />}
-      <details className="mt-3 border-2 border-line-soft p-3">
-        <summary className="stencil cursor-pointer text-ink-muted">More</summary>
-        <p className="mt-2 font-mono text-xs text-ink-muted">
-          {s.rules.length} rule(s) · {s.source} · saved {new Date(s.createdAt).toISOString().slice(0, 16).replace("T", " ")}
-        </p>
-        {venue === null && (
-          <p className="mt-1 font-mono text-xs">
-            Trades on: {own === null ? "the market picked on My Desk (no venue column)" : own === "paper" ? "paper only (venue column)" : own === "kraken" ? "Kraken (venue column)" : "Robinhood (venue column)"}
-            {exits ? " · exits are automatic (stop, take-profit, trailing, max hold or RSI)" : " · buy and hold, no exit columns"}
-          </p>
-        )}
-        {r && (
-          <>
-            <p className="stencil mt-2 text-ink-muted">{s.kind === "pullback" ? "Group: Perfect Pullback" : s.source === "house" ? "Group: Re-entry" : "Group: your own rules"}</p>
-            {s.kind === "pullback" && s.pullback && (
-              <p className="mt-1 font-mono text-[11px]">
-                {s.pullback.timeframe_minutes}m candles · R:R ≥ {s.pullback.min_reward_risk} · stop buffer {s.pullback.stop_buffer_pct}% · trim {s.pullback.trim_pct}% · tail {s.pullback.topping_tail_wick_ratio}x · exit at target {s.pullback.exit_at_target ? "on" : "off"} · max hold {s.pullback.max_hold_hours}h · risk ${s.pullback.risk_per_trade_usd}/trade (timeframe, R:R, buffer, trim, tail, target and hold are our defaults, not from the video)
-              </p>
-            )}
-            <p className="mt-2 text-sm text-ink-muted">{s.kind === "pullback" ? PULLBACK_THEME : s.source === "house" ? PRESET_THEME : "Rules are checked in file order; the first rule that names a market governs it."} Every field is checked on every run and again when an order is decided.</p>
-            <p className="mt-1 font-mono text-[11px] text-ink-muted">Not applied on spot: direction, outcome and min/max days describe prediction-market questions; spot is buy-only with no question, no yes/no leg and no expiry. On spot, slippage is the bid-ask spread against the rule's bp tolerance, liquidity is the displayed depth of the top 25 book levels, and 24h volume is Kraken's reported figure. Robinhood publishes neither, so both are read from Kraken's public book for the same coin.</p>
-            <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 border-y-2 border-line-soft py-2 font-mono text-[11px]">
-              <span>Entry: spot {spotEdgeFloorPoints(r)}% {s.kind === "pullback" ? "" : spotEntryOf(r) === "both" ? "below or above the average" : spotEntryOf(r) === "dip" ? "below the average" : "above the average"} / prediction {r.edge_floor_points}pt</span>
-              <span>Trade: ≤${r.max_stake_usd}</span>
-              <span>Day: ≤${r.daily_cap_usd}</span>
-              <span>Open: {r.max_open_positions ?? "no fixed limit"}</span>
-              <span>Min balance: {r.min_account_balance_usd != null ? `$${r.min_account_balance_usd}` : "$10 or 30% of equity"}</span>
-              <span>Size: ≤{r.max_shares} shares/units</span>
-              <span>Slippage: {r.slippage_points}pt prediction / {slippageBps(r)}bp spot</span>
-              <span>Horizon: {r.min_days}–{r.max_days} days (prediction)</span>
-              <span>Liquidity: ≥${r.min_liquidity_usd.toLocaleString()} / volume ≥${r.min_volume24h_usd.toLocaleString()}</span>
-              {(r.stop_loss_pct !== null || r.take_profit_pct !== null || r.trailing_stop_pct !== null || r.max_hold_hours !== null) && (
-                <span>
-                  Exits: stop {r.stop_loss_pct ?? "none"}% · take-profit {r.take_profit_pct ?? "none"}% · trailing {r.trailing_stop_pct ?? "none"}% · max hold {r.max_hold_hours ?? "none"}h
-                </span>
-              )}
-              {s.kind !== "pullback" && (
-                <span>
-                  RSI: buy ≤{rsiBuyBelowOf(r) ?? "off"} · sell in profit ≥{rsiSellAboveOf(r) ?? "off"}
-                </span>
-              )}
-              <span>Markets: {s.rules.map((rule) => rule.asset).join(", ")}</span>
-            </div>
-          </>
-        )}
-        <p className="mt-3 text-sm">
-          {s.armed
-            ? "This strategy is armed. Go live, Go paper and Stop live control everything else in one step."
-            : "A saved strategy places nothing until you press Go live or Go paper. Go live lists every agreement and every cap before anything changes."}
-        </p>
-      </details>
-      <details className="mt-3 border-2 border-line-soft p-3">
-        <summary className="stencil cursor-pointer text-ink-muted">Show raw rules</summary>
-        <RuleTable rules={s.rules} columns={s.source === "house" ? CANONICAL_HEADERS : USER_COLUMNS} />
-        {s.rawText && (
-          <>
-            <p className="stencil mt-3 text-ink-muted">What you wrote</p>
-            <pre className="mt-1 whitespace-pre-wrap font-mono text-[11px]">{s.rawText}</pre>
-          </>
-        )}
-        {s.rawCsv && (
-          <>
-            <p className="stencil mt-3 text-ink-muted">The file you uploaded</p>
-            <pre className="mt-1 overflow-x-auto font-mono text-[11px]">{s.rawCsv}</pre>
-          </>
-        )}
-      </details>
-    </VenueSurface>
-  );
-}
-
-/** The profitability gate in one badge: does any swept configuration of this strategy pass? */
-function GateBadge({ strategy }: { strategy: "reentry" | "pullback" }) {
-  const read = useServerFn(getSweepPanel);
-  const q = useQuery({ queryKey: ["back2future", strategy], queryFn: () => read({ data: { strategy } }), staleTime: 60_000, retry: false });
-  const panel = q.data?.panel;
-  if (!panel || !panel.available) return null;
-  const pass = panel.passing > 0;
-  return (
-    <span className={`stencil border-2 border-line px-2 py-1 ${pass ? "bg-on text-paper" : "bg-tie text-paper"}`} title="Profitability gate, from Back 2 the Future">
-      Gate: {pass ? `${panel.passing} pass` : "none pass"}
-    </span>
   );
 }

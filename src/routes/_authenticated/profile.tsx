@@ -16,6 +16,7 @@ import { TEMP_EXPLORER } from "@/domain/chain";
 import { stampUtc } from "@/components/EmploymentRecordTable";
 import { PushNotifications } from "@/components/PushNotifications";
 import { NotificationPrefs } from "@/components/NotificationPrefs";
+import { ProfileTradingMode } from "@/components/ProfileTradingMode";
 
 export const Route = createFileRoute("/_authenticated/profile")({
   head: () => ({
@@ -116,6 +117,8 @@ function ProfilePage() {
           </div>
         </div>
       </section>
+
+      <ProfileTradingMode />
 
       <section className="mt-6 border-t-2 border-line pt-4">
         <h2 className="text-xl">Notification email</h2>

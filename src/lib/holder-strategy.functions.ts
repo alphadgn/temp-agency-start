@@ -50,6 +50,31 @@ export const readHolderStrategySetups = createServerFn({ method: "GET" })
     );
   });
 
+/**
+ * Read setups for the edit menu. Does not write. A switched-off type is
+ * flagged so the row can ask for an available type. Nothing is armed here.
+ */
+export const readHolderStrategySetupView = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const { data, error } = await context.supabase
+      .from("holder_strategy_setups")
+      .select("id,source,config,created_at")
+      .eq("user_id", context.userId)
+      .order("created_at", { ascending: false });
+    if (error) throw new Error("Saved strategies could not be read.");
+    const { loadTradingFacts } = await import("@/lib/trading-type-facts.server");
+    const { planSavedSetupSwitchOff } = await import("@/domain/trading-types");
+    const { savedSetupLabel } = await import("@/domain/holder-strategy");
+    const facts = await loadTradingFacts(context.userId);
+    return (data ?? []).map((row) => ({
+      id: row.id,
+      config: row.config,
+      label: savedSetupLabel(row.config),
+      needsType: planSavedSetupSwitchOff(row.config, facts).needsType,
+    }));
+  });
+
 /** Paper arm is open only for a holder with an Analyst-or-higher agent. Keys are read fresh. */
 export const readStrategyArmEligibility = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
