@@ -117,6 +117,7 @@ export const runRiskReview = createServerFn({ method: "POST" })
         model: MODEL,
         inputSummary: JSON.stringify(scrubbed, null, 2),
         review: parsed,
+        qc: inspectReview(parsed, scrubbed),
       },
     };
   });
