@@ -8,6 +8,7 @@ import {
   parseFloorPoints,
   parseSaleEvent,
   parseStats,
+  parseListingPage,
   rateApplies,
   type MarketSale,
 } from "@/domain/secondary-market";
@@ -29,6 +30,41 @@ const MIN_GAP_MS = 9 * 60_000;
 const NEW_PAGES = 10;
 const BACKFILL_PAGES = 10;
 const BACKFILL_DONE_KEY = "opensea_sales_backfill_done";
+
+const listingCache = new Map<string, { at: number; count: number | null }>();
+const listingReads = new Map<string, Promise<number | null>>();
+
+/** Read-only supplement: stats omit Listed. Cache and deduplicate complete listing reads. */
+export async function readCollectionListedCount(slug: string): Promise<number | null> {
+  if (!openseaConfigured()) return null;
+  const cached = listingCache.get(slug);
+  if (cached && Date.now() - cached.at < (cached.count === null ? 60_000 : 10 * 60_000)) return cached.count;
+  const pending = listingReads.get(slug);
+  if (pending) return pending;
+  const read = (async () => {
+    let count: number | null = null;
+    try {
+      const ids = new Set<string>();
+      const cursors = new Set<string>();
+      let next: string | undefined;
+      for (let page = 0; page < 30; page++) {
+        const result = parseListingPage(await get(`/api/v2/listings/collection/${encodeURIComponent(slug)}/all`, { limit: 100, next }));
+        for (const id of result.tokenIds) ids.add(id);
+        if (!result.next) { count = ids.size; break; }
+        if (cursors.has(result.next)) throw new Error("Repeated OpenSea listing cursor");
+        cursors.add(result.next);
+        next = result.next;
+      }
+      // A bounded or failed read is unknown, never a partial count or zero.
+    } catch {
+      console.error("[opensea] Listed count unavailable");
+    }
+    listingCache.set(slug, { at: Date.now(), count });
+    return count;
+  })();
+  listingReads.set(slug, read);
+  try { return await read; } finally { listingReads.delete(slug); }
+}
 
 type Db = SupabaseClient<Database>;
 
@@ -133,7 +169,7 @@ export async function refreshCollectionMarket(db: Db, nowMs: number): Promise<Re
       total_volume: stats?.totalVolume ?? null,
       volume_symbol: stats?.volumeSymbol ?? null,
       intervals: (stats?.intervals ?? []) as never,
-      listed_count: null,
+      listed_count: await readCollectionListedCount(slug),
       opensea_url: typeof coll.opensea_url === "string" ? coll.opensea_url : openseaCollectionUrl(slug),
     });
     if (snapErr) throw new Error(`snapshot not stored: ${snapErr.code}`);

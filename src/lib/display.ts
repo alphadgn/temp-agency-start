@@ -3,9 +3,9 @@ import { useSyncExternalStore } from "react";
 export type Display = "classic" | "smooth";
 export const DISPLAY_KEY = "temp-display";
 export function normalizeDisplay(value: unknown): Display {
-  return value === "smooth" ? "smooth" : "classic";
+  return value === "classic" ? "classic" : "smooth";
 }
-export const DISPLAY_BOOT_SCRIPT = `(function(){var d="classic";try{d=localStorage.getItem("${DISPLAY_KEY}")==="smooth"?"smooth":"classic";}catch(e){}document.documentElement.dataset.display=d;})();`;
+export const DISPLAY_BOOT_SCRIPT = `(function(){var d="smooth";try{d=localStorage.getItem("${DISPLAY_KEY}")==="classic"?"classic":"smooth";}catch(e){}document.documentElement.dataset.display=d;})();`;
 const listeners = new Set<() => void>();
 function current(): Display {
   return normalizeDisplay(document.documentElement.dataset["display"]);
@@ -29,5 +29,5 @@ export function setDisplay(display: Display) {
   for (const listener of listeners) listener();
 }
 export function useDisplay(): Display {
-  return useSyncExternalStore(subscribe, current, () => "classic");
+  return useSyncExternalStore(subscribe, current, () => "smooth");
 }

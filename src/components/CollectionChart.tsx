@@ -181,7 +181,7 @@ export function CollectionChart() {
               <Stat label="Volume all-time" value={vol("all")} />
               <Stat label="Total sales" value={h?.totalSales == null ? "unknown" : h.totalSales.toLocaleString()} />
               <Stat label="Unique holders" value={h?.uniqueHolders == null ? "unknown" : h.uniqueHolders.toLocaleString()} note="of 2,222 TEMPs" />
-              <Stat label="Listed" value={h?.listedCount == null ? "not available" : h.listedCount.toLocaleString()} note={h?.listedCount == null ? "OpenSea stats do not report it" : undefined} />
+              <Stat label="Listed" value={h?.listedCount == null ? "not available" : h.listedCount.toLocaleString()} note={h?.listedCount == null ? "OpenSea listings could not be read" : `${((h.listedCount / 2222) * 100).toFixed(1)}% of 2,222 TEMPs`} />
             </div>
           </div>
 

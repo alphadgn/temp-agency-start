@@ -16,6 +16,27 @@ export const MARKET_RANGES = ["24h", "7d", "30d", "1y", "all"] as const;
 export type MarketRange = (typeof MARKET_RANGES)[number];
 export const DEFAULT_MARKET_RANGE: MarketRange = "all";
 
+/** Listed counts items, not orders: multiple listings for one TEMP count once. */
+export function parseListingPage(raw: unknown): { tokenIds: string[]; next: string | null } {
+  if (!raw || typeof raw !== "object") throw new Error("Invalid OpenSea listings response");
+  const page = raw as Record<string, unknown>;
+  if (!Array.isArray(page["listings"])) throw new Error("Missing OpenSea listings");
+  const ids = new Set<string>();
+  for (const rawListing of page["listings"]) {
+    if (!rawListing || typeof rawListing !== "object") throw new Error("Invalid OpenSea listing");
+    const listing = rawListing as Record<string, unknown>;
+    if (listing["status"] !== "ACTIVE") continue;
+    const asset = listing["asset"] as Record<string, unknown> | undefined;
+    if (typeof asset?.["contract"] !== "string" || asset["contract"].toLowerCase() !== TEMP_CONTRACT) continue;
+    const id = asset["identifier"];
+    if (typeof id !== "string" || !/^\d+$/.test(id)) throw new Error("Missing OpenSea listed item identifier");
+    ids.add(id);
+  }
+  const next = page["next"];
+  if (next != null && typeof next !== "string") throw new Error("Invalid OpenSea listing cursor");
+  return { tokenIds: [...ids], next: typeof next === "string" && next ? next : null };
+}
+
 const HOUR = 3_600_000;
 const DAY = 24 * HOUR;
 const RANGE_MS: Record<MarketRange, number | null> = { "24h": DAY, "7d": 7 * DAY, "30d": 30 * DAY, "1y": 365 * DAY, all: null };
