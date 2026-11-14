@@ -57,6 +57,7 @@ function ReviewView({ rec, baseText, controls }: { rec: ReviewRecord; baseText: 
       <p className="mt-1 font-mono text-[11px] text-ink-muted">
         Model {rec.model} · TEMP {rec.tempId === null ? "all" : padTokenId(rec.tempId)}
       </p>
+      <QcStamp qc={rec.qc} />
       <h3 className="mt-3 text-base">Exposure</h3>
       <p className="mt-1 text-sm">{r.exposureSummary}</p>
       <h3 className="mt-3 text-base">Risks</h3>
@@ -88,7 +89,10 @@ function ReviewView({ rec, baseText, controls }: { rec: ReviewRecord; baseText: 
             </div>
             <p className="mt-1">{a.why}</p>
             <p className="mt-1 text-xs text-ink-muted">Expected effect: {a.expectedEffect}</p>
-            {a.label !== "applied by the app" && (
+            {a.label !== "applied by the app" && rec.qc.holdSuggestions && (
+              <p className="stencil mt-2 text-xs text-tie">Held by QC inspection: no Apply or paper study until a review passes.</p>
+            )}
+            {a.label !== "applied by the app" && !rec.qc.holdSuggestions && (
               <>
               <ReviewSuggestionActions reviewId={rec.id} index={i} suggestion={a} />
               <button
@@ -302,5 +306,22 @@ function Countdown({ nextAt, lastAt }: { nextAt: string | null; lastAt: string |
       {text}
       {lastAt ? ` Last review ${new Date(lastAt).toISOString().slice(0, 16).replace("T", " ")} UTC.` : ""} Run now (override) replaces the review and restarts the 24 hours.
     </p>
+  );
+}
+
+function QcStamp({ qc }: { qc: ReviewRecord["qc"] }) {
+  const tone = qc.verdict === "PASSED" ? "bg-lime" : qc.verdict === "PASSED WITH CAUTION" ? "bg-amber" : "bg-tie text-bg";
+  return (
+    <div className="mt-3 border-2 border-line p-2">
+      <p className="flex flex-wrap items-baseline gap-2">
+        <span className={cn("stencil border-2 border-line px-2 py-0.5 font-bold", tone)}>QC inspection: {qc.verdict}</span>
+        <span className="font-mono text-xs">Health score {qc.score}/100</span>
+      </p>
+      <ul className="mt-2 space-y-0.5 font-mono text-[11px]">
+        {qc.checks.map((c) => (
+          <li key={c.key}><strong className="uppercase">{c.status}</strong> · {c.label}: {c.detail}</li>
+        ))}
+      </ul>
+    </div>
   );
 }
