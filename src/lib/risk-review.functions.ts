@@ -1,3 +1,4 @@
+import { inspectReview } from "@/domain/review-qc";
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 
@@ -24,6 +25,7 @@ export interface ReviewRecord {
   /** The scrubbed data the model saw, as JSON text. */
   inputSummary: string;
   review: RiskReview;
+  qc: import("@/domain/review-qc").QcInspection;
 }
 
 export const riskReviewAccess = createServerFn({ method: "GET" })
@@ -67,6 +69,7 @@ export const listRiskReviews = createServerFn({ method: "GET" })
           model: r.model,
           inputSummary: JSON.stringify(r.input_summary ?? {}, null, 2),
           review,
+          qc: inspectReview(review, r.input_summary),
         },
       ];
     });
