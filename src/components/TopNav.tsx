@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState, type MouseEvent } from "react";
-import { Link } from "@tanstack/react-router";
+import { Link, useRouterState } from "@tanstack/react-router";
 import { useAuth } from "@/lib/auth";
 import { requestWalletDialog } from "@/lib/wallet-slots";
 import { WalletConnect } from "@/components/WalletConnect";
 import { TradingControl } from "@/components/TradingControl";
-import { MENU } from "@/lib/sections";
+import { MENU, menuDestinationFor } from "@/lib/sections";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { supabase } from "@/integrations/supabase/client";
 import { useQuery } from "@tanstack/react-query";
@@ -17,6 +17,8 @@ const DEFAULT_ARTWORK = { enabled: true, visibility: 10, size: 100 };
 
 export function TopNav() {
   const { user, ready } = useAuth();
+  const pathname = useRouterState({ select: (router) => router.location.pathname });
+  const currentDestination = menuDestinationFor(pathname);
   const [menu, setMenu] = useState(false);
   const [artwork, setArtwork] = useState(DEFAULT_ARTWORK);
   const [isArtworkAdmin, setIsArtworkAdmin] = useState(false);
@@ -198,7 +200,9 @@ export function TopNav() {
                       guardMenuItem(e, item.to);
                       setMenu(false);
                     }}
-                    className="block py-3 font-display text-base font-bold uppercase tracking-tight"
+                    aria-current={currentDestination === item.to ? "page" : undefined}
+                    data-current={currentDestination === item.to ? "true" : undefined}
+                    className="site-menu-link block px-3 py-3 font-display text-base font-bold uppercase"
                   >
                     {item.label}
                   </Link>
@@ -206,7 +210,7 @@ export function TopNav() {
               ))}
               {staff?.isStaff && (
                 <li className="border-b-2 border-line-soft">
-                  <Link to="/admin" onClick={() => setMenu(false)} className="block py-3 font-display text-base font-bold uppercase tracking-tight">
+                  <Link to="/admin" onClick={() => setMenu(false)} aria-current={currentDestination === "/admin" ? "page" : undefined} data-current={currentDestination === "/admin" ? "true" : undefined} className="site-menu-link block px-3 py-3 font-display text-base font-bold uppercase">
                     Admin
                   </Link>
                 </li>
