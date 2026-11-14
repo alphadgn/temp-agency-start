@@ -4,6 +4,8 @@ import { useServerFn } from "@tanstack/react-start";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useMemo } from "react";
 import { foldRoster } from "@/domain/roster";
+import { foldCareer } from "@/domain/career";
+import { AutomationStrip } from "@/components/AutomationStrip";
 import { deskSummary, toLedgers, type ExcludedPosition } from "@/domain/dashboard";
 import { ProposalsSection } from "@/components/ProposalsSection";
 import { OpenPositionsPanel } from "@/components/OpenPositionsPanel";
@@ -91,6 +93,13 @@ function Dashboard() {
   }, []);
 
   const { events, reload } = useLedger();
+  const automationStatuses = useMemo(() => foldRoster(events)
+    .map((t) => foldCareer(t.tempId, events))
+    .filter((c) => c.onShift)
+    .map((c) => ({
+      tempId: c.tempId,
+      text: `on shift: ${c.unitsOfWork} units of work, ${c.decisionsRecorded} decisions, ${c.standAsides} stand-asides`,
+    })), [events]);
   // The record is re-read while the desk is open, so the cards move live.
   useEffect(() => {
     const t = setInterval(reload, LIVE_MS);
@@ -340,7 +349,10 @@ function Dashboard() {
         </div>
       </section>
 
-      <h2 className="mt-8 text-xl">Desk details</h2>
+      <div className="mt-8">
+        <AutomationStrip events={events} statuses={automationStatuses} />
+      </div>
+      <h2 className="mt-4 text-xl">Desk details</h2>
 
       <VenueSwitch className="mt-4" />
 

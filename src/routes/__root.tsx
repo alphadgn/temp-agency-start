@@ -21,16 +21,13 @@ import { KillSwitchBanner } from "@/components/KillSwitchBanner";
 import { KillSwitchButton } from "@/components/KillSwitchButton";
 import { BackBar } from "@/components/BackBar";
 import { RouteProgress, reloadOnceForNewVersion } from "@/components/RouteStates";
-import { AutomationStrip } from "@/components/AutomationStrip";
 import { AuthProvider } from "@/lib/auth";
 import { AccentSync } from "@/lib/accent";
 import { WalletRuntime } from "@/components/WalletRuntime";
 import { THEME_BOOT_SCRIPT } from "@/lib/theme";
 import { DISPLAY_BOOT_SCRIPT } from "@/lib/display";
-import { LedgerProvider, useLedger } from "@/lib/ledger";
+import { LedgerProvider } from "@/lib/ledger";
 import { PlanProvider } from "@/lib/plan";
-import { foldCareer } from "@/domain/career";
-import { foldRoster } from "@/domain/roster";
 
 function NotFoundComponent() {
   return (
@@ -155,19 +152,6 @@ function RootShell({ children }: { children: ReactNode }) {
   );
 }
 
-function GlobalStrip() {
-  const { events } = useLedger();
-  const statuses = foldRoster(events)
-    .map((t) => foldCareer(t.tempId, events))
-    .filter((c) => c.onShift)
-    .map((c) => ({
-      tempId: c.tempId,
-      text: `on shift: ${c.unitsOfWork} units of work, ${c.decisionsRecorded} decisions, ${c.standAsides} stand-asides`,
-    }));
-
-  return <AutomationStrip events={events} statuses={statuses} />;
-}
-
 function SiteFooter() {
   return (
     <footer className="pb-helpdesk mt-12 border-t-2 border-line px-4 pt-6 text-center font-mono text-xs text-ink-muted">
@@ -198,7 +182,6 @@ function RootComponent() {
             <TopNav />
             <KillSwitchBanner />
             <KillSwitchButton />
-            <GlobalStrip />
             <BackBar />
             {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
             <Outlet />

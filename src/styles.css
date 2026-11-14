@@ -553,6 +553,14 @@
 }
 
 /* Device-only display preference. Classic keeps all existing theme tokens. */
+.site-menu-link { border-inline-start: 4px solid transparent; }
+.site-menu-link:hover { background: var(--bg-sunk); }
+.site-menu-link[data-current="true"] {
+  background: var(--display-selected);
+  color: var(--display-selected-fg);
+  border-inline-start-color: var(--display-selected-fg);
+}
+
 .display-control {
   display: flex;
   align-items: center;
