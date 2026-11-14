@@ -32,7 +32,7 @@ export const readMarketConditions = createServerFn({ method: "GET" })
         confidence: r.confidence as MarketConditionRow["confidence"],
         entryIdea: r.entry_idea,
         invalidation: r.invalidation === null ? null : Number(r.invalidation),
-        indicators: r.indicators as MarketConditionRow["indicators"],
+        indicators: r.indicators as unknown as MarketConditionRow["indicators"],
         reason: r.reason,
       })),
     };
