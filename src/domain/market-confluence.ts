@@ -4,7 +4,7 @@
  * places, proposes or qualifies an order. Missing data scores a factor as not
  * present (fails closed), never as present.
  */
-import { ema, emaSeries, rsi } from "@/domain/indicators";
+import { ema, rsi } from "@/domain/indicators";
 import type { Bar } from "@/domain/market-conditions";
 
 export type Direction = "bullish" | "bearish" | "neutral";

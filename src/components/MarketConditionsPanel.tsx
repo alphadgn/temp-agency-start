@@ -63,6 +63,20 @@ export function MarketConditionsPanel() {
                 <dt className="text-ink-muted">Trend</dt><dd>{r.indicators.trend}</dd>
                 <dt className="text-ink-muted">Volume vs 20</dt><dd>{r.indicators.volumeRatio === null ? "unknown" : `${r.indicators.volumeRatio}x`}</dd>
               </dl>
+              {r.indicators.confluence ? (
+                <div className="mt-3 border-t-2 border-line pt-2">
+                  <p className="stencil text-xs font-bold">Confluence {r.indicators.confluence.score} / 5 · {r.indicators.confluence.grade}</p>
+                  <p className="mt-1 text-xs">Setup: {r.indicators.confluence.setup}</p>
+                  <ul className="mt-1 space-y-0.5 font-mono text-[11px]">
+                    {r.indicators.confluence.factors.map((f) => (
+                      <li key={f.key}>[{f.present ? "x" : " "}] {f.label}: {f.detail}</li>
+                    ))}
+                  </ul>
+                  <p className="mt-1 font-mono text-[11px] text-ink-muted">Volatility: {r.indicators.confluence.volatility} · ATR 14 {r.indicators.confluence.atr14 ?? "unknown"}</p>
+                </div>
+              ) : (
+                <p className="mt-2 font-mono text-[11px] text-ink-muted">Confluence arrives with the next 4-hour run.</p>
+              )}
             </article>
           ))}
         </div>
