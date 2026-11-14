@@ -32,7 +32,7 @@ export async function runMarketConditions(now = Date.now(), opts: { force?: bool
     try {
       const bars = await krakenBars(w.krakenPair);
       const a = assess(bars);
-      rows.push({ run_id: runId, asset: w.asset, price: a.price, lean: a.lean, confidence: a.confidence, entry_idea: a.entryIdea, invalidation: a.invalidation, indicators: { ...a.indicators, confluence: confluence(bars) }, reason: a.reason });
+      rows.push({ run_id: runId, asset: w.asset, price: a.price, lean: a.lean, confidence: a.confidence, entry_idea: a.entryIdea, invalidation: a.invalidation, indicators: JSON.parse(JSON.stringify({ ...a.indicators, confluence: confluence(bars) })), reason: a.reason });
     } catch (e) {
       errors.push(e instanceof Error ? e.message : String(e));
     }
