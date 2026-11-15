@@ -50,7 +50,7 @@ export function StyleRulesEditor({ rules, onChange, country }: { rules: StyleRul
         <Num label="Leverage (x)" value={rules.leverage} min={1} onChange={(n) => set({ leverage: n })} />
       )}
       <div className="grid gap-3 sm:grid-cols-2">
-        <Num label="Stake per trade (USD)" value={rules.stakeUsd} onChange={(n) => set({ stakeUsd: n })} />
+        <Num label="Per Trade Amount in USD" value={rules.stakeUsd} onChange={(n) => set({ stakeUsd: n })} />
         <Num label="Daily cap (USD)" value={rules.dailyCapUsd} onChange={(n) => set({ dailyCapUsd: n })} />
         <Num label="Stop-loss %" value={rules.stopLossPct} onChange={(n) => set({ stopLossPct: n })} />
         <Num label="Take-profit %" value={rules.takeProfitPct} onChange={(n) => set({ takeProfitPct: n })} />

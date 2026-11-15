@@ -62,7 +62,7 @@ export function HouseReplay() {
                   </dd>
                   <dt className="text-ink-muted">Worst drawdown</dt>
                   <dd className="tabular-nums">${run.maxDrawdownUsd.toFixed(2)}</dd>
-                  <dt className="text-ink-muted">Stake a trade</dt>
+                  <dt className="text-ink-muted">Per Trade Amount in USD</dt>
                   <dd className="tabular-nums">${run.stakeUsd.toFixed(2)}</dd>
                   <dt className="text-ink-muted">Gap demanded</dt>
                   <dd className="tabular-nums">{run.edgeFloorPoints}% from fair value</dd>

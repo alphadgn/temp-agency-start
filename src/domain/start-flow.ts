@@ -193,7 +193,7 @@ export function statusLine(gatePasses: boolean | null): string {
 }
 
 export function rowSummary(stake: number | null, venue: string, type: string): string {
-  const money = stake === null || !Number.isFinite(stake) ? "Stake not set" : `$${stake}`;
+  const money = stake === null || !Number.isFinite(stake) ? "Per trade amount not set" : `$${stake}`;
   return `${money} · ${venue} · ${type}`;
 }
 

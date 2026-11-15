@@ -172,7 +172,7 @@ export function RiskManagementPanel() {
           {s.editable && !s.sameEverywhere && <p className="mt-1 text-xs">Your coins have different values; this shows the first coin's, and saving applies these values to every coin.</p>}
 
           <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-4">
-            {field("max_stake_usd", "Stake per trade", "$")}
+            {field("max_stake_usd", "Per Trade Amount in USD", "$")}
             {field("stop_loss_pct", "Stop-loss", "% of trade", "Required")}
             {s.values.trail_mode === "atr" ? field("trail_atr_mult", "Trailing (x ATR)", "x ATR(14)", "Required") : field("trailing_stop_pct", "Trailing stop", "% of trade", "Required")}
             {field("take_profit_pct", "Take-profit", "%", "Blank = none")}
@@ -182,7 +182,7 @@ export function RiskManagementPanel() {
           </div>
 
           <dl className="mt-4 grid grid-cols-1 gap-x-6 gap-y-1 font-mono text-xs sm:grid-cols-2">
-            <Row k="Stake per trade" v={`${usd(report.stakeUsd)}${report.assets.length > 0 ? ` (${report.assets.map((a) => `${a.asset} ${a.qty === null ? "size unknown" : a.qty.toPrecision(3)}`).join(", ")})` : ""}`} />
+            <Row k="Per Trade Amount in USD" v={`${usd(report.stakeUsd)}${report.assets.length > 0 ? ` (${report.assets.map((a) => `${a.asset} ${a.qty === null ? "size unknown" : a.qty.toPrecision(3)}`).join(", ")})` : ""}`} />
             <Row k="Stop distance" v={report.governingStopPct === null ? "none" : `${report.governingStopPct}% = ${usd(report.stopUsd)} a trade`} />
             <Row
               k="Trailing distance"

@@ -272,7 +272,7 @@ export function KeySettingsScreen({
     <section className={CARD} aria-label="Key settings">
       <StepHead screen="settings" title={strategy.name} />
       <div className="mt-4 grid gap-3">
-        <NumberField label="Stake per trade" value={String(draft["max_stake_usd"] ?? "")} prefix="$" onChange={(value) => onDraft("max_stake_usd", value)} />
+        <NumberField label="Per Trade Amount in USD" value={String(draft["max_stake_usd"] ?? "")} onChange={(value) => onDraft("max_stake_usd", value)} />
         {strategy.id === "pullback" ? (
           <>
             <SelectField label="Stop" value="under_wick" options={[{ value: "under_wick", label: "Under wick" }]} onChange={() => undefined} />
