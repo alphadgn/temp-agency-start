@@ -8,6 +8,7 @@ import { defineConfig } from "@lovable.dev/vite-tanstack-config";
 import { mcpPlugin } from "@lovable.dev/mcp-js/stacks/tanstack/vite";
 import type { Plugin } from "vite";
 import { fileURLToPath } from "node:url";
+import { webCryptoPkce } from "./scripts/pkce-resolution";
 
 const EVENTS_PACKAGE = fileURLToPath(new URL("./node_modules/events/events.js", import.meta.url));
 
@@ -35,5 +36,5 @@ export default defineConfig({
     // nitro/vite builds from this
     server: { entry: "server" },
   },
-  plugins: [mcpPlugin(), browserEvents()],
+  plugins: [mcpPlugin(), browserEvents(), webCryptoPkce()],
 });
