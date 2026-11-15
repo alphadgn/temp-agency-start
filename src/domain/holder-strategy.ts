@@ -1,14 +1,22 @@
 import { z } from "zod";
-import { evaluateLiveRoute } from "@/domain/live-route";
+import { evaluateLiveRoute, LIVE_MAX_LEVERAGE } from "@/domain/live-route";
 import { categoryRulesProblem } from "@/domain/category-rules";
 import { takeProfitShortfall } from "@/domain/fees";
 import { shortParamsSchema } from "@/domain/short";
 import { strategyRuleSchema, type StrategyRule } from "@/domain/strategy";
+import {
+  tradingTypeLabel,
+  tradingTypeSchema,
+  toLiveRouteType,
+  readStoredType,
+  readStoredVenue,
+  type TradingTypeId,
+} from "@/domain/trading-types";
 
 /**
  * Account Strategy builder. Objective, then venue, then the limits the desk
- * uses. Official MCP paths stay visible and locked. Live trading is not
- * activated here.
+ * uses. Official MCP paths and Kalshi stay visible and locked. They are not
+ * mapped onto the direct Kraken or Robinhood connections.
  */
 
 export const DESK_PATH_COPY =
@@ -38,20 +46,20 @@ export const VENUE_PATHS = [
   {
     id: "kraken_mcp",
     label: "Official Kraken MCP",
-    detail: "sends through the Kraken desk",
-    selectable: true,
+    detail: "Coming later",
+    selectable: false,
   },
   {
     id: "robinhood_mcp",
     label: "Official Robinhood MCP",
-    detail: "sends through the Robinhood desk",
-    selectable: true,
+    detail: "Coming later",
+    selectable: false,
   },
   {
     id: "kalshi",
     label: "Kalshi live trading",
-    detail: "prediction markets desk",
-    selectable: true,
+    detail: "Coming later",
+    selectable: false,
   },
 ] as const;
 
@@ -86,7 +94,7 @@ export const walletSetupSchema = z.object({
   asset: z.string().min(1).max(80),
   direction: z.enum(["long", "short"]),
   chain: z.enum(["robinhood_chain", "ethereum", "base", "arbitrum"]),
-  type: z.enum(["spot", "margin", "options", "futures", "perpetuals"]),
+  type: tradingTypeSchema,
   entry: z.object({
     logic: z.enum(["rsi", "mean", "breakout"]),
     rsi: z.string(),
@@ -111,6 +119,7 @@ export const holderStrategySchema = z
     objective: z.literal("user").default("user"),
     strategyId: z.string().max(128),
     through: z.enum(["kraken", "robinhood", "wallet"]),
+    tradingType: tradingTypeSchema.nullable().optional(),
     limits: spotLimitsSchema.nullable().default(null),
     wallet: walletSetupSchema.nullable().default(null),
   })
@@ -127,16 +136,26 @@ export const holderStrategySchema = z
         return;
       }
       const w = v.wallet;
-      const gate = evaluateLiveRoute({
-        mode: "wallet",
-        chain: w.chain,
-        type: w.type,
-        leverage: Number(w.size.leverage),
-        country: null,
-        tradingState: "running",
-      });
-      for (const reason of gate.reasons.filter((r) => !r.startsWith("Location unknown:")))
-        c.addIssue({ code: "custom", message: reason });
+      const liveType = toLiveRouteType(w.type);
+      if (!liveType) {
+        const leverage = Number(w.size.leverage);
+        if (!Number.isFinite(leverage) || leverage < 1 || leverage > LIVE_MAX_LEVERAGE)
+          c.addIssue({
+            code: "custom",
+            message: `Leverage must be from 1x to ${LIVE_MAX_LEVERAGE}x.`,
+          });
+      } else {
+        const gate = evaluateLiveRoute({
+          mode: "wallet",
+          chain: w.chain,
+          type: liveType,
+          leverage: Number(w.size.leverage),
+          country: null,
+          tradingState: "running",
+        });
+        for (const reason of gate.reasons.filter((r) => !r.startsWith("Location unknown:")))
+          c.addIssue({ code: "custom", message: reason });
+      }
       if (Number(w.size.dailyCap) < Number(w.size.stake))
         c.addIssue({ code: "custom", message: "Daily cap must cover a stake." });
       if (!Number.isInteger(Number(w.size.maxOpen)))
@@ -147,6 +166,8 @@ export const holderStrategySchema = z
     }
     if (v.wallet)
       c.addIssue({ code: "custom", message: "Chain and trading type are wallet-only fields." });
+    if (v.tradingType && v.tradingType !== "crypto_spot")
+      c.addIssue({ code: "custom", message: "Pick an available trading type." });
     if (!v.limits) {
       c.addIssue({ code: "custom", message: "Strategy and risk limits are required." });
       return;
@@ -176,10 +197,11 @@ export const holderStrategySchema = z
 
 export type HolderStrategy = z.infer<typeof holderStrategySchema>;
 
-/** Where a listed path sends its trades. */
+/**
+ * Direct venues only. Official MCP paths are not rewritten onto Kraken or
+ * Robinhood, so a locked path cannot fall through to the REST desks.
+ */
 export function underlyingVenue(id: string): SelectableVenue | null {
-  if (id === "kraken_mcp") return "kraken";
-  if (id === "robinhood_mcp") return "robinhood";
   return venueSelectable(id) ? id : null;
 }
 
@@ -223,6 +245,8 @@ export type DeskPlan =
 /** The saved account setup, as a paper strategy the existing desk can run. */
 export function deskPlan(setup: HolderStrategy): DeskPlan {
   if (setup.through === "wallet") return { ok: true, wire: "wallet_manual" };
+  if (setup.tradingType && setup.tradingType !== "crypto_spot")
+    return { ok: false, reason: "Pick an available trading type." };
   const limits = setup.limits;
   if (!limits) return { ok: false, reason: "Strategy and risk limits are required." };
   const minutes = CANDLE_MINUTES[limits.entry.candle];
@@ -329,8 +353,19 @@ export function deskPlan(setup: HolderStrategy): DeskPlan {
 
 export function savedSetupLabel(config: unknown): string {
   const parsed = holderStrategySchema.safeParse(config);
-  if (!parsed.success) return "Saved setup";
-  const venue = venueById(parsed.data.through)?.label ?? parsed.data.through;
-  const limits = parsed.data.limits ?? parsed.data.wallet;
-  return [venue, limits?.asset, limits?.direction].filter(Boolean).join(" · ");
+  if (parsed.success) {
+    const venue = venueById(parsed.data.through)?.label ?? parsed.data.through;
+    const type: TradingTypeId =
+      parsed.data.through === "wallet"
+        ? (parsed.data.wallet?.type ?? "crypto_spot")
+        : (parsed.data.tradingType ?? "crypto_spot");
+    const limits = parsed.data.limits ?? parsed.data.wallet;
+    return [venue, tradingTypeLabel(type), limits?.asset, limits?.direction]
+      .filter(Boolean)
+      .join(" · ");
+  }
+  const venueId = readStoredVenue(config);
+  const type = readStoredType(config);
+  if (!venueId || !type) return "Saved setup";
+  return [venueById(venueId)?.label ?? venueId, tradingTypeLabel(type)].filter(Boolean).join(" · ");
 }

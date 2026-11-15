@@ -83,7 +83,7 @@ export function changeLines(rule: Pick<StrategyRule, "max_stake_usd" | "stop_los
   const entryTo = cfg.order === "taker" ? "taker (market-priced limit)" : "maker limit";
   const exitTo = cfg.order === "taker" ? "taker" : cfg.order === "maker_entry_tp" ? "maker take-profit, taker stops" : "maker everything";
   return [
-    { label: "Stake", from: `$${rule.max_stake_usd}`, to: `$${stakeUsd}` },
+    { label: "Per Trade Amount in USD", from: `$${rule.max_stake_usd}`, to: `$${stakeUsd}` },
     { label: "Entry order type", from: "taker (market-priced limit)", to: entryTo },
     { label: "Exit order types", from: "taker", to: exitTo },
     { label: "Stop-loss", from: pct(rule.stop_loss_pct), to: stopLabel(cfg.stop) },

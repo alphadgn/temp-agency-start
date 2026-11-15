@@ -31,8 +31,8 @@ describe("Back 2 the Future apply rules", () => {
 
   it("the confirm dialog lists stake, order types, stop, trailing, TP and timeframe", () => {
     const lines = changeLines({ max_stake_usd: 4, stop_loss_pct: 3.5, trailing_stop_pct: 3.5, take_profit_pct: 3, candle_interval_minutes: 60 }, cfg, 60, 6);
-    expect(lines.map((l) => l.label)).toEqual(["Stake", "Entry order type", "Exit order types", "Stop-loss", "Trailing stop", "Take-profit", "Signal timeframe"]);
-    expect(lines[0]).toEqual({ label: "Stake", from: "$4", to: "$6" });
+    expect(lines.map((l) => l.label)).toEqual(["Per Trade Amount in USD", "Entry order type", "Exit order types", "Stop-loss", "Trailing stop", "Take-profit", "Signal timeframe"]);
+    expect(lines[0]).toEqual({ label: "Per Trade Amount in USD", from: "$4", to: "$6" });
   });
 });
 

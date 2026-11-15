@@ -1,14 +1,18 @@
 import { WALLET_CHAINS, MARGIN_CHAINS, leverageCeiling, type LiveMode, type WalletChain } from "@/domain/live-route";
+import { cn } from "@/lib/utils";
 import { STYLE_MODES, styleRoute, styleRulesProblem, venueLabel, type StyleRules } from "@/domain/style-rules";
 
 const MODE_LABEL: Record<LiveMode, string> = { kraken: "Kraken trading", robinhood: "Robinhood trading", wallet: "User strategy (your wallet)" };
 
-function Num({ label, value, onChange, step = "any", min }: { label: string; value: number | null | undefined; onChange: (n: number) => void; step?: string; min?: number }) {
+function Num({ label, value, onChange, step = "any", min, usd = false }: { label: string; value: number | null | undefined; onChange: (n: number) => void; step?: string; min?: number; usd?: boolean }) {
   return (
     <label className="block font-mono text-xs">
       <span className="block text-ink-muted">{label}</span>
-      <input type="number" step={step} min={min} value={value ?? ""} onChange={(e) => onChange(Number(e.target.value))}
-        className="mt-1 w-full border-2 border-line bg-background px-2 py-1.5 text-sm" />
+      <span className={cn("mt-1", usd ? "usd-amount" : "flex min-h-11 w-full items-center border-2 border-line bg-background px-2")}>
+        {usd ? <span className="usd-prefix">$</span> : null}
+        <input type="number" inputMode={usd ? "decimal" : undefined} step={step} min={min} value={value ?? ""} onChange={(e) => onChange(Number(e.target.value))}
+          className={usd ? "" : "min-w-0 flex-1 appearance-none border-0 bg-transparent p-0 text-base"} />
+      </span>
     </label>
   );
 }
@@ -50,8 +54,8 @@ export function StyleRulesEditor({ rules, onChange, country }: { rules: StyleRul
         <Num label="Leverage (x)" value={rules.leverage} min={1} onChange={(n) => set({ leverage: n })} />
       )}
       <div className="grid gap-3 sm:grid-cols-2">
-        <Num label="Stake per trade (USD)" value={rules.stakeUsd} onChange={(n) => set({ stakeUsd: n })} />
-        <Num label="Daily cap (USD)" value={rules.dailyCapUsd} onChange={(n) => set({ dailyCapUsd: n })} />
+        <Num usd label="Per Trade Amount in USD" value={rules.stakeUsd} onChange={(n) => set({ stakeUsd: n })} />
+        <Num usd label="Daily cap (USD)" value={rules.dailyCapUsd} onChange={(n) => set({ dailyCapUsd: n })} />
         <Num label="Stop-loss %" value={rules.stopLossPct} onChange={(n) => set({ stopLossPct: n })} />
         <Num label="Take-profit %" value={rules.takeProfitPct} onChange={(n) => set({ takeProfitPct: n })} />
         {rules.style === "perps" && <>

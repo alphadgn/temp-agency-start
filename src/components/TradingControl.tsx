@@ -4,7 +4,8 @@ import { Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 
-import { getTradingControl, setAutomatic, setTradingState } from "@/lib/trading.functions";
+import { StatusPill } from "@/components/start-flow/flow-ui";
+import { getTradingControl, setTradingState } from "@/lib/trading.functions";
 import { listAssignments, standDown } from "@/lib/assignments.functions";
 import { DESK_TITLE } from "@/domain/events";
 import { padTokenId } from "@/domain/token";
@@ -36,7 +37,6 @@ function when(iso: string): string {
 export function TradingControl() {
   const read = useServerFn(getTradingControl);
   const writeState = useServerFn(setTradingState);
-  const writeAuto = useServerFn(setAutomatic);
   const qc = useQueryClient();
   const query = useQuery({
     queryKey: ["trading-control"],
@@ -45,7 +45,6 @@ export function TradingControl() {
   });
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
-  const [confirmAuto, setConfirmAuto] = useState(false);
   /** The Stop window: closed, asking "Stop all or #", or listing the running jobs. */
   const [stopStep, setStopStep] = useState<"closed" | "ask" | "pick">("closed");
   const postingsFn = useServerFn(listAssignments);
@@ -98,114 +97,26 @@ export function TradingControl() {
     }
   };
 
-  const toggleAuto = async (on: boolean, notices?: boolean, agreed?: boolean) => {
-    setBusy(true);
-    setNotice(null);
-    try {
-      const r = await writeAuto({ data: { automatic: on, notices, agreed } });
-      setNotice(r.detail);
-      refreshAll();
-    } catch (e) {
-      setNotice(e instanceof Error ? e.message : "That did not complete.");
-    } finally {
-      setBusy(false);
-      setConfirmAuto(false);
-    }
-  };
-
   if (!c) return null;
 
   return (
-    <div className="trading-control border-b-2 border-line bg-sunk">
-      <div className="mx-auto max-w-6xl px-4 py-2">
-        <div className="trading-controls-row flex flex-wrap items-center gap-1.5">
-          <span
-            title={`${LABEL[c.state]} since ${when(c.changedAtIso)}`}
-            className={cn(
-              CHIP,
-              "trading-state-current gap-1.5",
-              c.state === "running"
-                ? "bg-lime"
-                : c.state === "paused"
-                  ? "bg-amber"
-                  : "bg-tie text-background",
-            )}
-          >
-            <span aria-hidden className="inline-block h-1.5 w-1.5 bg-current" />
-            {LABEL[c.state]}
-          </span>
-
-          {(["running", "paused", "stopped"] as const)
-            .filter((s) => s !== c.state)
-            .map((s) => (
-              <button
-                key={s}
-                type="button"
-                disabled={busy}
-                onClick={() => {
-                  if (s === "stopped") return setStopStep("ask");
-                  setStopStep("closed");
-                  void change(s);
-                }}
-                title={s === "stopped" ? "Stop all trading, or pick jobs to stop" : undefined}
-                className={cn(CHIP, "trading-state-action bg-paper disabled:opacity-50")}
-              >
-                {s === "running" ? "Resume" : s === "paused" ? "Pause" : "Stop"}
-              </button>
-            ))}
-
-          <span className="mx-1 hidden h-5 w-[2px] bg-line sm:inline-block" aria-hidden />
-
-          <div role="radiogroup" aria-label="Trade mode" className="flex">
-            {(
-              [
-                [false, "Manual", "Request per trade: a window asks you to accept each one"],
-                [true, "Automatic", "Your TEMPs trade autonomously inside your caps"],
-              ] as const
-            ).map(([auto, label, hint]) => (
-              <button
-                key={label}
-                type="button"
-                role="radio"
-                aria-checked={c.automatic === auto}
-                title={hint}
-                disabled={busy}
-                onClick={() => {
-                  if (c.automatic === auto) return;
-                  if (auto) setConfirmAuto(true);
-                  else void toggleAuto(false);
-                }}
-                className={cn(
-                  CHIP,
-                  "disabled:opacity-50 [&+&]:border-l-0",
-                  c.automatic !== auto
-                    ? "bg-paper"
-                    : auto
-                      ? "auto-glow relative z-10 border-[#1f8f4e] bg-[#3ddc84] text-[#0b2a17]"
-                      : "bg-lime",
-                )}
-              >
-                {label}
-              </button>
-            ))}
-          </div>
-
-          {c.automatic && (
-            <label className="trade-email ml-1 flex min-h-11 items-center gap-1.5 font-mono text-[10px] sm:min-h-7">
-              <input
-                type="checkbox"
-                checked={c.automaticNotices}
-                disabled={busy}
-                onChange={(e) => void toggleAuto(true, e.target.checked)}
-              />
-              email me each trade
-            </label>
-          )}
-        </div>
-      </div>
+    <div className="trading-control">
+      <StatusPill
+        label={c.state === "paused" ? "Paused" : c.state === "stopped" ? "Stopped" : "Running"}
+        busy={busy}
+        onPauseAll={() => {
+          setStopStep("closed");
+          void change("paused");
+        }}
+        onStopAll={() => setStopStep("ask")}
+        onResume={() => {
+          setStopStep("closed");
+          void change("running");
+        }}
+      />
 
       {stopStep !== "closed" && (
-        <div className="mx-auto max-w-6xl px-4 pb-3">
+        <div className="fixed inset-0 z-50 flex items-start justify-center bg-black/60 p-4">
           <div
             className="border-2 border-line bg-paper p-3 hard-sm"
             role="alertdialog"
@@ -302,37 +213,6 @@ export function TradingControl() {
         </div>
       )}
 
-      {confirmAuto && (
-        <div className="mx-auto max-w-6xl px-4 pb-3">
-          <div
-            className="border-2 border-line bg-paper p-3 hard-sm"
-            role="alertdialog"
-            aria-label="Switch Automatic on"
-          >
-            <p className="text-sm">
-              Automatic is switched on in one place: Go live on a strategy. That one dialog lists every
-              agreement (live funds, autonomous placement, automatic exits, venue terms) and the caps
-              as numbers, then switches everything together. Nothing is switched on from here.
-            </p>
-            <div className="mt-2 flex flex-wrap gap-2">
-              <StrategyLink
-                onClick={() => setConfirmAuto(false)}
-                className="stencil flex min-h-11 items-center border-2 border-line bg-amber px-3 py-1"
-              >
-                Open Strategy: Go live
-              </StrategyLink>
-              <button
-                type="button"
-                onClick={() => setConfirmAuto(false)}
-                className="stencil min-h-11 border-2 border-line bg-paper px-3 py-1"
-              >
-                Cancel
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-
       {notice && (
         <p className="mx-auto max-w-6xl px-4 pb-2 font-mono text-xs" role="status">
           <NoticeText text={notice} />
@@ -351,6 +231,46 @@ export function TradingControl() {
 }
 
 /** The part of a notice that says which strategy was armed, and its limits, in bold. */
+/** Pause all and Stop all in the menu. Same server path as the header pill. */
+export function MenuTradingActions({ onDone }: { onDone: () => void }) {
+  const writeState = useServerFn(setTradingState);
+  const qc = useQueryClient();
+  const [ask, setAsk] = useState(false);
+  const [busy, setBusy] = useState(false);
+  async function set(state: "paused" | "stopped") {
+    setBusy(true);
+    try {
+      await writeState({ data: { state } });
+      void qc.invalidateQueries({ queryKey: ["trading-control"] });
+      setAsk(false);
+      onDone();
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <div className="grid gap-2 py-3">
+      <button type="button" className="text-left font-display text-base font-bold uppercase tracking-tight" disabled={busy} onClick={() => void set("paused")}>
+        Pause all
+      </button>
+      <button type="button" className="text-left font-display text-base font-bold uppercase tracking-tight" disabled={busy} onClick={() => setAsk(true)}>
+        Stop all
+      </button>
+      {ask && (
+        <div role="alertdialog" aria-label="Stop all" className="border-2 border-line p-2 text-sm">
+          <p>Stop all trading? Open orders this app placed are cancelled. Protective exits stay.</p>
+          <button type="button" className="mt-2 underline" disabled={busy} onClick={() => void set("stopped")}>
+            Stop all
+          </button>
+          <button type="button" className="ml-3 underline" onClick={() => setAsk(false)}>
+            Cancel
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}
+
 function NoticeText({ text }: { text: string }) {
   const m = /(?:^|\.\s)([^.]*? was armed for you: \$[\d.,]+ a trade, \$[\d.,]+ a day)/.exec(text);
   if (!m) return <>{text}</>;

@@ -3,7 +3,8 @@ import { Link, useRouterState } from "@tanstack/react-router";
 import { useAuth } from "@/lib/auth";
 import { requestWalletDialog } from "@/lib/wallet-slots";
 import { WalletConnect } from "@/components/WalletConnect";
-import { TradingControl } from "@/components/TradingControl";
+import { MenuTradingActions, TradingControl } from "@/components/TradingControl";
+import { PriceHistory } from "@/components/PriceHistory";
 import { MENU, menuDestinationFor } from "@/lib/sections";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { supabase } from "@/integrations/supabase/client";
@@ -20,6 +21,7 @@ export function TopNav() {
   const pathname = useRouterState({ select: (router) => router.location.pathname });
   const currentDestination = menuDestinationFor(pathname);
   const [menu, setMenu] = useState(false);
+  const [sources, setSources] = useState(false);
   const [artwork, setArtwork] = useState(DEFAULT_ARTWORK);
   const [isArtworkAdmin, setIsArtworkAdmin] = useState(false);
   const [artworkError, setArtworkError] = useState("");
@@ -154,7 +156,7 @@ export function TopNav() {
             </Link>
           )}
           <WalletConnect />
-
+          {user && <TradingControl />}
           <ThemeToggle />
 
           <button
@@ -170,8 +172,6 @@ export function TopNav() {
         </div>
       </div>
       </div>
-      {user && <TradingControl />}
-
       {menu && (
         <div
           className="fixed inset-0 z-50 flex justify-end bg-ink/40"
@@ -208,6 +208,23 @@ export function TopNav() {
                   </Link>
                 </li>
               ))}
+              <li className="border-b-2 border-line-soft">
+                <button
+                  type="button"
+                  className="block py-3 text-left font-display text-base font-bold uppercase tracking-tight"
+                  onClick={() => {
+                    setMenu(false);
+                    setSources(true);
+                  }}
+                >
+                  Data sources
+                </button>
+              </li>
+              {user && (
+                <li className="border-b-2 border-line-soft">
+                  <MenuTradingActions onDone={() => setMenu(false)} />
+                </li>
+              )}
               {staff?.isStaff && (
                 <li className="border-b-2 border-line-soft">
                   <Link to="/admin" onClick={() => setMenu(false)} aria-current={currentDestination === "/admin" ? "page" : undefined} data-current={currentDestination === "/admin" ? "true" : undefined} className="site-menu-link block px-3 py-3 font-display text-base font-bold uppercase">
@@ -258,6 +275,19 @@ export function TopNav() {
               {artworkError && <p role="alert" className="mt-3 font-mono text-xs text-tie">{artworkError}</p>}
             </section>}
           </nav>
+        </div>
+      )}
+      {sources && (
+        <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/60 p-4 sm:items-center" role="dialog" aria-modal="true" aria-label="Data sources">
+          <div className="max-h-[80dvh] w-full max-w-md overflow-y-auto rounded-2xl border border-line bg-sunk p-4">
+            <div className="flex items-center justify-between">
+              <h2 className="text-lg font-semibold">Data sources</h2>
+              <button type="button" onClick={() => setSources(false)} className="text-sm underline">
+                Close
+              </button>
+            </div>
+            <PriceHistory className="mt-3" />
+          </div>
         </div>
       )}
     </header>

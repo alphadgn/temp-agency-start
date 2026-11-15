@@ -45,7 +45,7 @@ const fmtDefault = (s: ParamSpec): string => {
   return `${s.unit === "$" ? "$" : ""}${v}${s.unit && s.unit !== "$" ? ` ${s.unit}` : ""}`;
 };
 
-const BTN = "stencil min-h-11 border-2 border-line bg-paper px-3 py-2 text-xs hard-sm disabled:opacity-50";
+const BTN = "settings-step stencil disabled:opacity-50";
 
 export function StrategyParamsEditor({
   title,
@@ -113,26 +113,43 @@ export function StrategyParamsEditor({
         : null;
     const id = `param-${s.key}`;
     return (
-      <div key={s.key} className="flex flex-col gap-1 border-b border-line-soft pb-2">
-        <div className="flex flex-wrap items-baseline justify-between gap-x-2">
-          <label htmlFor={id} className="font-semibold">
+      <div key={s.key} className="flex w-full flex-col items-stretch gap-1 border-b border-line-soft pb-2 text-left">
+        <div className="flex flex-col gap-1">
+          <label htmlFor={id} className="text-sm font-semibold">
             <Glossed text={s.label} />
-            {s.unit && s.kind === "number" ? `, ${s.unit}` : ""}
+            {s.unit && s.unit !== "$" && s.kind === "number" ? `, ${s.unit}` : ""}
           </label>
-          <span className="flex items-center gap-2 text-ink-muted">
+          <span className="flex items-center gap-2 text-sm text-ink-muted">
             default {fmtDefault(s)}
             <button
               type="button"
               aria-expanded={help[s.key] === true}
               aria-label={`What ${s.label} does`}
               onClick={() => setHelp({ ...help, [s.key]: !help[s.key] })}
-              className="size-6 border-2 border-line bg-paper text-[11px] leading-none"
+              className="settings-help inline-flex size-11 items-center justify-center text-sm leading-none"
             >
               ?
             </button>
           </span>
         </div>
-        {s.kind === "number" && (
+        {s.kind === "number" && s.unit === "$" && (
+          <span className="usd-amount">
+            <span className="usd-prefix">$</span>
+            <input
+              id={id}
+              type="number"
+              inputMode="decimal"
+              min={s.min}
+              max={s.max}
+              step={s.step ?? (s.integer ? 1 : 0.01)}
+              value={d[s.key] as string}
+              placeholder={s.blank ? "blank" : undefined}
+              onChange={(e) => setD({ ...d, [s.key]: e.target.value })}
+              className="min-w-0 flex-1 appearance-none border-0 bg-transparent p-0 text-base text-ink outline-none"
+            />
+          </span>
+        )}
+        {s.kind === "number" && s.unit !== "$" && (
           <input
             id={id}
             type="number"
@@ -200,7 +217,7 @@ export function StrategyParamsEditor({
 
   const isReview = current.id === "review";
   return (
-    <section className="mt-3 border-2 border-line p-3 font-mono text-[11px]" aria-label={title}>
+    <section className="settings-editor mt-3 border-2 border-line p-3 text-left text-sm" aria-label={title}>
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <p className="stencil text-xs">{title}</p>
         {requireChange && (
@@ -218,7 +235,7 @@ export function StrategyParamsEditor({
               // Earlier steps can always be revisited; later ones only once every step before them is answered.
               disabled={i > step && steps.slice(0, i).some((x) => stepProblems(x, d).length > 0)}
               onClick={() => setStep(i)}
-              className={`border-2 border-line px-2 py-1 text-[10px] disabled:opacity-50 ${i === step ? "accent-fill" : "bg-paper"}`}
+              className="settings-step disabled:opacity-50"
             >
               {i + 1}. {st.label}
             </button>
