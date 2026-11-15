@@ -3,6 +3,7 @@ import { z } from "zod";
 
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { evaluateLiveRoute, liveXpFor, LIVE_ROUTE_ACTIVE, type LiveRouteDecision } from "@/domain/live-route";
+import { checkedRouteResult } from "@/domain/robinhood-mcp";
 
 const input = z.object({
   mode: z.enum(["kraken", "robinhood", "wallet"]),
@@ -32,7 +33,7 @@ export const setTradingCountry = createServerFn({ method: "POST" })
     return { ok: true };
   });
 
-/** Runs the safety gates and saves the setup. Live trading is off: nothing is placed. */
+/** Runs the safety gates and saves the setup. Never places an order. */
 export const submitLiveRoute = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: unknown) => input.parse(d))
@@ -47,12 +48,12 @@ export const submitLiveRoute = createServerFn({ method: "POST" })
     await requireHolder(context.userId);
     const eligibility = await holderEntryProblem(context.userId, "live");
     if (eligibility) { decision.allowed = false; decision.reasons.push(eligibility); }
-    // Placement stays off in this build; the setup is still recorded.
-    const placed = decision.allowed && LIVE_ROUTE_ACTIVE;
-    await supabaseAdmin.from("live_trade_setups").insert({
+    const checked = checkedRouteResult(decision.allowed);
+    const { error } = await supabaseAdmin.from("live_trade_setups").insert({
       user_id: context.userId, live_mode: data.mode, chain: data.chain ?? null,
       trading_type: data.type ?? null, route: decision.route ?? "incomplete", leverage: data.leverage, country,
-      allowed: decision.allowed, blocked_reasons: decision.reasons, placed, live_xp: liveXpFor(placed),
+      allowed: decision.allowed, blocked_reasons: decision.reasons, placed: checked.placed, live_xp: liveXpFor(checked.placed),
     });
-    return { ...decision, placed, note: decision.allowed ? "Allowed. Live trading is not active, so no order was placed. Setup saved." : "Not allowed. Setup saved with the reasons." };
+    if (error) throw new Error("Could not save route check. No order was placed.");
+    return { ...decision, ...checked };
   });

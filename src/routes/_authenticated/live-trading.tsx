@@ -15,7 +15,7 @@ export const Route = createFileRoute("/_authenticated/live-trading")({
       {
         name: "description",
         content:
-          "Real money: the Polymarket signing key, the Kraken spot connection, the Robinhood connection and the Kalshi key your TEMPs trade through.",
+          "Manage Kraken, Robinhood Crypto API keys, Robinhood Agentic OAuth, prediction-market and Kalshi connections with explicit real-funds safeguards.",
       },
       { property: "og:title", content: "Live Trading Settings: TEMP Agency" },
       { property: "og:description", content: "Manage the venue connections and explicit real-funds trading settings used by your TEMPs." },
@@ -33,7 +33,7 @@ function LiveTradingPage() {
       <h1 className="text-2xl">Live Trading Settings</h1>
       <p className="mt-2 max-w-3xl text-sm">
         This is real money. Your TEMPs trade through the venues connected here: the prediction
-        market through the signing key, Kraken spot through your API key, and Robinhood through its API key. Disconnect any one
+        market through the signing key, Kraken spot through your API key, and Robinhood crypto through its Crypto API key. Robinhood equities use a separate Agentic (MCP) OAuth connection and dedicated account. Disconnect any one
         at any time and nothing more is placed there.
       </p>
       <LiveRoutePanel />

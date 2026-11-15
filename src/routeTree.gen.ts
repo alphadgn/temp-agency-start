@@ -49,6 +49,7 @@ import { Route as TutorialPaperRouteImport } from './routes/tutorial.paper'
 import { Route as DotlovableOauthConsentRouteImport } from './routes/[.]lovable.oauth.consent'
 import { Route as AuthenticatedStrategyIndexRouteImport } from './routes/_authenticated/strategy.index'
 import { Route as AuthenticatedTempsIdRouteImport } from './routes/_authenticated/temps.$id'
+import { Route as ApiRobinhoodMcpCallbackRouteImport } from './routes/api/robinhood-mcp/callback'
 import { Route as AuthenticatedStrategyVenueIndexRouteImport } from './routes/_authenticated/strategy.$venue.index'
 import { Route as AuthenticatedStrategyVenueCategoryRouteImport } from './routes/_authenticated/strategy.$venue.$category'
 import { Route as ApiPublicCronPaperTournamentRouteImport } from './routes/api/public/cron/paper-tournament'
@@ -262,6 +263,11 @@ const AuthenticatedTempsIdRoute = AuthenticatedTempsIdRouteImport.update({
   path: '/temps/$id',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const ApiRobinhoodMcpCallbackRoute = ApiRobinhoodMcpCallbackRouteImport.update({
+  id: '/api/robinhood-mcp/callback',
+  path: '/api/robinhood-mcp/callback',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AuthenticatedStrategyVenueIndexRoute =
   AuthenticatedStrategyVenueIndexRouteImport.update({
     id: '/strategy/$venue/',
@@ -341,6 +347,7 @@ export interface FileRoutesByFullPath {
   '/tutorial/paper': typeof TutorialPaperRoute
   '/.lovable/oauth/consent': typeof DotlovableOauthConsentRoute
   '/temps/$id': typeof AuthenticatedTempsIdRoute
+  '/api/robinhood-mcp/callback': typeof ApiRobinhoodMcpCallbackRoute
   '/strategy/': typeof AuthenticatedStrategyIndexRoute
   '/strategy/$venue/$category': typeof AuthenticatedStrategyVenueCategoryRoute
   '/api/public/cron/paper-tournament': typeof ApiPublicCronPaperTournamentRoute
@@ -389,6 +396,7 @@ export interface FileRoutesByTo {
   '/tutorial/paper': typeof TutorialPaperRoute
   '/.lovable/oauth/consent': typeof DotlovableOauthConsentRoute
   '/temps/$id': typeof AuthenticatedTempsIdRoute
+  '/api/robinhood-mcp/callback': typeof ApiRobinhoodMcpCallbackRoute
   '/strategy': typeof AuthenticatedStrategyIndexRoute
   '/strategy/$venue/$category': typeof AuthenticatedStrategyVenueCategoryRoute
   '/api/public/cron/paper-tournament': typeof ApiPublicCronPaperTournamentRoute
@@ -439,6 +447,7 @@ export interface FileRoutesById {
   '/tutorial/paper': typeof TutorialPaperRoute
   '/.lovable/oauth/consent': typeof DotlovableOauthConsentRoute
   '/_authenticated/temps/$id': typeof AuthenticatedTempsIdRoute
+  '/api/robinhood-mcp/callback': typeof ApiRobinhoodMcpCallbackRoute
   '/_authenticated/strategy/': typeof AuthenticatedStrategyIndexRoute
   '/_authenticated/strategy/$venue/$category': typeof AuthenticatedStrategyVenueCategoryRoute
   '/api/public/cron/paper-tournament': typeof ApiPublicCronPaperTournamentRoute
@@ -489,6 +498,7 @@ export interface FileRouteTypes {
     | '/tutorial/paper'
     | '/.lovable/oauth/consent'
     | '/temps/$id'
+    | '/api/robinhood-mcp/callback'
     | '/strategy/'
     | '/strategy/$venue/$category'
     | '/api/public/cron/paper-tournament'
@@ -537,6 +547,7 @@ export interface FileRouteTypes {
     | '/tutorial/paper'
     | '/.lovable/oauth/consent'
     | '/temps/$id'
+    | '/api/robinhood-mcp/callback'
     | '/strategy'
     | '/strategy/$venue/$category'
     | '/api/public/cron/paper-tournament'
@@ -586,6 +597,7 @@ export interface FileRouteTypes {
     | '/tutorial/paper'
     | '/.lovable/oauth/consent'
     | '/_authenticated/temps/$id'
+    | '/api/robinhood-mcp/callback'
     | '/_authenticated/strategy/'
     | '/_authenticated/strategy/$venue/$category'
     | '/api/public/cron/paper-tournament'
@@ -614,6 +626,7 @@ export interface RootRouteChildren {
   TutorialLiveRoute: typeof TutorialLiveRoute
   TutorialPaperRoute: typeof TutorialPaperRoute
   DotlovableOauthConsentRoute: typeof DotlovableOauthConsentRoute
+  ApiRobinhoodMcpCallbackRoute: typeof ApiRobinhoodMcpCallbackRoute
   ApiPublicCronPaperTournamentRoute: typeof ApiPublicCronPaperTournamentRoute
   ApiPublicCronReconcileOrdersRoute: typeof ApiPublicCronReconcileOrdersRoute
   ApiPublicCronRunDesksRoute: typeof ApiPublicCronRunDesksRoute
@@ -903,6 +916,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedTempsIdRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/api/robinhood-mcp/callback': {
+      id: '/api/robinhood-mcp/callback'
+      path: '/api/robinhood-mcp/callback'
+      fullPath: '/api/robinhood-mcp/callback'
+      preLoaderRoute: typeof ApiRobinhoodMcpCallbackRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/_authenticated/strategy/$venue/': {
       id: '/_authenticated/strategy/$venue/'
       path: '/strategy/$venue'
@@ -1034,6 +1054,7 @@ const rootRouteChildren: RootRouteChildren = {
   TutorialLiveRoute: TutorialLiveRoute,
   TutorialPaperRoute: TutorialPaperRoute,
   DotlovableOauthConsentRoute: DotlovableOauthConsentRoute,
+  ApiRobinhoodMcpCallbackRoute: ApiRobinhoodMcpCallbackRoute,
   ApiPublicCronPaperTournamentRoute: ApiPublicCronPaperTournamentRoute,
   ApiPublicCronReconcileOrdersRoute: ApiPublicCronReconcileOrdersRoute,
   ApiPublicCronRunDesksRoute: ApiPublicCronRunDesksRoute,
