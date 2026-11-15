@@ -5,10 +5,12 @@ import { useServerFn } from "@tanstack/react-start";
 import { WALLET_CHAINS, routeFor, isHandoff, leverageCeiling, modesForType, LIVE_MAX_LEVERAGE, PERPS_VENUE_LABEL, type LiveMode, type WalletChain, type WalletTradingType } from "@/domain/live-route";
 import { Button } from "@/components/ui/button";
 import { readLiveRouteContext, setTradingCountry, submitLiveRoute } from "@/lib/live-route.functions";
+import { robinhoodStatus } from "@/lib/venues.functions";
+import { robinhoodMcpStatus } from "@/lib/robinhood-mcp.functions";
 
 const MODES: { id: LiveMode; label: string; note: string }[] = [
   { id: "kraken", label: "Kraken trading", note: "Existing Direct API path. This path is how the trade is sent." },
-  { id: "robinhood", label: "Robinhood trading", note: "Existing stored-key path. This path is how the trade is sent." },
+  { id: "robinhood", label: "Robinhood trading", note: "Crypto: Crypto API key. Equities: Agentic (MCP) OAuth." },
   { id: "wallet", label: "User strategy", note: "Trades from your own connected personal wallet." },
 ];
 const TYPES: { id: WalletTradingType; label: string; status: string; tone: string; note: string }[] = [
@@ -27,6 +29,10 @@ export function LiveRoutePanel() {
   const submit = useServerFn(submitLiveRoute);
   const saveCountry = useServerFn(setTradingCountry);
   const ctx = useQuery({ queryKey: ["live-route"], queryFn: () => read() });
+  const readCrypto = useServerFn(robinhoodStatus);
+  const readAgentic = useServerFn(robinhoodMcpStatus);
+  const crypto = useQuery({ queryKey: ["robinhood-status"], queryFn: () => readCrypto() });
+  const agentic = useQuery({ queryKey: ["robinhood-mcp-status"], queryFn: () => readAgentic() });
   const [mode, setMode] = useState<LiveMode | null>(null);
   const [chain, setChain] = useState<WalletChain | null>(null);
   const [type, setType] = useState<WalletTradingType | null>(null);
@@ -54,7 +60,7 @@ export function LiveRoutePanel() {
     <section className="mt-6 min-w-0 overflow-hidden border-2 border-foreground bg-card p-4">
       <h2 className="text-xl">Live trading route</h2>
       <p className="mt-1 text-sm text-muted-foreground">
-        Live trading is not active. Checking a route runs the safety gates and saves the setup; no order is placed.
+        Checking a route runs the safety gates and saves the setup; no order is placed.
       </p>
 
       <div className="mt-3 text-sm">
@@ -73,6 +79,13 @@ export function LiveRoutePanel() {
           </Button>
         ))}
       </div>
+
+      {mode === "robinhood" && <div className="mt-3 border-y-2 border-line py-3 text-sm">
+        <p>Crypto pairs · Robinhood Crypto API key · {crypto.isPending || crypto.isError ? "status unknown" : crypto.data?.connected ? "connected" : "not connected"}</p>
+        <p className="mt-1">Equities · Robinhood Agentic (MCP) OAuth · {agentic.isPending || agentic.isError ? "status unknown" : agentic.data?.connected ? "connected" : "not connected"}</p>
+        {agentic.data?.accountLabel && <p className="mt-1 font-mono text-xs">{agentic.data.accountLabel}</p>}
+        <p className="mt-2 text-xs text-ink-muted">Agentic uses its dedicated account. Equity execution remains unavailable until the advertised order tools and execution safeguards are verified. Pending Robinhood approval is not a fill.</p>
+      </div>}
 
       {mode && mode !== "wallet" && (
         <label className="mt-4 block text-sm">

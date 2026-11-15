@@ -2753,6 +2753,84 @@ export type Database = {
         }
         Relationships: []
       }
+      robinhood_mcp_connections: {
+        Row: {
+          account_label: string | null
+          capabilities: Json
+          client_id: string
+          expires_at: string
+          metadata: Json
+          refresh_lease_until: string | null
+          tokens_enc: string
+          tools: Json
+          updated_at: string
+          user_id: string
+          verified_at: string | null
+        }
+        Insert: {
+          account_label?: string | null
+          capabilities?: Json
+          client_id: string
+          expires_at: string
+          metadata: Json
+          refresh_lease_until?: string | null
+          tokens_enc: string
+          tools?: Json
+          updated_at?: string
+          user_id: string
+          verified_at?: string | null
+        }
+        Update: {
+          account_label?: string | null
+          capabilities?: Json
+          client_id?: string
+          expires_at?: string
+          metadata?: Json
+          refresh_lease_until?: string | null
+          tokens_enc?: string
+          tools?: Json
+          updated_at?: string
+          user_id?: string
+          verified_at?: string | null
+        }
+        Relationships: []
+      }
+      robinhood_mcp_pending: {
+        Row: {
+          browser_hash: string
+          client_id: string
+          created_at: string
+          expires_at: string
+          metadata: Json
+          redirect_uri: string
+          state_hash: string
+          user_id: string
+          verifier_enc: string
+        }
+        Insert: {
+          browser_hash: string
+          client_id: string
+          created_at?: string
+          expires_at: string
+          metadata: Json
+          redirect_uri: string
+          state_hash: string
+          user_id: string
+          verifier_enc: string
+        }
+        Update: {
+          browser_hash?: string
+          client_id?: string
+          created_at?: string
+          expires_at?: string
+          metadata?: Json
+          redirect_uri?: string
+          state_hash?: string
+          user_id?: string
+          verifier_enc?: string
+        }
+        Relationships: []
+      }
       service_config: {
         Row: {
           created_at: string
@@ -3242,9 +3320,33 @@ export type Database = {
         Returns: boolean
       }
       claim_mail_test: { Args: { p_key_hash: string }; Returns: boolean }
+      claim_robinhood_mcp_refresh: {
+        Args: { p_user_id: string }
+        Returns: boolean
+      }
       claim_suggestion_research: {
         Args: { _token: string; _user_id: string }
         Returns: boolean
+      }
+      consume_robinhood_mcp_state: {
+        Args: { p_browser_hash: string; p_hash: string }
+        Returns: {
+          browser_hash: string
+          client_id: string
+          created_at: string
+          expires_at: string
+          metadata: Json
+          redirect_uri: string
+          state_hash: string
+          user_id: string
+          verifier_enc: string
+        }[]
+        SetofOptions: {
+          from: "*"
+          to: "robinhood_mcp_pending"
+          isOneToOne: false
+          isSetofReturn: true
+        }
       }
       consume_siwe_nonce: {
         Args: { _expires_at: string; _nonce: string }

@@ -1,5 +1,14 @@
 # Roadmap
 
+## 2026-11-15: Robinhood Agentic MCP
+- [x] Add encrypted, server-only OAuth pending/connection storage, same-origin HTTPS callback, PKCE/DCR, refresh lease and disconnect. Additive migration applied; existing credentials unchanged.
+- [x] Discover advertised MCP tools, persist catalog/mapping and fail closed on missing or changed capabilities; read-only accounts/balance verification uses only explicitly read-only advertised tools.
+- [x] Add Agentic settings and crypto/equity connection readback without altering crypto or Kraken execution.
+- [x] Route checks always save placed=false; tested review-before-place and pending-human-approval preparation. No equity placement endpoint exposed.
+- [x] 48 focused OAuth/security/trading tests pass; preview build OK; invalid callback redirects safely without leaking parameters.
+- [ ] Real OAuth/tools/account readback and authenticated desktop/mobile settings acceptance: requester session hits existing wallet gate; requires wallet-verified session, Robinhood Agentic beta authorization and revised HTTPS callback deployment. Not published; no orders placed.
+- [ ] Future live equity placement: blocked pending actual advertised input/output contract, account selection, supervisor integration and reconciliation verification; never substituted the crypto executor or bypassed its gates.
+
 ## 2026-11-14: Agency Automation box and current-page menu
 - [x] Move the existing Automation box out of the global header area to Agency/My Desk, immediately above Desk details only.
 - [x] Highlight the menu's current section across child pages using Classic/Smooth theme tokens.

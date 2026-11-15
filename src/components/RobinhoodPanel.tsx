@@ -6,6 +6,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { connectRobinhood, disconnectRobinhood, robinhoodStatus, verifyRobinhood } from "@/lib/venues.functions";
 import { MoneyMode } from "@/components/MoneyMode";
 import { venueSelectedClass } from "@/lib/venue-style";
+import { RobinhoodAgenticPanel } from "@/components/RobinhoodAgenticPanel";
 
 /** Same pattern as the Kraken panel: paste a key, verify, disconnect. */
 export function RobinhoodPanel() {
@@ -40,6 +41,7 @@ export function RobinhoodPanel() {
         <h2 className="text-base">Robinhood</h2>
         <MoneyMode mode="live" />
       </div>
+      <h3 className="mt-3 text-sm">Robinhood Crypto API key</h3>
       <p className="mt-2 font-mono text-xs">
         {q.isLoading ? "Checking..." : cap?.connected ? "Connected" : "Not connected"}
       </p>
@@ -108,6 +110,7 @@ export function RobinhoodPanel() {
         </button>
       </div>
       {v.data && <p className="mt-2 font-mono text-[11px]">{v.data.detail}</p>}
+      <RobinhoodAgenticPanel />
     </VenueSurface>
   );
 }
