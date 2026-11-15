@@ -46,8 +46,9 @@ function callbackUrl(): string {
   const request = getRequest();
   const candidate = request.headers.get("origin") ?? new URL(request.url).origin;
   const trusted = new Set(["https://tempagency.wtf", "https://www.tempagency.wtf", "https://temp-agency-start.lovable.app", "https://id-preview--60340ce7-be6d-4c5a-a682-85e559b063d5.lovable.app"]);
-  // Development can prepare a real redirect, but completion needs the published HTTPS revision.
-  return `${trusted.has(candidate) ? candidate : "https://tempagency.wtf"}${ROBINHOOD_CALLBACK_PATH}`;
+  // A cross-origin fallback would lose the HttpOnly binding cookie on return.
+  if (!trusted.has(candidate)) throw new Error("Open Live Trading Settings on the HTTPS app before connecting Robinhood Agentic.");
+  return `${candidate}${ROBINHOOD_CALLBACK_PATH}`;
 }
 export async function startConnect(userId: string) {
   const metadata = await discoverRobinhoodOAuth();

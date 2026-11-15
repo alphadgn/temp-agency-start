@@ -6,6 +6,8 @@ import { z } from "zod";
 import { ROBINHOOD_MCP_URL, CAPABILITIES, advertisedToolSchema, mapCapabilities, requireCapability, type AdvertisedTool, type CapabilityMap, type McpCapability } from "@/domain/robinhood-mcp";
 import { accessToken, loadConnection } from "@/lib/robinhood-mcp-auth.server";
 
+class CapabilityError extends Error {}
+
 const fingerprint = (tool: AdvertisedTool) => createHash("sha256").update(JSON.stringify({ name: tool.name, description: tool.description, inputSchema: tool.inputSchema, annotations: tool.annotations })).digest("hex");
 const fingerprintsOf = (tools: AdvertisedTool[]) => Object.fromEntries(tools.map((tool) => [tool.name, fingerprint(tool)]));
 
@@ -29,8 +31,9 @@ async function withClient<T>(userId: string, work: (client: Client) => Promise<T
     try {
       await client.connect(transport);
       return await work(client);
-    } catch {
+    } catch (error) {
       if (unauthorized && attempt === 0 && retrySafe) continue;
+      if (error instanceof CapabilityError) throw error;
       throw new Error(unauthorized ? "Robinhood Agentic authorization expired. Reconnect if Verify cannot refresh it." : "Robinhood Agentic request could not be completed. No order was sent by this connection check.");
     } finally {
       await client.close().catch(() => undefined);
@@ -67,12 +70,14 @@ export async function callRobinhoodMcpRead(userId: string, capability: "accounts
   const mapping = z.record(z.string(), z.object({ name: z.string(), schema: z.string() })).parse(row.capabilities) as CapabilityMap;
   return withClient(userId, async (client) => {
     const tools = await listAllTools(client);
-    const tool = requireCapability(mapping, tools, fingerprintsOf(tools), capability);
+    let tool: AdvertisedTool;
+    try { tool = requireCapability(mapping, tools, fingerprintsOf(tools), capability); }
+    catch { throw new CapabilityError(`Robinhood Agentic unmatched capability: ${capability}. Verify the connection to inspect its current tools.`); }
     const validator = new CfWorkerJsonSchemaValidator();
     const checked = validator.getValidator(tool.inputSchema)(args);
-    if (!checked.valid) throw new Error(`Robinhood Agentic ${capability} requires account parameters advertised by its tool. No account was guessed.`);
+    if (!checked.valid) throw new CapabilityError(`Robinhood Agentic ${capability} requires account parameters advertised by its tool. No account was guessed.`);
     const result = await client.callTool({ name: tool.name, arguments: args }, undefined, { timeout: 20000 });
-    if (result.isError) throw new Error(`Robinhood Agentic ${capability} was refused.`);
+    if (result.isError) throw new CapabilityError(`Robinhood Agentic ${capability} was refused.`);
     return result;
   });
 }
