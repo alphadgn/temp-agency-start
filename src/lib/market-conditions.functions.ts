@@ -10,7 +10,7 @@ export interface MarketConditionRow {
   readonly confidence: "low" | "medium" | "high";
   readonly entryIdea: string | null;
   readonly invalidation: number | null;
-  readonly indicators: { rsi14: number | null; ema20: number | null; ema50: number | null; trend: string; volumeRatio: number | null };
+  readonly indicators: { rsi14: number | null; ema20: number | null; ema50: number | null; trend: string; volumeRatio: number | null; confluence?: import("@/domain/market-confluence").Confluence };
   readonly reason: string;
 }
 
@@ -32,7 +32,7 @@ export const readMarketConditions = createServerFn({ method: "GET" })
         confidence: r.confidence as MarketConditionRow["confidence"],
         entryIdea: r.entry_idea,
         invalidation: r.invalidation === null ? null : Number(r.invalidation),
-        indicators: r.indicators as MarketConditionRow["indicators"],
+        indicators: r.indicators as unknown as MarketConditionRow["indicators"],
         reason: r.reason,
       })),
     };

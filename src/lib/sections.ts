@@ -63,3 +63,18 @@ export const MENU: readonly Tab[] = [
   { label: "Jobs", to: "/jobs" },
   { label: "Profile", to: "/profile" },
 ];
+
+/** Resolve section tabs and nested detail pages to their top-level menu destination. */
+export function menuDestinationFor(pathname: string): string | null {
+  const path = pathname.replace(/\/+$/, "") || "/";
+  const within = (base: string) => path === base || path.startsWith(`${base}/`);
+  if (within("/admin")) return "/admin";
+  if (within("/profile")) return "/profile";
+  if (within("/temps")) return "/hire";
+  for (const [key, section] of Object.entries(SECTIONS)) {
+    if (section.tabs.some((tab) => within(tab.to))) {
+      return key === "how" ? "/how-it-works" : key === "agency" ? "/dashboard" : key === "temps" ? "/hire" : "/jobs";
+    }
+  }
+  return null;
+}

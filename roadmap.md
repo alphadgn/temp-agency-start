@@ -1,5 +1,16 @@
 # Roadmap
 
+## 2026-11-14: Agency Automation box and current-page menu
+- [x] Move the existing Automation box out of the global header area to Agency/My Desk, immediately above Desk details only.
+- [x] Highlight the menu's current section across child pages using Classic/Smooth theme tokens.
+- [x] 27 focused tests pass; preview build OK; mobile menu and child-page highlight checked in both displays/themes; Automation removed from shared shell.
+- [ ] Signed-in Agency visual readback requires a wallet-verified holder session unavailable here; dashboard placement is implemented above Desk details. No publish or trading changes.
+
+## 2026-11-14: Smooth default and OpenSea Listed
+- [x] Make Smooth the default, preserving explicit Classic choices and independent theme.
+- [x] Replace unavailable Listed value with verified OpenSea listing data, never a guessed count; mobile reads 86 (3.9%).
+- [x] 22 focused tests pass, preview build OK, mobile homepage and saved display reload verified; no publish or trading changes.
+
 ## 2026-11-12: preview-only Classic / Smooth display
 - [x] Landing-only Display switch, device persistence and before-paint html preference, independent light/dark theme.
 - [x] Smooth semantic tokens and grouped presentation across app; existing artwork, banner and scroll retained.

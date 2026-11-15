@@ -3,9 +3,10 @@ import { DISPLAY_BOOT_SCRIPT, DISPLAY_KEY, normalizeDisplay, setDisplay } from "
 
 afterEach(() => vi.unstubAllGlobals());
 describe("device display preference", () => {
-  it("defaults to Classic for missing or invalid values", () => {
-    expect(normalizeDisplay(null)).toBe("classic");
-    expect(normalizeDisplay("invalid")).toBe("classic");
+  it("defaults to Smooth for missing or invalid values and respects saved Classic", () => {
+    expect(normalizeDisplay(null)).toBe("smooth");
+    expect(normalizeDisplay("invalid")).toBe("smooth");
+    expect(normalizeDisplay("classic")).toBe("classic");
     expect(normalizeDisplay("smooth")).toBe("smooth");
   });
   it("persists Smooth on html without changing the theme", () => {
@@ -25,13 +26,13 @@ describe("device display preference", () => {
     new Function("localStorage", "document", DISPLAY_BOOT_SCRIPT)(
       { getItem: () => value }, { documentElement: root },
     );
-    expect(root.dataset.display).toBe(value === "smooth" ? "smooth" : "classic");
+    expect(root.dataset.display).toBe(value === "classic" ? "classic" : "smooth");
   });
-  it("falls back to Classic when storage is blocked", () => {
+  it("falls back to Smooth when storage is blocked", () => {
     const root = { dataset: { display: "" } };
     new Function("localStorage", "document", DISPLAY_BOOT_SCRIPT)(
       { getItem: () => { throw new Error("blocked"); } }, { documentElement: root },
     );
-    expect(root.dataset.display).toBe("classic");
+    expect(root.dataset.display).toBe("smooth");
   });
 });

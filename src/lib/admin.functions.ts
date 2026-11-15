@@ -459,3 +459,36 @@ export const adminRunCategoryHealth = createServerFn({ method: "POST" })
     const { runCategoryHealth } = await import("@/lib/category-health.server");
     return runCategoryHealth(Date.now());
   });
+
+/** 72h benchmark improvement checker: super_admin only, computed from stored reviews and closed positions. */
+export const admin72hBenchmark = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const role = await requireStaff(context);
+    if (role !== "super_admin") throw new Error("Not found");
+    const { buildEpochs, EPOCH_MS } = await import("@/domain/benchmark-72h");
+    const { inspectReview } = await import("@/domain/review-qc");
+    const { reviewSchema } = await import("@/domain/risk-review");
+    const d = await db();
+    const now = Date.now();
+    const since = new Date(now - 10 * EPOCH_MS).toISOString();
+    const page = async (table: string, cols: string, col: string) => {
+      const out: any[] = []; // eslint-disable-line @typescript-eslint/no-explicit-any
+      for (let from = 0; ; from += 1000) {
+        const { data, error } = await d.from(table).select(cols).gte(col, since).order(col).range(from, from + 999);
+        if (error) throw new Error(`${table} could not be read`);
+        out.push(...(data ?? []));
+        if (!data || data.length < 1000) break;
+      }
+      return out;
+    };
+    const reviews = (await page("risk_reviews", "created_at,review,input_summary", "created_at")).map((r) => {
+      const p = reviewSchema.safeParse(r.review);
+      const q = inspectReview(p.success ? p.data : null, r.input_summary);
+      return { at: r.created_at as string, passed: q.verdict === "PASSED" || q.verdict === "PASSED WITH CAUTION", score: q.score };
+    });
+    const trades = (await page("positions", "closed_at,realised_usd,entry_price,opened_qty,status", "closed_at"))
+      .filter((p) => p.closed_at)
+      .map((p) => ({ at: p.closed_at as string, realisedUsd: Number(p.realised_usd ?? 0), costUsd: p.entry_price && p.opened_qty ? Number(p.entry_price) * Number(p.opened_qty) : null }));
+    return buildEpochs(reviews, trades, now);
+  });

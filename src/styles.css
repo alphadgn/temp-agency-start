@@ -69,6 +69,8 @@
   --assign-warning: #FF9F0A;
   --display-selected: #B5E425;
   --display-selected-fg: #222834;
+  --menu-current: #B5E425;
+  --menu-current-fg: #222834;
   --background: oklch(0.958 0.0124 91.52); /* #f4f1e8 cream */
   --foreground: oklch(0.2764 0.0239 264.07); /* #222834 ink */
   --bg-raised: oklch(1 0 0); /* #ffffff */
@@ -553,6 +555,14 @@
 }
 
 /* Device-only display preference. Classic keeps all existing theme tokens. */
+.site-menu-link { border-inline-start: 4px solid transparent; }
+.site-menu-link:hover { background: var(--bg-sunk); }
+.site-menu-link[data-current="true"] {
+  background: var(--menu-current);
+  color: var(--menu-current-fg);
+  border-inline-start-color: var(--menu-current-fg);
+}
+
 .display-control {
   display: flex;
   align-items: center;
@@ -596,6 +606,8 @@
   --accent: #34C759;
   --accent-fg: #102616;
   --accent-ring: #248A3D;
+  --menu-current: #34C759;
+  --menu-current-fg: #102616;
   --display-selected: #ffffff;
   --display-selected-fg: #222834;
   --smooth-segments: #e8e8ed;
@@ -620,6 +632,8 @@
   --accent: #30D158;
   --accent-fg: #102616;
   --accent-ring: #30D158;
+  --menu-current: #30D158;
+  --menu-current-fg: #102616;
   --display-selected: #3a3a3c;
   --display-selected-fg: #f5f5f7;
   --smooth-segments: #2C2C2E;

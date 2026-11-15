@@ -21,16 +21,13 @@ import { KillSwitchBanner } from "@/components/KillSwitchBanner";
 import { KillSwitchButton } from "@/components/KillSwitchButton";
 import { BackBar } from "@/components/BackBar";
 import { RouteProgress, reloadOnceForNewVersion } from "@/components/RouteStates";
-import { AutomationStrip } from "@/components/AutomationStrip";
 import { AuthProvider } from "@/lib/auth";
 import { AccentSync } from "@/lib/accent";
 import { WalletRuntime } from "@/components/WalletRuntime";
 import { THEME_BOOT_SCRIPT } from "@/lib/theme";
 import { DISPLAY_BOOT_SCRIPT } from "@/lib/display";
-import { LedgerProvider, useLedger } from "@/lib/ledger";
+import { LedgerProvider } from "@/lib/ledger";
 import { PlanProvider } from "@/lib/plan";
-import { foldCareer } from "@/domain/career";
-import { foldRoster } from "@/domain/roster";
 
 function NotFoundComponent() {
   return (
@@ -141,7 +138,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
 
 function RootShell({ children }: { children: ReactNode }) {
   return (
-    <html lang="en" data-display="classic" suppressHydrationWarning>
+    <html lang="en" data-display="smooth" suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: DISPLAY_BOOT_SCRIPT }} />
         <script dangerouslySetInnerHTML={{ __html: THEME_BOOT_SCRIPT }} />
@@ -153,19 +150,6 @@ function RootShell({ children }: { children: ReactNode }) {
       </body>
     </html>
   );
-}
-
-function GlobalStrip() {
-  const { events } = useLedger();
-  const statuses = foldRoster(events)
-    .map((t) => foldCareer(t.tempId, events))
-    .filter((c) => c.onShift)
-    .map((c) => ({
-      tempId: c.tempId,
-      text: `on shift: ${c.unitsOfWork} units of work, ${c.decisionsRecorded} decisions, ${c.standAsides} stand-asides`,
-    }));
-
-  return <AutomationStrip events={events} statuses={statuses} />;
 }
 
 function SiteFooter() {
@@ -198,7 +182,6 @@ function RootComponent() {
             <TopNav />
             <KillSwitchBanner />
             <KillSwitchButton />
-            <GlobalStrip />
             <BackBar />
             {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
             <Outlet />
