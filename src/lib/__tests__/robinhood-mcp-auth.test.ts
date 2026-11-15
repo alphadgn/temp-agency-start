@@ -29,7 +29,7 @@ vi.mock("@/integrations/supabase/client.server", () => ({ supabaseAdmin: {
   rpc: async (fn: string, args: Record<string, string>) => {
     if (fn === "claim_robinhood_mcp_refresh") return { data: fixtures.lease, error: null };
     const p = fixtures.pending;
-    if (p?.state_hash !== args.p_hash || p?.browser_hash !== args.p_browser_hash || Date.parse(String(p.expires_at)) <= Date.now()) return { data: [], error: null };
+    if (!p || p['state_hash'] !== args['p_hash'] || p['browser_hash'] !== args['p_browser_hash'] || Date.parse(String(p['expires_at'])) <= Date.now()) return { data: [], error: null };
     fixtures.pending = null;
     return { data: [p], error: null };
   },
@@ -65,17 +65,17 @@ describe("Robinhood OAuth credential boundary", () => {
     expect(Object.keys(started)).toEqual(["authorizationUrl"]);
     const url = new URL(started.authorizationUrl);
     const pending = fixtures.pending;
-    expect(pending?.user_id).toBe("holder");
-    const verifier = openFromString(String(pending?.verifier_enc));
+    expect(pending?.['user_id']).toBe("holder");
+    const verifier = openFromString(String(pending?.['verifier_enc']));
     expect(url.searchParams.get("code_challenge")).toBe(createHash("sha256").update(verifier).digest("base64url"));
     expect(url.searchParams.get("code_challenge_method")).toBe("S256");
-    expect(String(pending?.verifier_enc)).not.toContain(verifier);
+    expect(String(pending?.['verifier_enc'])).not.toContain(verifier);
     const callback = new Request(`https://tempagency.wtf/api/robinhood-mcp/callback?state=${url.searchParams.get("state")}&code=test-code&iss=${encodeURIComponent(metadata.issuer)}`);
     expect(await completeConnect(callback)).toContain("robinhood_mcp=connected#robinhood");
     expect(fixtures.discovered).toBe(1);
     expect(fixtures.tokenPosts[0]?.get("code_verifier")).toBe(verifier);
-    expect(String(fixtures.connection?.tokens_enc)).not.toContain("test-access");
-    expect(JSON.parse(openFromString(String(fixtures.connection?.tokens_enc))).refresh_token).toBe("test-rotated-refresh");
+    expect(String(fixtures.connection?.['tokens_enc'])).not.toContain("test-access");
+    expect(JSON.parse(openFromString(String(fixtures.connection?.['tokens_enc']))).refresh_token).toBe("test-rotated-refresh");
     await expect(completeConnect(callback)).rejects.toThrow();
     expect(fixtures.tokenPosts).toHaveLength(1);
   });
@@ -97,8 +97,8 @@ describe("Robinhood OAuth credential boundary", () => {
     fixtures.connection = { user_id: "holder", tokens_enc: sealToString(JSON.stringify({ access_token: "old-access", refresh_token: "old-refresh", token_type: "Bearer", expires_in: 3600 })), expires_at: new Date(0).toISOString(), metadata, client_id: "client" };
     expect(await accessToken("holder")).toBe("test-access");
     expect(fixtures.tokenPosts[0]?.get("refresh_token")).toBe("old-refresh");
-    expect(JSON.parse(openFromString(String(fixtures.connection.tokens_enc))).refresh_token).toBe("test-rotated-refresh");
-    expect(fixtures.connection.refresh_lease_until).toBeNull();
+    expect(JSON.parse(openFromString(String(fixtures.connection['tokens_enc']))).refresh_token).toBe("test-rotated-refresh");
+    expect(fixtures.connection['refresh_lease_until']).toBeNull();
   });
   it("disconnect deletes stored tokens without needing a revocation endpoint", async () => {
     const { disconnectMcp } = await import("@/lib/robinhood-mcp-auth.server");
