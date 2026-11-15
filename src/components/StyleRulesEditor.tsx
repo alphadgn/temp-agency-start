@@ -8,10 +8,10 @@ function Num({ label, value, onChange, step = "any", min, usd = false }: { label
   return (
     <label className="block font-mono text-xs">
       <span className="block text-ink-muted">{label}</span>
-      <span className={cn("mt-1 flex min-h-11 w-full items-center border-2 border-line bg-background", usd ? "px-3" : "px-2")}>
-        {usd ? <span className="text-base text-[#f5c518]">$</span> : null}
+      <span className={cn("mt-1", usd ? "usd-amount" : "flex min-h-11 w-full items-center border-2 border-line bg-background px-2")}>
+        {usd ? <span className="usd-prefix">$</span> : null}
         <input type="number" inputMode={usd ? "decimal" : undefined} step={step} min={min} value={value ?? ""} onChange={(e) => onChange(Number(e.target.value))}
-          className="min-w-0 flex-1 appearance-none border-0 bg-transparent p-0 text-base" />
+          className={usd ? "" : "min-w-0 flex-1 appearance-none border-0 bg-transparent p-0 text-base"} />
       </span>
     </label>
   );

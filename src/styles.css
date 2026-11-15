@@ -449,6 +449,125 @@
   padding-bottom: calc(96px + env(safe-area-inset-bottom));
 }
 
+/* Dollar amounts: the $ sits inside the field, tight against the number.
+   Smooth display forces a border on every input, so the prefix lives on the
+   wrapper and the input border is cleared with a more specific rule. */
+.usd-amount {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  max-width: 100%;
+  min-height: 44px;
+  box-sizing: border-box;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 0 12px;
+  background: var(--bg-raised);
+}
+.usd-amount > .usd-prefix {
+  color: #f5c518;
+  font-size: 16px;
+  line-height: 1;
+  flex: none;
+}
+html[data-display="smooth"] .usd-amount input,
+.usd-amount input {
+  border: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  min-height: 0 !important;
+  width: 100%;
+  margin: 0;
+  padding: 0 !important;
+  font-size: 16px !important;
+  color: var(--fg);
+}
+.choice-trigger {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  max-width: 100%;
+  box-sizing: border-box;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--bg-raised);
+  color: var(--fg);
+  text-align: left;
+  font-size: 14px;
+}
+.choice-row {
+  width: 100%;
+  max-width: 100%;
+  box-sizing: border-box;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.choice-row button,
+.choice-row summary {
+  text-align: left;
+}
+.choice-change {
+  appearance: none;
+  border: 0;
+  background: transparent;
+  padding: 0 0 0 8px;
+  margin: 0;
+  min-height: 44px;
+  min-width: 44px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  color: #f5c518;
+  font-size: 12px;
+  line-height: 1.2;
+  text-decoration: underline;
+  flex: none;
+}
+button.settings-help {
+  appearance: none;
+  width: 44px;
+  height: 44px;
+  flex: none;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--bg-raised);
+  color: var(--fg);
+  font-size: 14px;
+}
+button.settings-step {
+  appearance: none;
+  min-height: 44px;
+  padding: 8px 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--bg-raised);
+  color: var(--fg);
+  font-size: 14px;
+}
+button.settings-step[aria-current="step"] {
+  background: #f5c518;
+  color: #111111;
+  border-color: #f5c518;
+}
+.settings-editor {
+  width: 100%;
+  max-width: 100%;
+  box-sizing: border-box;
+  text-align: left;
+}
+.start-card {
+  width: 100%;
+  max-width: min(28rem, 100%);
+  min-width: 0;
+  margin-inline: auto;
+  box-sizing: border-box;
+  overflow-x: hidden;
+}
+
 /* On touch screens, text fields and pickers are at least 44px tall. */
 @media (pointer: coarse) {
   input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]):not([type="hidden"]),

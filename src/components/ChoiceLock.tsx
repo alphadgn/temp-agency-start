@@ -44,7 +44,7 @@ export function LockedChoices({
             ) : null}
             <div
               className={cn(
-                "min-w-0 rounded-lg border border-line bg-paper px-3 py-2 text-left text-ink",
+                "choice-row min-w-0 rounded-lg border border-line bg-paper px-3 py-2 text-left text-ink",
                 selected && "border-l-4 border-l-[#f5c518] bg-[#f5c518]/10",
                 blocked && "bg-sunk text-ink-muted",
                 option.className && !blocked ? option.className : "",
@@ -67,12 +67,12 @@ export function LockedChoices({
                   <span className="block font-semibold">
                     {option.name}
                     {selected ? " ✓" : ""}
-                    {option.tag ? <span className="ml-2 text-[10px] font-semibold uppercase tracking-wide text-[#f5c518]">{option.tag}</span> : null}
+                    {option.tag ? <span className="ml-2 text-[10px] font-semibold uppercase tracking-wide text-[#f5c518]"> {option.tag}</span> : null}
                   </span>
                   {option.summary ? <span className="mt-0.5 block text-xs leading-snug text-ink-muted">{option.summary}</span> : null}
                 </button>
                 {selected ? (
-                  <button type="button" className="shrink-0 appearance-none border-0 bg-transparent p-0 text-xs text-[#f5c518] underline" onClick={onClear}>
+                  <button type="button" className="choice-change shrink-0 self-start" onClick={onClear}>
                     Change
                   </button>
                 ) : null}
@@ -114,7 +114,7 @@ export function ChoiceDropdown({
         aria-expanded={open}
         aria-label={label}
         onClick={onToggle}
-        className="flex min-h-11 w-full appearance-none items-center justify-between gap-3 rounded-lg border border-line bg-paper px-3 text-left text-sm text-ink"
+        className="choice-trigger"
       >
         <span className="min-w-0 flex-1 truncate text-left">{valueLabel || placeholder}</span>
         <span aria-hidden className="shrink-0">{open ? "▴" : "▾"}</span>
@@ -145,8 +145,8 @@ export function UsdAmount({
   return (
     <label className="block text-sm text-ink" htmlFor={id}>
       {label}
-      <span className="mt-1 flex min-h-11 w-full items-center rounded-lg border border-line bg-paper px-3">
-        <span className="text-base text-[#f5c518]">$</span>
+      <span className="usd-amount mt-1">
+        <span className="usd-prefix">$</span>
         <input
           id={id}
           aria-label={label}

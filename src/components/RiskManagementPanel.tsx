@@ -133,8 +133,8 @@ export function RiskManagementPanel() {
   const field = (key: keyof Form, label: string, unit: string, hint?: string) => (
     <label className="flex flex-col text-xs">
       <span className="stencil text-ink-muted">{label}</span>
-      <span className={cn("flex min-h-11 items-center border-2 bg-paper", invalid.includes(key) ? "border-tie" : "border-line", unit === "$" ? "px-3" : "px-2")}>
-        {unit === "$" && <span className="font-mono text-base text-[#f5c518]">$</span>}
+      <span className={cn(unit === "$" ? "usd-amount" : "flex min-h-11 items-center border-2 bg-paper px-2", invalid.includes(key) && "border-tie")}>
+        {unit === "$" && <span className="usd-prefix">$</span>}
         <input
           inputMode="decimal"
           disabled={!s?.editable || busy}

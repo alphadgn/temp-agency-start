@@ -31,7 +31,7 @@ import { UNAVAILABLE_SETUP_PROMPT, type TradingTypeChoice, type TradingTypeId } 
 import { venueTabClass } from "@/lib/venue-style";
 import { cn } from "@/lib/utils";
 
-const CARD = "mx-auto w-full max-w-md overflow-x-hidden rounded-2xl border border-line bg-sunk p-4 text-sm text-ink";
+const CARD = "start-card rounded-2xl border border-line bg-sunk p-4 text-sm text-ink";
 const PRIMARY = "min-h-11 w-full rounded-lg bg-[#f5c518] px-4 text-sm font-semibold text-black disabled:opacity-40";
 const SECONDARY = "min-h-11 w-full rounded-lg border border-line bg-transparent px-4 text-sm text-ink disabled:opacity-40";
 const FIELD = "mt-1 block w-full min-h-11 rounded-lg border border-line bg-paper px-3 text-base text-ink";
@@ -633,9 +633,9 @@ export function TradeModeSwitch({
 function StepHead({ screen, title }: { screen: "venue" | "strategy" | "settings"; title: string }) {
   const mark = stepMark(screen);
   return (
-    <div className="flex items-baseline justify-between gap-2">
-      <h2 className="text-lg font-semibold">{title}</h2>
-      {mark && <span className="text-xs text-ink-muted">{mark}</span>}
+    <div className="flex w-full min-w-0 items-baseline justify-between gap-2">
+      <h2 className="min-w-0 text-lg font-semibold">{title}</h2>
+      {mark && <span className="shrink-0 whitespace-nowrap text-xs text-ink-muted">{mark}</span>}
     </div>
   );
 }
