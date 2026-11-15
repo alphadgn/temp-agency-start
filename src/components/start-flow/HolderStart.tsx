@@ -17,7 +17,8 @@ import { useAuth } from "@/lib/auth";
 import { walletOfUser } from "@/domain/wallet-auth";
 import { holderStrategySchema } from "@/domain/holder-strategy";
 import { PULLBACK_DEFAULTS } from "@/domain/pullback";
-import { defaultLimits, presetCsv, presetRules } from "@/domain/presets";
+import { defaultLimits, presetCsv, presetRules, type PresetId } from "@/domain/presets";
+import { SHORT_DEFAULTS } from "@/domain/short";
 import { setRuleNumbers } from "@/domain/stake";
 import {
   PULLBACK_CAP_PARAMS,
@@ -30,7 +31,10 @@ import {
 } from "@/domain/strategy-params";
 import {
   WAITING_LINE,
+  choiceById,
   flowStrategy,
+  holderEligible,
+  isPaperOnlyChoice,
   rowSummary,
   settingsDraft,
   setupChecklist,
@@ -54,7 +58,8 @@ import { getSweepPanel } from "@/lib/back2future.functions";
 import { goLive, goPaper, stopLive } from "@/lib/go-live.functions";
 import { readHolderStrategySetupView, readStrategyArmEligibility, saveHolderStrategySetup } from "@/lib/holder-strategy.functions";
 import { connectKrakenApiKey } from "@/lib/kraken.functions";
-import { savePullbackStrategy, saveStrategy, setPullbackSettings, setStrategyParams, type StoredStrategy } from "@/lib/strategy.functions";
+import { savePullbackStrategy, saveShortStrategy, saveStrategy, setPullbackSettings, setStrategyParams, type StoredStrategy } from "@/lib/strategy.functions";
+import { saveHedgeStrategy } from "@/lib/hedge-point.functions";
 import { STRATEGIES_KEY } from "@/lib/strategies";
 import { getTradingControl, setTradingState } from "@/lib/trading.functions";
 import { connectRobinhood, liveTradingStatus } from "@/lib/venues.functions";
@@ -103,6 +108,8 @@ export function HolderStart({
   const connectKraken = useServerFn(connectKrakenApiKey);
   const connectRh = useServerFn(connectRobinhood);
   const savePullback = useServerFn(savePullbackStrategy);
+  const saveShort = useServerFn(saveShortStrategy);
+  const saveHedge = useServerFn(saveHedgeStrategy);
   const saveReentry = useServerFn(saveStrategy);
   const updatePullback = useServerFn(setPullbackSettings);
   const updateReentry = useServerFn(setStrategyParams);
@@ -119,11 +126,11 @@ export function HolderStart({
 
   const known = tradingFactsFrom(eligibility.data);
   const [screen, setScreen] = useState<FlowScreen | null>(null);
-  const [venue, setVenue] = useState<FlowVenueId>(spotVenue);
+  const [venue, setVenue] = useState<FlowVenueId | "">(spotVenue);
   const [venueChosen, setVenueChosen] = useState(false);
-  const [strategyId, setStrategyId] = useState<HouseStrategyId>("pullback");
+  const [strategyId, setStrategyId] = useState("");
   const [strategyChosen, setStrategyChosen] = useState(false);
-  const [tradingType, setTradingType] = useState<TradingTypeId | "">("crypto_spot");
+  const [tradingType, setTradingType] = useState<TradingTypeId | "">("");
   const [apiKey, setApiKey] = useState("");
   const [secret, setSecret] = useState("");
   const [notice, setNotice] = useState<string | null>(null);
@@ -178,6 +185,7 @@ export function HolderStart({
     setBusy(true);
     setNotice(null);
     try {
+      if (venue === "") return;
       if (venue === "wallet") {
         setVenueChosen(true);
         setScreen("strategy");
@@ -205,6 +213,17 @@ export function HolderStart({
   }
 
   async function saveCurrent(): Promise<string | null> {
+    if (strategyId === "short") {
+      const created = await saveShort({ data: { params: { ...SHORT_DEFAULTS, stake_usd: stakeOf(draft) ?? SHORT_DEFAULTS.stake_usd } } });
+      return created.id;
+    }
+    if (strategyId === "hedge" || strategyId === "hedge_flow") {
+      const saved = await saveHedge({
+        data: { variant: strategyId === "hedge_flow" ? "flow" : "full", venue: "kraken", params: {}, acknowledged: false },
+      });
+      if (!saved.ok) throw new Error(saved.reason);
+      return saved.id;
+    }
     if (strategyId === "pullback") {
       const patch = pullbackPatch(asRecord(PULLBACK_SPECS, draft), editing?.pullback ?? PULLBACK_DEFAULTS);
       if (editing && !copying) {
@@ -215,10 +234,11 @@ export function HolderStart({
       const created = await savePullback({ data: patch as never });
       return created.id;
     }
-    const limits = defaultLimits("balanced");
+    const presetId: PresetId = strategyId.startsWith("preset:") ? (strategyId.slice("preset:".length) as PresetId) : "balanced";
+    const limits = defaultLimits(presetId);
     const stake = stakeOf(draft) ?? limits.stakeUsd;
     const daily = Math.max(Number(draft["daily_cap_usd"]) || limits.dailyCapUsd, stake);
-    const base = presetRules("balanced", { stakeUsd: stake, dailyCapUsd: daily });
+    const base = presetRules(presetId, { stakeUsd: stake, dailyCapUsd: daily });
     const first = base[0];
     if (!first) throw new Error("Re-entry has no rules.");
     const numbered = setRuleNumbers(base, {
@@ -240,7 +260,7 @@ export function HolderStart({
       data: {
         name: "Re-entry strategy",
         source: "csv",
-        rawCsv: presetCsv("balanced", { stakeUsd: stake, dailyCapUsd: daily }),
+        rawCsv: presetCsv(presetId, { stakeUsd: stake, dailyCapUsd: daily }),
         rawText: null,
         rules: numbered.rules,
         category: "crypto",
@@ -356,28 +376,56 @@ export function HolderStart({
       )}
       {current === "strategy" && (
         <PickStrategyScreen
-          selected={strategyId}
-          onSelect={setStrategyId}
-          typeChoices={choices}
           venue={typeVenue}
-          pathSelectable
+          eligible={holderEligible(flowFacts)}
+          strategyId={strategyId}
+          onStrategy={(id) => {
+            setStrategyId(id);
+            if (id.startsWith("saved:")) {
+              const found = strategies.find((item) => item.id === id.slice("saved:".length));
+              if (found) setEditing(found);
+            } else {
+              setEditing(null);
+            }
+          }}
+          onClearStrategy={() => {
+            setStrategyId("");
+            setEditing(null);
+          }}
           tradingType={tradingType}
           onType={(id) => {
             const choice = choices.find((item) => item.id === id);
             if (choice && selectTradingType(choice, true)) setTradingType(id);
           }}
-          onUse={() => {
+          onClearType={() => setTradingType("")}
+          typeChoices={choices}
+          saved={strategies.map((item) => ({
+            id: `saved:${item.id}`,
+            name: item.name,
+            summary: item.kind,
+            how: item.rawText ?? "",
+            paperOnly: item.paperOnly === true || item.kind === "short",
+            unavailable: !holderEligible(flowFacts),
+            tag: item.kind === "short" ? "PAPER ONLY" : "",
+          }))}
+          onContinue={() => {
             setStrategyChosen(true);
-            setEditing(null);
             setCopying(false);
-            loadDraft(strategyId, null);
+            const kind = strategyId === "pullback" ? "pullback" : "reentry";
+            loadDraft(kind, editing);
             setScreen("settings");
           }}
         />
       )}
       {current === "settings" && (
         <KeySettingsScreen
-          strategy={flowStrategy(strategyId)}
+          strategy={{
+            ...flowStrategy(strategyId === "pullback" ? "pullback" : "reentry"),
+            name: choiceById(strategyId, typeVenue, holderEligible(flowFacts))?.name ?? editing?.name ?? "Strategy",
+            summary: choiceById(strategyId, typeVenue, holderEligible(flowFacts))?.summary ?? "",
+            rules: choiceById(strategyId, typeVenue, holderEligible(flowFacts))?.how ?? "",
+          }}
+          paperOnly={isPaperOnlyChoice(strategyId) || editing?.kind === "short"}
           split={split}
           draft={draft}
           onDraft={(key, value) => setDraft((prev) => ({ ...prev, [key]: value }))}

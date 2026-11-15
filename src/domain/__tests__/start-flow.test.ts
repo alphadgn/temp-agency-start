@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { PULLBACK_CAP_PARAMS, PULLBACK_PARAMS, REENTRY_PARAMS } from "@/domain/strategy-params";
+import { builtinChoices } from "@/domain/start-flow";
 import {
   CONNECT_HEADING,
   CONNECT_LINE,
@@ -123,6 +124,24 @@ describe("key settings and start", () => {
     expect(startChoice("live", false)).toEqual({ kind: "blocked", reason: LIVE_BLOCKED_LINE });
     expect(startChoice("live", true)).toEqual({ kind: "live", confirm: true });
     expect(liveSummary("Kraken", "crypto_spot", 50)).toBe("Kraken · Crypto Spot · up to $50 a trade");
+  });
+
+  it("lists the six built-in strategies and greys what the venue cannot use", () => {
+    const kraken = builtinChoices("kraken", true);
+    expect(kraken.map((item) => item.name)).toEqual([
+      "Re-entry",
+      "Perfect Pullback",
+      "Short",
+      "The Hedge Point",
+      "The Hedge Point · Order Flow Only",
+      "Kalshi Event Edge",
+    ]);
+    expect(kraken.find((item) => item.id === "short")?.tag).toBe("PAPER ONLY");
+    expect(kraken.find((item) => item.id === "short")?.paperOnly).toBe(true);
+    expect(kraken.find((item) => item.id === "kalshi_edge")?.unavailable).toBe(true);
+    expect(kraken.find((item) => item.id === "kalshi_edge")?.summary).toBe("");
+    expect(builtinChoices("robinhood", true).filter((item) => !item.unavailable).map((item) => item.id)).toEqual(["reentry"]);
+    expect(builtinChoices("kraken", false).every((item) => item.unavailable)).toBe(true);
   });
 
   it("lists Kalshi and the MCP paths as locked", () => {

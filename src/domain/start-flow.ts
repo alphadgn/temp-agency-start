@@ -1,6 +1,7 @@
 import type { ParamSpec, ParamValue } from "@/domain/strategy-params";
 import { PULLBACK_THEME } from "@/domain/pullback";
-import { PRESET_THEME } from "@/domain/presets";
+import { PRESETS, PRESET_THEME, type PresetId } from "@/domain/presets";
+import { SHORT_THEME } from "@/domain/short";
 import { TRADING_TYPE_LABEL, type TradingTypeId } from "@/domain/trading-types";
 
 /**
@@ -109,6 +110,106 @@ export function flowStrategy(id: HouseStrategyId): FlowStrategy {
 
 export function useLabel(id: HouseStrategyId): string {
   return `Use ${flowStrategy(id).name}`;
+}
+
+export const BUILTIN_ORDER = ["reentry", "pullback", "short", "hedge", "hedge_flow", "kalshi_edge"] as const;
+export type BuiltInStrategyId = (typeof BUILTIN_ORDER)[number];
+
+export interface StrategyChoice {
+  readonly id: string;
+  readonly name: string;
+  readonly summary: string;
+  readonly how: string;
+  readonly paperOnly: boolean;
+  readonly unavailable: boolean;
+  readonly tag: string;
+}
+
+const BUILTIN_COPY: Record<BuiltInStrategyId, { name: string; summary: string; how: string; paperOnly: boolean }> = {
+  reentry: {
+    name: "Re-entry",
+    summary: "Buys back after a dip and recovery.",
+    how: PRESET_THEME,
+    paperOnly: false,
+  },
+  pullback: {
+    name: "Perfect Pullback",
+    summary: "Buys a 9 EMA pullback in an uptrend.",
+    how: PULLBACK_THEME,
+    paperOnly: false,
+  },
+  short: {
+    name: "Short",
+    summary: "Paper only, no Go live option.",
+    how: SHORT_THEME,
+    paperOnly: true,
+  },
+  hedge: {
+    name: "The Hedge Point",
+    summary: "Reversals and breakouts confirmed by order flow.",
+    how: "Reversals at estimated dealer-gamma levels, confirmed by measured aggressor order flow. Kraken spot is long only.",
+    paperOnly: false,
+  },
+  hedge_flow: {
+    name: "The Hedge Point · Order Flow Only",
+    summary: "The same entries without dealer positioning.",
+    how: "Reversal and breakout-retest entries from prior highs and lows, confirmed by order flow. It does not fall back to the full Hedge Point.",
+    paperOnly: false,
+  },
+  kalshi_edge: {
+    name: "Kalshi Event Edge",
+    summary: "",
+    how: "",
+    paperOnly: false,
+  },
+};
+
+/** Kalshi Event Edge never opens. Other built-ins open only on a venue that trades them, for an eligible holder. */
+export function builtinAvailable(id: BuiltInStrategyId, venue: string, eligible: boolean): boolean {
+  if (id === "kalshi_edge" || !eligible) return false;
+  if (venue === "kraken") return true;
+  if (venue === "robinhood") return id === "reentry";
+  return false;
+}
+
+export function builtinChoices(venue: string, eligible: boolean): StrategyChoice[] {
+  return BUILTIN_ORDER.map((id) => {
+    const copy = BUILTIN_COPY[id];
+    const unavailable = !builtinAvailable(id, venue, eligible);
+    return {
+      id,
+      name: copy.name,
+      summary: unavailable && id === "kalshi_edge" ? "" : copy.summary,
+      how: unavailable && id === "kalshi_edge" ? "" : copy.how,
+      paperOnly: copy.paperOnly,
+      unavailable,
+      tag: copy.paperOnly && !unavailable ? "PAPER ONLY" : "",
+    };
+  });
+}
+
+export function isPaperOnlyChoice(id: string): boolean {
+  return id === "short";
+}
+
+export function presetChoices(venue: string, eligible: boolean): StrategyChoice[] {
+  const open = builtinAvailable("reentry", venue, eligible);
+  return (Object.keys(PRESETS) as PresetId[]).map((id) => {
+    const preset = PRESETS[id];
+    return {
+      id: `preset:${id}`,
+      name: preset.name,
+      summary: preset.summary,
+      how: preset.detail,
+      paperOnly: false,
+      unavailable: !open,
+      tag: "",
+    };
+  });
+}
+
+export function choiceById(id: string, venue: string, eligible: boolean): StrategyChoice | null {
+  return [...builtinChoices(venue, eligible), ...presetChoices(venue, eligible)].find((item) => item.id === id) ?? null;
 }
 
 /** Analyst or higher, with at least one TEMP. Interns and empty wallets are not eligible. */

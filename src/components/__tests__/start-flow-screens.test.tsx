@@ -6,6 +6,7 @@ import { resolve } from "node:path";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 
+import { StrategyParamsEditor } from "@/components/StrategyParamsEditor";
 import { PULLBACK_CAP_PARAMS, PULLBACK_PARAMS, REENTRY_PARAMS } from "@/domain/strategy-params";
 import {
   ConnectVenueCard,
@@ -194,6 +195,93 @@ describe("start flow screens", () => {
     expect(choices.filter((choice) => !choice.disabled).map((choice) => choice.id)).toEqual(["crypto_spot"]);
   });
 
+  it("locks the strategy list until Change and keeps Continue off until a type is picked", async () => {
+    const host = document.createElement("div");
+    document.body.appendChild(host);
+    const root = createRoot(host);
+    let strategy = "";
+    let type = "";
+    const draw = () => {
+      root.render(
+        <PickStrategyScreen
+          venue="kraken"
+          eligible
+          strategyId={strategy}
+          onStrategy={(id) => {
+            strategy = id;
+            draw();
+          }}
+          onClearStrategy={() => {
+            strategy = "";
+            draw();
+          }}
+          tradingType={type as ""}
+          onType={(id) => {
+            type = id;
+            draw();
+          }}
+          onClearType={() => {
+            type = "";
+            draw();
+          }}
+          typeChoices={tradingTypeChoices({
+            venue: "kraken",
+            keys: { kraken: true, robinhood: false, kalshi: false },
+            level: { held: 1, analystOrHigher: true, liveUnlocked: true },
+          })}
+          saved={[{ id: "saved:1", name: "My custom", summary: "Saved setup", how: "", paperOnly: false, unavailable: false, tag: "" }]}
+          onContinue={() => undefined}
+        />,
+      );
+    };
+    await act(async () => {
+      draw();
+    });
+    const openStrategy = [...host.querySelectorAll("button")].find((button) => button.textContent?.includes("Choose a strategy"));
+    await act(async () => {
+      openStrategy?.click();
+    });
+    expect(host.textContent).toContain("Kalshi Event Edge");
+    expect(host.textContent).toContain("PAPER ONLY");
+    expect(host.textContent).toContain("My Setups");
+    expect(host.textContent).toContain("My custom");
+    const kalshi = [...host.querySelectorAll("button")].find((button) => button.textContent?.includes("Kalshi Event Edge"));
+    expect(kalshi?.disabled).toBe(true);
+    const pullback = [...host.querySelectorAll("button")].find((button) => button.textContent?.startsWith("Perfect Pullback"));
+    await act(async () => {
+      pullback?.click();
+      strategy = "pullback";
+      draw();
+    });
+    const short = [...host.querySelectorAll("button")].find((button) => button.textContent?.includes("Short"));
+    expect(short?.disabled).toBe(true);
+    const change = [...host.querySelectorAll("button")].find((button) => button.textContent === "Change");
+    expect(change).toBeTruthy();
+    const cont = [...host.querySelectorAll("button")].find((button) => button.textContent === "Continue");
+    expect(cont?.disabled).toBe(true);
+    await act(async () => {
+      change?.click();
+    });
+    root.unmount();
+    host.remove();
+  });
+
+  it("puts the dollar sign inside the amount field and not after the label", () => {
+    const html = renderToStaticMarkup(
+      <StrategyParamsEditor
+        title="Settings"
+        specs={REENTRY_PARAMS.filter((spec) => spec.key === "max_stake_usd")}
+        values={{ max_stake_usd: 50 }}
+        onSave={async () => ({ ok: true })}
+        requireChange={false}
+        startOpen
+      />,
+    );
+    expect(html).toContain("Per Trade Amount in USD");
+    expect(html).not.toContain("Per Trade Amount in USD, $");
+    expect(html).toContain(">$</span>");
+  });
+
   it("writes a mobile preview of the new screens", () => {
     const base = {
       walletConnected: true,
@@ -217,17 +305,22 @@ describe("start flow screens", () => {
       ["2. Setup checklist", renderToStaticMarkup(<SetupChecklist model={checklist} showContinue onContinue={() => undefined} />)],
       ["2b. Not eligible", renderToStaticMarkup(<SetupChecklist model={intern} />)],
       ["3. Connect venue", renderToStaticMarkup(<ConnectVenueCard selected="kraken" onSelect={() => undefined} apiKey="" secret="" onApiKey={() => undefined} onSecret={() => undefined} onPaste={() => undefined} onConnect={() => undefined} />)],
-      ["4. Pick a strategy", renderToStaticMarkup(<PickStrategyScreen selected="pullback" onSelect={() => undefined} typeChoices={typeChoices} venue="kraken" pathSelectable tradingType="crypto_spot" onType={() => undefined} onUse={() => undefined} />)],
+      ["4a. Nothing picked", renderToStaticMarkup(<PickStrategyScreen venue="kraken" eligible strategyId="" onStrategy={() => undefined} onClearStrategy={() => undefined} tradingType="" onType={() => undefined} onClearType={() => undefined} typeChoices={typeChoices} saved={[]} onContinue={() => undefined} />)],
+      ["4b. Strategy list", renderToStaticMarkup(<PickStrategyScreen venue="kraken" eligible strategyId="pullback" onStrategy={() => undefined} onClearStrategy={() => undefined} tradingType="" onType={() => undefined} onClearType={() => undefined} typeChoices={typeChoices} saved={[{ id: "saved:1", name: "Saved setup", summary: "Holder setup", how: "Saved on this account.", paperOnly: false, unavailable: false, tag: "" }]} onContinue={() => undefined} forceStrategiesOpen />)],
+      ["4c. Trading type", renderToStaticMarkup(<PickStrategyScreen venue="kraken" eligible strategyId="pullback" onStrategy={() => undefined} onClearStrategy={() => undefined} tradingType="crypto_spot" onType={() => undefined} onClearType={() => undefined} typeChoices={typeChoices} saved={[]} onContinue={() => undefined} forceTypesOpen />)],
+      ["4d. Ready", renderToStaticMarkup(<PickStrategyScreen venue="kraken" eligible strategyId="pullback" onStrategy={() => undefined} onClearStrategy={() => undefined} tradingType="crypto_spot" onType={() => undefined} onClearType={() => undefined} typeChoices={typeChoices} saved={[]} onContinue={() => undefined} />)],
+      ["Dollar field", renderToStaticMarkup(<StrategyParamsEditor title="Settings" specs={REENTRY_PARAMS.filter((spec) => spec.key === "max_stake_usd")} values={{ max_stake_usd: 50 }} onSave={async () => ({ ok: true })} requireChange={false} startOpen />)],
+      ["Venue lock", renderToStaticMarkup(<ConnectVenueCard selected="kraken" onSelect={() => undefined} apiKey="" secret="" onApiKey={() => undefined} onSecret={() => undefined} onPaste={() => undefined} onConnect={() => undefined} />)],
       ["5. Key settings", renderToStaticMarkup(<KeySettingsScreen strategy={{ id: "pullback", name: "Perfect Pullback", summary: "Buys a 9 EMA pullback in an uptrend.", rules: "rules" }} split={splitKeySettings(pullbackSpecs)} draft={settingsDraft(pullbackSpecs)} onDraft={() => undefined} stake={50} venueLabel="Kraken" tradingType="crypto_spot" liveUnlocked onStartPaper={() => undefined} onGoLive={() => undefined} />)],
       ["6. Go live", renderToStaticMarkup(<GoLiveConfirm summary="Kraken · Crypto Spot · up to $50 a trade" agreed={false} onAgree={() => undefined} onCancel={() => undefined} onConfirm={() => undefined} />)],
       ["7. Your strategies", renderToStaticMarkup(<StrategyHome onNew={() => undefined}><StrategyRow name="Perfect Pullback" chip="Live" summary="$50 · Kraken · Crypto Spot" line="Waiting for a setup" onMain={() => undefined} onEdit={() => undefined} onCopy={() => undefined} onTurnOff={() => undefined} /><StrategyRow name="Re-entry" chip="Paper" summary="$25 · Kraken · Crypto Spot" line="Waiting for a setup" onMain={() => undefined} onEdit={() => undefined} onCopy={() => undefined} onTurnOff={() => undefined} /></StrategyHome>)],
     ] as const;
-    const css = "body{margin:0;background:#0c0c0e;color:#f4f4f5;font-family:ui-sans-serif,system-ui,sans-serif}.grid{display:flex;flex-direction:column;gap:18px;padding:16px;align-items:center}.phone{width:390px;background:#111113;border:1px solid #2a2a2e;border-radius:28px;padding:18px 14px 22px;box-sizing:border-box}h1.shot{color:#a1a1aa;font-size:12px;letter-spacing:.08em;text-transform:uppercase;margin:0 0 8px}.bg-sunk{background:#18181b}.bg-paper{background:#09090b;color:#f4f4f5}.text-ink-muted{color:#a1a1aa}.text-emerald-400{color:#34d399}button{color:inherit}button[class*='f5c518']{background:#f5c518;color:#111;border:0;border-radius:10px;font-weight:650;min-height:2.75rem;width:100%}button[class*='border']{background:transparent;border:1px solid #3f3f46;border-radius:10px;min-height:2.75rem}input,select{background:#09090b;color:#f4f4f5;border:1px solid #3f3f46;border-radius:10px;min-height:2.75rem;width:100%;box-sizing:border-box}[class*='venue-selected-kraken'],[class*='venue-chip-kraken']{background:#6d28d9;color:#fff}[aria-disabled='true'],button:disabled{opacity:.45}ol{list-style:none;padding:0;margin:0}.rounded-2xl{border:1px solid #3f3f46;border-radius:16px;padding:1rem}.text-2xl{font-size:1.45rem}.text-lg{font-size:1.1rem}.font-semibold{font-weight:650}.mt-2{margin-top:.5rem}.mt-4{margin-top:1rem}.mt-5{margin-top:1.25rem}.mt-6{margin-top:1.5rem}article{border:1px solid #3f3f46;border-radius:16px;padding:.75rem;margin-top:.5rem}";
+    const css = "body{margin:0;background:#0c0c0e;color:#f4f4f5;font-family:ui-sans-serif,system-ui,sans-serif}.relative{position:relative}.absolute{position:absolute}.left-2{left:.5rem}.left-3{left:.75rem}.top-1\\/2{top:50%}.pl-6{padding-left:1.5rem}.pl-7{padding-left:1.75rem}.-translate-y-1\\/2{transform:translateY(-50%)}.grid{display:flex;flex-direction:column;gap:18px;padding:16px;align-items:center}.phone{width:390px;background:#111113;border:1px solid #2a2a2e;border-radius:28px;padding:18px 14px 22px;box-sizing:border-box}h1.shot{color:#a1a1aa;font-size:12px;letter-spacing:.08em;text-transform:uppercase;margin:0 0 8px}.bg-sunk{background:#18181b}.bg-paper{background:#09090b;color:#f4f4f5}.text-ink-muted{color:#a1a1aa}.text-emerald-400{color:#34d399}button{color:inherit}button[class*='f5c518']{background:#f5c518;color:#111;border:0;border-radius:10px;font-weight:650;min-height:2.75rem;width:100%}button[class*='border']{background:transparent;border:1px solid #3f3f46;border-radius:10px;min-height:2.75rem}input,select{background:#09090b;color:#f4f4f5;border:1px solid #3f3f46;border-radius:10px;min-height:2.75rem;width:100%;box-sizing:border-box}[class*='venue-selected-kraken'],[class*='venue-chip-kraken']{background:#6d28d9;color:#fff}[aria-disabled='true'],button:disabled{opacity:.45}ol{list-style:none;padding:0;margin:0}.rounded-2xl{border:1px solid #3f3f46;border-radius:16px;padding:1rem}.text-2xl{font-size:1.45rem}.text-lg{font-size:1.1rem}.font-semibold{font-weight:650}.mt-2{margin-top:.5rem}.mt-4{margin-top:1rem}.mt-5{margin-top:1.25rem}.mt-6{margin-top:1.5rem}article{border:1px solid #3f3f46;border-radius:16px;padding:.75rem;margin-top:.5rem}";
     const body = parts
       .map(([title, html], index) => `<section class="phone" id="screen-${index}"><h1 class="shot">${title}</h1>${html}</section>`)
       .join("");
     mkdirSync("/tmp/start-flow-preview", { recursive: true });
     writeFileSync("/tmp/start-flow-preview/index.html", `<!doctype html><meta charset="utf-8"><title>Start flow</title><style>${css}</style><div class="grid">${body}</div>`);
-    expect(parts.length).toBe(8);
+    expect(parts.length).toBe(13);
   });
 });

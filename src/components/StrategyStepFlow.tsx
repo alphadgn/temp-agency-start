@@ -76,6 +76,7 @@ export function TradingTypeOptions({
   pathSelectable,
   selectedId,
   onSelect,
+  onClear,
 }: {
   label: string;
   choices: readonly TradingTypeChoice[];
@@ -83,31 +84,42 @@ export function TradingTypeOptions({
   pathSelectable: boolean;
   selectedId: string;
   onSelect: (id: TradingTypeId) => void;
+  onClear?: () => void;
 }) {
+  const taken = selectedId !== "";
   return (
     <div role="listbox" aria-label={label} className="mt-2 grid gap-1">
       {choices.map((choice) => {
-        const disabled = !pathSelectable || choice.disabled;
-        const selected = !disabled && selectedId === choice.id;
+        const selected = taken && selectedId === choice.id;
+        const grey = !selected && (!pathSelectable || choice.disabled || taken);
         return (
-          <button
-            key={choice.id}
-            type="button"
-            role="option"
-            aria-selected={selected}
-            aria-disabled={disabled}
-            disabled={disabled}
-            onClick={() => {
-              const picked = selectTradingType(choice, pathSelectable);
-              if (picked) onSelect(picked);
-            }}
-            className={cn(
-              "border-2 border-line px-2 py-1 text-left font-mono text-xs",
-              disabled ? "cursor-not-allowed bg-sunk text-ink-muted" : venueTabClass(venue),
-            )}
-          >
-            {choice.label}
-          </button>
+          <div key={choice.id} className="flex items-center gap-2">
+            <button
+              type="button"
+              role="option"
+              aria-selected={selected}
+              aria-disabled={grey || selected}
+              disabled={grey || selected}
+              tabIndex={grey ? -1 : 0}
+              onClick={() => {
+                if (selected || grey) return;
+                const picked = selectTradingType(choice, pathSelectable);
+                if (picked) onSelect(picked);
+              }}
+              className={cn(
+                "flex-1 border-2 border-line px-2 py-1 text-left font-mono text-xs",
+                grey ? "cursor-not-allowed bg-sunk text-ink-muted" : venueTabClass(venue),
+              )}
+            >
+              {choice.label}
+              {selected ? " ✓" : ""}
+            </button>
+            {selected && onClear ? (
+              <button type="button" className="bg-paper text-xs text-ink underline" onClick={onClear}>
+                Change
+              </button>
+            ) : null}
+          </div>
         );
       })}
     </div>
@@ -377,26 +389,40 @@ export function StrategyStepFlow({
     <div>
       <p className="stencil text-ink-muted">1. Objective</p>
       <div className="mt-2 grid gap-2 sm:grid-cols-3">
-        {OBJECTIVE_CHOICES.map((o) => (
-          <button
-            key={o.id}
-            type="button"
-            aria-pressed={objective === o.id}
-            onClick={() => {
-              setObjective(o.id);
-              setUserPath("build");
-              clearArm();
-              setVenue("");
-              setTradingType("");
-            }}
-            className={cn(
-              "border-2 border-line p-2 text-left font-mono text-xs",
-              objective === o.id ? "bg-ink text-paper" : "bg-paper",
-            )}
-          >
-            {o.label}
-          </button>
-        ))}
+        {OBJECTIVE_CHOICES.map((o) => {
+          const selected = objective === o.id;
+          const grey = objective !== "" && !selected;
+          return (
+            <div key={o.id} className="flex items-center gap-2">
+              <button
+                type="button"
+                aria-pressed={selected}
+                aria-disabled={grey || selected}
+                disabled={grey || selected}
+                onClick={() => {
+                  if (selected) return;
+                  setObjective(o.id);
+                  setUserPath("build");
+                  clearArm();
+                  setVenue("");
+                  setTradingType("");
+                }}
+                className={cn(
+                  "flex-1 border-2 border-line p-2 text-left font-mono text-xs",
+                  grey ? "cursor-not-allowed bg-sunk text-ink-muted" : objective === o.id ? "bg-ink text-paper" : "bg-paper",
+                )}
+              >
+                {o.label}
+                {selected ? " ✓" : ""}
+              </button>
+              {selected ? (
+                <button type="button" className="bg-paper text-xs text-ink underline" onClick={() => { setObjective(""); setVenue(""); setTradingType(""); }}>
+                  Change
+                </button>
+              ) : null}
+            </div>
+          );
+        })}
       </div>
 
       {objective === "think_tank" && (
@@ -481,6 +507,7 @@ export function StrategyStepFlow({
           <div className="mt-2 grid gap-2">
             {VENUE_PATHS.map((path) => {
               const selected = pathId === path.id;
+              const lockedOut = pathId !== "" && !selected;
               const choices = tradingTypeChoices({
                 venue: path.id,
                 keys: facts.keys,
@@ -495,8 +522,13 @@ export function StrategyStepFlow({
                         selected ? venueTabClass(path.id) : "bg-paper",
                       )}
                     >
-                      <span className="stencil">{path.label}</span>
+                      <span className="stencil">{path.label}{selected ? " ✓" : ""}</span>
                       <span className="mt-1 block text-[11px]">{path.detail}</span>
+                      {selected ? (
+                        <button type="button" className="mt-1 bg-paper text-xs text-ink underline" onClick={() => { setPathId(""); setVenue(""); setTradingType(""); }}>
+                          Change
+                        </button>
+                      ) : null}
                     </div>
                   ) : (
                     <button
@@ -513,7 +545,7 @@ export function StrategyStepFlow({
                     label={`${path.label} trading type`}
                     choices={choices}
                     venue={path.id}
-                    pathSelectable={path.selectable}
+                    pathSelectable={path.selectable && !lockedOut}
                     selectedId={selected ? tradingType : ""}
                     onSelect={(type) => chooseType(path, type)}
                   />

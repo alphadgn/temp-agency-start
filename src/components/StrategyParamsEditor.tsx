@@ -117,7 +117,7 @@ export function StrategyParamsEditor({
         <div className="flex flex-wrap items-baseline justify-between gap-x-2">
           <label htmlFor={id} className="font-semibold">
             <Glossed text={s.label} />
-            {s.unit && s.kind === "number" ? `, ${s.unit}` : ""}
+            {s.unit && s.unit !== "$" && s.kind === "number" ? `, ${s.unit}` : ""}
           </label>
           <span className="flex items-center gap-2 text-ink-muted">
             default {fmtDefault(s)}
@@ -132,7 +132,24 @@ export function StrategyParamsEditor({
             </button>
           </span>
         </div>
-        {s.kind === "number" && (
+        {s.kind === "number" && s.unit === "$" && (
+          <span className="relative block">
+            <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2">$</span>
+            <input
+              id={id}
+              type="number"
+              inputMode="decimal"
+              min={s.min}
+              max={s.max}
+              step={s.step ?? (s.integer ? 1 : 0.01)}
+              value={d[s.key] as string}
+              placeholder={s.blank ? "blank" : undefined}
+              onChange={(e) => setD({ ...d, [s.key]: e.target.value })}
+              className="min-h-11 w-full border-2 border-line bg-paper pl-7 pr-2 text-base text-ink"
+            />
+          </span>
+        )}
+        {s.kind === "number" && s.unit !== "$" && (
           <input
             id={id}
             type="number"

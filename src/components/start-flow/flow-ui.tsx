@@ -1,33 +1,34 @@
 import { useState, type ReactNode } from "react";
 
-import { TradingTypeOptions } from "@/components/StrategyStepFlow";
+import { ChoiceDropdown, LockedChoices, UsdAmount } from "@/components/ChoiceLock";
 import {
   AGENTS_HREF,
   CONNECT_HEADING,
   CONNECT_LINE,
   EXIT_AGREEMENT,
-  FLOW_STRATEGIES,
   FLOW_VENUES,
   LIVE_BUTTON,
   LIVE_TITLE,
   PAPER_BUTTON,
+  builtinChoices,
   connectLabel,
   liveSummary,
+  presetChoices,
   rowButton,
   startChoice,
   stepMark,
-  useLabel,
+  type BuiltInStrategyId,
   type ChecklistModel,
   type DraftValue,
   type FlowStrategy,
   type FlowVenueId,
-  type HouseStrategyId,
   type SettingsSplit,
   type StatusChip,
+  type StrategyChoice,
 } from "@/domain/start-flow";
-import type { TradingTypeChoice, TradingTypeId } from "@/domain/trading-types";
-import { UNAVAILABLE_SETUP_PROMPT } from "@/domain/trading-types";
-import { venueChipClass, venueTabClass } from "@/lib/venue-style";
+import { TradingTypeOptions } from "@/components/StrategyStepFlow";
+import { UNAVAILABLE_SETUP_PROMPT, type TradingTypeChoice, type TradingTypeId } from "@/domain/trading-types";
+import { venueTabClass } from "@/lib/venue-style";
 import { cn } from "@/lib/utils";
 
 const CARD = "rounded-2xl border border-line bg-sunk p-4 text-ink";
@@ -104,8 +105,8 @@ export function ConnectVenueCard({
   busy,
   notice,
 }: {
-  selected: FlowVenueId;
-  onSelect: (id: FlowVenueId) => void;
+  selected: FlowVenueId | "";
+  onSelect: (id: FlowVenueId | "") => void;
   apiKey: string;
   secret: string;
   onApiKey: (value: string) => void;
@@ -115,37 +116,25 @@ export function ConnectVenueCard({
   busy?: boolean;
   notice?: string | null;
 }) {
-  const venue = FLOW_VENUES.find((item) => item.id === selected) ?? FLOW_VENUES[0]!;
+  const venue = FLOW_VENUES.find((item) => item.id === selected);
   const keyed = selected === "kraken" || selected === "robinhood";
   return (
     <section className={CARD} aria-label="Connect a venue">
       <StepHead screen="venue" title="Where should your agent trade?" />
-      <div className="mt-4 grid gap-2" role="listbox" aria-label="Venues">
-        {FLOW_VENUES.map((item) => {
-          const chosen = item.selectable && item.id === selected;
-          return (
-            <button
-              key={item.id}
-              type="button"
-              role="option"
-              aria-selected={chosen}
-              aria-disabled={!item.selectable}
-              disabled={!item.selectable}
-              onClick={() => item.selectable && onSelect(item.id)}
-              className={cn(
-                "flex items-center justify-between rounded-lg border border-line px-3 py-2 text-left text-sm",
-                !item.selectable && "cursor-not-allowed bg-paper text-ink-muted",
-                chosen && item.tone !== "neutral" && venueTabClass(item.tone),
-                chosen && item.tone === "neutral" && "bg-paper",
-              )}
-            >
-              <span>{item.label}</span>
-              <span className={cn("text-xs", item.selectable && venueChipClass(item.tone === "neutral" ? null : item.tone))}>
-                {item.detail}
-              </span>
-            </button>
-          );
-        })}
+      <div className="mt-4">
+        <LockedChoices
+          label="Venues"
+          value={selected}
+          onChange={(id) => onSelect(id as FlowVenueId)}
+          onClear={() => onSelect("" as FlowVenueId)}
+          options={FLOW_VENUES.map((item) => ({
+            id: item.id,
+            name: item.label,
+            summary: item.detail,
+            unavailable: !item.selectable,
+            className: item.selectable && item.tone !== "neutral" ? venueTabClass(item.tone) : "",
+          }))}
+        />
       </div>
       {keyed && (
         <div className="mt-4 grid gap-3">
@@ -170,8 +159,8 @@ export function ConnectVenueCard({
         </div>
       )}
       {selected === "wallet" && <p className="mt-3 text-sm text-ink-muted">User Wallet stays fully manual. No exchange key is stored.</p>}
-      <button type="button" className={cn(PRIMARY, "mt-5")} disabled={!venue.selectable || busy} onClick={onConnect}>
-        {busy ? "Connecting…" : connectLabel(selected)}
+      <button type="button" className={cn(PRIMARY, "mt-5")} disabled={!venue?.selectable || busy} onClick={onConnect}>
+        {busy ? "Connecting…" : venue ? connectLabel(venue.id) : "Choose a venue"}
       </button>
       {notice && <p className="mt-2 text-sm" role="status">{notice}</p>}
     </section>
@@ -179,60 +168,100 @@ export function ConnectVenueCard({
 }
 
 export function PickStrategyScreen({
-  selected,
-  onSelect,
-  typeChoices,
   venue,
-  pathSelectable,
+  eligible,
+  strategyId,
+  onStrategy,
+  onClearStrategy,
   tradingType,
   onType,
-  onUse,
+  onClearType,
+  typeChoices,
+  saved,
+  onContinue,
+  forceStrategiesOpen = false,
+  forceTypesOpen = false,
 }: {
-  selected: HouseStrategyId;
-  onSelect: (id: HouseStrategyId) => void;
-  typeChoices: readonly TradingTypeChoice[];
   venue: string;
-  pathSelectable: boolean;
+  eligible: boolean;
+  strategyId: string;
+  onStrategy: (id: string) => void;
+  onClearStrategy: () => void;
   tradingType: TradingTypeId | "";
   onType: (id: TradingTypeId) => void;
-  onUse: () => void;
+  onClearType: () => void;
+  typeChoices: readonly TradingTypeChoice[];
+  saved: readonly StrategyChoice[];
+  onContinue: () => void;
+  forceStrategiesOpen?: boolean;
+  forceTypesOpen?: boolean;
 }) {
+  const [strategiesOpen, setStrategiesOpen] = useState(forceStrategiesOpen);
+  const [typesOpen, setTypesOpen] = useState(forceTypesOpen);
+  const built = builtinChoices(venue, eligible);
+  const mine = [...presetChoices(venue, eligible), ...saved];
+  const picked = [...built, ...mine].find((item) => item.id === strategyId);
+  const typePicked = typeChoices.find((item) => item.id === tradingType);
+  const ready = Boolean(picked && !picked.unavailable && tradingType);
   return (
     <section className={CARD} aria-label="Pick a strategy">
       <StepHead screen="strategy" title="Pick a strategy" />
-      <div className="mt-4 grid gap-2">
-        {FLOW_STRATEGIES.map((strategy) => {
-          const chosen = strategy.id === selected;
-          return (
-            <article key={strategy.id} className={cn("rounded-lg border px-3 py-2", chosen ? "border-[#f5c518]" : "border-line")}>
-              <button type="button" className="block w-full text-left" onClick={() => onSelect(strategy.id)}>
-                <span className="font-semibold">{strategy.name}</span>
-                <span className="mt-1 block text-sm text-ink-muted">{strategy.summary}</span>
-              </button>
-              <details className="mt-1">
-                <summary className="cursor-pointer text-sm underline">How it works</summary>
-                <p className="mt-2 text-sm">{strategy.rules}</p>
-              </details>
-            </article>
-          );
-        })}
-      </div>
-      <label className="mt-4 block text-sm">
-        Trading type
-        <TradingTypeOptions
+      <div className="mt-4 grid gap-4">
+        <ChoiceDropdown
+          label="Strategy"
+          placeholder="Choose a strategy"
+          valueLabel={picked?.name ?? ""}
+          open={strategiesOpen}
+          onToggle={() => setStrategiesOpen((open) => !open)}
+        >
+          <LockedChoices
+            label="Strategies"
+            options={[
+              ...built.map(toLock),
+              ...mine.map((item, index) => ({ ...toLock(item), heading: index === 0 ? "My Setups" : "" })),
+            ]}
+            value={strategyId}
+            onChange={onStrategy}
+            onClear={onClearStrategy}
+          />
+        </ChoiceDropdown>
+        <ChoiceDropdown
           label="Trading type"
-          choices={typeChoices}
-          venue={venue}
-          pathSelectable={pathSelectable}
-          selectedId={tradingType}
-          onSelect={onType}
-        />
-      </label>
-      <button type="button" className={cn(PRIMARY, "mt-5")} onClick={onUse}>
-        {useLabel(selected)}
+          placeholder="Choose a trading type"
+          valueLabel={typePicked?.label ?? ""}
+          open={typesOpen}
+          onToggle={() => setTypesOpen((open) => !open)}
+        >
+          <LockedChoices
+            label="Trading type"
+            options={typeChoices.map((choice) => ({
+              id: choice.id,
+              name: choice.label,
+              unavailable: choice.disabled,
+              className: choice.disabled ? "" : venueTabClass(venue),
+            }))}
+            value={tradingType}
+            onChange={(id) => onType(id as TradingTypeId)}
+            onClear={onClearType}
+          />
+        </ChoiceDropdown>
+      </div>
+      <button type="button" className={cn(ready ? PRIMARY : SECONDARY, "mt-5")} disabled={!ready} onClick={onContinue}>
+        Continue
       </button>
     </section>
   );
+}
+
+function toLock(choice: StrategyChoice) {
+  return {
+    id: choice.id,
+    name: choice.name,
+    summary: choice.summary,
+    how: choice.how,
+    tag: choice.tag,
+    unavailable: choice.unavailable,
+  };
 }
 
 export function KeySettingsScreen({
@@ -244,6 +273,7 @@ export function KeySettingsScreen({
   venueLabel,
   tradingType,
   liveUnlocked,
+  paperOnly = false,
   onStartPaper,
   onGoLive,
   busy,
@@ -258,6 +288,7 @@ export function KeySettingsScreen({
   venueLabel: string;
   tradingType: TradingTypeId | "";
   liveUnlocked: boolean;
+  paperOnly?: boolean;
   onStartPaper: () => void;
   onGoLive: () => void;
   busy?: boolean;
@@ -272,7 +303,7 @@ export function KeySettingsScreen({
     <section className={CARD} aria-label="Key settings">
       <StepHead screen="settings" title={strategy.name} />
       <div className="mt-4 grid gap-3">
-        <NumberField label="Per Trade Amount in USD" value={String(draft["max_stake_usd"] ?? "")} onChange={(value) => onDraft("max_stake_usd", value)} />
+        <UsdAmount label="Per Trade Amount in USD" value={String(draft["max_stake_usd"] ?? "")} onChange={(value) => onDraft("max_stake_usd", value)} />
         {strategy.id === "pullback" ? (
           <>
             <SelectField label="Stop" value="under_wick" options={[{ value: "under_wick", label: "Under wick" }]} onChange={() => undefined} />
@@ -309,6 +340,8 @@ export function KeySettingsScreen({
                 </select>
               ) : spec.kind === "multi" ? (
                 <span className="mt-1 block text-ink-muted">Defaults stay selected.</span>
+              ) : spec.unit === "$" ? (
+                <UsdAmount value={String(draft[spec.key] ?? "")} onChange={(value) => onDraft(spec.key, value)} />
               ) : (
                 <input className={FIELD} value={String(draft[spec.key] ?? "")} onChange={(e) => onDraft(spec.key, e.target.value)} />
               )}
@@ -326,7 +359,7 @@ export function KeySettingsScreen({
       >
         {PAPER_BUTTON}
       </button>
-      <button
+      {!paperOnly && <button
         type="button"
         className={cn(SECONDARY, "mt-2")}
         disabled={busy || live.kind === "blocked"}
@@ -339,8 +372,8 @@ export function KeySettingsScreen({
         }}
       >
         {LIVE_BUTTON}
-      </button>
-      {live.kind === "blocked" && (
+      </button>}
+      {!paperOnly && live.kind === "blocked" && (
         <p id="live-blocked" className="mt-2 text-sm text-ink-muted">
           {live.reason}
         </p>

@@ -133,15 +133,15 @@ export function RiskManagementPanel() {
   const field = (key: keyof Form, label: string, unit: string, hint?: string) => (
     <label className="flex flex-col text-xs">
       <span className="stencil text-ink-muted">{label}</span>
-      <span className="flex items-center gap-1">
-        {unit === "$" && <span className="font-mono">$</span>}
+      <span className="relative flex items-center">
+        {unit === "$" && <span className="pointer-events-none absolute left-2 font-mono">$</span>}
         <input
           inputMode="decimal"
           disabled={!s?.editable || busy}
           value={form?.[key] ?? ""}
           onChange={(e) => setForm((f) => (f ? { ...f, [key]: e.target.value } : f))}
           aria-label={label}
-          className={cn("w-full min-w-0 border-2 bg-paper px-2 py-1 font-mono text-sm disabled:opacity-60", invalid.includes(key) ? "border-tie" : "border-line")}
+          className={cn("w-full min-w-0 border-2 bg-paper py-1 font-mono text-sm disabled:opacity-60", unit === "$" ? "pl-6 pr-2" : "px-2", invalid.includes(key) ? "border-tie" : "border-line")}
         />
         {unit !== "$" && <span className="font-mono">{unit}</span>}
       </span>
