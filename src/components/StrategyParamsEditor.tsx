@@ -114,27 +114,27 @@ export function StrategyParamsEditor({
     const id = `param-${s.key}`;
     return (
       <div key={s.key} className="flex flex-col gap-1 border-b border-line-soft pb-2">
-        <div className="flex flex-wrap items-baseline justify-between gap-x-2">
-          <label htmlFor={id} className="font-semibold">
+        <div className="flex flex-col gap-1">
+          <label htmlFor={id} className="text-sm font-semibold">
             <Glossed text={s.label} />
             {s.unit && s.unit !== "$" && s.kind === "number" ? `, ${s.unit}` : ""}
           </label>
-          <span className="flex items-center gap-2 text-ink-muted">
+          <span className="flex items-center gap-2 text-sm text-ink-muted">
             default {fmtDefault(s)}
             <button
               type="button"
               aria-expanded={help[s.key] === true}
               aria-label={`What ${s.label} does`}
               onClick={() => setHelp({ ...help, [s.key]: !help[s.key] })}
-              className="size-6 border-2 border-line bg-paper text-[11px] leading-none"
+              className="inline-flex size-11 appearance-none items-center justify-center border-2 border-line bg-paper text-sm leading-none"
             >
               ?
             </button>
           </span>
         </div>
         {s.kind === "number" && s.unit === "$" && (
-          <span className="relative block">
-            <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2">$</span>
+          <span className="flex min-h-11 w-full items-center border-2 border-line bg-paper px-3">
+            <span className="text-base text-[#f5c518]">$</span>
             <input
               id={id}
               type="number"
@@ -145,7 +145,7 @@ export function StrategyParamsEditor({
               value={d[s.key] as string}
               placeholder={s.blank ? "blank" : undefined}
               onChange={(e) => setD({ ...d, [s.key]: e.target.value })}
-              className="min-h-11 w-full border-2 border-line bg-paper pl-7 pr-2 text-base text-ink"
+              className="min-w-0 flex-1 appearance-none border-0 bg-transparent p-0 text-base text-ink outline-none"
             />
           </span>
         )}

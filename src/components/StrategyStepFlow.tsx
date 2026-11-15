@@ -107,7 +107,7 @@ export function TradingTypeOptions({
                 if (picked) onSelect(picked);
               }}
               className={cn(
-                "flex-1 border-2 border-line px-2 py-1 text-left font-mono text-xs",
+                "min-h-11 flex-1 appearance-none border-2 border-line px-3 py-2 text-left font-mono text-sm",
                 grey ? "cursor-not-allowed bg-sunk text-ink-muted" : venueTabClass(venue),
               )}
             >
@@ -115,7 +115,7 @@ export function TradingTypeOptions({
               {selected ? " ✓" : ""}
             </button>
             {selected && onClear ? (
-              <button type="button" className="bg-paper text-xs text-ink underline" onClick={onClear}>
+              <button type="button" className="min-h-11 appearance-none border-0 bg-transparent px-2 text-sm text-[#f5c518] underline" onClick={onClear}>
                 Change
               </button>
             ) : null}
@@ -416,7 +416,7 @@ export function StrategyStepFlow({
                 {selected ? " ✓" : ""}
               </button>
               {selected ? (
-                <button type="button" className="bg-paper text-xs text-ink underline" onClick={() => { setObjective(""); setVenue(""); setTradingType(""); }}>
+                <button type="button" className="min-h-11 appearance-none border-0 bg-transparent px-2 text-sm text-[#f5c518] underline" onClick={() => { setObjective(""); setVenue(""); setTradingType(""); }}>
                   Change
                 </button>
               ) : null}
@@ -525,7 +525,7 @@ export function StrategyStepFlow({
                       <span className="stencil">{path.label}{selected ? " ✓" : ""}</span>
                       <span className="mt-1 block text-[11px]">{path.detail}</span>
                       {selected ? (
-                        <button type="button" className="mt-1 bg-paper text-xs text-ink underline" onClick={() => { setPathId(""); setVenue(""); setTradingType(""); }}>
+                        <button type="button" className="mt-1 min-h-11 appearance-none border-0 bg-transparent px-2 text-sm text-[#f5c518] underline" onClick={() => { setPathId(""); setVenue(""); setTradingType(""); }}>
                           Change
                         </button>
                       ) : null}

@@ -31,7 +31,7 @@ import { UNAVAILABLE_SETUP_PROMPT, type TradingTypeChoice, type TradingTypeId } 
 import { venueTabClass } from "@/lib/venue-style";
 import { cn } from "@/lib/utils";
 
-const CARD = "rounded-2xl border border-line bg-sunk p-4 text-ink";
+const CARD = "mx-auto w-full max-w-md overflow-x-hidden rounded-2xl border border-line bg-sunk p-4 text-sm text-ink";
 const PRIMARY = "min-h-11 w-full rounded-lg bg-[#f5c518] px-4 text-sm font-semibold text-black disabled:opacity-40";
 const SECONDARY = "min-h-11 w-full rounded-lg border border-line bg-transparent px-4 text-sm text-ink disabled:opacity-40";
 const FIELD = "mt-1 block w-full min-h-11 rounded-lg border border-line bg-paper px-3 text-base text-ink";
@@ -246,9 +246,11 @@ export function PickStrategyScreen({
           />
         </ChoiceDropdown>
       </div>
-      <button type="button" className={cn(ready ? PRIMARY : SECONDARY, "mt-5")} disabled={!ready} onClick={onContinue}>
-        Continue
-      </button>
+      <div className="sticky bottom-0 z-10 -mx-4 mt-5 bg-sunk px-4 pt-2 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+        <button type="button" className={cn(ready ? PRIMARY : SECONDARY, "appearance-none")} disabled={!ready} onClick={onContinue}>
+          Continue
+        </button>
+      </div>
     </section>
   );
 }
