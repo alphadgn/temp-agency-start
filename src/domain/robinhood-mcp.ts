@@ -31,7 +31,8 @@ export function mapCapabilities(tools: AdvertisedTool[], fingerprints: Record<st
         (!readOnly || !/\b(place|submit|execute|cancel|withdraw|transfer)\b/.test(text));
     });
     const match = matches.length === 1 ? matches[0] : undefined;
-    if (match && fingerprints[match.name]) mapping[capability] = { name: match.name, schema: fingerprints[match.name] };
+    const schema = match ? fingerprints[match.name] : undefined;
+    if (match && schema) mapping[capability] = { name: match.name, schema };
   }
   return mapping;
 }
