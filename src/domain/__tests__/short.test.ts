@@ -106,7 +106,7 @@ describe("shorts are paper only", () => {
   it("Go live is refused with the reason, even when everything else is ready", () => {
     expect(goLiveBlockers(facts)).toEqual([SHORT_PAPER_ONLY_REASON]);
   });
-  it("has its own section on Kraken CLI · Crypto", () => {
+  it("has its own section on Kraken (API) · Crypto", () => {
     expect(STRATEGY_SOURCES.find((s) => s.id === "short")?.label).toBe("Short (paper)");
     expect(pageForStrategy({ source: "house", kind: "short" })).toEqual({ venue: "kraken", category: "crypto", hash: "short" });
   });

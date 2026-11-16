@@ -128,7 +128,7 @@ describe("pages linked from the tabs render with a 2,000-row history", { timeout
 
 describe("every Strategy venue/category page renders for a signed-in holder", { timeout: 60_000 }, () => {
   const PAGES = [
-    ["kraken", "Kraken CLI"],
+    ["kraken", "Kraken (API)"],
     ["robinhood", "Robinhood CLI"],
     ["kalshi", "Kalshi CLI"],
     ["user-data", "User data"],
@@ -185,7 +185,7 @@ describe("old strategy routes redirect to the new pages", () => {
     expect(r.hash).toBe(hash);
   });
 
-  it("/strategy with nothing armed opens Kraken CLI · Crypto", async () => {
+  it("/strategy with nothing armed opens Kraken (API) · Crypto", async () => {
     const { Route } = await import("@/routes/_authenticated/strategy.index");
     const beforeLoad = Route.options.beforeLoad as unknown as (a: unknown) => unknown;
     const queryClient = { fetchQuery: async () => [] };
@@ -193,7 +193,7 @@ describe("old strategy routes redirect to the new pages", () => {
     expect(r.params).toEqual({ venue: "kraken", category: "crypto" });
   });
 
-  it("/strategy with a Short armed opens Kraken CLI · Crypto at #short", async () => {
+  it("/strategy with a Short armed opens Kraken (API) · Crypto at #short", async () => {
     const { Route } = await import("@/routes/_authenticated/strategy.index");
     const beforeLoad = Route.options.beforeLoad as unknown as (a: unknown) => unknown;
     const queryClient = { fetchQuery: async () => [{ armed: true, source: "house", kind: "short" }] };

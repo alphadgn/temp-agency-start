@@ -7,7 +7,7 @@ import { STRATEGIES_KEY, armedStrategy } from "@/lib/strategies";
 /**
  * /strategy is a menu, not a page: old links and deep links land on a
  * venue/category page. An old ?tab= wins; otherwise the armed strategy's
- * page; otherwise Kraken CLI · Crypto. A slow or failed read never holds the
+ * page; otherwise Kraken (API) · Crypto. A slow or failed read never holds the
  * holder here.
  */
 export const Route = createFileRoute("/_authenticated/strategy/")({

@@ -24,7 +24,7 @@ export interface StrategyVenue {
 }
 
 export const STRATEGY_VENUES: readonly StrategyVenue[] = [
-  { id: "kraken", label: "Kraken CLI", name: "Kraken", colour: "kraken" },
+  { id: "kraken", label: "Kraken (API)", name: "Kraken", colour: "kraken" },
   { id: "robinhood", label: "Robinhood CLI", name: "Robinhood", colour: "robinhood" },
   { id: "kalshi", label: "Kalshi CLI", name: "Kalshi", colour: "kalshi" },
   { id: "user-data", label: "User data", name: "User data", colour: null },
@@ -309,7 +309,7 @@ export function legacyStrategyPage(id: string): StrategyPage | null {
   return null;
 }
 
-/** Where /strategy goes: an old ?tab= link, else the armed strategy's page, else Kraken CLI · Crypto. */
+/** Where /strategy goes: an old ?tab= link, else the armed strategy's page, else Kraken (API) · Crypto. */
 export function strategyRedirectTarget(
   tab: unknown,
   armed: { readonly source: string; readonly kind: StrategyKind } | null,

@@ -417,7 +417,7 @@ describe("unchanged behaviour for unselected strategies", () => {
     expect(isRuleExitParams({ kind: "hedge_exits" })).toBe(false);
     expect(pageForStrategy({ source: "house", kind: "reentry" })).toEqual({ venue: "kraken", category: "crypto" });
   });
-  it("menu placement: Kraken CLI · Crypto (live-able, long only) and Kalshi CLI · Crypto (paper)", () => {
+  it("menu placement: Kraken (API) · Crypto (live-able, long only) and Kalshi CLI · Crypto (paper)", () => {
     expect(strategiesFor("kraken", "crypto").map((s) => s.id)).toEqual(["kraken", "short", "the-hedge-point", "the-hedge-point-flow"]);
     expect(strategiesFor("kalshi", "crypto").filter((s) => s.template === "hedge").map((s) => s.hedge)).toEqual([{ variant: "full", venue: "kalshi" }, { variant: "flow", venue: "kalshi" }]);
     expect(pageForStrategy({ source: "house", kind: "hedge_point", hedge: { variant: "flow", venue: "kalshi" } })).toEqual({ venue: "kalshi", category: "crypto", hash: "the-hedge-point-flow" });

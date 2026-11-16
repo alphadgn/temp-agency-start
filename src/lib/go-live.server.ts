@@ -44,7 +44,7 @@ export async function readGoLive(userId: string, strategyId: string, venue: GoLi
     kind === "short"
       ? SHORT_PAPER_ONLY_REASON
       : kind === "hedge_point" && hedge?.venue !== "kraken"
-        ? "The Hedge Point on Kalshi CLI is paper only: Kalshi perps are not live in this app. Use the Kraken CLI listing for live (long only)."
+        ? "The Hedge Point on Kalshi CLI is paper only: Kalshi perps are not live in this app. Use the Kraken (API) listing for live (long only)."
         : typeof markedPaperOnly === "string" && markedPaperOnly.length > 0
           ? markedPaperOnly
           : null;
