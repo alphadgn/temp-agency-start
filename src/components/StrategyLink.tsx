@@ -6,7 +6,7 @@ import { armedStrategy, useStrategies } from "@/lib/strategies";
 
 /**
  * A link to the Strategy page that goes straight to the right venue and
- * category: the page of the armed strategy, or Kraken CLI · Crypto when
+ * category: the page of the armed strategy, or Kraken (API) · Crypto when
  * nothing is armed.
  */
 export function StrategyLink({

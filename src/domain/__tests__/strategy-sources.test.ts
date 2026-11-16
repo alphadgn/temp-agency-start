@@ -18,7 +18,7 @@ const CATS = ["crypto", "prediction"];
 describe("Strategy menu generated from the registry", () => {
   it("first level: the four venues in order, each in its colour", () => {
     expect(strategyMenu().map((v) => [v.id, v.label, v.colour])).toEqual([
-      ["kraken", "Kraken CLI", "kraken"],
+      ["kraken", "Kraken (API)", "kraken"],
       ["robinhood", "Robinhood CLI", "robinhood"],
       ["kalshi", "Kalshi CLI", "kalshi"],
       ["user-data", "User data", null],
@@ -62,7 +62,7 @@ describe("Strategy menu generated from the registry", () => {
 
   it("the tab names the venue and category it is on", () => {
     expect(strategyTabLabel("/strategy/kalshi/prediction")).toBe("Strategy: Kalshi CLI · Prediction markets");
-    expect(strategyTabLabel("/strategy/kraken/crypto")).toBe("Strategy: Kraken CLI · Crypto");
+    expect(strategyTabLabel("/strategy/kraken/crypto")).toBe("Strategy: Kraken (API) · Crypto");
     expect(strategyTabLabel("/strategy/kraken")).toBe("Strategy");
     expect(strategyTabLabel("/dashboard")).toBe("Strategy");
   });
@@ -90,7 +90,7 @@ describe("old strategy links redirect to the matching page", () => {
     expect(strategyRedirectTarget("robinhood", { source: "house", kind: "reentry" })).toEqual({ venue: "robinhood", category: "crypto" });
   });
 
-  it("/strategy opens the armed strategy's page, else Kraken CLI · Crypto", () => {
+  it("/strategy opens the armed strategy's page, else Kraken (API) · Crypto", () => {
     expect(strategyRedirectTarget(undefined, { source: "csv", kind: "reentry" })).toEqual({ venue: "user-data", category: "crypto" });
     expect(strategyRedirectTarget(undefined, { source: "house", kind: "pullback" })).toEqual({ venue: "kraken", category: "crypto" });
     expect(strategyRedirectTarget(undefined, { source: "house", kind: "short" })).toEqual({ venue: "kraken", category: "crypto", hash: "short" });
