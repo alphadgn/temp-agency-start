@@ -1,6 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { requireHolderAuth } from "@/lib/holder-gate.middleware";
 
 export interface MarketConditionRow {
   readonly asset: string;
@@ -16,7 +17,7 @@ export interface MarketConditionRow {
 
 /** Latest run's assessments (public market data; read server-side only). */
 export const readMarketConditions = createServerFn({ method: "GET" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireSupabaseAuth, requireHolderAuth])
   .handler(async (): Promise<{ rows: MarketConditionRow[] }> => {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { data: last } = await supabaseAdmin.from("market_conditions").select("run_id").order("created_at", { ascending: false }).limit(1);
@@ -40,7 +41,7 @@ export const readMarketConditions = createServerFn({ method: "GET" })
 
 /** Manual run for the preview demo; refused if the last run is under 15 minutes old. */
 export const runMarketConditionsNow = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireSupabaseAuth, requireHolderAuth])
   .handler(async (): Promise<{ ok: boolean; error?: string }> => {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { data: last } = await supabaseAdmin.from("market_conditions").select("created_at").order("created_at", { ascending: false }).limit(1);

@@ -1,6 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { requireHolderAuth } from "@/lib/holder-gate.middleware";
 
 /**
  * Phone notifications for the signed-in holder. Subscriptions are written
@@ -16,7 +17,7 @@ const subscription = z.object({
 });
 
 export const getPushStatus = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireSupabaseAuth, requireHolderAuth])
   .inputValidator((d: unknown) => z.object({ endpoint: z.string().max(2000).nullable() }).parse(d))
   .handler(async ({ data, context }): Promise<{ publicKey: string | null; subscribed: boolean; phones: number }> => {
     const { vapidPublicKey } = await import("@/lib/push.server");
@@ -30,7 +31,7 @@ export const getPushStatus = createServerFn({ method: "POST" })
   });
 
 export const subscribePush = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireSupabaseAuth, requireHolderAuth])
   .inputValidator((d: unknown) => subscription.parse(d))
   .handler(async ({ data, context }): Promise<{ ok: true } | { ok: false; reason: string }> => {
     const { isPushEndpoint } = await import("@/lib/webpush.server");
@@ -45,7 +46,7 @@ export const subscribePush = createServerFn({ method: "POST" })
   });
 
 export const unsubscribePush = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireSupabaseAuth, requireHolderAuth])
   .inputValidator((d: unknown) => z.object({ endpoint: z.string().max(2000) }).parse(d))
   .handler(async ({ data, context }): Promise<{ ok: true }> => {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
@@ -54,7 +55,7 @@ export const unsubscribePush = createServerFn({ method: "POST" })
   });
 
 export const sendTestPush = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireSupabaseAuth, requireHolderAuth])
   .inputValidator((d: unknown) => z.object({ endpoint: z.string().max(2000).nullable() }).parse(d))
   .handler(async ({ data, context }): Promise<{ ok: boolean; detail: string }> => {
     const { sendPushToUser } = await import("@/lib/push.server");

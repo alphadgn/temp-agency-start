@@ -2,6 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { requireHolderAuth } from "@/lib/holder-gate.middleware";
 import { evaluateLiveRoute, liveXpFor, LIVE_ROUTE_ACTIVE, type LiveRouteDecision } from "@/domain/live-route";
 
 const input = z.object({
@@ -12,7 +13,7 @@ const input = z.object({
 });
 
 export const readLiveRouteContext = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireSupabaseAuth, requireHolderAuth])
   .handler(async ({ context }) => {
     const { readTradingControl } = await import("@/lib/trading-state.server");
     const control = await readTradingControl(context.userId);
@@ -23,7 +24,7 @@ export const readLiveRouteContext = createServerFn({ method: "POST" })
   });
 
 export const setTradingCountry = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireSupabaseAuth, requireHolderAuth])
   .inputValidator((d: unknown) => z.object({ country: z.string().regex(/^[A-Za-z]{2}$/) }).parse(d))
   .handler(async ({ data, context }) => {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
@@ -34,7 +35,7 @@ export const setTradingCountry = createServerFn({ method: "POST" })
 
 /** Runs the safety gates and saves the setup. Live trading is off: nothing is placed. */
 export const submitLiveRoute = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireSupabaseAuth, requireHolderAuth])
   .inputValidator((d: unknown) => input.parse(d))
   .handler(async ({ data, context }): Promise<LiveRouteDecision & { placed: boolean; note: string }> => {
     const { readTradingControl } = await import("@/lib/trading-state.server");

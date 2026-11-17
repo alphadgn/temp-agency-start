@@ -2,6 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { requireHolderAuth } from "@/lib/holder-gate.middleware";
 import { parseFillPayload, type FillPayload } from "@/domain/fills";
 import { DEFAULT_RANGE, RANGES, foldTotalLine, windowFor, type RangeKey, type TotalLine } from "@/domain/performance";
 import { DEFAULT_TAKER_RATE } from "@/domain/fees";
@@ -26,7 +27,7 @@ function earliest(fills: readonly FillPayload[]): number | null {
 
 /** The signed-in holder's own two lines. RLS scopes the read to them. */
 export const myPerformance = createServerFn({ method: "GET" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireSupabaseAuth, requireHolderAuth])
   .inputValidator(rangeInput)
   .handler(async ({ context, data: input }): Promise<{ lines: readonly TotalLine[]; startMs: number }> => {
     const { fetchAllPages } = await import("@/lib/paged");
@@ -76,7 +77,7 @@ export interface StrategyLine {
  * every read to the caller.
  */
 export const myStrategyPerformance = createServerFn({ method: "GET" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireSupabaseAuth, requireHolderAuth])
   .inputValidator(rangeInput)
   .handler(async ({ context, data: input }): Promise<{ lines: readonly StrategyLine[]; startMs: number }> => {
     const { fetchAllPages } = await import("@/lib/paged");

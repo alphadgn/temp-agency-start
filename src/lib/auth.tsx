@@ -1,6 +1,7 @@
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import type { Session, User } from "@supabase/supabase-js";
 
+import { walletOfUser } from "@/domain/wallet-auth";
 import { supabase } from "@/integrations/supabase/client";
 
 interface AuthValue {
@@ -51,4 +52,35 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
 export function useAuth(): AuthValue {
   return useContext(AuthContext);
+}
+
+/**
+ * The signed-in user only after the server confirms the session.
+ * A local session with no wallet does not count.
+ */
+export function useVerifiedWallet(): { user: User | null; ready: boolean } {
+  const { session, ready } = useAuth();
+  const [user, setUser] = useState<User | null>(null);
+  const [checked, setChecked] = useState(false);
+
+  useEffect(() => {
+    if (!ready) return;
+    if (!session?.access_token) {
+      setUser(null);
+      setChecked(true);
+      return;
+    }
+    let cancelled = false;
+    setChecked(false);
+    void supabase.auth.getUser().then(({ data, error }) => {
+      if (cancelled) return;
+      setUser(!error && data.user && walletOfUser(data.user) ? data.user : null);
+      setChecked(true);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [ready, session?.access_token]);
+
+  return { user, ready: ready && checked };
 }

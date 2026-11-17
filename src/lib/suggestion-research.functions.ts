@@ -1,10 +1,11 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { requireHolderAuth } from "@/lib/holder-gate.middleware";
 import { configHash } from "@/domain/suggestion-research";
 
 export const readSuggestionResearch = createServerFn({ method: "GET" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireSupabaseAuth, requireHolderAuth])
   .inputValidator((d: unknown) => z.object({ candidateId: z.string().uuid() }).parse(d))
   .handler(async ({ context, data }) => {
     const { data: candidate, error } = await context.supabase.from("paper_tournament_candidates").select("config")
@@ -18,7 +19,7 @@ export const readSuggestionResearch = createServerFn({ method: "GET" })
   });
 
 export const runSuggestionResearchChecks = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireSupabaseAuth, requireHolderAuth])
   .handler(async ({ context }) => {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { checkSuggestionResearch } = await import("@/lib/suggestion-research.server");

@@ -1,9 +1,10 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { requireHolderAuth } from "@/lib/holder-gate.middleware";
 import { balanceConfirmationProblem } from "@/domain/balance-confirmation";
 const venueInput = z.object({ venue: z.enum(["kraken", "robinhood", "kalshi"]) });
-export const readHolderBalance = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth]).inputValidator((d: unknown) => venueInput.parse(d))
+export const readHolderBalance = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth, requireHolderAuth]).inputValidator((d: unknown) => venueInput.parse(d))
   .handler(async ({ context, data }) => {
     const { LIVE_ROUTE_ACTIVE } = await import("@/domain/live-route");
     if (!LIVE_ROUTE_ACTIVE) throw new Error("Real balance reads are disabled in this preview. Live remains inactive.");
@@ -13,7 +14,7 @@ export const readHolderBalance = createServerFn({ method: "POST" }).middleware([
     const { holderBalance } = await import("@/lib/holder-balance.server");
     return holderBalance(context.userId, data.venue);
   });
-export const confirmHolderBalance = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth])
+export const confirmHolderBalance = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth, requireHolderAuth])
   .inputValidator((d: unknown) => venueInput.extend({ totalUsd: z.number().finite(), availableUsd: z.number().finite(), readAtMs: z.number().finite() }).parse(d))
   .handler(async ({ context, data }) => {
     const { LIVE_ROUTE_ACTIVE } = await import("@/domain/live-route");

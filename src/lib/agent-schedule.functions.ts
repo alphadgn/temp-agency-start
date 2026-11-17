@@ -1,10 +1,11 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { requireHolderAuth } from "@/lib/holder-gate.middleware";
 import { AGENT_INTERVALS, agentNextDue } from "@/domain/agent-schedule";
 
 export const readAgentSchedules = createServerFn({ method: "GET" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireSupabaseAuth, requireHolderAuth])
   .handler(async ({ context }) => {
     const { supabase: db, userId } = context;
     const [{ data: settings, error: settingsError }, { data: posts, error }, { data: strategy, error: strategyError }] = await Promise.all([
@@ -27,7 +28,7 @@ export const readAgentSchedules = createServerFn({ method: "GET" })
   });
 
 export const saveAgentSchedule = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireSupabaseAuth, requireHolderAuth])
   .inputValidator((d: unknown) => z.object({ assignmentId: z.string().uuid(), enabled: z.boolean(), intervalMinutes: z.number().int().nullable() })
     .refine((d) => d.intervalMinutes === null || AGENT_INTERVALS.some((n) => n === d.intervalMinutes), "Choose a supported interval.").parse(d))
   .handler(async ({ context, data }) => {

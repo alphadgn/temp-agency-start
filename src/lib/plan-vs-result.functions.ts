@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { requireHolderAuth } from "@/lib/holder-gate.middleware";
 
 export interface PlanVsResultRow {
   readonly id: string;
@@ -27,7 +28,7 @@ export interface PlanVsResultRow {
 
 /** Every live and paper trade of the holder (RLS), with its plan and what happened. */
 export const planVsResult = createServerFn({ method: "GET" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireSupabaseAuth, requireHolderAuth])
   .inputValidator((d: unknown) => z.object({ summary: z.boolean().default(false) }).parse(d ?? {}))
   .handler(async ({ context, data }): Promise<PlanVsResultRow[]> => {
     const { firstCrossings, planVerdict } = await import("@/domain/plan-vs-result");

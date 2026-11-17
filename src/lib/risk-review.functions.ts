@@ -3,6 +3,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { requireHolderAuth } from "@/lib/holder-gate.middleware";
 
 /**
  * AI risk review. Server-side only; the gateway key never reaches the browser.
@@ -29,7 +30,7 @@ export interface ReviewRecord {
 }
 
 export const riskReviewAccess = createServerFn({ method: "GET" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireSupabaseAuth, requireHolderAuth])
   .handler(async ({ context }) => {
     const { holderTempCount } = await import("@/lib/holder-count.server");
     const countRead = await holderTempCount(context.supabase, context.userId);
@@ -44,7 +45,7 @@ export const riskReviewAccess = createServerFn({ method: "GET" })
 
 /** Only the newest review: a new run (automatic or override) replaces it on the page. Older ones stay stored. */
 export const listRiskReviews = createServerFn({ method: "GET" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireSupabaseAuth, requireHolderAuth])
   .handler(async ({ context }): Promise<ReviewRecord[]> => {
     const { data, error } = await context.supabase
       .from("risk_reviews")
@@ -76,7 +77,7 @@ export const listRiskReviews = createServerFn({ method: "GET" })
   });
 
 export const runRiskReview = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireSupabaseAuth, requireHolderAuth])
   .inputValidator((d: unknown) =>
     z
       .object({
@@ -124,7 +125,7 @@ export const runRiskReview = createServerFn({ method: "POST" })
 
 /** When the next automatic review runs: 24 hours after the newest one. */
 export const nextRiskReview = createServerFn({ method: "GET" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireSupabaseAuth, requireHolderAuth])
   .handler(async ({ context }): Promise<{ lastAt: string | null; nextAt: string | null }> => {
     const { DAILY_MS } = await import("@/lib/risk-review-daily.server");
     const { data } = await context.supabase.from("risk_reviews").select("created_at").eq("user_id", context.userId).order("created_at", { ascending: false }).limit(1);

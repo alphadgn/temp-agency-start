@@ -2,6 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { requireHolderAuth } from "@/lib/holder-gate.middleware";
 import type { DeskBoard, PriceFeed } from "@/domain/board";
 
 /**
@@ -21,7 +22,7 @@ export const priceFeed = createServerFn({ method: "GET" })
   });
 
 export const deskBoard = createServerFn({ method: "GET" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireSupabaseAuth, requireHolderAuth])
   .handler(async ({ context }): Promise<DeskBoard> => {
     const { buildBoard } = await import("@/lib/board.server");
     const now = Date.now();

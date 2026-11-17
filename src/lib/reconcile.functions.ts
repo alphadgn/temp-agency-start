@@ -1,6 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { requireHolderAuth } from "@/lib/holder-gate.middleware";
 
 /**
  * Reconciliation. Two jobs, both of which exist because the app must never
@@ -33,7 +34,7 @@ export interface PositionReconciliation {
 }
 
 export const reconcileOrders = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireSupabaseAuth, requireHolderAuth])
   .handler(async ({ context }): Promise<OrderReconciliation> => {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { loadCredentials } = await import("@/lib/credentials.server");
@@ -196,7 +197,7 @@ export const reconcileOrders = createServerFn({ method: "POST" })
   });
 
 export const reconcilePositions = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireSupabaseAuth, requireHolderAuth])
   .handler(async ({ context }): Promise<PositionReconciliation> => {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { gammaMarketByCondition, liveSellCents } = await import("@/lib/board.server");
@@ -342,7 +343,7 @@ export interface ExposureSummary {
 
 /** What is committed, by symbol and by (symbol, expiry) bucket. */
 export const exposureSummary = createServerFn({ method: "GET" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireSupabaseAuth, requireHolderAuth])
   .handler(async ({ context }): Promise<ExposureSummary> => {
     const { bucketLabel } = await import("@/domain/desk-run");
     const { data } = await context.supabase

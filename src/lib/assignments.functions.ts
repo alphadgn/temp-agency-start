@@ -2,6 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { requireHolderAuth } from "@/lib/holder-gate.middleware";
 import type { AssignmentChangedEvent, Desk, EmploymentEvent, HiredEvent } from "@/domain/events";
 import { DESK_TITLE } from "@/domain/events";
 import { foldCareer } from "@/domain/career";
@@ -47,7 +48,7 @@ function rowOf(r: {
 }
 
 export const listAssignments = createServerFn({ method: "GET" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireSupabaseAuth, requireHolderAuth])
   .handler(async ({ context }): Promise<AssignmentRow[]> => {
     const { data, error } = await context.supabase
       .from("assignments")
@@ -80,7 +81,7 @@ async function loadEvents(
  * re-read from the contract here: the client's list is not trusted.
  */
 export const hireTemps = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireSupabaseAuth, requireHolderAuth])
   .inputValidator((data: unknown) =>
     z
       .object({
@@ -261,7 +262,7 @@ export const hireTemps = createServerFn({ method: "POST" })
   });
 
 export const standDown = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireSupabaseAuth, requireHolderAuth])
   .inputValidator((data: unknown) =>
     z.object({ assignmentId: z.string().uuid() }).parse(data),
   )

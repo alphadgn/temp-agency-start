@@ -1,5 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useMemo } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { WorkLogTerminal, type TerminalStatus } from "@/components/WorkLogTerminal";
 import { TempPortrait } from "@/components/TempPortrait";
 import { DESK_TITLE, RANK_TITLE } from "@/domain/events";
@@ -7,7 +7,9 @@ import { evaluatePromotion, floorProgressCells, foldCareer } from "@/domain/care
 import { foldFinancial, formatUsd } from "@/domain/financial";
 import { padTokenId } from "@/domain/token";
 import { foldRoster } from "@/domain/roster";
-import { useAuth } from "@/lib/auth";
+import { NEED_TEMP_MESSAGE, HOLDINGS_UNREAD_MESSAGE, needMessage, type HolderAccessStatus } from "@/domain/holder-access";
+import { useVerifiedWallet } from "@/lib/auth";
+import { holderPageAccess } from "@/lib/holder-gate.functions";
 import { SESSION_NOTICE, useLedger } from "@/lib/ledger";
 import { CollectionChart } from "@/components/CollectionChart";
 import { MyAgentPerformance } from "@/components/MyAgentPerformance";
@@ -55,7 +57,42 @@ function Tile({ label, value, note }: { label: string; value: string; note?: str
 }
 
 function Home() {
-  const { user } = useAuth();
+  const { user, ready } = useVerifiedWallet();
+  const [access, setAccess] = useState<HolderAccessStatus | null>(null);
+  const [accessReady, setAccessReady] = useState(false);
+  const [notice, setNotice] = useState<string | null>(null);
+  useEffect(() => {
+    setNotice(needMessage(new URLSearchParams(window.location.search).get("need")));
+  }, []);
+  useEffect(() => {
+    if (!ready) return;
+    if (!user) {
+      setAccess(null);
+      setAccessReady(true);
+      return;
+    }
+    let cancelled = false;
+    setAccessReady(false);
+    void holderPageAccess().then(
+      (result) => {
+        if (cancelled) return;
+        setAccess(result.status);
+        setAccessReady(true);
+      },
+      () => {
+        if (cancelled) return;
+        setAccess("unknown");
+        setAccessReady(true);
+      },
+    );
+    return () => {
+      cancelled = true;
+    };
+  }, [ready, user]);
+  const showHolder = ready && accessReady && access === "allowed";
+  const message = showHolder
+    ? null
+    : notice ?? (access === "none" ? NEED_TEMP_MESSAGE : access === "unknown" && user ? HOLDINGS_UNREAD_MESSAGE : null);
   const { events, appendedCount } = useLedger();
 
   const roster = useMemo(
@@ -96,7 +133,8 @@ function Home() {
   return (
     <main className="home-page mx-auto max-w-6xl px-4 py-6">
       <DisplayControl />
-      {user && (
+      {message && <p role="status" className="mt-4 border border-line bg-paper px-3 py-2 text-sm">{message}</p>}
+      {showHolder && (
       <section className="mt-8">
         <h2 className="text-xl">Roster</h2>
         {roster.length === 0 && (
@@ -191,9 +229,9 @@ function Home() {
       )}
 
 
-      <div className={user ? "mt-8" : ""}><OwnerOrCollectionChart /></div>
+      <div className={showHolder ? "mt-8" : ""}><OwnerOrCollectionChart mode={!ready || (user && !accessReady) ? "checking" : showHolder ? "holder" : "public"} /></div>
 
-      {user && (
+      {showHolder && (
       <section className="mt-6">
         <h1 className="text-xl">Work log</h1>
         <p className="mt-1 text-sm text-ink-muted">
@@ -235,14 +273,13 @@ function Home() {
  * out: the public collection aggregate. Until the session is known, neither:
  * a signed-in holder never sees the public chart flash first.
  */
-function OwnerOrCollectionChart() {
-  const { user, ready } = useAuth();
-  if (!ready) {
+function OwnerOrCollectionChart({ mode }: { mode: "checking" | "public" | "holder" }) {
+  if (mode === "checking") {
     return (
       <section className="panel p-3 sm:p-4" aria-busy="true">
         <p className="font-mono text-xs text-ink-muted">Checking your session.</p>
       </section>
     );
   }
-  return user ? <MyAgentPerformance /> : <CollectionChart />;
+  return mode === "holder" ? <MyAgentPerformance /> : <CollectionChart />;
 }

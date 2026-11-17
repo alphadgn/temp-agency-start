@@ -2,12 +2,13 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { requireHolderAuth } from "@/lib/holder-gate.middleware";
 import type { KillSwitchStatus, StateChangeResult, TradingControl } from "@/lib/trading-state.server";
 
 /** The trading control from the browser's side: read it, switch it. */
 
 export const getTradingControl = createServerFn({ method: "GET" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireSupabaseAuth, requireHolderAuth])
   .handler(async ({ context }): Promise<TradingControl> => {
     const { readTradingControl } = await import("@/lib/trading-state.server");
     return readTradingControl(context.userId);
@@ -15,7 +16,7 @@ export const getTradingControl = createServerFn({ method: "GET" })
 
 /** Venue connections and the newest Stop run, polled by the Kill switch panel while a Stop runs. */
 export const getKillSwitchStatus = createServerFn({ method: "GET" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireSupabaseAuth, requireHolderAuth])
   .handler(async ({ context }): Promise<KillSwitchStatus> => {
     const { readKillSwitchStatus } = await import("@/lib/trading-state.server");
     return readKillSwitchStatus(context.userId);
@@ -23,7 +24,7 @@ export const getKillSwitchStatus = createServerFn({ method: "GET" })
 
 /** The trading bar and the floating Kill switch both call this; `via` only labels the record entry. */
 export const setTradingState = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireSupabaseAuth, requireHolderAuth])
   .inputValidator((d: unknown) =>
     z.object({ state: z.enum(["running", "paused", "stopped"]), via: z.enum(["kill_switch", "trading_bar"]).optional() }).parse(d),
   )
@@ -33,7 +34,7 @@ export const setTradingState = createServerFn({ method: "POST" })
   });
 
 export const setAutomatic = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireSupabaseAuth, requireHolderAuth])
   .inputValidator((d: unknown) =>
     z
       .object({ automatic: z.boolean(), notices: z.boolean().optional(), agreed: z.boolean().optional() })

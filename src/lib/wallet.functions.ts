@@ -2,6 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { requireHolderAuth } from "@/lib/holder-gate.middleware";
 
 /**
  * Everything the holder can do with the signing key: put one in, look at what
@@ -20,7 +21,7 @@ export interface WalletStatus {
 }
 
 export const walletStatus = createServerFn({ method: "GET" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireSupabaseAuth, requireHolderAuth])
   .handler(async ({ context }): Promise<WalletStatus> => {
     const { supabase, userId } = context;
 
@@ -83,7 +84,7 @@ export const walletStatus = createServerFn({ method: "GET" })
   });
 
 export const saveTradingKey = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireSupabaseAuth, requireHolderAuth])
   .inputValidator((data: unknown) =>
     z
       .object({
@@ -109,7 +110,7 @@ export const saveTradingKey = createServerFn({ method: "POST" })
   });
 
 export const removeTradingKey = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireSupabaseAuth, requireHolderAuth])
   .handler(async ({ context }): Promise<{ ok: true }> => {
     const { forgetCredentials } = await import("@/lib/credentials.server");
     await forgetCredentials(context.userId);
@@ -117,7 +118,7 @@ export const removeTradingKey = createServerFn({ method: "POST" })
   });
 
 export const disarmEverything = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireSupabaseAuth, requireHolderAuth])
   .handler(
     async ({
       context,

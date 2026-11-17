@@ -1,6 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-export const readV14ResearchAdmin = createServerFn({ method: "GET" }).middleware([requireSupabaseAuth]).handler(async ({ context }) => {
+import { requireHolderAuth } from "@/lib/holder-gate.middleware";
+export const readV14ResearchAdmin = createServerFn({ method: "GET" }).middleware([requireSupabaseAuth, requireHolderAuth]).handler(async ({ context }) => {
   const { staffRoleOf, audit } = await import("@/lib/admin.server");
   const role = await staffRoleOf(context.supabase, context.userId);
   if (!role) throw new Error("Not found");

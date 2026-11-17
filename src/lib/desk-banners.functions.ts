@@ -1,6 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { requireHolderAuth } from "@/lib/holder-gate.middleware";
 
 /**
  * My Desk's "stake below Kraken's minimum" banner. Read from the desk's own
@@ -9,7 +10,7 @@ import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
  * exactly what the desk saw. Reads only the caller's own rows (RLS).
  */
 export const krakenMinimumBanner = createServerFn({ method: "GET" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireSupabaseAuth, requireHolderAuth])
   .handler(async ({ context }): Promise<{ text: string | null; pairs: { pair: string; neededUsd: number; stakeUsd: number }[] }> => {
     const { supabase, userId } = context;
     const since = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();

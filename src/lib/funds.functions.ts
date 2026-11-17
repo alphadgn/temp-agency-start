@@ -1,5 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { requireHolderAuth } from "@/lib/holder-gate.middleware";
 
 /**
  * The holder's real money, read for display. There is one book and it is the
@@ -20,7 +21,7 @@ export interface FundsView {
 }
 
 export const readFunds = createServerFn({ method: "GET" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireSupabaseAuth, requireHolderAuth])
   .handler(async ({ context }): Promise<readonly FundsView[]> => {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { readVenueFunds } = await import("@/lib/funds.server");

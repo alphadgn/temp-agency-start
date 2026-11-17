@@ -2,6 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { requireHolderAuth } from "@/lib/holder-gate.middleware";
 import type { StaffRole } from "@/domain/admin";
 
 /**
@@ -37,7 +38,7 @@ const startOfDayIso = () => {
 
 /** Only a boolean and the role name reach the browser. */
 export const getStaffStatus = createServerFn({ method: "GET" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireSupabaseAuth, requireHolderAuth])
   .handler(async ({ context }): Promise<{ isStaff: boolean; role: StaffRole | null }> => {
     const { staffRoleOf } = await import("@/lib/admin.server");
     const role = await staffRoleOf(context.supabase as never, context.userId);
@@ -61,7 +62,7 @@ export interface AdminOverview {
 }
 
 export const adminOverview = createServerFn({ method: "GET" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireSupabaseAuth, requireHolderAuth])
   .handler(async ({ context }): Promise<AdminOverview> => {
     await requireStaff(context);
     const d = await db();
@@ -128,7 +129,7 @@ export interface AdminUserRow {
 }
 
 export const adminUsers = createServerFn({ method: "GET" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireSupabaseAuth, requireHolderAuth])
   .inputValidator((d: unknown) => z.object({ q: z.string().max(100).default("") }).parse(d ?? {}))
   .handler(async ({ data, context }): Promise<AdminUserRow[]> => {
     await requireStaff(context);
@@ -196,7 +197,7 @@ export interface AdminUserDetail {
 }
 
 export const adminUserDetail = createServerFn({ method: "GET" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireSupabaseAuth, requireHolderAuth])
   .inputValidator((d: unknown) => z.object({ userId: z.string().uuid() }).parse(d))
   .handler(async ({ data, context }): Promise<AdminUserDetail> => {
     await requireStaff(context);
@@ -226,7 +227,7 @@ export interface AdminHealth {
 }
 
 export const adminHealth = createServerFn({ method: "GET" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireSupabaseAuth, requireHolderAuth])
   .handler(async ({ context }): Promise<AdminHealth> => {
     await requireStaff(context);
     const d = await db();
@@ -263,7 +264,7 @@ export const adminHealth = createServerFn({ method: "GET" })
   });
 
 export const sendFounderTestEmail = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireSupabaseAuth, requireHolderAuth])
   .handler(async ({ context }) => {
     await requireStaff(context, true);
     const { FOUNDER_WALLET } = await import("@/domain/admin");
@@ -278,7 +279,7 @@ export const sendFounderTestEmail = createServerFn({ method: "POST" })
   });
 
 export const adminAuditLog = createServerFn({ method: "GET" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireSupabaseAuth, requireHolderAuth])
   .handler(async ({ context }): Promise<{ actor: string; action: string; target: string | null; reason: string | null; at: string }[]> => {
     const role = await requireStaff(context);
     if (role === "support") throw new Error("Not found");
@@ -295,7 +296,7 @@ export const adminAuditLog = createServerFn({ method: "GET" })
 const reason = z.string().trim().min(3).max(300);
 
 export const setKillSwitch = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireSupabaseAuth, requireHolderAuth])
   .inputValidator((d: unknown) => z.object({ active: z.boolean(), reason, confirmed: z.literal(true) }).parse(d))
   .handler(async ({ data, context }): Promise<{ active: boolean }> => {
     await requireStaff(context, true);
@@ -310,7 +311,7 @@ export const setKillSwitch = createServerFn({ method: "POST" })
   });
 
 export const pauseUserDesk = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireSupabaseAuth, requireHolderAuth])
   .inputValidator((d: unknown) => z.object({ userId: z.string().uuid(), reason, confirmed: z.literal(true) }).parse(d))
   .handler(async ({ data, context }): Promise<{ ok: boolean; detail: string }> => {
     await requireStaff(context, true);
@@ -357,7 +358,7 @@ async function userForWallet(wallet: string): Promise<string | null> {
 const shortAddr = (w: string) => `${w.slice(0, 6)}…${w.slice(-4)}`;
 
 export const grantStaffRole = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireSupabaseAuth, requireHolderAuth])
   .inputValidator((d: unknown) => roleInput.parse(d))
   .handler(async ({ data, context }): Promise<{ ok: boolean; detail: string }> => {
     await requireStaff(context, true);
@@ -386,7 +387,7 @@ export const grantStaffRole = createServerFn({ method: "POST" })
   });
 
 export const revokeStaffRole = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireSupabaseAuth, requireHolderAuth])
   .inputValidator((d: unknown) => roleInput.parse(d))
   .handler(async ({ data, context }): Promise<{ ok: boolean; detail: string }> => {
     await requireStaff(context, true);
@@ -415,7 +416,7 @@ export type StaffRow = {
 
 /** Current staff for the Controls tab. super_admin only. Wallets only, never emails. */
 export const listStaff = createServerFn({ method: "GET" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireSupabaseAuth, requireHolderAuth])
   .handler(async ({ context }): Promise<StaffRow[]> => {
     await requireStaff(context, true);
     const { FOUNDER_WALLET } = await import("@/domain/admin");
@@ -444,7 +445,7 @@ export type { Ctx };
 
 /** Every holder's latest Category health reports (staff only; strategy names and numbers, no keys). */
 export const adminCategoryHealth = createServerFn({ method: "GET" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireSupabaseAuth, requireHolderAuth])
   .handler(async ({ context }) => {
     await requireStaff(context);
     const { latestHealth } = await import("@/lib/category-health.server");
@@ -453,7 +454,7 @@ export const adminCategoryHealth = createServerFn({ method: "GET" })
 
 /** Staff: run the Category health review now (read-only; places and changes nothing). */
 export const adminRunCategoryHealth = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireSupabaseAuth, requireHolderAuth])
   .handler(async ({ context }) => {
     await requireStaff(context);
     const { runCategoryHealth } = await import("@/lib/category-health.server");
@@ -462,7 +463,7 @@ export const adminRunCategoryHealth = createServerFn({ method: "POST" })
 
 /** 72h benchmark improvement checker: super_admin only, computed from stored reviews and closed positions. */
 export const admin72hBenchmark = createServerFn({ method: "GET" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireSupabaseAuth, requireHolderAuth])
   .handler(async ({ context }) => {
     const role = await requireStaff(context);
     if (role !== "super_admin") throw new Error("Not found");

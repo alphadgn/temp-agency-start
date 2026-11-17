@@ -2,6 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { requireHolderAuth } from "@/lib/holder-gate.middleware";
 
 /**
  * The schedule. It runs the same desk run the button runs, so it can propose
@@ -26,7 +27,7 @@ function venueOf(value: unknown): VenueChoice {
 }
 
 export const getAutomation = createServerFn({ method: "GET" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireSupabaseAuth, requireHolderAuth])
   .handler(async ({ context }): Promise<AutomationSettings> => {
     const { data, error } = await context.supabase
       .from("automation_settings")
@@ -44,7 +45,7 @@ export const getAutomation = createServerFn({ method: "GET" })
   });
 
 export const setAutomation = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireSupabaseAuth, requireHolderAuth])
   .inputValidator((data: unknown) =>
     z
       .object({
@@ -91,7 +92,7 @@ export const setAutomation = createServerFn({ method: "POST" })
  * schedule. The holder can do this at any time; the next run reads it.
  */
 export const setVenue = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireSupabaseAuth, requireHolderAuth])
   .inputValidator((data: unknown) =>
     z.object({ venue: z.enum(["polymarket", "kraken", "robinhood", "both"]) }).parse(data),
   )

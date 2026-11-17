@@ -781,6 +781,11 @@ html[data-display="smooth"] :is(button, input:not([type="checkbox"]):not([type="
   border-width: 1px;
   box-shadow: none;
 }
+html[data-display="smooth"] .choice-row button {
+  border-width: 0;
+  background: transparent;
+  box-shadow: none;
+}
 html[data-display="smooth"] :is(button, a).bg-lime { color: var(--accent-fg); font-weight: 600; }
 html[data-display="smooth"] [data-site-header] { background: transparent; border: 0; }
 html[data-display="smooth"] [data-site-header] > .relative { border-radius: 18px; margin: 12px 16px; background: var(--bg-raised); }

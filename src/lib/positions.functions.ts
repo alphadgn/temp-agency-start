@@ -1,5 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { requireHolderAuth } from "@/lib/holder-gate.middleware";
 
 export interface OpenPositionView {
   readonly id: string;
@@ -38,7 +39,7 @@ export interface OpenPositionView {
 
 /** The holder's own open and pending positions, read as the holder (RLS), marked from Kraken public prices. */
 export const listOpenPositions = createServerFn({ method: "GET" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireSupabaseAuth, requireHolderAuth])
   .handler(async ({ context }): Promise<OpenPositionView[]> => {
     const { data, error } = await context.supabase
       .from("positions")

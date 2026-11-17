@@ -93,7 +93,7 @@ export function KillSwitchButton() {
         aria-haspopup="dialog"
         aria-label={state ? `Kill switch: ${LABEL[state]}` : "Kill switch"}
         title={state ? `Kill switch: ${LABEL[state]}` : "Kill switch"}
-        className="hard fixed bottom-[calc(80px+env(safe-area-inset-bottom))] right-6 z-[45] flex size-9 flex-col items-center justify-center rounded-full border-2 border-line bg-tie text-background sm:bottom-[calc(88px+env(safe-area-inset-bottom))] sm:right-[33px] sm:size-[42px]"
+        className="hard fixed bottom-[calc(21rem+env(safe-area-inset-bottom))] right-6 z-[45] flex size-9 flex-col items-center justify-center rounded-full border-2 border-line bg-tie text-background sm:bottom-[calc(88px+env(safe-area-inset-bottom))] sm:right-[33px] sm:size-[42px]"
       >
         <Power aria-hidden className={cn("shrink-0", state ? "size-3.5 sm:size-4" : "size-4 sm:size-5")} strokeWidth={2.75} />
         {state && (

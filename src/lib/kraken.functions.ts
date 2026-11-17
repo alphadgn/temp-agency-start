@@ -2,6 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { requireHolderAuth } from "@/lib/holder-gate.middleware";
 
 /**
  * The Kraken connection, from the browser's side. Nothing here ever returns
@@ -27,7 +28,7 @@ export interface KrakenStatus {
 }
 
 export const krakenStatus = createServerFn({ method: "GET" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireSupabaseAuth, requireHolderAuth])
   .handler(async ({ context }): Promise<KrakenStatus> => {
     const { loadKraken, oauthConfigured } = await import("@/lib/kraken-credentials.server");
     const stored = await loadKraken(context.userId);
@@ -105,7 +106,7 @@ async function missingPairsFor(
 
 /** The holder adds exactly the pairs shown to them. Never called by the desk. */
 export const addKrakenPairs = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireSupabaseAuth, requireHolderAuth])
   .inputValidator((data: unknown) =>
     z.object({ pairs: z.array(z.string().min(3).max(20)).min(1).max(20) }).parse(data),
   )
@@ -132,7 +133,7 @@ const connectInput = (data: unknown) =>
     .parse(data);
 
 export const connectKrakenApiKey = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireSupabaseAuth, requireHolderAuth])
   .inputValidator(connectInput)
   .handler(async ({ data, context }): Promise<{ ok: boolean; detail: string }> => {
     const { canonicalPair } = await import("@/domain/kraken");
@@ -199,7 +200,7 @@ export const connectKrakenApiKey = createServerFn({ method: "POST" })
   });
 
 export const disconnectKraken = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireSupabaseAuth, requireHolderAuth])
   .handler(async ({ context }): Promise<{ ok: true }> => {
     const { forgetKraken } = await import("@/lib/kraken-credentials.server");
     await forgetKraken(context.userId);
@@ -208,7 +209,7 @@ export const disconnectKraken = createServerFn({ method: "POST" })
 
 /** Every online Kraken spot pair, for the allowlist picker. Public market data only. */
 export const krakenPairList = createServerFn({ method: "GET" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireSupabaseAuth, requireHolderAuth])
   .handler(async (): Promise<string[]> => {
     const { assetPairs } = await import("@/lib/kraken.server");
     const ids = [...(await assetPairs()).keys()];
@@ -234,7 +235,7 @@ export interface AllowedPairRow {
 
 /** The holder's allowed pairs with Kraken's current status. Never returns key material. */
 export const krakenAllowedPairs = createServerFn({ method: "GET" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireSupabaseAuth, requireHolderAuth])
   .handler(async ({ context }): Promise<{ allowlist: AllowedPairRow[] | null; connected: boolean }> => {
     const { loadKraken } = await import("@/lib/kraken-credentials.server");
     const stored = await loadKraken(context.userId);
@@ -277,7 +278,7 @@ export const krakenAllowedPairs = createServerFn({ method: "GET" })
  * pair is open or the account holds the base coin. Never cancels or sells.
  */
 export const removeKrakenPair = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireSupabaseAuth, requireHolderAuth])
   .inputValidator((data: unknown) => z.object({ pair: z.string().min(3).max(20) }).parse(data))
   .handler(async ({ data, context }): Promise<{ ok: boolean; detail: string }> => {
     const { canonicalPair } = await import("@/domain/kraken");
@@ -336,7 +337,7 @@ export const removeKrakenPair = createServerFn({ method: "POST" })
  * it with the stake so a stake the venue would refuse is shown, not hidden.
  */
 export const krakenMinimums = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireSupabaseAuth, requireHolderAuth])
   .inputValidator((d: unknown) => z.object({ assets: z.array(z.string().min(1).max(12)).max(20) }).parse(d))
   .handler(async ({ data, context }) => {
     const { krakenMinimumsFor } = await import("@/lib/kraken-minimums.server");
@@ -344,7 +345,7 @@ export const krakenMinimums = createServerFn({ method: "POST" })
   });
 
 export const holderFeeRate = createServerFn({ method: "GET" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireSupabaseAuth, requireHolderAuth])
   .handler(async ({ context }): Promise<{ takerPct: number; makerPct: number | null; source: "kraken_tier" | "published_estimate"; readAtIso: string | null; volume30dUsd: number | null }> => {
     const { holderTakerRate } = await import("@/lib/fee-tier.server");
     const { makerRateFor } = await import("@/domain/fee-tier");

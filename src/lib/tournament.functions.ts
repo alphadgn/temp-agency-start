@@ -1,6 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { requireHolderAuth } from "@/lib/holder-gate.middleware";
 
 /**
  * Read-only views of the holder's own paper tournament and Playbook. Reads run
@@ -29,7 +30,7 @@ async function pageAll<T>(q: (from: number, to: number) => PromiseLike<{ data: T
 }
 
 export const readPaperTournament = createServerFn({ method: "GET" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireSupabaseAuth, requireHolderAuth])
   .handler(async ({ context }) => {
     const { candidateStats, gateStatus, realAccountView, freeCashUsd, agentMayTrade } = await import("@/domain/paper-tournament");
     const { monteCarlo } = await import("@/domain/probability");
@@ -83,7 +84,7 @@ export const readPaperTournament = createServerFn({ method: "GET" })
   });
 
 export const readPlaybook = createServerFn({ method: "GET" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireSupabaseAuth, requireHolderAuth])
   .handler(async ({ context }) => {
     const sb = context.supabase;
     const [entries, signals, checks, trades, proposals] = await Promise.all([

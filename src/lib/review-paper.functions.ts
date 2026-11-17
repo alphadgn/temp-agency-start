@@ -1,12 +1,13 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { requireHolderAuth } from "@/lib/holder-gate.middleware";
 import { applyFilter, contextFromSummary, filterSuggestions, reviewSchema } from "@/domain/risk-review";
 import { paperAdjustment } from "@/domain/review-paper";
 import type { Json } from "@/integrations/supabase/types";
 
 export const readReviewDecisions = createServerFn({ method: "GET" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireSupabaseAuth, requireHolderAuth])
   .inputValidator((d: unknown) => z.object({ reviewId: z.string().uuid() }).parse(d))
   .handler(async ({ context, data }) => {
     const { data: rows, error } = await context.supabase.from("review_suggestion_decisions").select("suggestion_index,action,candidate_id,source_candidate_id,created_at").eq("user_id", context.userId).eq("review_id", data.reviewId);
@@ -15,7 +16,7 @@ export const readReviewDecisions = createServerFn({ method: "GET" })
   });
 
 export const decideReviewSuggestion = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireSupabaseAuth, requireHolderAuth])
   .inputValidator((d: unknown) => z.object({ reviewId: z.string().uuid(), index: z.number().int().min(0).max(100), action: z.enum(["paper", "reject"]), sourceCandidateId: z.string().uuid().optional() }).parse(d))
   .handler(async ({ context, data }): Promise<{ ok: true } | { ok: false; reason: string }> => {
     // Authorize the row before loading privileged persistence. Never accept model values from the client.

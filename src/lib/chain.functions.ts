@@ -2,6 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { requireHolderAuth } from "@/lib/holder-gate.middleware";
 
 /**
  * The wallet seam, on the real chain. Two separate claims are kept separate:
@@ -17,7 +18,7 @@ export interface LinkedWallet {
 }
 
 export const listWallets = createServerFn({ method: "GET" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireSupabaseAuth, requireHolderAuth])
   .handler(async ({ context }): Promise<LinkedWallet[]> => {
     const { data, error } = await context.supabase
       .from("wallet_links")
@@ -46,7 +47,7 @@ export interface HoldingsRead {
  * The read time comes back with it: a cached map is labelled as cached.
  */
 export const myTemps = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireSupabaseAuth, requireHolderAuth])
   .inputValidator((data: unknown) =>
     z.object({ refresh: z.boolean().default(false) }).parse(data ?? {}),
   )

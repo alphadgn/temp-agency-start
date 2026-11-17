@@ -2,6 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { requireHolderAuth } from "@/lib/holder-gate.middleware";
 
 /** Kalshi Event Edge: settings, scanner, settled-contract backtest and the strategy comparison. Read-only toward Kalshi. */
 
@@ -13,11 +14,11 @@ async function paramsFor(userId: string) {
 }
 
 export const readEventEdgeSettings = createServerFn({ method: "GET" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireSupabaseAuth, requireHolderAuth])
   .handler(async ({ context }) => paramsFor(context.userId));
 
 export const saveEventEdgeSettings = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireSupabaseAuth, requireHolderAuth])
   .inputValidator((d: unknown) => z.object({ params: z.record(z.string(), z.unknown()) }).parse(d))
   .handler(async ({ data, context }) => {
     const { eventEdgeParamsSchema } = await import("@/domain/kalshi-event-edge");
@@ -32,7 +33,7 @@ export const saveEventEdgeSettings = createServerFn({ method: "POST" })
   });
 
 export const scanEventEdgeNow = createServerFn({ method: "GET" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireSupabaseAuth, requireHolderAuth])
   .handler(async ({ context }) => {
     const { params } = await paramsFor(context.userId);
     const { scanEventEdge } = await import("@/lib/kalshi-event-edge.server");
@@ -44,7 +45,7 @@ export const scanEventEdgeNow = createServerFn({ method: "GET" })
   });
 
 export const readEventEdgeBacktest = createServerFn({ method: "GET" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireSupabaseAuth, requireHolderAuth])
   .handler(async ({ context }) => {
     const { params } = await paramsFor(context.userId);
     const { eventEdgeBacktest } = await import("@/lib/kalshi-event-edge.server");
@@ -80,7 +81,7 @@ const NAMES: Record<string, string> = {
 
 /** Latest cached backtest of every strategy, side by side. Nothing is recomputed here. */
 export const compareStrategies = createServerFn({ method: "GET" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireSupabaseAuth, requireHolderAuth])
   .handler(async (): Promise<CompareRow[]> => {
     const { supabaseAdmin: d } = await import("@/integrations/supabase/client.server");
     const [{ data: prob }, { data: edge }] = await Promise.all([

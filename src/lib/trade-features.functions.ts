@@ -1,6 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { requireHolderAuth } from "@/lib/holder-gate.middleware";
 import type { ClosedTrade, WhatsWorking } from "@/domain/trade-features";
 
 /**
@@ -8,7 +9,7 @@ import type { ClosedTrade, WhatsWorking } from "@/domain/trade-features";
  * win rate and average P&L by bucket. RLS scopes the read to the caller.
  */
 export const readWhatsWorking = createServerFn({ method: "GET" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireSupabaseAuth, requireHolderAuth])
   .handler(async ({ context }): Promise<WhatsWorking & { readonly paperTrades: number; readonly liveTrades: number }> => {
     const { closedTradesFor } = await import("@/lib/trade-features.read.server");
     const { whatsWorking } = await import("@/domain/trade-features");

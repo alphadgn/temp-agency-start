@@ -1,6 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { requireHolderAuth } from "@/lib/holder-gate.middleware";
 import type { VenueLiveBook } from "@/domain/open-trades";
 
 /**
@@ -48,7 +49,7 @@ async function readLive(
 }
 
 export const readKrakenPortfolio = createServerFn({ method: "GET" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireSupabaseAuth, requireHolderAuth])
   .handler(async ({ context }): Promise<KrakenPortfolio> => {
     const readAtIso = new Date().toISOString();
     const { loadKraken } = await import("@/lib/kraken-credentials.server");

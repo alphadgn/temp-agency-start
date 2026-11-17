@@ -2,6 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { requireHolderAuth } from "@/lib/holder-gate.middleware";
 import {
   CANONICAL_HEADERS,
   OPTIONAL_HEADERS,
@@ -110,7 +111,7 @@ async function mapWithGateway(prompt: string): Promise<AiMapping> {
 }
 
 export const mapCsvWithAi = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireSupabaseAuth, requireHolderAuth])
   .inputValidator((data: unknown) => z.object({ csv: z.string().min(1).max(200_000) }).parse(data))
   .handler(async ({ data }): Promise<AiMapping> =>
     mapWithGateway(
@@ -131,7 +132,7 @@ export const mapCsvWithAi = createServerFn({ method: "POST" })
  * saved. Nothing here is more trusted than a pasted file.
  */
 export const mapTextWithAi = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireSupabaseAuth, requireHolderAuth])
   .inputValidator((data: unknown) => z.object({ text: z.string().min(1).max(20_000) }).parse(data))
   .handler(async ({ data }): Promise<AiMapping> =>
     mapWithGateway(
@@ -168,7 +169,7 @@ const DOC_SHEET = /doc|read\s*me|instruction|guide|help|about|notes?$/i;
  * code path a CSV goes through.
  */
 export const parseSpreadsheet = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireSupabaseAuth, requireHolderAuth])
   .inputValidator((data: unknown) =>
     z
       .object({
@@ -312,7 +313,7 @@ function readRules(params: unknown): StrategyRule[] {
 }
 
 export const listStrategies = createServerFn({ method: "GET" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireSupabaseAuth, requireHolderAuth])
   .handler(async ({ context }): Promise<StoredStrategy[]> => {
     const { data, error } = await context.supabase
       .from("strategies")
@@ -342,7 +343,7 @@ export const listStrategies = createServerFn({ method: "GET" })
   });
 
 export const saveStrategy = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireSupabaseAuth, requireHolderAuth])
   .inputValidator((data: unknown) =>
     z
       .object({
@@ -380,7 +381,7 @@ export const saveStrategy = createServerFn({ method: "POST" })
  * settings and are refused here.
  */
 export const setStrategyNumbers = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireSupabaseAuth, requireHolderAuth])
   .inputValidator((data: unknown) =>
     z
       .object({
@@ -433,7 +434,7 @@ export const setStrategyNumbers = createServerFn({ method: "POST" })
  * cap and a take-profit clears fees plus slippage. Owner-scoped.
  */
 export const setStrategyParams = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireSupabaseAuth, requireHolderAuth])
   .inputValidator((data: unknown) =>
     z
       .object({
@@ -453,7 +454,7 @@ export const setStrategyParams = createServerFn({ method: "POST" })
 
 /** Edit a saved Perfect Pullback strategy: every checklist and exit setting plus its caps. */
 export const setPullbackSettings = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireSupabaseAuth, requireHolderAuth])
   .inputValidator((data: unknown) => z.object({ id: z.string().uuid(), params: z.unknown(), caps: z.unknown() }).parse(data))
   .handler(async ({ data, context }): Promise<{ ok: true } | { ok: false; reason: string }> => {
     const { requireHolder } = await import("@/lib/holder-policy.server");
@@ -479,7 +480,7 @@ export const setPullbackSettings = createServerFn({ method: "POST" })
 
 /** Save a Short (paper) strategy. Not armed; it can only ever Go paper. */
 export const saveShortStrategy = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireSupabaseAuth, requireHolderAuth])
   .inputValidator((data: unknown) => z.object({ params: z.unknown() }).parse(data))
   .handler(async ({ data, context }): Promise<{ id: string }> => {
     const { requireHolder } = await import("@/lib/holder-policy.server");
@@ -508,7 +509,7 @@ export const saveShortStrategy = createServerFn({ method: "POST" })
 
 /** Edit a saved Short (paper) strategy's settings; re-validated on the server. */
 export const setShortParams = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireSupabaseAuth, requireHolderAuth])
   .inputValidator((data: unknown) => z.object({ id: z.string().uuid(), params: z.unknown() }).parse(data))
   .handler(async ({ data, context }): Promise<{ ok: true } | { ok: false; reason: string }> => {
     const { requireHolder } = await import("@/lib/holder-policy.server");
@@ -558,7 +559,7 @@ async function ensureSchedule(
  * Spot is buy-only: this sets the size of a buy, never a short.
  */
 export const setStrategyStake = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireSupabaseAuth, requireHolderAuth])
   .inputValidator((data: unknown) =>
     z.object({ id: z.string().uuid(), usd: z.number().finite() }).parse(data),
   )
@@ -598,7 +599,7 @@ export const setStrategyStake = createServerFn({ method: "POST" })
  * changes. Perfect Pullback has its own entry checks and is refused here.
  */
 export const setStrategyEntry = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireSupabaseAuth, requireHolderAuth])
   .inputValidator((data: unknown) =>
     z.object({ id: z.string().uuid(), entry: z.enum(["dip", "breakout", "both"]) }).parse(data),
   )
@@ -638,7 +639,7 @@ export const setStrategyEntry = createServerFn({ method: "POST" })
  * has its own entry checklist and exits.
  */
 export const setStrategyRsi = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireSupabaseAuth, requireHolderAuth])
   .inputValidator((data: unknown) =>
     z.object({ id: z.string().uuid(), buyBelow: z.number().finite(), sellAbove: z.number().finite() }).parse(data),
   )
@@ -675,7 +676,7 @@ export const setStrategyRsi = createServerFn({ method: "POST" })
  * Arming names the book. One strategy is armed at a time.
  */
 export const setStrategyArmed = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireSupabaseAuth, requireHolderAuth])
   .inputValidator((data: unknown) =>
     z
       .object({
@@ -728,7 +729,7 @@ export const setStrategyArmed = createServerFn({ method: "POST" })
  * The rows are visible on the strategy page like any other file.
  */
 export const useHouseStrategy = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireSupabaseAuth, requireHolderAuth])
   .inputValidator((data: unknown) =>
     z
       .object({
@@ -843,7 +844,7 @@ export function pullbackRules(params: import("@/domain/pullback").PullbackParams
 
 /** Save a Perfect Pullback strategy. It is not armed: arming needs the auto-exit agreement. */
 export const savePullbackStrategy = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireSupabaseAuth, requireHolderAuth])
   .inputValidator((data: unknown) => z.object({ params: z.unknown(), caps: z.unknown() }).parse(data))
   .handler(async ({ data: raw, context }): Promise<{ id: string }> => {
     const { requireHolder } = await import("@/lib/holder-policy.server");

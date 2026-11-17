@@ -20,6 +20,15 @@ export function walletOfUser(
   return typeof raw === "string" && /^0x[0-9a-f]{40}$/i.test(raw) ? raw.toLowerCase() : null;
 }
 
+/** A server call with no wallet in the user metadata is not a login. */
+export function walletSessionProblem(
+  user: { user_metadata?: Record<string, unknown> | null } | null,
+): string | null {
+  if (!user) return "Unauthorized: No user";
+  if (!walletOfUser(user)) return "Unauthorized: wallet login required";
+  return null;
+}
+
 /** The site's own hosts: a sign-in message made on any of them is accepted. */
 export const SITE_HOSTS = ["tempagency.wtf", "www.tempagency.wtf", "temp-agency-start.lovable.app"] as const;
 

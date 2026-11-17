@@ -2,18 +2,19 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { requireHolderAuth } from "@/lib/holder-gate.middleware";
 import type { VenueCapability } from "@/domain/venue";
 
 /** Robinhood connection status. Never returns key material. */
 export const robinhoodStatus = createServerFn({ method: "GET" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireSupabaseAuth, requireHolderAuth])
   .handler(async ({ context }): Promise<VenueCapability> => {
     const { robinhoodAdapter } = await import("@/lib/robinhood.server");
     return robinhoodAdapter.capability(context.userId);
   });
 
 export const verifyRobinhood = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireSupabaseAuth, requireHolderAuth])
   .handler(async ({ context }): Promise<{ ok: boolean; detail: string }> => {
     const { robinhoodAdapter } = await import("@/lib/robinhood.server");
     try {
@@ -29,7 +30,7 @@ export const verifyRobinhood = createServerFn({ method: "POST" })
 
 /** Paste a key: verified read-only (account + holdings) before it is stored. */
 export const connectRobinhood = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireSupabaseAuth, requireHolderAuth])
   .inputValidator((d) =>
     z.object({ apiKey: z.string().trim().min(8).max(200), privateKey: z.string().trim().min(40).max(200) }).parse(d),
   )
@@ -42,7 +43,7 @@ export const connectRobinhood = createServerFn({ method: "POST" })
   });
 
 export const disconnectRobinhood = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireSupabaseAuth, requireHolderAuth])
   .handler(async ({ context }): Promise<{ ok: true }> => {
     const { forgetRobinhood } = await import("@/lib/robinhood-credentials.server");
     await forgetRobinhood(context.userId);
@@ -51,7 +52,7 @@ export const disconnectRobinhood = createServerFn({ method: "POST" })
 
 /** LIVE opt-in. Off by default: every TEMP trains on PAPER until this is on. */
 export const liveTradingStatus = createServerFn({ method: "GET" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireSupabaseAuth, requireHolderAuth])
   .handler(async ({ context }): Promise<{ liveEnabled: boolean }> => {
     const { data } = await context.supabase
       .from("profiles")
@@ -62,7 +63,7 @@ export const liveTradingStatus = createServerFn({ method: "GET" })
   });
 
 export const setLiveTrading = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireSupabaseAuth, requireHolderAuth])
   .inputValidator((d) => z.object({ enabled: z.boolean() }).parse(d))
   .handler(async ({ data, context }): Promise<{ liveEnabled: boolean }> => {
     // Going live happens only through Go live (one transaction with every agreement).
@@ -82,7 +83,7 @@ export const setLiveTrading = createServerFn({ method: "POST" })
  * Kalshi are public data; Robinhood uses the caller's own key.
  */
 export const readVenueRules = createServerFn({ method: "GET" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireSupabaseAuth, requireHolderAuth])
   .inputValidator((d: unknown) => z.object({ venue: z.enum(["kraken", "robinhood", "kalshi"]).nullable().default(null) }).parse(d ?? {}))
   .handler(async ({ data, context }): Promise<import("@/domain/venue-rules").VenueRules[]> => {
     const { venueRulesFor } = await import("@/lib/venue-rules.server");
@@ -91,7 +92,7 @@ export const readVenueRules = createServerFn({ method: "GET" })
 
 /** Dry run: the holder's Re-entry stake sized on Kraken, Robinhood and Kalshi with live prices. Places nothing. */
 export const readReentryDryRun = createServerFn({ method: "GET" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireSupabaseAuth, requireHolderAuth])
   .handler(async ({ context }): Promise<import("@/lib/sizing-dry-run.server").DryRun> => {
     const { reentryDryRun } = await import("@/lib/sizing-dry-run.server");
     return reentryDryRun(context.userId);

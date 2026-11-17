@@ -149,7 +149,7 @@ export function HelpDesk() {
   // Portaling only after mount avoids an SSR hydration mismatch.
   return !mounted ? null : createPortal(<>
     {confirmNode}
-    {!open && <div className="group fixed bottom-[calc(16px+env(safe-area-inset-bottom))] right-4 z-[60] flex items-center gap-2 sm:right-6">
+    {!open && <div className="group fixed bottom-[calc(16.5rem+env(safe-area-inset-bottom))] right-4 z-[60] flex items-center gap-2 sm:bottom-[calc(16px+env(safe-area-inset-bottom))] sm:right-6">
       <span className="pointer-events-none border-2 border-line bg-paper px-2 py-1 font-mono text-xs opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100">Help Desk</span>
       <span className="relative">
         <Button ref={triggerRef} aria-label={unread ? "Open the Help Desk (new answer)" : "Open the Help Desk"} title="Help Desk" className="hard size-[52px] overflow-hidden rounded-full border-2 border-line bg-paper p-0 sm:size-[60px]" onClick={() => { setOpen(true); setStarted(true); setUnread(false); }}><img src={helpDeskPortrait} alt="" className="size-full object-cover" /></Button>

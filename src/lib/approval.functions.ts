@@ -2,6 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { requireHolderAuth } from "@/lib/holder-gate.middleware";
 
 import { capBreach, concentrationBreach, slippageAgainst, startOfUtcDay } from "@/domain/desk-run";
 import { slippageBps, strategyRuleSchema, type StrategyRule } from "@/domain/strategy";
@@ -968,14 +969,14 @@ async function loadOwn(id: string, userId: string): Promise<ProposalRow | null> 
 const idInput = (data: unknown) => z.object({ id: z.string().uuid() }).parse(data);
 
 export const reviewOwnProposal = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireSupabaseAuth, requireHolderAuth])
   .inputValidator(idInput)
   .handler(async ({ data, context }): Promise<ReviewResult> =>
     reviewCore(await loadOwn(data.id, context.userId), Date.now()),
   );
 
 export const confirmOwnProposal = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireSupabaseAuth, requireHolderAuth])
   .inputValidator(idInput)
   .handler(async ({ data, context }): Promise<DecisionResult> => {
     const proposal = await loadOwn(data.id, context.userId);
@@ -983,7 +984,7 @@ export const confirmOwnProposal = createServerFn({ method: "POST" })
   });
 
 export const rejectOwnProposal = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireSupabaseAuth, requireHolderAuth])
   .inputValidator((data: unknown) =>
     z.object({ id: z.string().uuid(), reason: z.string().trim().max(200).optional() }).parse(data),
   )

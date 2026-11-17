@@ -1,6 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { requireHolderAuth } from "@/lib/holder-gate.middleware";
 
 export interface EntryModelSummary {
   readonly scope: string;
@@ -18,7 +19,7 @@ export interface EntryModelSummary {
 
 /** The stored entry-score models (server-only table read), for the strategy pages. */
 export const readEntryModels = createServerFn({ method: "GET" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireSupabaseAuth, requireHolderAuth])
   .handler(async (): Promise<EntryModelSummary[]> => {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { data, error } = await supabaseAdmin

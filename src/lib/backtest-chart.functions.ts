@@ -1,6 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { requireHolderAuth } from "@/lib/holder-gate.middleware";
 import type { ChartSeries, ChartVenue } from "@/domain/backtest-chart";
 import { STRATEGY_NAMES } from "@/domain/strategy-names";
 
@@ -19,7 +20,7 @@ const STRATEGY_NAME: Record<string, string> = {
  * browser) plus the caller's own live and paper fills as realised P&L.
  */
 export const backtestChartSeries = createServerFn({ method: "GET" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireSupabaseAuth, requireHolderAuth])
   .handler(async ({ context }): Promise<{ series: ChartSeries[]; nowMs: number }> => {
     const { assetOfSymbol, realisedLine, strategyFilterName } = await import("@/domain/backtest-chart");
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");

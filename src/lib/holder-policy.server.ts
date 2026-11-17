@@ -1,3 +1,4 @@
+import { holderAccessStatus } from "@/domain/holder-access";
 import { holderTempCount } from "@/lib/holder-count.server";
 import { entryEligibility, type MoneyPool } from "@/domain/holder-policy";
 import { RANK_ORDER, type Rank } from "@/domain/events";
@@ -67,11 +68,9 @@ export async function holderEntryProblem(userId: string, mode: MoneyPool) {
 export async function requireHolder(userId: string) {
   const { supabaseAdmin: db } = await import("@/integrations/supabase/client.server");
   const count = await holderTempCount(db, userId);
-  if (count.held === null || count.held < 1)
-    throw new Error(
-      count.held === null
-        ? "Holdings unknown. Retry."
-        : "A holder with at least one TEMP is required.",
-    );
+  const status = holderAccessStatus(count);
+  if (status !== "allowed") {
+    throw new Error(status === "unknown" ? "Holdings unknown. Retry." : "A holder with at least one TEMP is required.");
+  }
   return count;
 }

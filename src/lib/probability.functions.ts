@@ -2,13 +2,14 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { requireHolderAuth } from "@/lib/holder-gate.middleware";
 import type { ProbabilityReport } from "@/lib/probability.server";
 
 const kinds = z.enum(["reentry", "pullback", "short", "kalshi_perps", "hedge_point_flow"]);
 
 /** The probability report for a strategy kind at its default settings (market statistics: no personal data). */
 export const readProbability = createServerFn({ method: "GET" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireSupabaseAuth, requireHolderAuth])
   .inputValidator((d: unknown) => z.object({ kind: kinds }).parse(d))
   .handler(async ({ data, context }): Promise<ProbabilityReport> => {
     const { probabilityFor } = await import("@/lib/probability.server");
@@ -20,7 +21,7 @@ export const readProbability = createServerFn({ method: "GET" })
 
 /** Switch a saved strategy's optional signal filters on or off. Re-validated on the server; off by default. */
 export const setSignalFilters = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireSupabaseAuth, requireHolderAuth])
   .inputValidator((d: unknown) =>
     z
       .object({
@@ -36,7 +37,7 @@ export const setSignalFilters = createServerFn({ method: "POST" })
 
 /** Live value of every optional signal for one pair (public market data), shown beside each filter. */
 export const readSignalBoard = createServerFn({ method: "GET" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireSupabaseAuth, requireHolderAuth])
   .inputValidator((d: unknown) => z.object({ pair: z.enum(["XBT/USDC", "ETH/USDC", "SOL/USDC"]) }).parse(d))
   .handler(async ({ data }) => {
     const { readAllSignals } = await import("@/lib/signals.server");

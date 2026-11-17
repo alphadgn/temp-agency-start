@@ -3,6 +3,7 @@ import { createMiddleware } from '@tanstack/react-start'
 import { getRequest } from '@tanstack/react-start/server'
 import { createClient } from '@supabase/supabase-js'
 import type { Database } from './types'
+import { walletSessionProblem } from '@/domain/wallet-auth'
 
 
 
@@ -99,6 +100,10 @@ export const requireSupabaseAuth = createMiddleware({ type: 'function' }).server
     if (!data.claims.sub) {
       throw new Error('Unauthorized: No user ID found in token');
     }
+
+    const { data: userData, error: userError } = await supabase.auth.getUser(token);
+    const walletProblem = userError ? 'Unauthorized: Invalid token' : walletSessionProblem(userData.user);
+    if (walletProblem) throw new Error(walletProblem);
 
     return next({
       context: {

@@ -1,6 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { requireHolderAuth } from "@/lib/holder-gate.middleware";
 import type { FillPayload } from "@/domain/fills";
 import type { RecordVenue, Reconciliation } from "@/domain/venue-record";
 
@@ -36,7 +37,7 @@ const HISTORY_DAYS = 30;
 const errText = (e: unknown) => (e instanceof Error ? e.message : "no answer");
 
 export const readVenueRecord = createServerFn({ method: "GET" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireSupabaseAuth, requireHolderAuth])
   .handler(async ({ context }): Promise<{ sections: VenueSection[]; readAtMs: number }> => {
     const { parseFillPayload } = await import("@/domain/fills");
     const { reconcileFills, venueFillTotals } = await import("@/domain/venue-record");

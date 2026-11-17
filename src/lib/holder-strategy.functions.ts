@@ -1,11 +1,12 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { requireHolderAuth } from "@/lib/holder-gate.middleware";
 import { holderStrategySchema } from "@/domain/holder-strategy";
 
 /** Save writes the setup on the account. It does not arm and does not place an order. */
 export const saveHolderStrategySetup = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireSupabaseAuth, requireHolderAuth])
   .inputValidator((data: unknown) => holderStrategySchema.parse(data))
   .handler(async ({ data, context }) => {
     const { requireHolder } = await import("@/lib/holder-policy.server");
@@ -30,7 +31,7 @@ export const saveHolderStrategySetup = createServerFn({ method: "POST" })
   });
 
 export const readHolderStrategySetups = createServerFn({ method: "GET" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireSupabaseAuth, requireHolderAuth])
   .handler(async ({ context }) => {
     const { data, error } = await context.supabase
       .from("holder_strategy_setups")
@@ -55,7 +56,7 @@ export const readHolderStrategySetups = createServerFn({ method: "GET" })
  * flagged so the row can ask for an available type. Nothing is armed here.
  */
 export const readHolderStrategySetupView = createServerFn({ method: "GET" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireSupabaseAuth, requireHolderAuth])
   .handler(async ({ context }) => {
     const { data, error } = await context.supabase
       .from("holder_strategy_setups")
@@ -77,7 +78,7 @@ export const readHolderStrategySetupView = createServerFn({ method: "GET" })
 
 /** Paper arm is open only for a holder with an Analyst-or-higher agent. Keys are read fresh. */
 export const readStrategyArmEligibility = createServerFn({ method: "GET" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireSupabaseAuth, requireHolderAuth])
   .handler(async ({ context }) => {
     const { loadTradingFacts } = await import("@/lib/trading-type-facts.server");
     const facts = await loadTradingFacts(context.userId);
@@ -91,7 +92,7 @@ export const readStrategyArmEligibility = createServerFn({ method: "GET" })
 
 /** Arm this one setup, disarm any other, and wire Kraken or Robinhood paper to the scheduler. */
 export const armHolderStrategySetup = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireSupabaseAuth, requireHolderAuth])
   .inputValidator((data: unknown) => z.object({ id: z.string().uuid() }).parse(data))
   .handler(async ({ data, context }) => {
     const { armSavedSetup } = await import("@/lib/holder-strategy.server");

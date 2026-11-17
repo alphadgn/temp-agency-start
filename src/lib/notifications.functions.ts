@@ -2,6 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { requireHolderAuth } from "@/lib/holder-gate.middleware";
 import type { Severity } from "@/domain/notifications";
 
 export interface FeedItem {
@@ -16,7 +17,7 @@ export interface FeedItem {
 
 /** The caller's unread notifications (newest 200) and whether the floating button is on. */
 export const readNotifications = createServerFn({ method: "GET" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireSupabaseAuth, requireHolderAuth])
   .handler(async ({ context }): Promise<{ unread: FeedItem[]; showButton: boolean }> => {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { prefsFor } = await import("@/lib/notify.server");
@@ -39,7 +40,7 @@ export const readNotifications = createServerFn({ method: "GET" })
 
 /** Marks the caller's own notifications read (one, or every unread one). */
 export const markNotificationsRead = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireSupabaseAuth, requireHolderAuth])
   .inputValidator((d: unknown) => z.object({ ids: z.array(z.string().uuid()).max(200).nullable() }).parse(d))
   .handler(async ({ data, context }) => {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
@@ -51,14 +52,14 @@ export const markNotificationsRead = createServerFn({ method: "POST" })
   });
 
 export const readNotificationPrefs = createServerFn({ method: "GET" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireSupabaseAuth, requireHolderAuth])
   .handler(async ({ context }) => {
     const { prefsFor } = await import("@/lib/notify.server");
     return prefsFor(context.userId);
   });
 
 export const saveNotificationPrefs = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireSupabaseAuth, requireHolderAuth])
   .inputValidator((d: unknown) => z.object({ proposalsEmail: z.boolean(), proposalsPush: z.boolean(), showFloatingButton: z.boolean() }).parse(d))
   .handler(async ({ data, context }) => {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");

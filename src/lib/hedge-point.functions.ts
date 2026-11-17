@@ -1,6 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { requireHolderAuth } from "@/lib/holder-gate.middleware";
 
 /**
  * The Hedge Point: save, edit (immutable numbered versions), status and
@@ -29,7 +30,7 @@ async function validate(base: Record<string, unknown>, edits: unknown, acknowled
 }
 
 export const saveHedgeStrategy = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireSupabaseAuth, requireHolderAuth])
   .inputValidator((d: unknown) => variantVenue.extend({ params: z.unknown(), acknowledged: z.boolean().default(false) }).parse(d))
   .handler(async ({ data, context }): Promise<{ ok: true; id: string } | { ok: false; reason: string }> => {
     const { hedgeDefaults, hedgeLabel, hedgeRules } = await import("@/domain/hedge-point");
@@ -55,7 +56,7 @@ export const saveHedgeStrategy = createServerFn({ method: "POST" })
   });
 
 export const setHedgeParams = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireSupabaseAuth, requireHolderAuth])
   .inputValidator((d: unknown) => z.object({ id: z.string().uuid(), params: z.unknown(), acknowledged: z.boolean().default(false) }).parse(d))
   .handler(async ({ data, context }): Promise<{ ok: true; version: number } | { ok: false; reason: string }> => {
     const { readHedgeParams, hedgeRules } = await import("@/domain/hedge-point");
@@ -87,7 +88,7 @@ export interface HedgeStatus {
 }
 
 export const readHedgeStatus = createServerFn({ method: "GET" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireSupabaseAuth, requireHolderAuth])
   .handler(async ({ context }): Promise<HedgeStatus> => {
     const now = Date.now();
     // Market data (no personal fields) is server-read only; the holder's own lifecycle and versions are read as the holder (RLS).
@@ -121,7 +122,7 @@ export const readHedgeStatus = createServerFn({ method: "GET" })
   });
 
 export const readHedgeBacktest = createServerFn({ method: "GET" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireSupabaseAuth, requireHolderAuth])
   .inputValidator((d: unknown) => z.object({ variant: z.enum(["full", "flow"]) }).parse(d))
   .handler(async ({ data }) => {
     const { hedgeBacktestFor } = await import("@/lib/hedge-point-backtest.server");

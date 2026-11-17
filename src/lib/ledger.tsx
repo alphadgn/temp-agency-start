@@ -14,6 +14,7 @@ import { NON_LEDGER_ROW_TYPES, toLedgerEvents } from "@/domain/ledger-rows";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/lib/auth";
 import { useServerFn } from "@tanstack/react-start";
+import { holderPageAccess } from "@/lib/holder-gate.functions";
 import { appendHolderEvent } from "@/lib/ledger.functions";
 import { fetchAllPages } from "@/lib/paged";
 
@@ -70,12 +71,38 @@ export function LedgerProvider({ children }: { children: ReactNode }) {
       setLoading(false);
       return;
     }
-    if (cursor.current?.userId !== userId) {
-      cursor.current = { userId, seen: new Set(), lastAt: null };
+    const id = userId;
+    let cancelled = false;
+    let stop = () => {};
+    void holderPageAccess()
+      .then((access) => {
+        if (cancelled) return;
+        if (access.status !== "allowed") {
+          cursor.current = null;
+          setEvents([]);
+          setLoading(false);
+          return;
+        }
+        stop = startLedger();
+      })
+      .catch(() => {
+        if (cancelled) return;
+        cursor.current = null;
+        setEvents([]);
+        setLoading(false);
+      });
+    return () => {
+      cancelled = true;
+      stop();
+    };
+
+    function startLedger() {
+    if (cursor.current?.userId !== id) {
+      cursor.current = { userId: id, seen: new Set(), lastAt: null };
       setEvents([]);
       setLoading(true);
     }
-    let cancelled = false;
+    let stopped = false;
     let busy = false;
     const load = () => {
       const cur = cursor.current;
@@ -93,7 +120,7 @@ export function LedgerProvider({ children }: { children: ReactNode }) {
       }).then(
         (rows) => {
           busy = false;
-          if (cancelled || cursor.current !== cur) return;
+          if (stopped || cursor.current !== cur) return;
           const fresh = rows.filter((r) => !cur.seen.has(r.id));
           for (const r of fresh) cur.seen.add(r.id);
           const last = rows[rows.length - 1];
@@ -112,7 +139,7 @@ export function LedgerProvider({ children }: { children: ReactNode }) {
         },
         (err: unknown) => {
           busy = false;
-          if (cancelled) return;
+          if (stopped) return;
           setError(err instanceof Error ? err.message : "the record could not be read");
           setLoading(false);
         },
@@ -122,9 +149,10 @@ export function LedgerProvider({ children }: { children: ReactNode }) {
     // The server writes to the record too (training, desk runs): read what is new.
     const timer = setInterval(load, RELOAD_MS);
     return () => {
-      cancelled = true;
+      stopped = true;
       clearInterval(timer);
     };
+    }
   }, [userId, ready, generation]);
 
   const nextEventId = useCallback(() => {

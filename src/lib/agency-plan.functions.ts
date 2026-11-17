@@ -2,12 +2,13 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { requireHolderAuth } from "@/lib/holder-gate.middleware";
 import type { RosterPlan } from "@/domain/plan";
 
 /** Agency Settings, saved per holder. Holder configuration, never an employment event. */
 
 export const getAgencyPlan = createServerFn({ method: "GET" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireSupabaseAuth, requireHolderAuth])
   .handler(async ({ context }): Promise<RosterPlan> => {
     const { readAgencyPlanAs } = await import("@/lib/agency-plan.server");
     return readAgencyPlanAs(context.supabase as never, context.userId);
@@ -26,7 +27,7 @@ const PlanInput = z.object({
 });
 
 export const saveAgencyPlan = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireSupabaseAuth, requireHolderAuth])
   .inputValidator((input: unknown) => PlanInput.parse(input))
   .handler(async ({ data, context }): Promise<RosterPlan> => {
     const { normalizePlan } = await import("@/lib/agency-plan.server");

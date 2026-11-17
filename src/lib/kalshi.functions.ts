@@ -2,6 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { requireHolderAuth } from "@/lib/holder-gate.middleware";
 
 /** Kalshi: connection status (never key material), connect, disconnect, event-contract balances and Short backtests. */
 
@@ -19,7 +20,7 @@ export interface KalshiStatus {
 }
 
 export const kalshiStatus = createServerFn({ method: "GET" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireSupabaseAuth, requireHolderAuth])
   .handler(async ({ context }): Promise<KalshiStatus> => {
     const { loadKalshi } = await import("@/lib/kalshi-credentials.server");
     let stored;
@@ -52,7 +53,7 @@ export const kalshiStatus = createServerFn({ method: "GET" })
   });
 
 export const connectKalshi = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireSupabaseAuth, requireHolderAuth])
   .inputValidator((d: unknown) => z.object({ keyId: z.string().min(1).max(100), pem: z.string().min(40).max(10_000) }).parse(d))
   .handler(async ({ data, context }) => {
     const { saveKalshiKey } = await import("@/lib/kalshi-credentials.server");
@@ -60,7 +61,7 @@ export const connectKalshi = createServerFn({ method: "POST" })
   });
 
 export const disconnectKalshi = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireSupabaseAuth, requireHolderAuth])
   .handler(async ({ context }) => {
     const { forgetKalshi } = await import("@/lib/kalshi-credentials.server");
     await forgetKalshi(context.userId);
@@ -68,7 +69,7 @@ export const disconnectKalshi = createServerFn({ method: "POST" })
   });
 
 export const readBacktest = createServerFn({ method: "GET" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireSupabaseAuth, requireHolderAuth])
   .inputValidator((d: unknown) => z.object({ kind: z.enum(["short"]) }).parse(d))
   .handler(async ({ data, context }) => {
     const { backtestFor } = await import("@/lib/backtests.server");

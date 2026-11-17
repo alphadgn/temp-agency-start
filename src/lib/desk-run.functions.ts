@@ -3,6 +3,7 @@ import { getRequestHeader } from "@tanstack/react-start/server";
 import { z } from "zod";
 
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { requireHolderAuth } from "@/lib/holder-gate.middleware";
 import type { EmploymentEvent, Desk } from "@/domain/events";
 import { foldRoster } from "@/domain/roster";
 import { foldCareer } from "@/domain/career";
@@ -115,7 +116,7 @@ async function settingsFor(
 }
 
 export const runDesk = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireSupabaseAuth, requireHolderAuth])
   .inputValidator((data: unknown) =>
     z.object({ mode: z.literal("live").default("live") }).parse(data ?? {}),
   )
@@ -142,7 +143,7 @@ export interface DueRunResult {
  * propose and it can never place an order.
  */
 export const runDeskIfDue = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireSupabaseAuth, requireHolderAuth])
   .handler(async ({ context }): Promise<DueRunResult> => {
     const { userId } = context;
     const { supabaseAdmin: supabase } = await import("@/integrations/supabase/client.server");
@@ -188,7 +189,7 @@ export interface ProposalRow {
 }
 
 export const listProposals = createServerFn({ method: "GET" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireSupabaseAuth, requireHolderAuth])
   .handler(async ({ context }): Promise<ProposalRow[]> => {
     const { data, error } = await context.supabase
       .from("proposals")
@@ -249,7 +250,7 @@ export interface SpotBoardView {
  * no credentials, because reading a price is not trading.
  */
 export const listSpotBoard = createServerFn({ method: "GET" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireSupabaseAuth, requireHolderAuth])
   .handler(async (): Promise<SpotBoardView> => {
     const { buildSpotBoard, pairForAsset } = await import("@/lib/kraken-board.server");
     const now = Date.now();
@@ -286,7 +287,7 @@ export const listSpotBoard = createServerFn({ method: "GET" })
  * same way, so it cannot double up with the schedule.
  */
 export const runDeskNow = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireSupabaseAuth, requireHolderAuth])
   .handler(async ({ context }): Promise<DueRunResult> => {
     const { userId } = context;
     const { supabaseAdmin: supabase } = await import("@/integrations/supabase/client.server");
@@ -337,7 +338,7 @@ export interface DeskStatus {
 
 /** What each TEMP is doing right now, and what the last runs actually did. */
 export const readDeskStatus = createServerFn({ method: "GET" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireSupabaseAuth, requireHolderAuth])
   .handler(async ({ context }): Promise<DeskStatus> => {
     const { supabase, userId } = context;
     const settings = await settingsFor(supabase, userId);
@@ -481,7 +482,7 @@ export const readDeskStatus = createServerFn({ method: "GET" })
 
 /** The holder countersigns an earned promotion. The unchanged promotion gate is re-checked first. */
 export const countersignPromotion = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireSupabaseAuth, requireHolderAuth])
   .inputValidator((d: unknown) => z.object({ tempId: z.number().int().min(1).max(2222) }).parse(d))
   .handler(async ({ data, context }): Promise<{ ok: boolean; detail: string }> => {
     const { userId } = context;

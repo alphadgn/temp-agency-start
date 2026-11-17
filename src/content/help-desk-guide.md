@@ -15,11 +15,13 @@ Signed-in Home starts with the holder's Roster, followed by My Agent's Performan
 The first signed-in visit offers a six-frame modal carousel, with Paper trade and Live paths, Back, Next, Skip and Finish. Progress and dismissal are saved per holder. Help Desk always puts "Tutorial paper trade" and "Tutorial live" above the chat choices; either opens the matching visual carousel directly without asking the model. These tutorials are instructional only: no tutorial button hires, arms, switches live or places a trade.
 
 ## Start to trading
-When the wallet is not connected, the strategy page shows one heading, "Put your agents to work", one line, and a Connect wallet button.
+When the wallet is not connected, opening a holder page sends you to the home page and opens the connect dialog. The strategy page itself is not shown.
 
-After the wallet is connected, a checklist stays at the top until it is done: Wallet connected (with your level), Connect a venue, Pick a strategy, and Start on paper or go live. A finished line turns green. One yellow button does the next step.
+A connected wallet with no TEMP is sent home. The home page says "You need at least one TEMP to enter". Holder pages and their data stay closed. A holding that cannot be read says "Holdings could not be read. Try again." and does not open the desk.
 
-If you hold only Interns, or you hold no TEMP, the checklist stops and says "You need an Analyst or higher to trade", with a link to your agents. The later steps stay grey. Interns never trade.
+After a wallet that holds at least one TEMP is connected, a checklist stays at the top until it is done: Wallet connected (with your level), Connect a venue, Pick a strategy, and Start on paper or go live. A finished line turns green. One yellow button does the next step.
+
+If you hold only Interns, the checklist stops and says "You need an Analyst or higher to trade", with a link to your agents. The later steps stay grey. Interns never trade.
 
 Connect a venue is one card. Kraken is purple. Robinhood is lime. User Wallet stays fully manual. Kalshi, Official Kraken MCP and Official Robinhood MCP stay grey and say coming later. You cannot select or arm them. The MCP paths are not sent through the direct Kraken or Robinhood connection. Paste the key for the venue you chose and press Connect. The key is stored the same way as before.
 

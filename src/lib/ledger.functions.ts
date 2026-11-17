@@ -2,6 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { requireHolderAuth } from "@/lib/holder-gate.middleware";
 import type { EmploymentEvent } from "@/domain/events";
 
 const DESKS = ["research", "research_ii", "copilot", "floor", "training"] as const;
@@ -20,7 +21,7 @@ const input = z.discriminatedUnion("type", [
 ]);
 
 export const appendHolderEvent = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireSupabaseAuth, requireHolderAuth])
   .inputValidator((d: unknown) => input.parse(d))
   .handler(async ({ data, context }): Promise<EmploymentEvent> => {
     // The TEMP must be on this holder's record already.

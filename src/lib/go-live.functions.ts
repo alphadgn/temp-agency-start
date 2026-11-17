@@ -2,6 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { requireHolderAuth } from "@/lib/holder-gate.middleware";
 import type { GoLiveReadiness } from "@/domain/go-live";
 
 /**
@@ -13,7 +14,7 @@ import type { GoLiveReadiness } from "@/domain/go-live";
 const input = z.object({ strategyId: z.string().uuid(), venue: z.enum(["kraken", "robinhood"]) });
 
 export const goLiveReadiness = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireSupabaseAuth, requireHolderAuth])
   .inputValidator((d: unknown) => input.parse(d))
   .handler(async ({ data, context }): Promise<GoLiveReadiness> => {
     const { readGoLive } = await import("@/lib/go-live.server");
@@ -24,7 +25,7 @@ export const goLiveReadiness = createServerFn({ method: "POST" })
   });
 
 export const goLive = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireSupabaseAuth, requireHolderAuth])
   .inputValidator((d: unknown) => input.extend({ accepted: z.literal(true) }).parse(d))
   .handler(async ({ data, context }): Promise<{ ok: boolean; blockers: readonly string[]; detail: string }> => {
     const { LIVE_ROUTE_ACTIVE } = await import("@/domain/live-route");
@@ -55,7 +56,7 @@ export const goLive = createServerFn({ method: "POST" })
   });
 
 export const goPaper = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireSupabaseAuth, requireHolderAuth])
   .inputValidator((d: unknown) => input.parse(d))
   .handler(async ({ data, context }): Promise<{ ok: boolean; detail: string }> => {
     const { holderEntryProblem } = await import("@/lib/holder-policy.server");
@@ -73,7 +74,7 @@ export const goPaper = createServerFn({ method: "POST" })
   });
 
 export const stopLive = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireSupabaseAuth, requireHolderAuth])
   .handler(async ({ context }): Promise<{ ok: boolean; detail: string }> => {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { error } = await supabaseAdmin.rpc("stop_live", { _user_id: context.userId, _audit: { accepted: true } as never });

@@ -1,5 +1,6 @@
 import { createFileRoute, redirect } from "@tanstack/react-router";
 import { useState } from "react";
+import { walletOfUser } from "@/domain/wallet-auth";
 import { supabase } from "@/integrations/supabase/client";
 import { connectHref } from "@/lib/wallet-slots";
 
@@ -28,9 +29,9 @@ export const Route = createFileRoute("/.lovable/oauth/consent")({
   }),
   beforeLoad: async ({ search, location }) => {
     if (!search.authorization_id) throw new Error("Missing authorization_id");
-    const { data } = await supabase.auth.getSession();
+    const { data, error } = await supabase.auth.getUser();
     const next = location.pathname + location.searchStr;
-    if (!data.session) throw redirect({ href: connectHref(next) });
+    if (error || !data.user || !walletOfUser(data.user)) throw redirect({ href: connectHref(next) });
   },
   loader: async ({ location }) => {
     const id = new URLSearchParams(location.search).get("authorization_id")!;
