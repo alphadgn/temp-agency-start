@@ -7,12 +7,19 @@
  */
 
 /**
- * Kraken's taker rate used for every pre-trade estimate: 0.40% per side, the
- * published lowest-volume tier (https://www.kraken.com/features/fee-schedule)
- * and what the founder's own fills were charged. The fee the venue reports is
- * what is stored on a fill; this is only the estimate.
+ * Kraken's fee tier used for every pre-trade estimate: 0.40% maker and 0.80%
+ * taker per side (the holder's TradeVolume tier). The old 0.40% taker figure
+ * was the maker rate and understated taker cost by half. The fee a fill
+ * records stays the fee the venue reported, or the recorded paper rate below.
  */
-export const DEFAULT_TAKER_RATE = 0.004;
+export const DEFAULT_MAKER_RATE = 0.004;
+export const DEFAULT_TAKER_RATE = 0.008;
+
+/**
+ * Modelled paper fills keep the 0.40% rate already recorded on maker fills.
+ * Pre-trade estimates use DEFAULT_TAKER_RATE / DEFAULT_MAKER_RATE instead.
+ */
+export const RECORDED_PAPER_FEE_RATE = 0.004;
 
 /**
  * Polymarket charges on the cheaper side of the pair: `rate x min(p, 1-p) x
@@ -42,7 +49,7 @@ export function feeForFill(args: {
     : predictionFeeCents(args.size, args.priceCents, args.rate);
 }
 
-/** Same 0.40% per side: the take-profit check and the estimate use one rate. */
+/** Take-profit checks use the same taker estimate as every other pre-trade cost. */
 export const KRAKEN_STARTER_TAKER_RATE = DEFAULT_TAKER_RATE;
 
 /** What a round trip costs in % of the entry: the fee on both sides plus the slippage allowed. */

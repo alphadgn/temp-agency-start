@@ -1,16 +1,14 @@
 import { emaSeries, rsi } from "./indicators";
 import { HOUSE_STOP_LOSS_PCT } from "./presets";
-import { atr, cappedLeverage, liquidationPrice, perpsSignal, planPerpsEntry, type PerpsParams } from "./kalshi-perps";
 import type { PullbackParams } from "./pullback";
 import type { ShortParams } from "./short";
 
 /**
- * Backtests of the Short (paper) and Kalshi Perps strategies over stored
- * candles. Pure. A BACKTEST is a simulation, not a trading record: entries
- * fill at the bar close, exits at the stop / target / liquidation level when
- * the bar's range touches it (the stop is assumed hit first when both are
- * touched in one bar), fees on both sides. It never mixes with real or paper
- * results.
+ * Backtests of the Short (paper) strategy over stored candles. Pure. A
+ * BACKTEST is a simulation, not a trading record: entries fill at the bar
+ * close, exits at the stop or target when the bar's range touches it (the
+ * stop is assumed hit first when both are touched in one bar), fees on both
+ * sides. It never mixes with real or paper results.
  */
 
 export interface Bar {
@@ -136,85 +134,6 @@ export function simulateShort(pair: string, bars: readonly Bar[], p: ShortParams
     }
     const pnl = qty * (entry - exit) - feeRate * qty * (entry + exit);
     out.push({ pair, side: "short", openedAt: bars[i]!.t, closedAt: bars[Math.min(j, bars.length - 1)]!.t, entry, exit, pnlUsd: Math.round(pnl * 100) / 100, reason });
-    i = j + 1;
-  }
-  return out;
-}
-
-/** Kalshi Perps over one pair's bars: EMA cross + RSI entries, ATR stop/target, leverage, liquidation and funding. */
-export function simulatePerps(pair: string, bars: readonly Bar[], p: PerpsParams): SimTrade[] {
-  const L = cappedLeverage(p.leverage);
-  const maxBars = Math.max(1, Math.round((p.max_hold_hours * 60) / p.candle_interval_minutes));
-  const warm = Math.max(p.ema_slow + 2, p.rsi_period + 1, p.atr_period + 1);
-  const closes = bars.map((b) => b.c);
-  const fastS = emaSeries(closes, p.ema_fast);
-  const slowS = emaSeries(closes, p.ema_slow);
-  const out: SimTrade[] = [];
-  let i = warm;
-  while (i < bars.length - 1) {
-    const f1 = fastS[i], s1 = slowS[i], f0 = fastS[i - 1], s0 = slowS[i - 1];
-    const crossed = f1 != null && s1 != null && f0 != null && s0 != null && ((f0 <= s0 && f1 > s1) || (f0 >= s0 && f1 < s1));
-    if (!crossed) {
-      i += 1;
-      continue;
-    }
-    const recent = bars.slice(Math.max(0, i - Math.max(p.ema_slow * 4, p.atr_period * 4)), i + 1);
-    const sig = perpsSignal(recent, p);
-    const a = atr(recent, p.atr_period);
-    if (!sig.side || a === null || !(a > 0)) {
-      i += 1;
-      continue;
-    }
-    const entry = bars[i]!.c;
-    const plan = planPerpsEntry({ side: sig.side, entry, atr: a, params: p, fundingRatePct8h: p.assumed_funding_pct_8h });
-    if (!plan.ok) {
-      i += 1;
-      continue;
-    }
-    const dir = sig.side === "long" ? 1 : -1;
-    const liq = liquidationPrice(entry, sig.side, L, p.maintenance_margin_rate);
-    let exit: number | null = null;
-    let reason: SimTrade["reason"] = "end";
-    let j = i + 1;
-    for (; j < bars.length; j++) {
-      const b = bars[j]!;
-      const adverse = dir === 1 ? b.l : b.h;
-      const favourable = dir === 1 ? b.h : b.l;
-      const gapThroughStop = dir === 1 ? b.o <= plan.stop : b.o >= plan.stop;
-      const liqHit = dir === 1 ? adverse <= liq : adverse >= liq;
-      const stopHit = dir === 1 ? adverse <= plan.stop : adverse >= plan.stop;
-      if (gapThroughStop && liqHit) {
-        exit = liq;
-        reason = "liquidated";
-        break;
-      }
-      if (stopHit) {
-        exit = gapThroughStop ? b.o : plan.stop;
-        reason = "stop";
-        break;
-      }
-      if (plan.target !== null && (dir === 1 ? favourable >= plan.target : favourable <= plan.target)) {
-        exit = plan.target;
-        reason = "target";
-        break;
-      }
-      if (j - i >= maxBars) {
-        exit = b.c;
-        reason = "max_hold";
-        break;
-      }
-    }
-    if (exit === null) {
-      exit = bars[bars.length - 1]!.c;
-      j = bars.length - 1;
-    }
-    const closedAt = bars[Math.min(j, bars.length - 1)]!.t;
-    const holdHours = (closedAt - bars[i]!.t) / 3_600_000;
-    const funding = plan.notionalUsd * (p.assumed_funding_pct_8h / 100) * (holdHours / 8) * dir;
-    let pnl = plan.qty * (exit - entry) * dir - p.fee_rate * plan.qty * (entry + exit) - funding;
-    // Isolated margin: a position can never lose more than its margin plus fees.
-    pnl = Math.max(pnl, -(p.margin_usd + p.fee_rate * plan.qty * (entry + exit)));
-    out.push({ pair, side: sig.side, openedAt: bars[i]!.t, closedAt, entry, exit, pnlUsd: Math.round(pnl * 100) / 100, reason });
     i = j + 1;
   }
   return out;

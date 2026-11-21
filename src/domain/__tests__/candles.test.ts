@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { applyTradesPage, coverageLine, parseKrakenOhlc, startBackfill, storeIsFresh } from "@/domain/candles";
+import { applyTradesPage, coverageLine, dedupeCandlesByOpenTime, parseKrakenOhlc, startBackfill, storeIsFresh } from "@/domain/candles";
 
 const H = 3_600_000;
 
@@ -8,6 +8,17 @@ describe("Kraken OHLC rows", () => {
     const rows = parseKrakenOhlc([[1730419200, "70254.8", "71544.9", "68830.7", "69510.6", "69738.5", "104.1", 3719], ["x"], [1730505600, "0", "0", "0", "0", "0", "0", 0]]);
     expect(rows).toHaveLength(1);
     expect(rows[0]).toMatchObject({ t: 1730419200000, c: 69510.6, v: 104.1, vwap: 69738.5, trades: 3719 });
+  });
+});
+
+describe("candle batch de-dupe", () => {
+  it("keeps one row per open time and the later update wins", () => {
+    const rows = dedupeCandlesByOpenTime([
+      { t: 1_000, c: 1 },
+      { t: 2_000, c: 2 },
+      { t: 1_000, c: 9 },
+    ]);
+    expect(rows).toEqual([{ t: 1_000, c: 9 }, { t: 2_000, c: 2 }]);
   });
 });
 

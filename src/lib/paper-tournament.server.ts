@@ -10,6 +10,9 @@ import { readPullbackParams } from "@/domain/pullback";
 import { entryLogicOf, rsiBuyBelowOf, spotEdgeFloorPoints, spotEntryOf, spotIndicatorsOf, type StrategyRule } from "@/domain/strategy";
 import { reentryCandidates, pullbackCandidates } from "@/domain/exit-config-backtest";
 import { DEFAULT_TAKER_RATE } from "@/domain/fees";
+import { entryQualityBlock, strategyFamilyOf, trend4hFromBars } from "@/domain/entry-quality";
+import { assetOf } from "@/domain/rule-check";
+import { paperVariantById, paperVariantExit } from "@/domain/paper-tournament";
 import {
   INITIAL_RESERVE_USD, INITIAL_SLOTS, SPOT_STAKE_USD, agentMayTrade, AGENT_FAMILY, KALSHI_MAX_STAKE_USD, CHALLENGER_BUDGET_USD,
   candidateStats, challengerFunding, freeCashUsd, gateStatus, hasStopAndTrail, kalshiNet, kalshiQuarterKelly,
@@ -55,6 +58,11 @@ export interface SpotConfig {
   readonly sweep?: { readonly scope: string; readonly oosNetUsd: number | null; readonly oosTrades: number | null; readonly profitFactor: number | null } | null;
   /** Playbook entry conditions (playbook candidates only). */
   readonly conditions?: unknown;
+  /**
+   * Paper-only stop/target variant id from PAPER_STOP_TARGET_VARIANTS.
+   * Absent keeps the candidate's own exit. Live stops never read this.
+   */
+  readonly paperVariantId?: string | null;
 }
 export interface KalshiConfig {
   readonly type: "kalshi";
@@ -460,25 +468,57 @@ export async function candidateSignals(m: Market, cfg: SpotConfig, afterT: Recor
 
 /** Open (taker) or rest (maker) one paper spot entry for a candidate. Returns the trade id, or a reason. */
 export async function openSpotEntry(ctx: Ctx, c: CandRow, cfg: SpotConfig, s: SpotSignal, playbookEntryId: string | null): Promise<{ id: string | null; reason: string | null }> {
-  const { data: busy } = await ctx.db.from("paper_tournament_trades").select("id").eq("candidate_id", c.id).eq("instrument", s.pair).in("status", ["pending", "open"]).limit(1);
-  if (busy && busy.length > 0) return { id: null, reason: "one trade per coin is already open" };
   const stake = num(c.stake_usd);
-  const kn = krakenNameOf(s.pair) ?? "";
+  const family = strategyFamilyOf(String(c.strategy ?? ""));
+  const [{ data: openRows }, { data: candRows }] = await Promise.all([
+    ctx.db.from("paper_tournament_trades").select("candidate_id,instrument,side,cost_usd,status").eq("user_id", ctx.userId).in("status", ["pending", "open"]),
+    ctx.db.from("paper_tournament_candidates").select("id,strategy").eq("user_id", ctx.userId),
+  ]);
+  const familyByCandidate = new Map((candRows ?? []).map((row) => [row.id, strategyFamilyOf(String(row.strategy ?? ""))]));
+  let trend4h: ReturnType<typeof trend4hFromBars> | null = null;
+  try {
+    const bars = await ctx.m.candles(s.pair, 240, 80);
+    trend4h = trend4hFromBars(bars.map((bar) => ({ h: bar.h, l: bar.l, c: bar.c, v: bar.v })));
+  } catch {
+    trend4h = null;
+  }
   const money = await committedUsd(ctx.db, c.id);
   const free = freeCashUsd(num(c.budget_usd), money.realised, money.committed);
-  if (free < stake * (1 + ctx.m.fees.taker(kn))) return { id: null, reason: `free cash $${free.toFixed(2)} is below the $${stake.toFixed(2)} stake` };
+  const blocked = entryQualityBlock({
+    holderId: ctx.userId,
+    family,
+    asset: assetOf(s.pair),
+    direction: "long",
+    longOnly: family !== "short",
+    trend4h,
+    held: (openRows ?? []).map((row) => ({
+      holderId: ctx.userId,
+      family: familyByCandidate.get(row.candidate_id) ?? family,
+      asset: assetOf(row.instrument),
+      direction: row.side === "short" ? "short" as const : "long" as const,
+      exposureUsd: num(row.cost_usd),
+    })),
+    stakeUsd: stake,
+    maxSymbolExposureUsd: null,
+    availableCashUsd: free,
+  });
+  if (blocked) return { id: null, reason: blocked };
+  const exitCfg = paperVariantById(cfg.paperVariantId);
+  const exit = exitCfg ? paperVariantExit(cfg.exit, exitCfg) : cfg.exit;
+  const kn = krakenNameOf(s.pair) ?? "";
+  if (free < stake * (1 + ctx.m.fees.taker(kn))) return { id: null, reason: `free cash $${free.toFixed(2)} is below the $${stake.toFixed(2)} stake plus the taker fee` };
   const rules = (await ctx.m.rules()).get(kn);
   if (!rules) return { id: null, reason: "Kraken pair rules unreadable" };
   const min = minimumOrderUsd({ orderMin: rules.orderMin, costMin: rules.costMin, price: s.limit, usdRate: 1, feeRate: ctx.m.fees.taker(kn) });
   if (min === null || stake < min) return { id: null, reason: `stake below Kraken's minimum ($${min?.toFixed(2) ?? "unknown"})` };
   const now = ctx.m.now;
   const base = { user_id: ctx.userId, candidate_id: c.id, playbook_entry_id: playbookEntryId, venue: "kraken", instrument: s.pair, side: "long", signal_at: iso(s.t), placed_at: iso(now), features: s.features as Json, checked_through: iso(lastClosedMinute(now)) };
-  if (cfg.exit.order === "taker") {
+  if (exit.order === "taker") {
     const book = await ctx.m.book(s.pair);
     if (!book || book.asks.length === 0) return { id: null, reason: "no Kraken book" };
     const w = walkBook(book.asks, { usd: stake });
     if (!w.complete || !w.avgPrice) return { id: null, reason: "visible book too thin for the stake" };
-    const plan = resolveSpotPlan(cfg.exit, w.avgPrice, s.atrPct, rules.tick);
+    const plan = resolveSpotPlan(exit, w.avgPrice, s.atrPct, rules.tick);
     if (!plan) return { id: null, reason: "no ATR yet for the stop" };
     const fee = w.notional * ctx.m.fees.taker(kn);
     const { data, error } = await ctx.db.from("paper_tournament_trades").insert({
@@ -492,11 +532,11 @@ export async function openSpotEntry(ctx: Ctx, c: CandRow, cfg: SpotConfig, s: Sp
   }
   const limit = Math.floor(s.limit / rules.tick + 1e-9) * rules.tick;
   const { data, error } = await ctx.db.from("paper_tournament_trades").insert({
-    ...base, status: "pending", limit_price: limit, cancel_at: iso(now + Math.max(1, cfg.exit.cancelBars) * MIN), cost_usd: stake,
+    ...base, status: "pending", limit_price: limit, cancel_at: iso(now + Math.max(1, exit.cancelBars) * MIN), cost_usd: stake,
     plan: { atrPct: s.atrPct, tick: rules.tick } as unknown as Json,
   }).select("id").single();
   if (error) return { id: null, reason: error.message };
-  ctx.fills.push(`LIMIT ${s.pair} buy ${limit} resting ${cfg.exit.cancelBars} min (${c.name})`);
+  ctx.fills.push(`LIMIT ${s.pair} buy ${limit} resting ${exit.cancelBars} min (${c.name}${exitCfg ? `, ${exitCfg.label}` : ""})`);
   return { id: data.id, reason: null };
 }
 

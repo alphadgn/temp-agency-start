@@ -107,7 +107,7 @@ export function krakenSpotRules(spec: PairSpec & { readonly takerFeePct?: number
     takerFeePct: taker,
     feeFormula:
       taker === null
-        ? "fee = rate x notional per side; AssetPairs lists no fee schedule for this pair, so checks use the agreed 0.40% per-side estimate"
+        ? "fee = rate x notional per side; AssetPairs lists no fee schedule for this pair, so checks use the 0.80% taker estimate"
         : `fee = ${taker}% x notional per side (${spec.feeSource ?? "AssetPairs first tier"})`,
     feeMultiplier: null,
     leverageCap: 1,

@@ -17,6 +17,8 @@ import {
   getStaffStatus,
   grantStaffRole,
   listStaff,
+  adminAdvanceFlag,
+  adminFlagLog,
   pauseUserDesk,
   revokeStaffRole,
   sendFounderTestEmail,
@@ -40,7 +42,46 @@ export const Route = createFileRoute("/_authenticated/admin")({
   component: AdminPage,
 });
 
-type Tab = "overview" | "users" | "health" | "controls" | "audit" | "venue rules" | "category health" | "Think Tank" | "72h benchmark";
+type Tab = "overview" | "users" | "health" | "controls" | "audit" | "venue rules" | "category health" | "Think Tank" | "72h benchmark" | "flag log";
+
+function FlagLog({ canWrite }: { canWrite: boolean }) {
+  const list = useServerFn(adminFlagLog);
+  const advance = useServerFn(adminAdvanceFlag);
+  const qc = useQueryClient();
+  const flags = useQuery({ queryKey: ["admin-flag-log"], queryFn: () => list() });
+  const save = useMutation({
+    mutationFn: (input: { id: string; to: string }) => advance({ data: input }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["admin-flag-log"] }),
+  });
+  if (flags.isLoading) return <p className="font-mono text-xs text-ink-muted">Reading the flag log.</p>;
+  if (flags.isError) return <p className="font-mono text-xs">The flag log could not be read.</p>;
+  return (
+    <section>
+      <h2 className="text-xl">Senior-trader flags</h2>
+      <p className="mt-1 max-w-3xl text-sm text-ink-muted">Staff only. A flag does not pause a strategy and is not shown to holders.</p>
+      <ul className="mt-4 space-y-3">
+        {(flags.data ?? []).map((flag) => (
+          <li key={flag.id} className="border-2 border-line bg-bg-raised p-3">
+            <p className="font-mono text-xs">{flag.flagDate} · {flag.severity} · {flag.status} · re-checks {flag.recheckFails}</p>
+            <p className="mt-1 text-sm">{flag.strategy}</p>
+            <p className="font-mono text-xs text-ink-muted">{flag.venue} · {flag.area}</p>
+            <p className="mt-2 text-sm">{flag.notes}</p>
+            {canWrite && (
+              <div className="mt-2 flex flex-wrap gap-2">
+                {(["sent_to_researcher", "revised", "passed", "failed_recheck", "retired"] as const).map((to) => (
+                  <button key={to} type="button" className="stencil border-2 border-line bg-paper px-2 py-1 text-xs" onClick={() => save.mutate({ id: flag.id, to })}>
+                    {to.replaceAll("_", " ")}
+                  </button>
+                ))}
+              </div>
+            )}
+          </li>
+        ))}
+      </ul>
+      {(flags.data ?? []).length === 0 && <p className="mt-3 text-sm">No flags yet.</p>}
+    </section>
+  );
+}
 
 function NotFoundLike() {
   return (
@@ -58,7 +99,7 @@ function AdminPage() {
   const [tab, setTab] = useState<Tab>("overview");
   if (isLoading) return <main className="mx-auto max-w-6xl px-4 py-6 font-mono text-xs text-ink-muted">Reading.</main>;
   if (!staff?.isStaff) return <NotFoundLike />;
-  const tabs: Tab[] = ["overview", "users", "health", "category health", "venue rules", "Think Tank", ...(staff.role === "super_admin" ? (["72h benchmark", "controls"] as Tab[]) : []), ...(staff.role !== "support" ? (["audit"] as Tab[]) : [])];
+  const tabs: Tab[] = ["overview", "users", "health", "category health", "venue rules", "flag log", "Think Tank", ...(staff.role === "super_admin" ? (["72h benchmark", "controls"] as Tab[]) : []), ...(staff.role !== "support" ? (["audit"] as Tab[]) : [])];
   return (
     <main className="mx-auto max-w-6xl px-4 py-6">
       <h1 className="text-[clamp(1.5rem,7vw,1.875rem)]">Admin</h1>
@@ -85,6 +126,7 @@ function AdminPage() {
         )}
         {tab === "category health" && <AdminCategoryHealth />}
         {tab === "72h benchmark" && staff.role === "super_admin" && <Benchmark72hPanel />}
+        {tab === "flag log" && <FlagLog canWrite={staff.role === "super_admin"} />}
         {tab === "controls" && <Controls />}
         {tab === "audit" && <Audit />}
       </div>

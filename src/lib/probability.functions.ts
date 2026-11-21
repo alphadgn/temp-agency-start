@@ -4,7 +4,7 @@ import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import type { ProbabilityReport } from "@/lib/probability.server";
 
-const kinds = z.enum(["reentry", "pullback", "short", "kalshi_perps", "hedge_point_flow"]);
+const kinds = z.enum(["reentry", "pullback", "short", "hedge_point_flow"]);
 
 /** The probability report for a strategy kind at its default settings (market statistics: no personal data). */
 export const readProbability = createServerFn({ method: "GET" })

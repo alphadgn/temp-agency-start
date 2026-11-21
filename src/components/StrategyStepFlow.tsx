@@ -540,12 +540,7 @@ export function StrategyStepFlow({
           <Sel
             label="Chain"
             value={wallet.chain}
-            onChange={(v) =>
-              patchWallet({
-                chain: v as WalletChain,
-                type: wallet.type === "margin" && v === "robinhood_chain" ? "spot" : wallet.type,
-              })
-            }
+            onChange={(v) => patchWallet({ chain: v as WalletChain })}
             options={WALLET_CHAINS.map((c) => ({ v: c.id, l: c.label }))}
           />
           <Sel
@@ -554,7 +549,7 @@ export function StrategyStepFlow({
             onChange={(v) =>
               patchWallet({ type: v as WalletTradingType, size: { ...wallet.size, leverage: "1" } })
             }
-            options={TYPES.filter((t) => t !== "margin" || wallet.chain !== "robinhood_chain").map(
+            options={TYPES.map(
               (t) => ({ v: t, l: t.charAt(0).toUpperCase() + t.slice(1) }),
             )}
           />

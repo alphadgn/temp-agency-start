@@ -323,6 +323,13 @@
       "when": 1794784749938,
       "tag": "0045_robinhood_agentic_oauth",
       "breakpoints": true
+    },
+    {
+      "idx": 46,
+      "version": "7",
+      "when": 1794785750000,
+      "tag": "0046_senior_trader_flags",
+      "breakpoints": true
     }
   ]
 }

@@ -21,6 +21,17 @@ export const STORE_FALLBACK_PAIRS: Readonly<Record<string, string>> = {
 /** Intervals extended back from the Trades history. */
 export const TRADES_EXTENDED: readonly CandleInterval[] = [60, 1440];
 
+/**
+ * One row per open time. Postgres rejects an upsert that names the same
+ * conflict key twice in one statement ("cannot affect row a second time").
+ * The later row wins: a forming candle's last update in the batch is kept.
+ */
+export function dedupeCandlesByOpenTime<T extends { readonly t: number }>(candles: readonly T[]): T[] {
+  const byOpen = new Map<number, T>();
+  for (const candle of candles) byOpen.set(candle.t, candle);
+  return [...byOpen.values()];
+}
+
 export function isCandleInterval(n: number): n is CandleInterval {
   return (CANDLE_INTERVALS as readonly number[]).includes(n);
 }

@@ -48,7 +48,7 @@ describe("holder strategy account validation", () => {
       }).success,
     ).toBe(false);
   });
-  it("refuses margin on Robinhood Chain", () => {
+  it("allows margin on Robinhood Chain", () => {
     expect(
       holderStrategySchema.safeParse({
         source: "user",
@@ -56,7 +56,7 @@ describe("holder strategy account validation", () => {
         through: "wallet",
         wallet: { ...wallet, chain: "robinhood_chain" },
       }).success,
-    ).toBe(false);
+    ).toBe(true);
   });
   it("checks RSI only for RSI entry", () => {
     expect(

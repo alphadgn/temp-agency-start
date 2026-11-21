@@ -1,5 +1,4 @@
 import { DEFAULT_TAKER_RATE } from "@/domain/fees";
-import { PERPS_DEFAULTS, atr, readPerpsParams, type PerpsParams } from "@/domain/kalshi-perps";
 import { PULLBACK_DEFAULTS } from "@/domain/pullback";
 import { SHORT_DEFAULTS } from "@/domain/short";
 import {
@@ -18,7 +17,6 @@ import {
 } from "@/domain/probability";
 import {
   REENTRY_SIM_DEFAULTS,
-  simulatePerps,
   simulatePullback,
   simulateReentry,
   simulateShort,
@@ -35,7 +33,7 @@ import {
  * real and paper record, and recomputed after 6 hours.
  */
 
-export type ProbabilityKind = "reentry" | "pullback" | "short" | "kalshi_perps" | "hedge_point_flow";
+export type ProbabilityKind = "reentry" | "pullback" | "short" | "hedge_point_flow";
 
 export interface ProbabilityReport {
   readonly kind: ProbabilityKind;
@@ -128,6 +126,17 @@ interface KindPlan {
   readonly exits: (bars: readonly Candle[]) => { stopPct: number; targetPct: number; horizonBars: number } | null;
 }
 
+function candleAtr(bars: readonly { h: number; l: number; c: number }[], period: number): number | null {
+  if (bars.length < period + 1) return null;
+  const tr: number[] = [];
+  for (let i = 1; i < bars.length; i++) {
+    const b = bars[i]!, p = bars[i - 1]!;
+    tr.push(Math.max(b.h - b.l, Math.abs(b.h - p.c), Math.abs(b.l - p.c)));
+  }
+  const s = tr.slice(-period);
+  return s.reduce((a, v) => a + v, 0) / s.length;
+}
+
 function planFor(kind: Exclude<ProbabilityKind, "hedge_point_flow">, raw?: Record<string, unknown>, feeRate: number = DEFAULT_TAKER_RATE): KindPlan {
   if (kind === "reentry") {
     const p: ReentrySim = { ...REENTRY_SIM_DEFAULTS, ...(raw as Partial<ReentrySim> | undefined) };
@@ -175,24 +184,8 @@ function planFor(kind: Exclude<ProbabilityKind, "hedge_point_flow">, raw?: Recor
       },
     };
   }
-  const p: PerpsParams = readPerpsParams({ ...PERPS_DEFAULTS, ...(raw ?? {}) });
-  return {
-    params: p,
-    side: "long",
-    variants: (pair, bars) => ({
-      [`ATR stop ${p.atr_stop_mult}x`]: simulatePerps(pair, bars, p),
-      [`ATR stop ${(p.atr_stop_mult * 0.75).toFixed(2)}x`]: simulatePerps(pair, bars, { ...p, atr_stop_mult: p.atr_stop_mult * 0.75 }),
-      [`ATR stop ${(p.atr_stop_mult * 1.5).toFixed(2)}x`]: simulatePerps(pair, bars, { ...p, atr_stop_mult: p.atr_stop_mult * 1.5 }),
-    }),
-    exits: (bars) => {
-      const a = atr(bars.slice(-(p.atr_period * 4)), p.atr_period);
-      const close = bars.at(-1)?.c;
-      if (a === null || !close) return null;
-      const stopPct = ((a * p.atr_stop_mult) / close) * 100;
-      const targetPct = ((a * Math.max(p.atr_target_mult, p.atr_stop_mult)) / close) * 100;
-      return { stopPct, targetPct, horizonBars: Math.round(p.max_hold_hours) };
-    },
-  };
+  const _never: never = kind;
+  throw new Error(`No probability plan for ${String(_never)}`);
 }
 
 async function gammaRegimeLookup(): Promise<((pair: string, t: number) => string | null) | undefined> {
@@ -282,7 +275,7 @@ export async function probabilityFor(kind: ProbabilityKind, raw?: Record<string,
   const analogueRows: ProbabilityReport["analogues"][number][] = [];
   for (const h of histories) {
     const ex = plan?.exits(h.bars) ?? (() => {
-      const a = atr(h.bars.slice(-56), 14);
+      const a = candleAtr(h.bars.slice(-56), 14);
       const c = h.bars.at(-1)?.c;
       return a && c ? { stopPct: (a / c) * 100, targetPct: (2 * a) / c * 100, horizonBars: 24 } : null;
     })();

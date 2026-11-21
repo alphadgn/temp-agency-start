@@ -168,6 +168,20 @@ export async function runRobinhoodPass(input: RobinhoodPassInput): Promise<Robin
     if (g) wanted.set(a, { rule: g.rule, index: g.index });
   }
   if (wanted.size === 0) return { proposed, refused, capRefused, tooSmall, suppressed, stoodAside, notes, priced };
+  const { loadEntryBook, blockFromBook } = await import("@/lib/entry-quality.server");
+  let entryBook: Awaited<ReturnType<typeof loadEntryBook>>;
+  try {
+    entryBook = await loadEntryBook(userId);
+  } catch {
+    notes.push("Open positions could not be read, so no new Robinhood entry was placed.");
+    return { proposed, refused, capRefused, tooSmall, suppressed, stoodAside, notes, priced };
+  }
+  let availableUsd: number | null = null;
+  if (!paper) {
+    const { holderBalance } = await import("@/lib/holder-balance.server");
+    const snap = await holderBalance(userId, "robinhood");
+    availableUsd = snap.complete ? snap.availableUsd : null;
+  }
 
   const stored = await connection(userId);
   const gate = robinhoodGate({ execution: input.execution, connected: Boolean(stored?.key) });
@@ -298,6 +312,22 @@ export async function runRobinhoodPass(input: RobinhoodPassInput): Promise<Robin
 
     const edge = spotEdgeAt(fair, ask);
     const facts = { ...base, modelCents: fair * 100, venueCents: ask * 100, edge };
+    const quality = blockFromBook(entryBook, {
+      holderId: userId,
+      family: "reentry",
+      asset,
+      direction: "long",
+      longOnly: true,
+      stakeUsd: rule.max_stake_usd,
+      maxSymbolExposureUsd: rule.max_symbol_exposure_usd ?? null,
+      availableCashUsd: availableUsd,
+      cashRequired: !paper,
+    });
+    if (quality) {
+      capRefused += 1;
+      record(asset, "cap_refused", quality, null, 0, 0, facts);
+      continue;
+    }
 
     if (stored && stored.allowlist !== null && !stored.allowlist.map((s) => s.toUpperCase()).includes(symbol)) {
       refused += 1;

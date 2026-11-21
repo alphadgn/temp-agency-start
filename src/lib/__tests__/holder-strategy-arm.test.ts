@@ -154,7 +154,7 @@ beforeEach(() => {
 describe("account paper arm", () => {
   it("wires Kraken to go_paper and does not place a live order", async () => {
     const { db, calls, state } = fakeDb();
-    const result = await armSavedSetup("holder", "setup-1", db);
+    const result = await armSavedSetup("holder", "setup-1", db, { availableCashUsd: 100 });
     expect(result.ok).toBe(true);
     if (result.ok) expect(result.wired).toBe("paper_scheduler");
     const inserted = calls.find((c) => c.op === "insert" && c.table === "strategies");

@@ -1,10 +1,9 @@
-import { readPerpsParams, PERPS_DEFAULTS, type PerpsParams } from "@/domain/kalshi-perps";
 import { SHORT_DEFAULTS } from "@/domain/short";
-import { simulatePerps, simulateShort, summarize, type Bar, type BacktestSummary, type SimTrade } from "@/domain/strategy-backtest";
+import { simulateShort, summarize, type Bar, type BacktestSummary, type SimTrade } from "@/domain/strategy-backtest";
 import { DEFAULT_TAKER_RATE } from "@/domain/fees";
 
 /**
- * Backtests of Short (paper) and Kalshi Perps over the longest hourly
+ * Backtests of Short (paper) over the longest hourly
  * history stored for BTC, ETH and SOL: Kraken's published OHLCVT files back
  * to each pair's first trade, then Kraken's live OHLC. Coinbase hourly
  * candles ("CB:BTC-USD", from Oct 2024) are used only where Kraken has none. Results are stored in `backtests`, apart from every real and paper
@@ -90,7 +89,7 @@ function hashParams(v: unknown): string {
 }
 
 export interface StoredBacktest {
-  readonly kind: "short" | "kalshi_perps";
+  readonly kind: "short";
   readonly scope: string;
   readonly params: unknown;
   readonly summary: BacktestSummary;
@@ -99,9 +98,9 @@ export interface StoredBacktest {
 }
 
 /** The stored backtest, recomputed when older than 6 hours. Never throws: no history = null. */
-export async function backtestFor(kind: "short" | "kalshi_perps", perps?: PerpsParams): Promise<StoredBacktest | null> {
+export async function backtestFor(kind: "short"): Promise<StoredBacktest | null> {
   const d = await db();
-  const params = kind === "short" ? SHORT_DEFAULTS : (perps ?? PERPS_DEFAULTS);
+  const params = SHORT_DEFAULTS;
   const scope = "crypto:BTC,ETH,SOL:1h:full";
   const params_hash = hashParams(params);
   const { data: cached } = await d.from("backtests").select("*").eq("kind", kind).eq("scope", scope).eq("params_hash", params_hash).maybeSingle();
@@ -117,23 +116,15 @@ export async function backtestFor(kind: "short" | "kalshi_perps", perps?: PerpsP
   if (candles < 200) return cached ? { kind, scope, params: cached.params, summary: (cached.result as unknown as { summary: BacktestSummary }).summary, computedAt: cached.computed_at, candles } : null;
   const trades: SimTrade[] = [];
   for (const h of histories) {
-    trades.push(...(kind === "short" ? simulateShort(h.pair, h.bars, SHORT_DEFAULTS, DEFAULT_TAKER_RATE) : simulatePerps(h.pair, h.bars, readPerpsParams(params))));
+    trades.push(...simulateShort(h.pair, h.bars, SHORT_DEFAULTS, DEFAULT_TAKER_RATE));
   }
   const from = Math.min(...histories.map((h) => h.bars[0]?.t ?? Infinity));
   const to = Math.max(...histories.map((h) => h.bars.at(-1)?.t ?? 0));
-  const assumptions =
-    kind === "short"
-      ? [
-          "Simulation over the longest stored hourly candles (Kraken's published history to each pair's first trade), not a trading record.",
-          "Entry at the hourly close; stop and target filled at their level when the bar touches it, the stop first when both are touched.",
-          `Fees ${(DEFAULT_TAKER_RATE * 100).toFixed(2)}% per side; $${SHORT_DEFAULTS.stake_usd} per short; one short per coin at a time; the current default settings.`,
-        ]
-      : [
-          "Simulation over the longest stored hourly candles (Kraken's published history), not a trading record. Kalshi perps did not exist for most of this period.",
-          `Leverage ${readPerpsParams(params).leverage}x on $${readPerpsParams(params).margin_usd} margin per position; isolated margin, so a position loses at most its margin plus fees.`,
-          `Funding assumed at ${readPerpsParams(params).assumed_funding_pct_8h}% per 8 hours (no history for this period); fees ${(readPerpsParams(params).fee_rate * 100).toFixed(2)}% per side assumed.`,
-          "A bar that opens through the stop fills at the open (a gap), or at liquidation if that is worse.",
-        ];
+  const assumptions = [
+    "Simulation over the longest stored hourly candles (Kraken's published history to each pair's first trade), not a trading record.",
+    "Entry at the hourly close; stop and target filled at their level when the bar touches it, the stop first when both are touched.",
+    `Fees ${(DEFAULT_TAKER_RATE * 100).toFixed(2)}% per side; $${SHORT_DEFAULTS.stake_usd} per short; one short per coin at a time; the current default settings.`,
+  ];
   const summary = summarize(trades, assumptions, Number.isFinite(from) ? from : null, to || null);
   const row = {
     kind,

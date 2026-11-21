@@ -8,8 +8,8 @@ describe("hire style rules (v5 venues)", () => {
     expect(styleRulesProblem({ ...m, leverage: 5 })).toBeNull();
     expect(styleRulesProblem({ ...m, leverage: 6 })).toMatch(/5x/);
   });
-  it("wallet margin only on Ethereum, Base, Arbitrum", () => {
-    expect(styleRulesProblem({ ...defaultStyleRules("margin"), chain: "robinhood_chain" })).toMatch(/Ethereum/);
+  it("includes Robinhood Chain in wallet margin", () => {
+    expect(styleRulesProblem({ ...defaultStyleRules("margin"), chain: "robinhood_chain" })).toBeNull();
   });
   it("futures go to Kraken and options to Robinhood with no app cap", () => {
     const f = defaultStyleRules("futures");
