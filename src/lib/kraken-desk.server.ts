@@ -207,6 +207,16 @@ export async function runKrakenPass(input: KrakenPassInput): Promise<KrakenPassO
       .map((r) => r.pair ?? ""),
   );
 
+  const { loadEntryBook, blockFromBook } = await import("@/lib/entry-quality.server");
+  let entryBook: Awaited<ReturnType<typeof loadEntryBook>>;
+  try {
+    entryBook = await loadEntryBook(userId);
+  } catch (e) {
+    const why = e instanceof Error ? e.message : "failed";
+    input.checklist.push(`Kraken: open positions could not be read, so no new entry was placed (${why})`);
+    return { ...NONE, notes: [`Open positions could not be read, so no new Kraken entry was placed.`] };
+  }
+
   let proposed = 0;
   let refused = 0;
   let capRefused = 0;
@@ -295,9 +305,8 @@ export async function runKrakenPass(input: KrakenPassInput): Promise<KrakenPassO
       continue;
     }
 
-    // The rule's stake is in dollars; convert it to the quote held. LIVE never
-    // stakes more than the free cash can pay for, fee included: the order is
-    // sized down to what is affordable, and the venue minimum still applies.
+    // The rule's stake is in dollars; convert it to the quote held.
+    // A stake above available cash is skipped. The order is not sized down.
     const ruleStake = rule.max_stake_usd / quote.usdRate;
     // A stake under the venue minimum is reported by name, never skipped silently.
     const minShort = venueMinimumShortfall({
@@ -315,9 +324,26 @@ export async function runKrakenPass(input: KrakenPassInput): Promise<KrakenPassO
       }
       continue;
     }
-    const affordable =
-      quote.free === null ? ruleStake : Math.max(0, (quote.free - committedThisRunCents / 100 / quote.usdRate) / (1 + feeRate));
+    const availableUsd = quote.free === null ? null : Math.max(0, quote.free * quote.usdRate - committedThisRunCents / 100);
+    const quality = blockFromBook(entryBook, {
+      holderId: userId,
+      family: "reentry",
+      asset: assetOf(rule.asset),
+      direction: "long",
+      longOnly: true,
+      stakeUsd: rule.max_stake_usd,
+      maxSymbolExposureUsd: rule.max_symbol_exposure_usd ?? null,
+      availableCashUsd: availableUsd,
+      cashRequired: !paper,
+    });
+    if (quality) {
+      capRefused += 1;
+      input.checklist.push(`${market.pairId} Kraken skipped: ${quality}`);
+      record("cap_refused", quality, null, 0, 0);
+      continue;
+    }
     // Sized through the venue-rules module: Kraken's lot, tick, ordermin and costmin.
+    // The stake is never reduced to fit cash: a stake above available cash was skipped above.
     // Limit (maker, post-only) entries rest at the bid; absent = today's marketable limit.
     const entryOrder = entryOrderOf(rule);
     const makerBid = market.liquidity.bid;
@@ -327,7 +353,7 @@ export async function runKrakenPass(input: KrakenPassInput): Promise<KrakenPassO
       continue;
     }
     const vs = sizeVenueOrder(krakenSpotRules(spec, Date.now()), {
-      stakeUsd: Math.min(ruleStake, affordable),
+      stakeUsd: ruleStake,
       price: entryOrder.type === "limit_post_only" ? makerBid! : market.assessment.costPrice,
       side: "buy",
       spec: market.spec,

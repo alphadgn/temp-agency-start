@@ -145,6 +145,14 @@ export async function runHedgePointPass(input: HedgePassInput): Promise<HedgePas
   }
   if (p.allocated_equity_usd !== null) equityUsd = paper ? p.allocated_equity_usd : equityUsd === null ? null : Math.min(equityUsd, p.allocated_equity_usd);
   if (!paper) openWorstUsd = await (await import("@/lib/risk-budget.server")).openWorstCaseUsd(userId, "kraken", "live", DEFAULT_TAKER_RATE);
+  const { loadEntryBook, blockFromBook } = await import("@/lib/entry-quality.server");
+  let entryBook: Awaited<ReturnType<typeof loadEntryBook>>;
+  try {
+    entryBook = await loadEntryBook(userId);
+  } catch {
+    input.checklist.push(`${label}: open positions could not be read, so no new entry was placed ✗`);
+    return out;
+  }
 
   // The daily strategy loss ceiling: realised today on this strategy and book.
   const dayStart = Math.floor(now / 86_400_000) * 86_400_000;
@@ -305,6 +313,18 @@ export async function runHedgePointPass(input: HedgePassInput): Promise<HedgePas
     if (busy.has(pair)) { await refuse(`a ${pair} position is already open or waiting`); continue; }
     if (equityUsd === null) { await refuse(paper ? "allocated equity unknown: set an allocated equity on the strategy page or connect Kraken" : "account equity unknown"); continue; }
     if (signal.side === "short" && !shorts) { await refuse("shorts are not permitted here"); continue; }
+    const quality = blockFromBook(entryBook, {
+      holderId: userId,
+      family: "hedge",
+      asset: assetOf(pair),
+      direction: signal.side === "short" ? "short" : "long",
+      longOnly: signal.side !== "short",
+      stakeUsd: p.max_stake_usd,
+      maxSymbolExposureUsd: p.max_stake_usd,
+      availableCashUsd: paper ? null : freeUsd,
+      cashRequired: !paper,
+    });
+    if (quality) { await refuse(quality, "capRefused"); continue; }
     if (!paper) {
       const permitted = allowlistPermits(account!.allowlist, pair);
       if (!permitted.allowed) { await refuse(`pair not permitted: ${permitted.detail}`); continue; }

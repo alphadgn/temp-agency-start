@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { DEFAULT_TAKER_RATE, KRAKEN_STARTER_TAKER_RATE, roundTripCostPct, takeProfitShortfall } from "../fees";
+import { DEFAULT_MAKER_RATE, DEFAULT_TAKER_RATE, KRAKEN_STARTER_TAKER_RATE, roundTripCostPct, takeProfitShortfall } from "../fees";
 import { venueMinimumShortfall } from "../rule-check";
 import { limitsInForce } from "../presets";
 
@@ -20,12 +20,13 @@ describe("Kraken minimum order", () => {
 });
 
 describe("fee estimate", () => {
-  it("uses Kraken's 0.40% per side for every pre-trade estimate", () => {
-    expect(DEFAULT_TAKER_RATE).toBe(0.004);
+  it("uses Kraken's 0.80% taker and 0.40% maker for every pre-trade estimate", () => {
+    expect(DEFAULT_TAKER_RATE).toBe(0.008);
+    expect(DEFAULT_MAKER_RATE).toBe(0.004);
     expect(KRAKEN_STARTER_TAKER_RATE).toBe(DEFAULT_TAKER_RATE);
   });
-  it("a 3% take-profit clears 0.40% x2 plus 25bp", () => {
-    expect(roundTripCostPct(25)).toBeCloseTo(1.05, 6);
+  it("a 3% take-profit clears 0.80% x2 plus 25bp", () => {
+    expect(roundTripCostPct(25)).toBeCloseTo(1.85, 6);
     expect(takeProfitShortfall(3, 25)).toBeNull();
   });
 });

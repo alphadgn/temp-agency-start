@@ -74,7 +74,6 @@ const NAMES: Record<string, string> = {
   reentry: "Re-entry (Kraken spot, long)",
   pullback: "Perfect Pullback (Kraken spot, long)",
   short: "Short (paper)",
-  kalshi_perps: "Kalshi Perps (paper)",
   hedge_point_flow: "The Hedge Point, Order Flow Only",
 };
 
@@ -96,7 +95,7 @@ export const compareStrategies = createServerFn({ method: "GET" })
         monteCarlo?: { pLoss90?: number | null };
       };
       const kind = res.kind ?? r.scope.split(":")[0]!;
-      if (seen.has(kind) || !res.backtest) continue;
+      if (kind === "kalshi_perps" || seen.has(kind) || !res.backtest) continue;
       seen.add(kind);
       rows.push({ name: NAMES[kind] ?? kind, kind, ...res.backtest, pLoss90: res.monteCarlo?.pLoss90 ?? null, computedAt: r.computed_at });
     }

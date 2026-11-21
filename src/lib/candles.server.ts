@@ -5,6 +5,7 @@ import {
   STORE_PAIRS,
   TRADES_EXTENDED,
   applyTradesPage,
+  dedupeCandlesByOpenTime,
   isCandleInterval,
   parseKrakenOhlc,
   parseKrakenTrades,
@@ -59,12 +60,13 @@ export async function readStoredCandles(pairId: string, intervalMinutes: number,
 
 /** Upsert candles. OHLC rows overwrite (the forming candle updates); Trades-built rows never overwrite an OHLC row. */
 export async function upsertCandles(pairId: string, intervalMinutes: number, candles: readonly StoredCandle[], source: "ohlc" | "trades" = "ohlc"): Promise<number> {
-  if (!isCandleInterval(intervalMinutes) || candles.length === 0) return 0;
+  const unique = dedupeCandlesByOpenTime(candles);
+  if (!isCandleInterval(intervalMinutes) || unique.length === 0) return 0;
   const d = await db();
   const nowIso = new Date().toISOString();
   let written = 0;
-  for (let i = 0; i < candles.length; i += 500) {
-    const rows = candles.slice(i, i + 500).map((c) => ({
+  for (let i = 0; i < unique.length; i += 500) {
+    const rows = unique.slice(i, i + 500).map((c) => ({
       pair: pairId,
       interval_minutes: intervalMinutes,
       open_time: new Date(c.t).toISOString(),

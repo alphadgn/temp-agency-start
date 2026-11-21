@@ -5,8 +5,6 @@
  *   (0 means off and does not count).
  * - Perfect Pullback: a structural stop under the trigger candle (always set).
  * - Short (paper): a stop-loss % above the entry (schema minimum 0.01%).
- * - Kalshi Perps: an ATR stop (schema minimum 0.1 ATR) that must sit well
- *   inside the liquidation price (entries refused within 2x the stop distance).
  * - The Hedge Point: structure + ATR, ATR-only or fixed % (always set).
  * - Prediction markets (Kalshi event contracts, Polymarket): exempt. They
  *   never use a stop-loss; the most a contract can lose is the premium paid

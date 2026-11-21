@@ -118,7 +118,7 @@ describe("Re-entry: every entry setting changes the evaluator's answer", () => {
     expect(passes(rule({ min_liquidity_usd: 50_000 }))).toBe(true);
     expect(passes(rule({ min_liquidity_usd: 500_000 }))).toBe(false);
   });
-  it("take-profit must clear 0.40% fees each side plus slippage", () => {
+  it("take-profit must clear 0.80% fees each side plus slippage", () => {
     expect(takeProfitShortfall(3, 50)).toBeNull();
     expect(takeProfitShortfall(1.3, 50)).not.toBeNull();
     expect(passes(rule({ take_profit_pct: 1 }))).toBe(false);
@@ -253,12 +253,12 @@ describe("Perfect Pullback: every setting changes the result", () => {
     const trim = (over: object) => decideExit({ position: p, candles: breakout, params: { ...base, ...over }, orderMin: 0.0001, now: 0 });
     expect(trim({ trim_pct: 33 }).kind).toBe("trim");
     expect(trim({ trim_pct: 0 }).kind).toBe("raise_stop");
-    const tail = [...Array(5).fill(candle(101, 99, 100, 0, 1)), candle(110, 100, 101, 0, 5, 100.5)];
+    const tail = [...Array(5).fill(candle(101, 99, 100, 0, 1)), candle(110, 100, 102.5, 0, 5, 100.5)];
     const tailFor = (over: object) => decideExit({ position: pos({ stop: 90, target: null }), candles: tail, params: { ...base, ...over }, orderMin: 0, now: 0 }).kind;
     expect(tailFor({ topping_tail_wick_ratio: 2 })).toBe("sell_all");
     expect(tailFor({ topping_tail_wick_ratio: 20 })).not.toBe("sell_all");
     // Before the tail: five candles of volume 1, then one of 10. The tail trades 5.
-    const tailVol = [...Array(5).fill(candle(101, 99, 100, 0, 1)), candle(101, 99, 100, 0, 10), candle(110, 100, 101, 0, 5, 100.5)];
+    const tailVol = [...Array(5).fill(candle(101, 99, 100, 0, 1)), candle(101, 99, 100, 0, 10), candle(110, 100, 102.5, 0, 5, 100.5)];
     const volFor = (n: number) => decideExit({ position: pos({ stop: 90, target: null }), candles: tailVol, params: { ...base, avg_volume_period: n }, orderMin: 0, now: 0 }).kind;
     expect(volFor(1)).not.toBe("sell_all");
     expect(volFor(6)).toBe("sell_all");

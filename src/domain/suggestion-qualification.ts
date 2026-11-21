@@ -28,7 +28,8 @@ export function qcQualification(history: SuggestionHistory | null | undefined, b
     if (!t) continue;
     if (t.netUsd <= 0) reasons.push("A walk-forward test lost money after fees.");
     if (t.netUsd <= t.cashNetUsd) reasons.push("A walk-forward test did not beat holding cash.");
-    if (t.buyHoldNetUsd !== null && t.netUsd < t.buyHoldNetUsd) reasons.push("A walk-forward test trailed buy-and-hold.");
+    if (t.buyHoldNetUsd === null) reasons.push("Buy-and-hold data is missing.");
+    else if (t.netUsd <= t.buyHoldNetUsd) reasons.push("A walk-forward test did not beat buy-and-hold.");
     if (t.drawdownUsd > budgetUsd * QC_MAX_DRAWDOWN_SHARE) reasons.push(`A walk-forward test drew down more than ${QC_MAX_DRAWDOWN_SHARE * 100}% of the budget.`);
   }
   const h = history.holdout;
@@ -37,6 +38,8 @@ export function qcQualification(history: SuggestionHistory | null | undefined, b
   }
   if (h.openAtEnd > 0) reasons.push("The forward holdout has a censored open position.");
   if (h.netUsd <= 0) reasons.push("The forward holdout lost money after fees.");
+  if (h.buyHoldNetUsd === null) reasons.push("The forward holdout has no buy-and-hold data.");
+  else if (h.netUsd <= h.buyHoldNetUsd) reasons.push("The forward holdout did not beat buy-and-hold.");
   if (h.drawdownUsd > budgetUsd * QC_MAX_DRAWDOWN_SHARE) reasons.push("The forward holdout drew down past the limit.");
   // Deflated Sharpe across folds: the selected test nets against every declared trial's training Sharpe.
   const byTrial = new Map<string, number[]>();

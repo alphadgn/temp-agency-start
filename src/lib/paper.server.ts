@@ -1,6 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/integrations/supabase/types";
-import { DEFAULT_TAKER_RATE, feeForFill } from "@/domain/fees";
+import { RECORDED_PAPER_FEE_RATE, feeForFill } from "@/domain/fees";
 import { financialResultRow } from "@/lib/proposals.server";
 import { recordFills } from "@/lib/fills.server";
 
@@ -60,7 +60,7 @@ export async function simulatePaperFill(input: PaperFillInput): Promise<PaperFil
     venue: input.venue === "polymarket" ? "polymarket" : "kraken",
     size: input.volume,
     priceCents,
-    rate: DEFAULT_TAKER_RATE,
+    rate: RECORDED_PAPER_FEE_RATE,
   });
 
   const { data, error } = await input.supabase
@@ -154,7 +154,7 @@ export async function simulatePaperSell(input: {
   if (!(input.price > 0) || !(input.volume > 0)) throw new Error("PAPER sell refused: no usable price");
   const filled = input.price * (1 - Math.max(0, input.slippageBps) / 10_000);
   const notionalUsd = filled * input.volume;
-  const feeUsd = notionalUsd * DEFAULT_TAKER_RATE;
+  const feeUsd = notionalUsd * RECORDED_PAPER_FEE_RATE;
   await recordFills(input.userId, input.tempId, [
     {
       mode: "paper",
@@ -188,7 +188,7 @@ export async function simulatePaperShortOpen(input: Omit<PaperFillInput, "askPri
   const filled = input.bidPrice * (1 - Math.max(0, input.slippagePoints) / 10_000);
   const priceCents = filled * 100;
   const costCents = priceCents * input.volume;
-  const feeCents = feeForFill({ venue: "kraken", size: input.volume, priceCents, rate: DEFAULT_TAKER_RATE });
+  const feeCents = feeForFill({ venue: "kraken", size: input.volume, priceCents, rate: RECORDED_PAPER_FEE_RATE });
   const { data, error } = await input.supabase
     .from("proposals")
     .insert({
@@ -255,7 +255,7 @@ export async function simulatePaperCover(input: {
   if (!(input.price > 0) || !(input.volume > 0)) throw new Error("PAPER cover refused: no usable price");
   const filled = input.price * (1 + Math.max(0, input.slippageBps) / 10_000);
   const notionalUsd = filled * input.volume;
-  const feeUsd = notionalUsd * DEFAULT_TAKER_RATE;
+  const feeUsd = notionalUsd * RECORDED_PAPER_FEE_RATE;
   await recordFills(input.userId, input.tempId, [
     {
       mode: "paper",

@@ -21,7 +21,7 @@ export const WALLET_CHAINS: readonly { id: WalletChain; label: string; chainId: 
   { id: "base", label: "Base", chainId: 8453 },
   { id: "arbitrum", label: "Arbitrum", chainId: 42161 },
 ];
-export const MARGIN_CHAINS: readonly WalletChain[] = ["ethereum", "base", "arbitrum"];
+export const MARGIN_CHAINS: readonly WalletChain[] = ["robinhood_chain", "ethereum", "base", "arbitrum"];
 export const US_CODES: readonly string[] = ["US", "PR", "GU", "VI", "AS", "MP", "UM"];
 export const PERPS_MODE = "kraken" as const;
 export const PERPS_VENUE_LABEL = "Kraken Derivatives US perps via Kraken API";
@@ -76,7 +76,7 @@ export function evaluateLiveRoute(r: LiveRouteRequest): LiveRouteDecision {
   const route = routeFor(r.mode, r.type);
   if (!route) return { route: null, allowed: false, reasons: [...reasons, r.type === "perpetuals" ? "Perpetuals use Kraken only. Robinhood has no perpetuals API/MCP." : "Pick a trading type first."] };
   if (route === "wallet_margin" && r.chain && !MARGIN_CHAINS.includes(r.chain))
-    reasons.push("Wallet margin borrows on Ethereum, Base or Arbitrum only.");
+    reasons.push("Wallet margin borrows on Robinhood Chain, Ethereum, Base or Arbitrum only.");
   if (!Number.isFinite(r.leverage) || r.leverage < 1) reasons.push("Leverage must be at least 1x.");
   const cap = leverageCeiling(route);
   if (cap !== null && r.leverage > cap) reasons.push(`Leverage ${r.leverage}x is above the ${cap}x limit for this route.`);

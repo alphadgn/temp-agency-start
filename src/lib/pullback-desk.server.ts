@@ -91,6 +91,14 @@ export async function runPullbackPass(input: PullbackPassInput): Promise<Pullbac
     openWorstUsd = await (await import("@/lib/risk-budget.server")).openWorstCaseUsd(userId, "kraken", "live", DEFAULT_TAKER_RATE);
   }
   const specs = await assetPairs();
+  const { loadEntryBook, blockFromBook } = await import("@/lib/entry-quality.server");
+  let entryBook: Awaited<ReturnType<typeof loadEntryBook>>;
+  try {
+    entryBook = await loadEntryBook(userId);
+  } catch {
+    out.notes.push("Open positions could not be read, so no new pullback entry was placed.");
+    return out;
+  }
   const { data: openRows } = await supabase.from("positions").select("pair,status").eq("user_id", userId).eq("mode", input.execution).in("status", ["pending_entry", "open"]);
   const busy = new Set((openRows ?? []).map((r) => r.pair));
 
@@ -148,6 +156,22 @@ export async function runPullbackPass(input: PullbackPassInput): Promise<Pullbac
     if (busy.has(pairId)) {
       out.suppressed += 1;
       input.checklist.push(`${line}; a ${pairId} position is already open or waiting ✗`);
+      continue;
+    }
+    const quality = blockFromBook(entryBook, {
+      holderId: userId,
+      family: "pullback",
+      asset,
+      direction: "long",
+      longOnly: true,
+      stakeUsd: rule.max_stake_usd,
+      maxSymbolExposureUsd: rule.max_symbol_exposure_usd ?? null,
+      availableCashUsd: paper ? null : freeUsd,
+      cashRequired: !paper,
+    });
+    if (quality) {
+      out.capRefused += 1;
+      input.checklist.push(`${line}; ${quality} ✗`);
       continue;
     }
     // Post-only limits rest at the trigger close; "market" keeps the marketable limit.

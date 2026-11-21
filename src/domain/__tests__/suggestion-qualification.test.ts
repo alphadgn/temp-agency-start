@@ -31,6 +31,18 @@ describe("QC qualification before Trade paper", () => {
     const h = history([50, 60, 55]); h.walkForward!.folds[1]!.test = w(60, { buyHoldNetUsd: 100 });
     expect(qcQualification(h, 1000).reasons.join(" ")).toMatch(/buy-and-hold/);
   });
+  it("fails when buy-and-hold is missing and when the test only ties it", () => {
+    const missing = history([50, 60, 55]);
+    missing.walkForward!.folds[0]!.test = { ...w(50), buyHoldNetUsd: null };
+    expect(qcQualification(missing, 1000).pass).toBe(false);
+    expect(qcQualification(missing, 1000).reasons.join(" ")).toMatch(/missing/);
+    const tie = history([50, 60, 55]);
+    tie.walkForward!.folds[1]!.test = w(60, { buyHoldNetUsd: 60 });
+    expect(qcQualification(tie, 1000).pass).toBe(false);
+    expect(qcQualification(tie, 1000).reasons.join(" ")).toMatch(/buy-and-hold/);
+    const holdoutTie = history([50, 60, 55], w(40, { trades: 8, buyHoldNetUsd: 40 }));
+    expect(qcQualification(holdoutTie, 1000).pass).toBe(false);
+  });
   it("passes consistent winners and reports a deflated Sharpe at or above 0.95", () => {
     const q = qcQualification(history([50, 52, 51, 53]), 1000);
     expect(q.pass).toBe(true);

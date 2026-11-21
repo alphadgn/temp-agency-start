@@ -75,7 +75,7 @@ describe("exits", () => {
   });
   it("sells everything on a topping tail", () => {
     const hist = Array.from({ length: 10 }, (_, i) => c(i, 101, 102, 100, 101, 10));
-    const a = decideExit({ position: { ...base, lastBreakoutHigh: 200 }, candles: [...hist, c(11, 101, 112, 100.5, 101.5, 40)], params, orderMin: 0, now });
+    const a = decideExit({ position: { ...base, lastBreakoutHigh: 200 }, candles: [...hist, c(11, 101, 112, 100.5, 103, 40)], params, orderMin: 0, now });
     expect(a).toMatchObject({ kind: "sell_all", reason: "topping_tail" });
   });
   it("sells everything at the target when exit_at_target is on", () => {

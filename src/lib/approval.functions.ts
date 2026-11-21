@@ -463,6 +463,35 @@ async function decisionTimeRuleFailure(
       const { data: pbe } = await posDb.from("playbook_entries").select("name,status").eq("id", p.playbook_entry_id).eq("user_id", p.user_id).maybeSingle();
       playbookEntry = pbe ? { name: pbe.name, status: pbe.status } : { name: "unknown entry", status: "missing" };
     }
+    let cash = risk?.freeCashUsd ?? null;
+    if (venue === "robinhood" && p.mode === "live") {
+      const { holderBalance } = await import("@/lib/holder-balance.server");
+      const snap = await holderBalance(p.user_id, "robinhood").catch(() => null);
+      cash = snap?.complete ? snap.availableUsd : null;
+    }
+    try {
+      const { loadEntryBook, blockFromBook } = await import("@/lib/entry-quality.server");
+      const { strategyFamilyOf } = await import("@/domain/entry-quality");
+      const book = await loadEntryBook(p.user_id);
+      const strategyRow = p.strategy_id
+        ? (await posDb.from("strategies").select("kind,name").eq("id", p.strategy_id).eq("user_id", p.user_id).maybeSingle()).data
+        : null;
+      const family = strategyFamilyOf(String(strategyRow?.kind ?? strategyRow?.name ?? "reentry"));
+      const quality = blockFromBook(book, {
+        holderId: p.user_id,
+        family,
+        asset: sym,
+        direction: "long",
+        longOnly: family !== "short",
+        stakeUsd: (p.limit_cents * p.size) / 100,
+        maxSymbolExposureUsd: rule.max_symbol_exposure_usd ?? null,
+        availableCashUsd: cash,
+        cashRequired: p.mode === "live",
+      });
+      if (quality) return quality;
+    } catch {
+      if (p.mode === "live") return "Open positions could not be read, so this entry is blocked.";
+    }
     const ev = evaluateSpotRule(rule, {
       asset: sym,
       signals: await (await import("@/lib/signals.server")).readSignalsFor(rule, sym), nowMs: Date.now(),

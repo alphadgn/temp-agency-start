@@ -3,6 +3,7 @@ import { z } from "zod";
 
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import type { StaffRole } from "@/domain/admin";
+import { isFlagStatus, type FlagStatus } from "@/domain/flag-log";
 
 /**
  * The staff console. Every function re-checks the caller's role on the server
@@ -491,4 +492,26 @@ export const admin72hBenchmark = createServerFn({ method: "GET" })
       .filter((p) => p.closed_at)
       .map((p) => ({ at: p.closed_at as string, realisedUsd: Number(p.realised_usd ?? 0), costUsd: p.entry_price && p.opened_qty ? Number(p.entry_price) * Number(p.opened_qty) : null }));
     return buildEpochs(reviews, trades, now);
+  });
+
+/** Staff only. Flag notes never leave this console. A flag does not pause a strategy. */
+export const adminFlagLog = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    await requireStaff(context);
+    const { listSeniorFlags } = await import("@/lib/flag-log.server");
+    return listSeniorFlags();
+  });
+
+export const adminAdvanceFlag = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) => {
+    const parsed = z.object({ id: z.string().uuid(), to: z.string() }).parse(d);
+    if (!isFlagStatus(parsed.to)) throw new Error("Not found");
+    return { id: parsed.id, to: parsed.to as FlagStatus };
+  })
+  .handler(async ({ data, context }) => {
+    await requireStaff(context, true);
+    const { advanceSeniorFlag } = await import("@/lib/flag-log.server");
+    return advanceSeniorFlag(data.id, data.to);
   });

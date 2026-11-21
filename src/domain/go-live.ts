@@ -140,44 +140,11 @@ export interface GoLiveReadiness {
   readonly sizes: readonly SizeFact[];
 }
 
-/* ------------------------------------------------------------ Kalshi Perps */
-
-export interface PerpsGoLiveFacts {
-  readonly connected: boolean;
-  /** Kalshi's own answer from /margin/enabled; null = not read. */
-  readonly perpsEnabled: boolean | null;
-  readonly killSwitch: boolean;
-  readonly postedTemps: number;
-  readonly linkedWallet: boolean;
-  readonly leverage: number;
-  /** Whether each position can sit in its own isolated margin at Kalshi without the app moving funds. */
-  readonly isolationAvailable: boolean;
-}
-
-export const PERPS_ISOLATION_BLOCKER =
-  "Isolated margin per position: Kalshi's order endpoint has no isolated-margin switch, so each position would need its own Kalshi subaccount and a transfer into it. This app never moves funds, so live Kalshi Perps orders are not placed. Decide whether to allow transfers between your own Kalshi subaccounts, or to accept cross margin, and this can be built.";
-
-export function perpsGoLiveBlockers(f: PerpsGoLiveFacts): string[] {
-  const out: string[] = [];
-  if (!f.connected) out.push("Kalshi: not connected. Add your Kalshi API key ID and private key on Live Trading Settings.");
-  else if (f.perpsEnabled === false) out.push("Kalshi says perps trading is not enabled for this account. Kalshi is rolling perps out member by member.");
-  else if (f.perpsEnabled === null) out.push("Kalshi did not say whether perps trading is enabled for this account, so nothing is placed on a guess.");
-  if (f.leverage > 3 || f.leverage < 1) out.push("Leverage must be between 1x and 3x.");
-  if (f.killSwitch) out.push("Live placement is paused for everyone by the operator's kill switch.");
-  if (f.postedTemps === 0) out.push("No TEMP is posted to a desk. Post one on My TEMPs first.");
-  if (!f.linkedWallet) out.push("No wallet is linked to this account, so TEMP ownership cannot be checked.");
-  if (!f.isolationAvailable) out.push(PERPS_ISOLATION_BLOCKER);
-  return out;
-}
-
-/** The extra acknowledgments for Kalshi Perps, in order. Every one must be listed in the Go live dialog. */
-export function perpsAcknowledgments(p: { readonly leverage: number; readonly marginUsd: number; readonly maxFundingPct: number }): string[] {
+/** Paper-short acknowledgments for the Hedge Point Kalshi listing. Shorts stay paper. */
+export function hedgePaperShortAcknowledgments(): readonly string[] {
   return [
-    `Leverage: positions are opened at ${p.leverage}x ($${p.marginUsd} margin controls $${(p.marginUsd * p.leverage).toFixed(2)} of exposure). The app never goes above 3x.`,
-    "Losses can exceed the margin posted: if the price gaps through the stop, the loss is filled at the next price, which can be worse than the stop.",
-    "Liquidation: Kalshi closes a position when its margin runs out. Entries whose liquidation price is within 2x the stop distance are refused, and the risk budget counts the worse of the stop and liquidation.",
-    `Funding: perps pay or receive funding while open. Entries are skipped when expected funding over the planned hold is above ${p.maxFundingPct}%.`,
-    "A stop-loss is placed at Kalshi on every entry. Short positions are allowed here, and only here.",
-    "Kalshi terms: orders are placed under your own Kalshi account and its terms, with your stored API key. There is no withdrawal or transfer path.",
+    "Shorts on this listing stay paper. No live short order is placed.",
+    "A stop sits above the entry and a take-profit can sit below it. Both are paper exits.",
+    "Paper prices use the public quote. Nothing here moves funds or opens a venue order.",
   ];
 }

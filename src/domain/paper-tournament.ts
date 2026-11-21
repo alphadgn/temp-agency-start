@@ -343,6 +343,51 @@ export interface SpotPlan {
   readonly target: number | null;
 }
 
+/**
+ * Paper-only stop and target variants a researcher can compare with today's
+ * −4% stop. Live stops are not read from this list.
+ */
+export interface PaperStopTargetVariant {
+  readonly id: string;
+  readonly label: string;
+  readonly stop: SweepConfig["stop"];
+  readonly tpPct: number | null;
+  readonly trail: SweepConfig["trail"];
+}
+
+export const PAPER_STOP_TARGET_VARIANTS: readonly PaperStopTargetVariant[] = [
+  { id: "stop4-tp10", label: "−4% stop, +10% target", stop: { kind: "pct", pct: 4 }, tpPct: 10, trail: { kind: "pct", pct: 4 } },
+  { id: "stop4-tp7_5", label: "−4% stop, +7.5% target", stop: { kind: "pct", pct: 4 }, tpPct: 7.5, trail: { kind: "pct", pct: 4 } },
+  { id: "stop3-none", label: "−3% stop, no target", stop: { kind: "pct", pct: 3 }, tpPct: null, trail: { kind: "pct", pct: 3 } },
+  { id: "stop2-tp5", label: "−2% stop, +5% target", stop: { kind: "pct", pct: 2 }, tpPct: 5, trail: { kind: "pct", pct: 2 } },
+  { id: "atr2-tp10", label: "2× ATR stop, +10% target", stop: { kind: "atr", mult: 2 }, tpPct: 10, trail: { kind: "atr", mult: 2 } },
+];
+
+/** Today's paper plan, unchanged: the variant list is opt-in and paper only. */
+export function paperVariantById(id: string | null | undefined): PaperStopTargetVariant | null {
+  if (!id) return null;
+  return PAPER_STOP_TARGET_VARIANTS.find((v) => v.id === id) ?? null;
+}
+
+/** Exit config for one paper variant. Order type and cancel window stay with the candidate. */
+export function paperVariantExit(base: Pick<SweepConfig, "order" | "cancelBars">, variant: PaperStopTargetVariant): SweepConfig {
+  return { order: base.order, cancelBars: base.cancelBars, stop: variant.stop, trail: variant.trail, tpPct: variant.tpPct };
+}
+
+/** Plans for every paper variant at one fill, so the researcher can compare them. Null plans are the ones that still need ATR. */
+export function comparePaperStopPlans(
+  base: Pick<SweepConfig, "order" | "cancelBars">,
+  entry: number,
+  atrPct: number | null,
+  tick: number,
+): { id: string; label: string; plan: SpotPlan | null }[] {
+  return PAPER_STOP_TARGET_VARIANTS.map((variant) => ({
+    id: variant.id,
+    label: variant.label,
+    plan: resolveSpotPlan(paperVariantExit(base, variant), entry, atrPct, tick),
+  }));
+}
+
 export function resolveSpotPlan(cfg: SweepConfig, entry: number, atrPct: number | null, tick: number): SpotPlan | null {
   const stopPct = cfg.stop.kind === "pct" ? cfg.stop.pct : atrPct === null ? null : cfg.stop.mult * atrPct;
   const needsAtr = cfg.trail.kind === "atr" || cfg.trail.kind === "atr_after_1r";

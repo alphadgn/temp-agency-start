@@ -1,5 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/integrations/supabase/types";
+import { DEFAULT_TAKER_RATE } from "@/domain/fees";
 import { evaluateShortEntry, shortVolume, type ShortParams } from "@/domain/short";
 import { ruleExitParamsOf, shortExitLevels } from "@/domain/exits";
 import { genericEntryFeatures } from "@/domain/trade-features";
@@ -78,6 +79,15 @@ export async function runShortPass(input: ShortPassInput): Promise<ShortPassOutc
     .filter((r) => (r.bucket ?? "").endsWith(":short"))
     .reduce((s, r) => s + (r.limit_cents * Number(r.size)) / 100, 0);
 
+  const { loadEntryBook, blockFromBook } = await import("@/lib/entry-quality.server");
+  let entryBook: Awaited<ReturnType<typeof loadEntryBook>>;
+  try {
+    entryBook = await loadEntryBook(userId);
+  } catch {
+    out.notes.push("Open positions could not be read, so no new paper short was opened.");
+    return out;
+  }
+
   for (const m of board.priceable) {
     out.priced += 1;
     const ev = evaluateShortEntry({
@@ -96,6 +106,22 @@ export async function runShortPass(input: ShortPassInput): Promise<ShortPassOutc
       if (ev.trigger === null) out.stoodAside += 1;
       else if (busy.has(m.pairId)) out.suppressed += 1;
       else out.capRefused += 1;
+      continue;
+    }
+    const quality = blockFromBook(entryBook, {
+      holderId: userId,
+      family: "short",
+      asset: m.spec.base,
+      direction: "short",
+      longOnly: false,
+      stakeUsd: p.stake_usd,
+      maxSymbolExposureUsd: null,
+      availableCashUsd: null,
+      cashRequired: false,
+    });
+    if (quality) {
+      out.capRefused += 1;
+      input.checklist.push(`${m.pairId} short (PAPER): ${quality} ✗`);
       continue;
     }
     const bid = m.liquidity.bid!;
@@ -130,7 +156,7 @@ export async function runShortPass(input: ShortPassInput): Promise<ShortPassOutc
       features: genericEntryFeatures({
         price: bid, mean: m.assessment.fairValue, distance_pct: ev.premiumPct ?? null, entry_side: "premium", trigger: ev.trigger,
         rsi: m.rsi ?? null, rsi_period: p.rsi_period, spread_bps: m.liquidity.bid && m.liquidity.ask ? ((m.liquidity.ask - m.liquidity.bid) / ((m.liquidity.ask + m.liquidity.bid) / 2)) * 10_000 : null,
-        fee_rate: 0.004, stake_usd: p.stake_usd, stop: levels.stop, target: levels.target, candle_interval_minutes: p.candle_interval_minutes,
+        fee_rate: DEFAULT_TAKER_RATE, stake_usd: p.stake_usd, stop: levels.stop, target: levels.target, candle_interval_minutes: p.candle_interval_minutes,
         mean_lookback_hours: p.mean_lookback_hours,
         thresholds: { entry_pct: p.entry_pct, rsi_enter_above: p.rsi_enter_above, stop_loss_pct: p.stop_loss_pct, take_profit_pct: p.take_profit_pct, min_profit_pct: p.min_profit_pct },
       }),

@@ -238,7 +238,7 @@ export function spotEntryFeatures(args: {
   };
 }
 
-/** A generic snapshot for strategies whose evaluator reads different indicators (Pullback, Short, Kalshi Perps). */
+/** A generic snapshot for strategies whose evaluator reads different indicators (Pullback, Short). */
 export function genericEntryFeatures(f: Partial<EntryFeatures> & { readonly fee_rate: number }): EntryFeatures {
   return {
     price: f.price ?? null,

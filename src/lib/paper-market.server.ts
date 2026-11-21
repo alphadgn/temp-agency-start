@@ -5,6 +5,7 @@ import type { Candle } from "@/domain/indicators";
 import type { FlowBar } from "@/domain/order-flow";
 import { fillGaps } from "@/domain/order-flow";
 import type { BookLevel } from "@/domain/paper-tournament";
+import { DEFAULT_MAKER_RATE, DEFAULT_TAKER_RATE } from "@/domain/fees";
 
 /**
  * Market reads for the PAPER TOURNAMENT. Public data only: stored candles and
@@ -107,14 +108,14 @@ export interface PaperFees {
 /**
  * The holder's real Kraken fee tier from the cache the live desk keeps
  * (TradeVolume). A pair the tier does not list uses the highest listed rate;
- * with no tier at all, Kraken's published starter rates (0.40% / 0.25%), labelled.
+ * with no tier at all, the holder's tier used for estimates (0.80% taker / 0.40% maker), labelled.
  */
 export async function paperFees(db: Db, userId: string): Promise<PaperFees> {
   const { data } = await db.from("kraken_fee_tiers").select("taker_pct,maker_pct,read_at").eq("user_id", userId).maybeSingle();
   const taker = (data?.taker_pct ?? {}) as Record<string, number>;
   const maker = (data?.maker_pct ?? {}) as Record<string, number>;
   if (!data || Object.keys(taker).length === 0) {
-    return { taker: () => 0.004, maker: () => 0.0025, source: "Kraken published starter tier (no fee tier read for this holder)" };
+    return { taker: () => DEFAULT_TAKER_RATE, maker: () => DEFAULT_MAKER_RATE, source: "Kraken 0.80% taker / 0.40% maker estimate (no fee tier read for this holder)" };
   }
   const maxT = Math.max(...Object.values(taker)), maxM = Object.keys(maker).length ? Math.max(...Object.values(maker)) : maxT;
   return {

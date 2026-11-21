@@ -1,4 +1,5 @@
 import { deskPlan, holderStrategySchema, type HolderStrategy } from "@/domain/holder-strategy";
+import { armCashBlock } from "@/domain/entry-quality";
 
 /**
  * Arm one saved account setup on paper.
@@ -51,6 +52,7 @@ export async function armSavedSetup(
   userId: string,
   setupId: string,
   db?: ArmDb,
+  cash?: { availableCashUsd: number | null },
 ): Promise<ArmResult> {
   const { holderEntryProblem } = await import("@/lib/holder-policy.server");
   const eligibility = await holderEntryProblem(userId, "paper");
@@ -73,6 +75,17 @@ export async function armSavedSetup(
     };
   const plan = deskPlan(parsed.data);
   if (!plan.ok) return { ok: false, detail: plan.reason };
+  if (parsed.data.through === "kraken" || parsed.data.through === "robinhood") {
+    const stakeUsd = Number(parsed.data.limits?.size.stake);
+    let available = cash?.availableCashUsd;
+    if (available === undefined) {
+      const { holderBalance } = await import("@/lib/holder-balance.server");
+      const snap = await holderBalance(userId, parsed.data.through);
+      available = snap.complete ? snap.availableUsd : null;
+    }
+    const cashBlock = armCashBlock(stakeUsd, available);
+    if (cashBlock) return { ok: false, detail: cashBlock };
+  }
   if (plan.wire === "wallet_manual") {
     const off = await database.from("profiles").update({ live_enabled: false }).eq("id", userId);
     if (off.error)

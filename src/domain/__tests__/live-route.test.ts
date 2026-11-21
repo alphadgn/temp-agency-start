@@ -37,8 +37,9 @@ describe("live route v5", () => {
   it("kill switch blocks every route including handoff", () => {
     expect(evaluateLiveRoute({ ...base, mode: "wallet", chain: "base", type: "options", tradingState: "paused" }).allowed).toBe(false);
   });
-  it("margin only on Ethereum, Base, Arbitrum", () => {
-    expect(evaluateLiveRoute({ ...base, mode: "wallet", chain: "robinhood_chain", type: "margin" }).allowed).toBe(false);
+  it("includes Robinhood Chain in wallet margin", () => {
+    expect(evaluateLiveRoute({ ...base, mode: "wallet", chain: "robinhood_chain", type: "margin" }).allowed).toBe(true);
+    expect(evaluateLiveRoute({ ...base, mode: "wallet", chain: "ethereum", type: "margin" }).allowed).toBe(true);
   });
   it("unknown location blocks", () => {
     expect(evaluateLiveRoute({ ...base, mode: "kraken", country: null }).allowed).toBe(false);

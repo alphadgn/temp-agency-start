@@ -9,7 +9,7 @@ import { GoLiveActions } from "@/components/GoLiveActions";
 import type { StrategySource } from "@/domain/strategy-sources";
 import { hedgeDefaults, type HedgeParams } from "@/domain/hedge-point";
 import { HEDGE_FIXED_NOTES, hedgeParamSpecs, hedgePatch, hedgeValues } from "@/domain/hedge-point-params";
-import { perpsAcknowledgments } from "@/domain/go-live";
+import { hedgePaperShortAcknowledgments } from "@/domain/go-live";
 import { readHedgeBacktest, readHedgeStatus, saveHedgeStrategy, setHedgeParams, type HedgeStatus } from "@/lib/hedge-point.functions";
 import { STRATEGIES_KEY, useStrategies } from "@/lib/strategies";
 import type { StoredStrategy } from "@/lib/strategy.functions";
@@ -88,12 +88,12 @@ export function HedgePointSection({ source }: { source: StrategySource }) {
   );
 }
 
-function ShortAcks({ p, checked, onChange }: { p: Pick<HedgeParams, "max_stake_usd">; checked: boolean; onChange: (v: boolean) => void }) {
+function ShortAcks({ checked, onChange }: { checked: boolean; onChange: (v: boolean) => void }) {
   return (
     <fieldset className="mt-3 border-2 border-line p-3 text-xs">
-      <legend className="stencil px-1 text-[10px]">Kalshi acknowledgments (needed for Long and short)</legend>
+      <legend className="stencil px-1 text-[10px]">Paper short acknowledgments</legend>
       <ul className="list-disc pl-5">
-        {perpsAcknowledgments({ leverage: 1, marginUsd: p.max_stake_usd, maxFundingPct: 0 }).map((a) => <li key={a}>{a}</li>)}
+        {hedgePaperShortAcknowledgments().map((a) => <li key={a}>{a}</li>)}
       </ul>
       <label className="mt-2 flex min-h-11 items-center gap-2">
         <input type="checkbox" className="size-5" checked={checked} onChange={(e) => onChange(e.target.checked)} />
@@ -110,7 +110,7 @@ function NewHedge({ source, defaults }: { source: StrategySource; defaults: Hedg
   const hv = source.hedge!;
   return (
     <>
-      {hv.venue === "kalshi" && <ShortAcks p={defaults} checked={ack} onChange={setAck} />}
+      {hv.venue === "kalshi" && <ShortAcks checked={ack} onChange={setAck} />}
       <StrategyParamsEditor
         title="Settings (saved as version 1)"
         specs={hedgeParamSpecs(defaults)}
@@ -161,7 +161,7 @@ function SavedHedge({ s, status }: { s: StoredStrategy; status: HedgeStatus | un
       )}
       {p && (
         <>
-          {p.venue === "kalshi" && <ShortAcks p={p} checked={ack || p.shorts_acknowledged_at !== null} onChange={setAck} />}
+          {p.venue === "kalshi" && <ShortAcks checked={ack || p.shorts_acknowledged_at !== null} onChange={setAck} />}
           <StrategyParamsEditor
             key={`${s.id}:${p.version}`}
             title="Every setting this strategy uses"
