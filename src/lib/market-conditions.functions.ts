@@ -10,7 +10,7 @@ export interface MarketConditionRow {
   readonly confidence: "low" | "medium" | "high";
   readonly entryIdea: string | null;
   readonly invalidation: number | null;
-  readonly indicators: { rsi14: number | null; ema20: number | null; ema50: number | null; trend: string; volumeRatio: number | null; confluence?: import("@/domain/market-confluence").Confluence };
+  readonly indicators: { rsi14: number | null; ema20: number | null; ema50: number | null; trend: string; volumeRatio: number | null; confluence?: import("@/domain/market-confluence").Confluence; overlays?: import("@/domain/market-overlays").MarketOverlays };
   readonly reason: string;
 }
 

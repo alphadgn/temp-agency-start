@@ -3,6 +3,7 @@ import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { applyFilter, contextFromSummary, filterSuggestions, reviewSchema } from "@/domain/risk-review";
 import { paperAdjustment } from "@/domain/review-paper";
+import { paperReviewGate } from "@/domain/review-qc";
 import type { Json } from "@/integrations/supabase/types";
 
 export const readReviewDecisions = createServerFn({ method: "GET" })
@@ -28,7 +29,8 @@ export const decideReviewSuggestion = createServerFn({ method: "POST" })
     if (!suggestion || suggestion.label === "applied by the app") return { ok: false, reason: "That suggestion cannot be acted on." };
     let config: Json = null;
     if (data.action === "paper") {
-      if (Date.now() - Date.parse(row.created_at) > 86_400_000) return { ok: false, reason: "This review is over 24 hours old. Request a new review before paper testing." };
+      const gate = paperReviewGate(review, row.input_summary, row.created_at);
+      if (!gate.ok) return gate;
       if (!data.sourceCandidateId) return { ok: false, reason: "Choose the paper research agent to copy." };
       const { data: source, error: sourceError } = await context.supabase.from("paper_tournament_candidates").select("config,venue,category,status").eq("id", data.sourceCandidateId).eq("user_id", context.userId).maybeSingle();
       if (sourceError || !source || source.status !== "running" || source.venue !== "kraken" || source.category !== "crypto") return { ok: false, reason: "Choose a running Kraken spot paper research agent." };

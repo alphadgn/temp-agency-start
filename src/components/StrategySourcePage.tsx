@@ -1,7 +1,7 @@
 import { Link } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 
 import {
   CANONICAL_HEADERS,
@@ -105,21 +105,6 @@ export function StrategySourcePage({ source }: { source: StrategySource }) {
   const [draft, setDraft] = useState<Draft | null>(null);
   const [name, setName] = useState("");
   const [prose, setProse] = useState("");
-  const [applyNote, setApplyNote] = useState<string | null>(null);
-  // A suggestion from Risk review arrives pre-filled; it is saved only through this page's normal confirm and save.
-  useEffect(() => {
-    if (source.template !== "builder") return;
-    try {
-      const v = window.sessionStorage.getItem("temp-risk-apply");
-      if (v) {
-        window.sessionStorage.removeItem("temp-risk-apply");
-        setProse(v);
-        setApplyNote(v);
-      }
-    } catch {
-      // storage unavailable
-    }
-  }, [source.template]);
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -403,11 +388,6 @@ export function StrategySourcePage({ source }: { source: StrategySource }) {
           Say what you want in your own words. It is mapped onto the same schema and shown back to
           you before anything is saved. What you write is kept with the strategy.
         </p>
-        {applyNote && (
-          <p className="mt-2 border-2 border-amber bg-sunk p-2 font-mono text-xs">
-            Pre-filled from a Risk review suggestion (AI-generated, not financial advice). Check it, map it, confirm the rows, then save. Nothing has changed yet.
-          </p>
-        )}
         <textarea
           value={prose}
           onChange={(e) => setProse(e.target.value)}

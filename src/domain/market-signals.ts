@@ -1,6 +1,19 @@
 import { ema, emaSeries, sessionVwap, sma, type Candle } from "./indicators";
 import { atrWilder, type FlowBar } from "./order-flow";
 import type { SignalReading } from "./signals";
+import { marketOverlays } from "./market-overlays";
+
+/** Optional entry filters share the closed-candle overlay calculations; they never create an entry. */
+export function overlaySignal(id: "fibonacci_distance_pct" | "ichimoku_cloud_position", candles: readonly Candle[]): number | null {
+  const overlays = marketOverlays(candles.map(c => ({ high: c.h, low: c.l, close: c.c, volume: c.v })));
+  if (id === "ichimoku_cloud_position") {
+    const position = overlays.ichimoku?.position;
+    return position === undefined ? null : position === "above" ? 1 : position === "below" ? -1 : 0;
+  }
+  const price = candles.at(-1)?.c;
+  if (!overlays.fibonacci || price === undefined || price <= 0) return null;
+  return Math.min(...overlays.fibonacci.levels.map(l => Math.abs(price - l.price) / price * 100));
+}
 
 /**
  * Pure calculations for the optional signals, from the formulas in the

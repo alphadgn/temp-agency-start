@@ -9,6 +9,18 @@ export type QcVerdict = "PASSED" | "PASSED WITH CAUTION" | "FAILED" | "BLOCKED";
 export interface QcCheck { readonly key: string; readonly label: string; readonly status: QcStatus; readonly detail: string }
 export interface QcInspection { readonly verdict: QcVerdict; readonly score: number; readonly checks: readonly QcCheck[]; readonly holdSuggestions: boolean }
 
+/** Exact allowlist shared by UI and server. Unknown verdicts never grant staging. */
+export function canStagePaper(verdict: unknown): boolean {
+  return verdict === "PASSED" || verdict === "PASSED WITH CAUTION";
+}
+
+export function paperReviewGate(review: ReviewLike, summary: unknown, createdAt: string, now = Date.now()): { ok: true } | { ok: false; reason: string } {
+  const age = now - Date.parse(createdAt);
+  if (!Number.isFinite(age) || age < 0 || age > 86_400_000) return { ok: false, reason: "Request a fresh review before paper staging. Reviews expire after 24 hours." };
+  const qc = inspectReview(review, summary);
+  return canStagePaper(qc.verdict) ? { ok: true } : { ok: false, reason: `QC inspection ${qc.verdict}. Only PASSED or PASSED WITH CAUTION suggestions can proceed to paper staging.` };
+}
+
 /** Executive thresholds. Changing one is a directive, not a tweak. */
 export const QC_RULES = {
   dsrMinClosedTrades: 20,
@@ -29,7 +41,7 @@ interface ReviewLike {
 function closedCount(summary: unknown): number | null {
   const s = summary as { last30Days?: { closedTrades?: { count?: unknown } } } | null;
   const c = s?.last30Days?.closedTrades?.count;
-  return typeof c === "number" && Number.isFinite(c) ? c : null;
+  return typeof c === "number" && Number.isSafeInteger(c) && c >= 0 ? c : null;
 }
 
 export function inspectReview(review: ReviewLike | null, summary: unknown): QcInspection {

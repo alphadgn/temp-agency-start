@@ -1,5 +1,12 @@
 # Roadmap
 
+## 2026-11-23: indicator coverage and review staging
+- [x] Add informational Fibonacci zones, Ichimoku and Bollinger Bands to closed-candle four-hour updates, plus opt-in hourly Fibonacci/Ichimoku strategy filters; numeric tests and real public BTC candle calculations verified.
+- [x] Replace the Apply text-export bypass with paper-only staging and enforce PASSED/PASSED WITH CAUTION on server preparation and decisions; separate exact-config qualification and reserve checks preserved.
+- [ ] Equity execution remains blocked by the attachment's live-disabled instruction and unavailable verified Robinhood tool/account/order/reconciliation contracts; resolve the conflicting request before exposing placement.
+- [ ] Attachment follow-up: scheduler/adapter/status work is a separate four-step brief; missing IMG_8582 and a reproduced inactivity-session error prevent verification of that reported issue.
+- [ ] Signed-in Apply confirmation and indicator-card readback: restored requester session redirects to the existing wallet gate, so the holder flow remains unverified. No bypass, publish, real orders or production data writes.
+
 ## 2026-11-15: Robinhood Agentic MCP
 - [x] Add encrypted, server-only OAuth pending/connection storage, same-origin HTTPS callback, PKCE/DCR, refresh lease and disconnect. Additive migration applied; existing credentials unchanged.
 - [x] Discover advertised MCP tools, persist catalog/mapping and fail closed on missing or changed capabilities; read-only accounts/balance verification uses only explicitly read-only advertised tools.

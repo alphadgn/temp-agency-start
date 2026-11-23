@@ -3,6 +3,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 
 import { readMarketConditions, runMarketConditionsNow } from "@/lib/market-conditions.functions";
+import { MarketOverlaysReadout } from "@/components/MarketOverlaysReadout";
 
 const LEAN: Record<string, string> = { long: "LEAN LONG", short: "LEAN SHORT", no_trade: "NO TRADE" };
 
@@ -77,6 +78,7 @@ export function MarketConditionsPanel() {
               ) : (
                 <p className="mt-2 font-mono text-[11px] text-ink-muted">Confluence arrives with the next 4-hour run.</p>
               )}
+              <MarketOverlaysReadout overlays={r.indicators.overlays} />
             </article>
           ))}
         </div>

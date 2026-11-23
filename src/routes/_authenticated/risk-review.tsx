@@ -1,5 +1,5 @@
 import type React from "react";
-import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { createFileRoute } from "@tanstack/react-router";
 import { MarketConditionsPanel } from "@/components/MarketConditionsPanel";
 import { SuggestionCycles } from "@/components/SuggestionCycles";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -25,6 +25,7 @@ import {
 import { cn } from "@/lib/utils";
 import { useAuth } from "@/lib/auth";
 import { useWalletIdentity } from "@/lib/wallet-slots";
+import { canStagePaper } from "@/domain/review-qc";
 
 export const Route = createFileRoute("/_authenticated/risk-review")({
   head: () => ({
@@ -40,12 +41,9 @@ export const Route = createFileRoute("/_authenticated/risk-review")({
   component: RiskReviewPage,
 });
 
-export const APPLY_KEY = "temp-risk-apply";
-
 const SEV: Record<string, string> = { high: "bg-tie text-paper", medium: "bg-amber", low: "bg-sunk" };
 
-function ReviewView({ rec, baseText, controls }: { rec: ReviewRecord; baseText: string | null; controls?: React.ReactNode }) {
-  const navigate = useNavigate();
+function ReviewView({ rec, controls }: { rec: ReviewRecord; controls?: React.ReactNode }) {
   // Older reviews were stored with raw floats; show money to the cent and other numbers to 2 decimals.
   const r = useMemo(() => tidyReview(rec.review), [rec.review]);
   return (
@@ -89,30 +87,11 @@ function ReviewView({ rec, baseText, controls }: { rec: ReviewRecord; baseText: 
             </div>
             <p className="mt-1">{a.why}</p>
             <p className="mt-1 text-xs text-ink-muted">Expected effect: {a.expectedEffect}</p>
-            {a.label !== "applied by the app" && rec.qc.holdSuggestions && (
+            {a.label !== "applied by the app" && !canStagePaper(rec.qc.verdict) && (
               <p className="stencil mt-2 text-xs text-tie">Held by QC inspection: no Apply or paper study until a review passes.</p>
             )}
-            {a.label !== "applied by the app" && !rec.qc.holdSuggestions && (
-              <>
-              <ReviewSuggestionActions reviewId={rec.id} index={i} suggestion={a} />
-              <button
-                type="button"
-                className="stencil mt-2 min-h-11 border-2 border-line bg-lime px-3 py-1"
-                onClick={() => {
-                  try {
-                    window.sessionStorage.setItem(
-                      APPLY_KEY,
-                      `${baseText ? `${baseText}\n\n` : ""}Change ${a.setting} from ${a.current} to ${a.suggested}.`,
-                    );
-                  } catch {
-                    // storage unavailable
-                  }
-                  void navigate({ to: "/strategy/$venue/$category", params: { venue: "user-data", category: "crypto" } });
-                }}
-              >
-                Apply
-              </button>
-              </>
+            {a.label !== "applied by the app" && (
+              <ReviewSuggestionActions reviewId={rec.id} index={i} suggestion={a} qcVerdict={rec.qc.verdict} />
             )}
           </li>
         ))}
@@ -169,8 +148,6 @@ function RiskReviewPage() {
   const options = useMemo(() => distinctStrategies(strategies.data ?? []), [strategies.data]);
   const armedId = options.find((s) => s.armed)?.id ?? "";
   const selectedId = strategyId || armedId;
-  const chosen = options.find((s) => s.id === selectedId);
-  const baseText = chosen ? (chosen.rawText ?? chosen.rawCsv ?? null) : null;
 
   const submit = async () => {
     setBusy(true);
@@ -273,7 +250,7 @@ function RiskReviewPage() {
       {!current && past.data?.length === 0 && <p className="text-sm text-ink-muted">None yet. The first automatic review runs within a few minutes of the schedule picking you up, or press Run now (override).</p>}
       {(() => {
         const latest = current ?? past.data?.[0] ?? null;
-        return latest ? <ReviewView rec={latest} baseText={baseText} controls={controlsNode} /> : controlsNode;
+        return latest ? <ReviewView rec={latest} controls={controlsNode} /> : controlsNode;
       })()}
       <SuggestionCycles />
     </main>

@@ -12,6 +12,7 @@ import {
   macdHistPct,
   maxPain,
   oiQuadrant,
+  overlaySignal,
   putCallRatio,
   reading,
   realisedVolPercentile,
@@ -182,6 +183,8 @@ export async function readMarketSignal(id: string, pair: string, now: number): P
       case "vwap_distance":
       case "bollinger_z":
       case "bollinger_squeeze":
+      case "fibonacci_distance_pct":
+      case "ichimoku_cloud_position":
       case "macd_hist":
       case "rv_regime":
       case "wash_pump_guard": {
@@ -192,6 +195,11 @@ export async function readMarketSignal(id: string, pair: string, now: number): P
         if (done.length === 0) return reading(null, null, KO, { note: "no completed hour" });
         const at = done.at(-1)!.t + H;
         const closes = done.map((b) => b.c);
+        if (id === "fibonacci_distance_pct" || id === "ichimoku_cloud_position") {
+          if (now - at > 3 * H) return reading(null, null, KO, { note: "closed hourly candles are stale" });
+          const value = overlaySignal(id, done);
+          return reading(value, at, KO, { n: Math.min(id === "fibonacci_distance_pct" ? 120 : 78, done.length), ...(value === null ? { note: "no confirmed swing leg or insufficient valid cloud history" } : {}) });
+        }
         if (id === "rvol") return reading(rvol(done), at, KO, { n: 50 });
         if (id === "vwap_distance") return reading(vwapDistanceAtr(done), at, KO);
         if (id === "bollinger_z") return reading(bollingerZ(closes), at, KO, { n: 20 });

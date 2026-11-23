@@ -5,12 +5,15 @@ import { paperAdjustment } from "@/domain/review-paper";
 import { configHash } from "@/domain/suggestion-research";
 import { opportunityPreflight, type OpportunityObservation } from "@/domain/opportunity-preflight";
 import { qcQualification } from "@/domain/suggestion-qualification";
+import { paperReviewGate } from "@/domain/review-qc";
 export async function prepareReviewOpportunity(db: SupabaseClient<Database>, userId: string, reviewId: string, index: number, sourceId: string) {
   const { data: reviewRow, error } = await db.from("risk_reviews").select("review,input_summary,created_at").eq("user_id", userId).eq("id", reviewId).maybeSingle();
   if (error || !reviewRow || Date.now() - Date.parse(reviewRow.created_at) > 86_400_000) throw new Error("Request a fresh review before preparing a paper opportunity.");
   const parsed = reviewSchema.safeParse(reviewRow.review);
   if (!parsed.success) throw new Error("The stored review could not be verified.");
   const review = parsed.data.adjustments.every(a => a.label !== undefined) ? parsed.data : applyFilter(parsed.data, contextFromSummary(reviewRow.input_summary), filterSuggestions);
+  const gate = paperReviewGate(review, reviewRow.input_summary, reviewRow.created_at);
+  if (!gate.ok) throw new Error(gate.reason);
   const suggestion = review.adjustments[index];
   if (!suggestion) throw new Error("The stored suggestion was not found.");
   const { data: source, error: sourceError } = await db.from("paper_tournament_candidates").select("config,status,venue,category,initial_budget_usd,stake_usd").eq("user_id", userId).eq("id", sourceId).maybeSingle();

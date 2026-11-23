@@ -10,8 +10,10 @@ import { readPaperTournament } from "@/lib/tournament.functions";
 import { decideReviewSuggestion, readReviewDecisions } from "@/lib/review-paper.functions";
 import { preparePaperOpportunity, readPaperOpportunities } from "@/lib/review-opportunity.functions";
 import { SuggestionResearchChecks } from "@/components/SuggestionResearchChecks";
+import { canStagePaper, type QcVerdict } from "@/domain/review-qc";
 
-export function ReviewSuggestionActions({ reviewId, index, suggestion }: { reviewId: string; index: number; suggestion: Suggestion & { label?: SuggestionLabel | undefined } }) {
+export function ReviewSuggestionActions({ reviewId, index, suggestion, qcVerdict }: { reviewId: string; index: number; suggestion: Suggestion & { label?: SuggestionLabel | undefined }; qcVerdict: QcVerdict }) {
+  const qcAllowsPaper = canStagePaper(qcVerdict);
   const qc = useQueryClient();
   const read = useServerFn(readReviewDecisions);
   const tournament = useServerFn(readPaperTournament);
@@ -35,7 +37,7 @@ export function ReviewSuggestionActions({ reviewId, index, suggestion }: { revie
   const observations = Array.isArray(opportunity?.observation) ? opportunity.observation as unknown as { pair: string; price: number | null; observedAt: string | null; source: string; feeSource: string }[] : [];
   const preflight = <div className="space-y-2 font-mono text-xs">{opportunity && <><p className="font-bold">Research opportunity · {new Date(opportunity.created_at).toLocaleString()}</p><p className="break-all text-[10px] text-ink-muted">Exact configuration {opportunity.config_hash}</p>{observations.map(o => <p key={o.pair}>{o.pair}: {o.price === null ? "unknown" : `$${o.price}`} · {o.source} · {o.observedAt ? `${new Date(o.observedAt).toISOString().slice(0,19)} UTC` : "time unknown"}<span className="block text-ink-muted">{o.feeSource}</span></p>)}{stages.map(stage => <div key={stage.name} className="border-l-2 border-line-soft pl-2"><strong>{stage.name}: {stage.status}</strong>{stage.reasons.map(reason => <p key={reason} className="text-ink-muted">{reason}</p>)}</div>)}</>}</div>;
   async function runPreflight() {
-    if (!selected) return;
+    if (!selected || !qcAllowsPaper) return;
     setBusy(true); setError(null);
     try { await prepare({ data: { reviewId, index, sourceCandidateId: selected.id } }); await opportunities.refetch(); }
     catch (e) { setError(e instanceof Error ? e.message : "The opportunity could not be prepared."); }
@@ -43,6 +45,7 @@ export function ReviewSuggestionActions({ reviewId, index, suggestion }: { revie
   }
 
   async function submit(action: "paper" | "reject") {
+    if (action === "paper" && !qcAllowsPaper) { setError("QC inspection must pass before paper staging."); return; }
     setBusy(true);
     setError(null);
     try {
@@ -79,9 +82,9 @@ export function ReviewSuggestionActions({ reviewId, index, suggestion }: { revie
         </select>
       </label>}
       {preflight}
-      <Button variant="outline" className="min-h-11 rounded-none border-2 font-mono text-xs" disabled={busy || !selected || !!opportunity} onClick={() => void runPreflight()}><FlaskConical />Run Research / Fact-check / QC</Button>
+      <Button variant="outline" className="min-h-11 rounded-none border-2 font-mono text-xs" disabled={!qcAllowsPaper || busy || !selected || !!opportunity} onClick={() => void runPreflight()}><FlaskConical />Run Research / Fact-check / QC</Button>
       <div className="flex flex-wrap gap-2">
-        <Button variant="outline" className="min-h-11 rounded-none border-2 border-line bg-lime font-mono text-xs" disabled={busy || !decisions.isSuccess || !selected || !opportunity?.ready_for_paper || Date.parse(opportunity.expires_at) <= Date.now() || reserve === undefined || reserve < 250} onClick={() => setConfirming(true)}><FlaskConical />Trade paper</Button>
+        <Button variant="outline" className="min-h-11 rounded-none border-2 border-line bg-lime font-mono text-xs" disabled={!qcAllowsPaper || busy || !decisions.isSuccess || !selected || !opportunity?.ready_for_paper || Date.parse(opportunity.expires_at) <= Date.now() || reserve === undefined || reserve < 250} onClick={() => setConfirming(true)}><FlaskConical />Apply to paper</Button>
         <Button variant="outline" title={REVIEW_LIVE_BLOCKER} className="min-h-11 rounded-none border-2 font-mono text-xs" disabled><LockKeyhole />Go live</Button>
         <Button variant="outline" className="min-h-11 rounded-none border-2 border-line font-mono text-xs" disabled={busy || !decisions.isSuccess} onClick={() => void submit("reject")}><X />{busy ? "Saving..." : "Reject"}</Button>
       </div>
