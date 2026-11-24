@@ -2,7 +2,8 @@ import type { ScanListRow } from "@/domain/scan-pipeline";
 import { WATCHLIST } from "@/domain/scan-watchlist";
 
 /**
- * Mocked rows for the review preview. Not a market reading and not stored.
+ * Mocked rows for tests of the market list. Not a route, not a market reading,
+ * and not imported by the app.
  */
 const LABELS = [
   ["base", "4h base"],

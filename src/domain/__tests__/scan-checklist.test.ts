@@ -26,6 +26,7 @@ import {
   visibleScanRows,
 } from "@/domain/scan-pipeline";
 import { WATCHLIST } from "@/domain/scan-watchlist";
+import { MOCK_SCAN_ROWS } from "./scan-preview-fixture";
 import type { Bar } from "@/domain/market-conditions";
 
 const bars = (closes: number[]): Bar[] =>
@@ -269,6 +270,13 @@ describe("checklist gates", () => {
 });
 
 describe("list and knowledge topics", () => {
+  it("the mocked fixture stays off any route: 20 rows, three setups by default", () => {
+    expect(MOCK_SCAN_ROWS).toHaveLength(20);
+    expect(visibleScanRows(MOCK_SCAN_ROWS, false).map((row) => row.asset)).toEqual(["BTC", "ETH", "SOL"]);
+    expect(visibleScanRows(MOCK_SCAN_ROWS, true)).toHaveLength(20);
+    expect(visibleScanRows(MOCK_SCAN_ROWS, true).at(-1)?.asset).toBe("WBT");
+  });
+
   it("shows setups only, sorted by confidence, and puts an unavailable coin last in the full list", () => {
     const rows = [
       { asset: "SOL", confidence: "low", setup: true, unavailable: false },
