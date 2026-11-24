@@ -1,7 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import type { Database } from "@/integrations/supabase/types";
-import { resolveStaffRole, type StaffRole } from "@/domain/admin";
+import { canAccessDailyRiskReview, FOUNDER_WALLET, resolveStaffRole, type StaffRole } from "@/domain/admin";
 
 /**
  * Server-only staff checks. Every admin server function calls `staffRoleOf`
@@ -23,6 +23,26 @@ export async function staffRoleOf(supabase: SupabaseClient<Database>, userId: st
     roles: checks.filter((r): r is (typeof ROLES)[number] => r !== null),
     wallets: (links ?? []).map((l) => l.address),
   });
+}
+
+/** Server-only guard for Daily risk review & updates: allows admin and super_admin only. */
+export async function requireAdminRole(supabase: SupabaseClient<Database>, userId: string): Promise<"super_admin" | "admin"> {
+  const role = await staffRoleOf(supabase, userId);
+  if (!canAccessDailyRiskReview(role)) throw new Error("Not found");
+  return role;
+}
+
+/** All user ids holding admin or super_admin (including the founder wallet). */
+export async function adminAndSuperAdminUserIds(): Promise<Set<string>> {
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  const [{ data: roleRows }, { data: founderRows }] = await Promise.all([
+    supabaseAdmin.from("user_roles").select("user_id").in("role", ["admin", "super_admin"]),
+    supabaseAdmin.from("wallet_links").select("user_id").ilike("address", FOUNDER_WALLET),
+  ]);
+  const ids = new Set<string>();
+  for (const r of roleRows ?? []) ids.add(r.user_id);
+  for (const r of founderRows ?? []) ids.add(r.user_id);
+  return ids;
 }
 
 export async function audit(actor: string, action: string, target: string | null, reason: string | null): Promise<void> {

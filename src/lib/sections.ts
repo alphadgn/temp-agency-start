@@ -1,3 +1,5 @@
+import { canAccessDailyRiskReview, type StaffRole } from "@/domain/admin";
+
 /**
  * The menu, as five pages with tabs. Each tab is its own route; a page is the
  * group of tabs that share a bar. The first tab is where the menu item goes.
@@ -10,6 +12,8 @@ export interface Tab {
   readonly to: string;
   /** Opens a menu instead of navigating; its items come from a registry. */
   readonly menu?: "strategy-sources";
+  /** Visible only to admin and super_admin. */
+  readonly adminOnly?: boolean;
 }
 
 export const SECTIONS: Record<
@@ -49,7 +53,7 @@ export const SECTIONS: Record<
       { label: "My desk", to: "/dashboard" },
       { label: "Live Trading Settings", to: "/live-trading" },
       { label: "Strategy", to: "/strategy", menu: "strategy-sources" },
-      { label: "Daily risk review & updates", to: "/risk-review" },
+      { label: "Daily risk review & updates", to: "/risk-review", adminOnly: true },
       { label: "The Floor", to: "/floor" },
       { label: "Agency Settings", to: "/agency" },
     ],
@@ -77,4 +81,9 @@ export function menuDestinationFor(pathname: string): string | null {
     }
   }
   return null;
+}
+
+/** Section tabs visible to the given staff role (adminOnly tabs require admin or super_admin). */
+export function visibleTabs(section: SectionKey, role: StaffRole | null): readonly Tab[] {
+  return SECTIONS[section].tabs.filter((tab) => !tab.adminOnly || canAccessDailyRiskReview(role));
 }

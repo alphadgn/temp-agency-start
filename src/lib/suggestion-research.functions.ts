@@ -7,6 +7,8 @@ export const readSuggestionResearch = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: unknown) => z.object({ candidateId: z.string().uuid() }).parse(d))
   .handler(async ({ context, data }) => {
+    const { requireAdminRole } = await import("@/lib/admin.server");
+    await requireAdminRole(context.supabase, context.userId);
     const { data: candidate, error } = await context.supabase.from("paper_tournament_candidates").select("config")
       .eq("user_id", context.userId).eq("id", data.candidateId).maybeSingle();
     if (error || !candidate) throw new Error("That research agent could not be read.");
@@ -20,6 +22,8 @@ export const readSuggestionResearch = createServerFn({ method: "GET" })
 export const runSuggestionResearchChecks = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
+    const { requireAdminRole } = await import("@/lib/admin.server");
+    await requireAdminRole(context.supabase, context.userId);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { checkSuggestionResearch } = await import("@/lib/suggestion-research.server");
     return { checked: await checkSuggestionResearch(supabaseAdmin, context.userId) };

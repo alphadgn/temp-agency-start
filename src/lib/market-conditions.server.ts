@@ -43,9 +43,9 @@ export async function runMarketConditions(now = Date.now(), opts: { force?: bool
   if (error) return { ran: false, slot, errors: [...errors, error.message] };
 
   const summary = rows.map((r) => `${r.asset} ${r.lean === "no_trade" ? "NO TRADE" : r.lean.toUpperCase()}`).join(", ");
-  const { data: holders } = await supabaseAdmin.from("automation_settings").select("user_id");
-  for (const h of holders ?? []) {
-    await notify(h.user_id, { event: { kind: "market_conditions" }, title: "Market conditions updated (NFA)", body: summary, link: "/risk-review#market-conditions", dedupeKey: `market:${runId}` });
+  const { adminAndSuperAdminUserIds } = await import("@/lib/admin.server");
+  for (const adminId of await adminAndSuperAdminUserIds()) {
+    await notify(adminId, { event: { kind: "market_conditions" }, title: "Market conditions updated (NFA)", body: summary, link: "/risk-review#market-conditions", dedupeKey: `market:${runId}` });
   }
   return { ran: true, slot, errors };
 }
