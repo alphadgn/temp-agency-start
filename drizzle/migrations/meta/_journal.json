@@ -330,6 +330,13 @@
       "when": 1794785750000,
       "tag": "0046_senior_trader_flags",
       "breakpoints": true
+    },
+    {
+      "idx": 47,
+      "version": "7",
+      "when": 1795000000000,
+      "tag": "0047_top20_scan_knowledge_base",
+      "breakpoints": true
     }
   ]
 }

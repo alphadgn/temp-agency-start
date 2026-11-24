@@ -43,6 +43,7 @@ import { Route as AuthenticatedTrainingRouteImport } from './routes/_authenticat
 import { Route as AuthenticatedWalletRouteImport } from './routes/_authenticated/wallet'
 import { Route as ApiHelpDeskRouteImport } from './routes/api/help-desk'
 import { Route as ApproveTokenRouteImport } from './routes/approve/$token'
+import { Route as PreviewScanRouteImport } from './routes/preview.scan'
 import { Route as RejectTokenRouteImport } from './routes/reject/$token'
 import { Route as TutorialLiveRouteImport } from './routes/tutorial.live'
 import { Route as TutorialPaperRouteImport } from './routes/tutorial.paper'
@@ -232,6 +233,11 @@ const ApproveTokenRoute = ApproveTokenRouteImport.update({
   path: '/approve/$token',
   getParentRoute: () => rootRouteImport,
 } as any)
+const PreviewScanRoute = PreviewScanRouteImport.update({
+  id: '/preview/scan',
+  path: '/preview/scan',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const RejectTokenRoute = RejectTokenRouteImport.update({
   id: '/reject/$token',
   path: '/reject/$token',
@@ -342,6 +348,7 @@ export interface FileRoutesByFullPath {
   '/wallet': typeof AuthenticatedWalletRoute
   '/api/help-desk': typeof ApiHelpDeskRoute
   '/approve/$token': typeof ApproveTokenRoute
+  '/preview/scan': typeof PreviewScanRoute
   '/reject/$token': typeof RejectTokenRoute
   '/tutorial/live': typeof TutorialLiveRoute
   '/tutorial/paper': typeof TutorialPaperRoute
@@ -391,6 +398,7 @@ export interface FileRoutesByTo {
   '/wallet': typeof AuthenticatedWalletRoute
   '/api/help-desk': typeof ApiHelpDeskRoute
   '/approve/$token': typeof ApproveTokenRoute
+  '/preview/scan': typeof PreviewScanRoute
   '/reject/$token': typeof RejectTokenRoute
   '/tutorial/live': typeof TutorialLiveRoute
   '/tutorial/paper': typeof TutorialPaperRoute
@@ -442,6 +450,7 @@ export interface FileRoutesById {
   '/_authenticated/wallet': typeof AuthenticatedWalletRoute
   '/api/help-desk': typeof ApiHelpDeskRoute
   '/approve/$token': typeof ApproveTokenRoute
+  '/preview/scan': typeof PreviewScanRoute
   '/reject/$token': typeof RejectTokenRoute
   '/tutorial/live': typeof TutorialLiveRoute
   '/tutorial/paper': typeof TutorialPaperRoute
@@ -493,6 +502,7 @@ export interface FileRouteTypes {
     | '/wallet'
     | '/api/help-desk'
     | '/approve/$token'
+    | '/preview/scan'
     | '/reject/$token'
     | '/tutorial/live'
     | '/tutorial/paper'
@@ -542,6 +552,7 @@ export interface FileRouteTypes {
     | '/wallet'
     | '/api/help-desk'
     | '/approve/$token'
+    | '/preview/scan'
     | '/reject/$token'
     | '/tutorial/live'
     | '/tutorial/paper'
@@ -592,6 +603,7 @@ export interface FileRouteTypes {
     | '/_authenticated/wallet'
     | '/api/help-desk'
     | '/approve/$token'
+    | '/preview/scan'
     | '/reject/$token'
     | '/tutorial/live'
     | '/tutorial/paper'
@@ -622,6 +634,7 @@ export interface RootRouteChildren {
   Char91DotwellKnownChar93OauthProtectedResourceRoute: typeof Char91DotwellKnownChar93OauthProtectedResourceRoute
   ApiHelpDeskRoute: typeof ApiHelpDeskRoute
   ApproveTokenRoute: typeof ApproveTokenRoute
+  PreviewScanRoute: typeof PreviewScanRoute
   RejectTokenRoute: typeof RejectTokenRoute
   TutorialLiveRoute: typeof TutorialLiveRoute
   TutorialPaperRoute: typeof TutorialPaperRoute
@@ -874,6 +887,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApproveTokenRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/preview/scan': {
+      id: '/preview/scan'
+      path: '/preview/scan'
+      fullPath: '/preview/scan'
+      preLoaderRoute: typeof PreviewScanRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/reject/$token': {
       id: '/reject/$token'
       path: '/reject/$token'
@@ -1050,6 +1070,7 @@ const rootRouteChildren: RootRouteChildren = {
     Char91DotwellKnownChar93OauthProtectedResourceRoute,
   ApiHelpDeskRoute: ApiHelpDeskRoute,
   ApproveTokenRoute: ApproveTokenRoute,
+  PreviewScanRoute: PreviewScanRoute,
   RejectTokenRoute: RejectTokenRoute,
   TutorialLiveRoute: TutorialLiveRoute,
   TutorialPaperRoute: TutorialPaperRoute,

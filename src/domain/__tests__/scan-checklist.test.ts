@@ -1,0 +1,351 @@
+import { readFileSync } from "node:fs";
+import { describe, expect, it } from "vitest";
+
+import { matchWatchlist, parseOhlc, parseTickerQuote } from "@/domain/kraken-public";
+import {
+  KNOWLEDGE_SEED,
+  knowledgeResearchDue,
+  missingKnowledgeTopics,
+  topicFromSetup,
+} from "@/domain/knowledge-base";
+import { SCAN_CHECKLIST } from "@/domain/scan-checklist-config";
+import { evaluateChecklist } from "@/domain/scan-checklist";
+import {
+  adx,
+  macd,
+  rewardRiskAfterFees,
+  rewardRiskClears,
+  spreadWithinLimit,
+} from "@/domain/scan-indicators";
+import {
+  applyQc,
+  factCheckScan,
+  gradeDeepCheck,
+  qcScan,
+  scanListRowFromStored,
+  visibleScanRows,
+} from "@/domain/scan-pipeline";
+import { WATCHLIST } from "@/domain/scan-watchlist";
+import type { Bar } from "@/domain/market-conditions";
+
+const bars = (closes: number[]): Bar[] =>
+  closes.map((close) => ({ high: close * 1.01, low: close * 0.99, close, volume: 10 }));
+const longBars = bars(Array.from({ length: 120 }, (_, i) => 100 + i + (i % 2 === 0 ? 3 : -3)));
+
+describe("top-20 watchlist", () => {
+  it("is the decided 20 Kraken USD altnames", () => {
+    expect(WATCHLIST.map((pair) => pair.altname)).toEqual([
+      "XBTUSD",
+      "ETHUSD",
+      "SOLUSD",
+      "BNBUSD",
+      "XRPUSD",
+      "TRXUSD",
+      "HYPEUSD",
+      "ZECUSD",
+      "XMRUSD",
+      "XDGUSD",
+      "WBTUSD",
+      "LINKUSD",
+      "ADAUSD",
+      "XLMUSD",
+      "BCHUSD",
+      "NEARUSD",
+      "LTCUSD",
+      "CCUSD",
+      "AVAXUSD",
+      "UNIUSD",
+    ]);
+    expect(WATCHLIST.find((pair) => pair.asset === "DOGE")?.altname).toBe("XDGUSD");
+    expect(WATCHLIST.find((pair) => pair.asset === "CC")?.name).toBe("Canton");
+    expect(WATCHLIST.find((pair) => pair.asset === "WBT")?.futuresSymbol).toBeNull();
+    expect(WATCHLIST.find((pair) => pair.asset === "CC")?.futuresSymbol).toBeNull();
+    expect(WATCHLIST.find((pair) => pair.asset === "BTC")?.futuresSymbol).toBe("PF_XBTUSD");
+    expect(WATCHLIST.find((pair) => pair.asset === "DOGE")?.futuresSymbol).toBe("PF_DOGEUSD");
+  });
+
+  it("maps Kraken response keys back to altnames and reports a pair that is not online", () => {
+    const resolved = matchWatchlist(
+      {
+        XXBTZUSD: { altname: "XBTUSD", wsname: "XBT/USD", status: "online" },
+        CCUSD: { altname: "CCUSD", status: "cancel_only" },
+      },
+      WATCHLIST.filter(
+        (pair) => pair.asset === "BTC" || pair.asset === "CC" || pair.asset === "UNI",
+      ),
+    );
+    expect(resolved.find((row) => row.pair.asset === "BTC")).toMatchObject({
+      pairKey: "XXBTZUSD",
+      online: true,
+    });
+    expect(resolved.find((row) => row.pair.asset === "CC")?.online).toBe(false);
+    expect(resolved.find((row) => row.pair.asset === "UNI")?.reason).toMatch(
+      /not in Kraken AssetPairs/,
+    );
+  });
+
+  it("reads a ticker stored under the response key and drops the forming candle", () => {
+    const quote = parseTickerQuote(
+      { error: [], result: { XXBTZUSD: { a: ["100.10", "1", "1"], b: ["100.00", "1", "1"] } } },
+      "XXBTZUSD",
+      "XBTUSD",
+    );
+    expect(quote).toEqual({ bid: 100, ask: 100.1 });
+    const parsed = parseOhlc({
+      error: [],
+      result: {
+        XXBTZUSD: [
+          [0, 1, 2, 1, 1.5, 1, 3, 1],
+          [1, 1, 2, 1, 1.6, 1, 4, 1],
+        ],
+        last: 9,
+      },
+    });
+    expect("bars" in parsed && parsed.bars).toEqual([{ high: 2, low: 1, close: 1.5, volume: 3 }]);
+  });
+});
+
+describe("checklist math", () => {
+  it("keeps the decided limits in one config", () => {
+    expect(SCAN_CHECKLIST.cost.maxSpreadPct).toBe(0.15);
+    expect(SCAN_CHECKLIST.rewardRisk.minRatio).toBe(2);
+    expect(SCAN_CHECKLIST.rewardRisk.makerRoundTripPct).toBe(0.8);
+    expect(SCAN_CHECKLIST.rewardRisk.takerRoundTripPct).toBe(1.6);
+    expect(SCAN_CHECKLIST.adx.threshold).toBe(20);
+    expect(SCAN_CHECKLIST.macd).toEqual({ fast: 12, slow: 26, signal: 9 });
+    expect(SCAN_CHECKLIST.qc.retireAfterFailedRechecks).toBe(2);
+  });
+
+  it("passes a spread of exactly 0.15% and fails one that is wider", () => {
+    expect(spreadWithinLimit(99.925, 100.075).pass).toBe(true);
+    expect(spreadWithinLimit(99.925, 100.075).spreadPct).toBeCloseTo(0.15, 6);
+    expect(spreadWithinLimit(100, 100.2).pass).toBe(false);
+    expect(spreadWithinLimit(0, 1).pass).toBe(false);
+  });
+
+  it("computes reward to risk after the round-trip fee from known prices", () => {
+    // entry 100, stop 95 (5%), target 112 (12%), maker fee 0.80
+    // net reward 11.2, net risk 5.8, ratio 11.2 / 5.8
+    expect(
+      rewardRiskAfterFees({
+        entry: 100,
+        stop: 95,
+        target: 112,
+        roundTripFeePct: 0.8,
+        direction: "long",
+      }),
+    ).toBeCloseTo(11.2 / 5.8, 10);
+    // entry 100, stop 98 (2%), target 110 (10%)
+    expect(
+      rewardRiskAfterFees({
+        entry: 100,
+        stop: 98,
+        target: 110,
+        roundTripFeePct: 0.8,
+        direction: "long",
+      }),
+    ).toBeCloseTo(9.2 / 2.8, 10);
+    expect(
+      rewardRiskAfterFees({
+        entry: 100,
+        stop: 98,
+        target: 110,
+        roundTripFeePct: 1.6,
+        direction: "long",
+      }),
+    ).toBeCloseTo(8.4 / 3.6, 10);
+    const gate = rewardRiskClears({ entry: 100, stop: 98, target: 110, direction: "long" });
+    expect(gate.pass).toBe(true);
+    expect(rewardRiskClears({ entry: 100, stop: 95, target: 112, direction: "long" }).pass).toBe(
+      false,
+    );
+    expect(
+      rewardRiskAfterFees({
+        entry: 100,
+        stop: 101,
+        target: 110,
+        roundTripFeePct: 0.8,
+        direction: "long",
+      }),
+    ).toBeNull();
+  });
+
+  it("reads ADX 100 on a one-point uptrend and MACD 7 on closes 1 through 39", () => {
+    const rising = Array.from({ length: 8 }, (_, i) => ({
+      high: 10 + i,
+      low: 8 + i,
+      close: 9 + i,
+    }));
+    expect(adx(rising, 2)).toEqual({ adx: 100, plusDi: 50, minusDi: 0 });
+    expect(adx(rising.slice(0, 4), 2)).toBeNull();
+    const line = macd(Array.from({ length: 39 }, (_, i) => i + 1));
+    expect(line?.macd).toBeCloseTo(7, 8);
+    expect(line?.histogram).toBeCloseTo(0, 8);
+  });
+});
+
+describe("checklist gates", () => {
+  const base = {
+    bars4h: longBars,
+    bars1h: longBars,
+    bars1d: longBars,
+    bid: 100,
+    ask: 100.05,
+    isBtc: true,
+    btcReturn: null,
+    futures: "na" as const,
+  };
+
+  it("a wide spread is NO TRADE even when the 4h base passes", () => {
+    const wide = evaluateChecklist({ ...base, bid: 100, ask: 102 });
+    expect(wide.checks.find((check) => check.id === "base")?.state).toBe("pass");
+    expect(wide.checks.find((check) => check.id === "spread")?.state).toBe("fail");
+    expect(wide.basePassed).toBe(true);
+    expect(wide.setup).toBe(false);
+    expect(wide.lean).toBe("no_trade");
+  });
+
+  it("a missing quote fails the spread gate closed and a score miss does not block on its own", () => {
+    const unread = evaluateChecklist({ ...base, bid: null, ask: null });
+    expect(unread.checks.find((check) => check.id === "spread")?.state).toBe("fail");
+    expect(unread.setup).toBe(false);
+    const scored = evaluateChecklist(base);
+    const futures = scored.checks.find((check) => check.id === "futures");
+    expect(futures?.state).toBe("na");
+    expect(futures?.blocking).toBe(false);
+    expect(scored.checks.filter((check) => check.blocking).map((check) => check.id)).toEqual([
+      "base",
+      "spread",
+      "reward_risk",
+    ]);
+  });
+
+  it("fact-check rejects a tampered gate and the second QC failure retires without pausing a strategy", () => {
+    const claimed = evaluateChecklist(base);
+    const tampered = {
+      ...claimed,
+      setup: !claimed.setup,
+      checks: claimed.checks.map((check) =>
+        check.id === "spread"
+          ? { ...check, state: check.state === "pass" ? ("fail" as const) : ("pass" as const) }
+          : check,
+      ),
+    };
+    expect(factCheckScan(base, tampered).status).toBe("blocked");
+    expect(factCheckScan(base, claimed).status).toBe("passed");
+    expect(qcScan({ status: "blocked", reasons: ["spread"] }, 0)).toEqual({
+      status: "failed_recheck",
+      recheckFails: 1,
+    });
+    expect(qcScan({ status: "blocked", reasons: ["spread"] }, 1)).toEqual({
+      status: "retired",
+      recheckFails: 2,
+    });
+    expect(qcScan({ status: "passed", reasons: [] }, 2, "retired").status).toBe("retired");
+    const retired = applyQc(claimed, { status: "retired", recheckFails: 2 });
+    expect(retired.setup).toBe(false);
+    expect(retired.lean).toBe("no_trade");
+    const grade = gradeDeepCheck({
+      basePassed: true,
+      alignment1h: "fail",
+      alignment1d: "fail",
+      bookQuoteUsd: 100,
+      futures: "na",
+      failurePatterns: "",
+    });
+    expect(grade.severity).toBe("high");
+    expect(grade.pausesStrategy).toBe(false);
+    expect(
+      gradeDeepCheck({
+        basePassed: false,
+        alignment1h: "fail",
+        alignment1d: "fail",
+        bookQuoteUsd: null,
+        futures: "unavailable",
+        failurePatterns: "ignored",
+      }).ran,
+    ).toBe(false);
+  });
+});
+
+describe("list and knowledge topics", () => {
+  it("shows setups only, sorted by confidence, and puts an unavailable coin last in the full list", () => {
+    const rows = [
+      { asset: "SOL", confidence: "low", setup: true, unavailable: false },
+      { asset: "ETH", confidence: "high", setup: false, unavailable: false },
+      { asset: "BTC", confidence: "medium", setup: true, unavailable: false },
+      { asset: "WBT", confidence: "low", setup: false, unavailable: true },
+    ];
+    expect(visibleScanRows(rows, false).map((row) => row.asset)).toEqual(["BTC", "SOL"]);
+    expect(visibleScanRows(rows, true).map((row) => row.asset)).toEqual([
+      "ETH",
+      "BTC",
+      "SOL",
+      "WBT",
+    ]);
+  });
+
+  it("keeps a legacy three-coin row readable and hides an unavailable coin from setups", () => {
+    const legacy = scanListRowFromStored({
+      asset: "BTC",
+      createdAt: "2026-11-24T00:00:00.000Z",
+      price: 1,
+      lean: "long",
+      confidence: "high",
+      entryIdea: null,
+      invalidation: 1,
+      reason: "up",
+      indicators: { rsi14: 50, ema20: 1, ema50: 1, trend: "up", volumeRatio: 1 },
+    });
+    expect(legacy.setup).toBe(true);
+    expect(legacy.pair).toBe("XBTUSD");
+    const down = scanListRowFromStored({
+      ...legacy,
+      lean: "no_trade",
+      indicators: { unavailable: true },
+    });
+    expect(down.setup).toBe(false);
+    expect(down.unavailable).toBe(true);
+  });
+
+  it("seeds the decided desks and queues a new coin without touching an existing row", () => {
+    expect(KNOWLEDGE_SEED.map((topic) => `${topic.venue}:${topic.tradingType}`)).toEqual([
+      "kraken:spot",
+      "kraken:margin",
+      "robinhood:stocks",
+      "robinhood:options",
+      "kalshi:event",
+    ]);
+    const missing = missingKnowledgeTopics(
+      [{ venue: "kraken", coin: "", tradingType: "spot" }],
+      KNOWLEDGE_SEED,
+    );
+    expect(missing.map((topic) => topic.tradingType)).toEqual([
+      "margin",
+      "stocks",
+      "options",
+      "event",
+    ]);
+    expect(topicFromSetup("kraken", { limits: { asset: "BTC" } })).toEqual({
+      venue: "kraken",
+      coin: "BTC",
+      tradingType: "spot",
+    });
+    expect(topicFromSetup("user", { wallet: { asset: "ETH", type: "options" } })).toEqual({
+      venue: "wallet",
+      coin: "ETH",
+      tradingType: "options",
+    });
+    expect(topicFromSetup("think_tank", { limits: { asset: "BTC" } })).toBeNull();
+    expect(knowledgeResearchDue("pending", new Date().toISOString(), Date.now())).toBe(true);
+    expect(knowledgeResearchDue("researched", new Date().toISOString(), Date.now())).toBe(false);
+  });
+
+  it("does not import an order path into the scan writers", () => {
+    const research = readFileSync("src/lib/scan-research.server.ts", "utf8");
+    const market = readFileSync("src/lib/market-conditions.server.ts", "utf8");
+    for (const source of [research, market]) {
+      expect(source).not.toMatch(/placeSpotOrder|LIVE_ROUTE_ACTIVE|trading-state|killSwitch/);
+    }
+  });
+});
