@@ -330,6 +330,13 @@
       "when": 1794785750000,
       "tag": "0046_senior_trader_flags",
       "breakpoints": true
+    },
+    {
+      "idx": 47,
+      "version": "7",
+      "when": 1795563248575,
+      "tag": "0047_robinhood_mcp_equity_orders",
+      "breakpoints": true
     }
   ]
 }

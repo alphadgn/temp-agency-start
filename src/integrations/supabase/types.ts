@@ -2795,6 +2795,60 @@ export type Database = {
         }
         Relationships: []
       }
+      robinhood_mcp_equity_orders: {
+        Row: {
+          created_at: string
+          detail: string
+          id: string
+          limit_price: number
+          order_type: string
+          place_tool: string | null
+          quantity: number
+          review_tool: string | null
+          side: string
+          status: string
+          symbol: string
+          time_in_force: string
+          updated_at: string
+          user_id: string
+          venue_order_id: string | null
+        }
+        Insert: {
+          created_at?: string
+          detail: string
+          id?: string
+          limit_price: number
+          order_type: string
+          place_tool?: string | null
+          quantity: number
+          review_tool?: string | null
+          side: string
+          status: string
+          symbol: string
+          time_in_force?: string
+          updated_at?: string
+          user_id: string
+          venue_order_id?: string | null
+        }
+        Update: {
+          created_at?: string
+          detail?: string
+          id?: string
+          limit_price?: number
+          order_type?: string
+          place_tool?: string | null
+          quantity?: number
+          review_tool?: string | null
+          side?: string
+          status?: string
+          symbol?: string
+          time_in_force?: string
+          updated_at?: string
+          user_id?: string
+          venue_order_id?: string | null
+        }
+        Relationships: []
+      }
       robinhood_mcp_pending: {
         Row: {
           browser_hash: string
@@ -2828,6 +2882,54 @@ export type Database = {
           state_hash?: string
           user_id?: string
           verifier_enc?: string
+        }
+        Relationships: []
+      }
+      senior_trader_flags: {
+        Row: {
+          area: string
+          created_at: string
+          flag_date: string
+          id: string
+          notes: string
+          recheck_fails: number
+          resolved_at: string | null
+          severity: string
+          status: string
+          strategy: string
+          trade_or_setup_id: string
+          updated_at: string
+          venue: string
+        }
+        Insert: {
+          area: string
+          created_at?: string
+          flag_date: string
+          id?: string
+          notes: string
+          recheck_fails?: number
+          resolved_at?: string | null
+          severity: string
+          status: string
+          strategy: string
+          trade_or_setup_id: string
+          updated_at?: string
+          venue: string
+        }
+        Update: {
+          area?: string
+          created_at?: string
+          flag_date?: string
+          id?: string
+          notes?: string
+          recheck_fails?: number
+          resolved_at?: string | null
+          severity?: string
+          status?: string
+          strategy?: string
+          trade_or_setup_id?: string
+          updated_at?: string
+          venue?: string
         }
         Relationships: []
       }

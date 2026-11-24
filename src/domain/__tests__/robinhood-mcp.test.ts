@@ -1,5 +1,17 @@
 import { describe, expect, it, vi } from "vitest";
-import { checkedRouteResult, mapCapabilities, requireCapability, reviewedEquityOrder, type AdvertisedTool } from "@/domain/robinhood-mcp";
+import {
+  ORDER_ARG_ALIASES,
+  buildToolArgsFromSchema,
+  checkedRouteResult,
+  equityOrderInputSchema,
+  equitySafetyBlockers,
+  extractOrderSummary,
+  extractQuoteSummary,
+  mapCapabilities,
+  requireCapability,
+  reviewedEquityOrder,
+  type AdvertisedTool,
+} from "@/domain/robinhood-mcp";
 
 const tool = (name: string, description: string, readOnly = true): AdvertisedTool => ({ name, description, inputSchema: { type: "object", properties: {} }, annotations: { readOnlyHint: readOnly } });
 describe("Robinhood Agentic capability policy", () => {
@@ -50,5 +62,55 @@ describe("review before equity placement", () => {
   it("pending approval from the place response is not called a failure", async () => {
     const r = await reviewedEquityOrder({ safetyGate: async () => {}, review: async () => ({ approved: true }), place: async () => ({ requires_approval: true }) });
     expect(r.status).toBe("pending_approval");
+  });
+  it("explicitly rejected place response becomes blocked", async () => {
+    const r = await reviewedEquityOrder({ safetyGate: async () => {}, review: async () => ({ approved: true }), place: async () => ({ status: "rejected" }) });
+    expect(r.status).toBe("blocked");
+  });
+});
+describe("equity order validation, schema mapping and safety blockers", () => {
+  it("accepts buy-only limit equity orders and rejects invalid or negative inputs", () => {
+    expect(equityOrderInputSchema.parse({ symbol: " aapl ", quantity: 2, limitPrice: 185.5 })).toMatchObject({ symbol: "AAPL", side: "buy", orderType: "limit", quantity: 2, limitPrice: 185.5, timeInForce: "gfd" });
+    expect(() => equityOrderInputSchema.parse({ symbol: "AAPL", side: "sell", quantity: 1, limitPrice: 180 })).toThrow();
+    expect(() => equityOrderInputSchema.parse({ symbol: "AAPL", quantity: -1, limitPrice: 180 })).toThrow();
+    expect(() => equityOrderInputSchema.parse({ symbol: "AAPL", quantity: 1, limitPrice: 0 })).toThrow();
+    expect(() => equityOrderInputSchema.parse({ symbol: "BAD$TICKER", quantity: 1, limitPrice: 10 })).toThrow();
+  });
+  it("maps canonical order fields onto advertised schema properties and fails closed on unknown required fields", () => {
+    const advertised: AdvertisedTool = {
+      name: "rh_review_v2",
+      description: "Review equity order",
+      inputSchema: {
+        type: "object",
+        properties: { ticker: { type: "string" }, share_quantity: { type: "string" }, limit_price: { type: "number" }, order_side: { type: "string" } },
+        required: ["ticker", "share_quantity", "limit_price"],
+      },
+    };
+    expect(buildToolArgsFromSchema(advertised, { symbol: "MSFT", quantity: 3, limitPrice: 410.25, side: "buy" }, ORDER_ARG_ALIASES, "order_review")).toEqual({
+      ticker: "MSFT",
+      share_quantity: "3",
+      limit_price: 410.25,
+      order_side: "buy",
+    });
+    const needsAccount: AdvertisedTool = {
+      name: "rh_review_acct",
+      inputSchema: { type: "object", properties: { symbol: { type: "string" }, account_number: { type: "string" } }, required: ["symbol", "account_number"] },
+    };
+    expect(() => buildToolArgsFromSchema(needsAccount, { symbol: "MSFT" }, ORDER_ARG_ALIASES, "order_review")).toThrow("account_number");
+  });
+  it("extracts quotes without fabricating zero and strips untrusted approval URLs", () => {
+    expect(extractQuoteSummary("AAPL", { last_trade_price: "212.40", bid_price: "212.35", ask_price: "212.45" })).toMatchObject({ symbol: "AAPL", price: 212.4, bid: 212.35, ask: 212.45 });
+    expect(extractQuoteSummary("AAPL", { price: "0" }).price).toBeNull();
+    expect(extractQuoteSummary("AAPL", null).price).toBeNull();
+    expect(extractOrderSummary({ order_id: "ord-1", approval_url: "https://robinhood.com/approve/1" }).approvalUrl).toBe("https://robinhood.com/approve/1");
+    expect(extractOrderSummary({ order_id: "ord-1", approval_url: "https://evil.example/approve/1" }).approvalUrl).toBeNull();
+  });
+  it("blocks live equity orders when in paper mode, kill switch active, or capabilities missing", () => {
+    const base = { liveRouteActive: true, globalKillSwitch: false, liveEnabled: true, holderProblem: null, country: "US", tradingState: "running" as const, mcpConnected: true, missingOrderCapabilities: [] as const };
+    expect(equitySafetyBlockers(base).blockers).toEqual([]);
+    expect(equitySafetyBlockers({ ...base, liveEnabled: false }).blockers.join(" ")).toContain("PAPER");
+    expect(equitySafetyBlockers({ ...base, globalKillSwitch: true }).blockers.join(" ")).toContain("global kill switch");
+    expect(equitySafetyBlockers({ ...base, tradingState: "paused" }).blockers.join(" ")).toContain("Kill switch");
+    expect(equitySafetyBlockers({ ...base, missingOrderCapabilities: ["order_place"] }).blockers.join(" ")).toContain("order_place");
   });
 });
