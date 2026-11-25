@@ -49,6 +49,7 @@ export function FloatingNotifications() {
   const panelRef = useRef<HTMLDivElement | null>(null);
 
   const unread = q.data?.unread ?? [];
+  const canViewReview = q.data?.canViewReview ?? false;
   const badges = useMemo(() => unreadBadges(unread.map((u) => ({ severity: u.severity, read: false }))), [unread]);
   const top = badges[0]?.severity ?? null;
 
@@ -102,17 +103,18 @@ export function FloatingNotifications() {
     <>
       <div className="fixed bottom-[calc(22px+env(safe-area-inset-bottom))] left-4 z-[60] sm:left-6" ref={panelRef}>
         <Button ref={buttonRef} type="button" aria-haspopup="dialog" aria-expanded={open}
-          aria-label={`Daily risk review and notifications: ${summary} unread`} title="Daily risk review & updates"
+          aria-label={canViewReview ? `Daily risk review and notifications: ${summary} unread` : `Notifications: ${summary} unread`}
+          title={canViewReview ? "Daily risk review & updates" : "Notifications"}
           onClick={() => {
-            const review = unread.filter((u) => u.kind === "risk_review");
-            if (review.length > 0 && review.length === unread.length) {
+            const review = canViewReview ? unread.filter((u) => u.kind === "risk_review") : [];
+            if (canViewReview && review.length > 0 && review.length === unread.length) {
               void markRead(review.map((u) => u.id)).catch(() => {}).finally(() => window.location.assign(RISK_REVIEW_HREF));
               return;
             }
             setFilter(null); setOpen((v) => !v);
           }}
           className={cn("hard relative grid size-[52px] place-items-center rounded-full border-2 border-line p-0 sm:size-[60px]", FILL[top], top === "critical" && "sev-pulse")}>
-          {unread.some((u) => u.severity === "market" || u.kind === "risk_review") ? <RefreshCw className="size-6" /> : <Bell className="size-6" />}
+          {canViewReview && unread.some((u) => u.severity === "market" || u.kind === "risk_review") ? <RefreshCw className="size-6" /> : <Bell className="size-6" />}
         </Button>
         <div className="pointer-events-none absolute inset-0">
           {badges.map(({ severity, count }, i) => <Button key={severity} type="button" style={ARC[i % ARC.length]} aria-label={`${count} unread ${SEVERITY_LABEL[severity]} notifications`}

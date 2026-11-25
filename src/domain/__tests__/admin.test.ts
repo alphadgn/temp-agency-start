@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import {
   FOUNDER_WALLET,
+  canAccessDailyRiskReview,
   canReadConsole,
   canUseControls,
   grantProblem,
@@ -28,6 +29,13 @@ describe("staff access", () => {
     expect(canUseControls(resolveStaffRole({ roles: ["support"], wallets: [] }))).toBe(false);
     expect(canUseControls(resolveStaffRole({ roles: ["admin"], wallets: [] }))).toBe(false);
     expect(canReadConsole(resolveStaffRole({ roles: ["support"], wallets: [] }))).toBe(true);
+  });
+
+  it("Daily risk review & updates is restricted to admin and super_admin only", () => {
+    expect(canAccessDailyRiskReview("super_admin")).toBe(true);
+    expect(canAccessDailyRiskReview("admin")).toBe(true);
+    expect(canAccessDailyRiskReview("support")).toBe(false);
+    expect(canAccessDailyRiskReview(null)).toBe(false);
   });
 
   it("super_admin can never be granted or revoked, so never from the founder", () => {
@@ -66,6 +74,38 @@ describe("admin server functions", () => {
       from: () => ({ select: () => ({ eq: async () => ({ data: [{ address: FOUNDER_WALLET }] }) }) }),
     };
     expect(await staffRoleOf(supabase as never, "founder")).toBe("super_admin");
+  });
+
+  it("requireAdminRole rejects regular users and support, and allows admin and super_admin", async () => {
+    const { requireAdminRole } = await import("@/lib/admin.server");
+    const clientFor = (roles: string[], wallets: string[] = []) => ({
+      rpc: vi.fn(async (_fn: string, args: { _role: string }) => ({ data: roles.includes(args._role), error: null })),
+      from: () => ({ select: () => ({ eq: async () => ({ data: wallets.map((address) => ({ address })) }) }) }),
+    });
+    await expect(requireAdminRole(clientFor([]) as never, "u")).rejects.toThrow("Not found");
+    await expect(requireAdminRole(clientFor(["support"]) as never, "u")).rejects.toThrow("Not found");
+    await expect(requireAdminRole(clientFor(["admin"]) as never, "u")).resolves.toBe("admin");
+    await expect(requireAdminRole(clientFor([], [FOUNDER_WALLET]) as never, "founder")).resolves.toBe("super_admin");
+  });
+
+  it("every Daily risk review and market updates server function file enforces requireAdminRole", async () => {
+    const { readFileSync } = await import("node:fs");
+    const files = [
+      "../../lib/risk-review.functions.ts",
+      "../../lib/market-conditions.functions.ts",
+      "../../lib/risk-management.functions.ts",
+      "../../lib/review-paper.functions.ts",
+      "../../lib/review-opportunity.functions.ts",
+      "../../lib/suggestion-cycles.functions.ts",
+      "../../lib/suggestion-research.functions.ts",
+    ];
+    for (const rel of files) {
+      const src = readFileSync(new URL(rel, import.meta.url), "utf8");
+      const handlers = src.match(/createServerFn\(/g)?.length ?? 0;
+      const guards = src.match(/await requireAdminRole\(/g)?.length ?? 0;
+      expect(handlers).toBeGreaterThan(0);
+      expect(guards).toBe(handlers);
+    }
   });
 
   it("confirmCore checks the kill switch before anything is sent", async () => {

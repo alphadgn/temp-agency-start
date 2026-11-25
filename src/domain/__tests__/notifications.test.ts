@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { severityOf, unreadBadges } from "@/domain/notifications";
+import { filterVisibleNotifications, severityOf, unreadBadges } from "@/domain/notifications";
 
 describe("notification severities", () => {
   it("paper is green whatever happened", () => {
@@ -37,5 +37,18 @@ describe("notification severities", () => {
       { severity: "paper", count: 1 },
     ]);
     expect(unreadBadges(rows.map((r) => ({ ...r, read: true })))).toEqual([]);
+  });
+
+  it("hides risk review and market condition updates from non-admins and support, keeps them for admin and super_admin", () => {
+    const feed = [
+      { id: "1", kind: "risk_review", link: "/risk-review#suggestions" },
+      { id: "2", kind: "market_conditions", link: "/risk-review#market-conditions" },
+      { id: "3", kind: "proposal", link: "/dashboard#proposals" },
+      { id: "4", kind: "other", link: "/risk-review" },
+    ];
+    expect(filterVisibleNotifications(feed, null).map((x) => x.id)).toEqual(["3"]);
+    expect(filterVisibleNotifications(feed, "support").map((x) => x.id)).toEqual(["3"]);
+    expect(filterVisibleNotifications(feed, "admin").map((x) => x.id)).toEqual(["1", "2", "3", "4"]);
+    expect(filterVisibleNotifications(feed, "super_admin").map((x) => x.id)).toEqual(["1", "2", "3", "4"]);
   });
 });

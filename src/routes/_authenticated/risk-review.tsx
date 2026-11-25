@@ -1,5 +1,5 @@
 import type React from "react";
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { MarketConditionsPanel } from "@/components/MarketConditionsPanel";
 import { SuggestionCycles } from "@/components/SuggestionCycles";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -26,6 +26,8 @@ import { cn } from "@/lib/utils";
 import { useAuth } from "@/lib/auth";
 import { useWalletIdentity } from "@/lib/wallet-slots";
 import { canStagePaper } from "@/domain/review-qc";
+import { canAccessDailyRiskReview } from "@/domain/admin";
+import { getStaffStatus } from "@/lib/admin.functions";
 
 export const Route = createFileRoute("/_authenticated/risk-review")({
   head: () => ({
@@ -119,7 +121,31 @@ function ReviewView({ rec, controls }: { rec: ReviewRecord; controls?: React.Rea
   );
 }
 
+function NotFoundLike() {
+  return (
+    <main className="mx-auto max-w-3xl px-4 py-16">
+      <h1 className="text-[clamp(1.5rem,7vw,1.875rem)]">Not found</h1>
+      <p className="mt-2 text-sm text-ink-muted">There is nothing at this address.</p>
+      <Link to="/" className="stencil mt-4 inline-block border-2 border-line bg-bg-raised px-3 py-2">Go home</Link>
+    </main>
+  );
+}
+
 function RiskReviewPage() {
+  const { user } = useAuth();
+  const statusFn = useServerFn(getStaffStatus);
+  const { data: staff, isLoading } = useQuery({
+    queryKey: ["staff-status", user?.id ?? null],
+    queryFn: () => statusFn(),
+    enabled: !!user,
+    staleTime: 60_000,
+  });
+  if (isLoading) return <main className="mx-auto max-w-6xl px-4 py-6 font-mono text-xs text-ink-muted">Reading.</main>;
+  if (!canAccessDailyRiskReview(staff?.role ?? null)) return <NotFoundLike />;
+  return <RiskReviewContent />;
+}
+
+function RiskReviewContent() {
   const { user } = useAuth();
   const walletIdentity = useWalletIdentity();
   const qc = useQueryClient();
