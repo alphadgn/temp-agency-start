@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
 import { matchWatchlist, parseOhlc, parseTickerQuote } from "@/domain/kraken-public";
+import { fibonacciZones } from "@/domain/market-overlays";
 import {
   KNOWLEDGE_SEED,
   knowledgeResearchDue,
@@ -196,6 +197,29 @@ describe("checklist gates", () => {
     btcReturn: null,
     futures: "na" as const,
   };
+
+  it("scores Fibonacci from the overlay swing, not a second pivot finder", () => {
+    const swing = bars([
+      ...Array.from({ length: 111 }, () => 100),
+      100, 98, 90, 98, 105, 115, 120, 115, 110,
+    ]);
+    const fib = fibonacciZones(swing);
+    expect(fib?.direction).toBe("up");
+    const source = readFileSync("src/domain/scan-checklist.ts", "utf8");
+    expect(source).toContain('import { fibonacciZones } from "@/domain/market-overlays"');
+    expect(source).not.toMatch(/function fibonacciZones|function swings\(/);
+    const check = evaluateChecklist({ ...base, bars4h: swing }).checks.find((item) => item.id === "fibonacci");
+    const low = fib!.levels.find((level) => level.ratio === 0.382)!.price;
+    const high = fib!.levels.find((level) => level.ratio === 0.618)!.price;
+    const stop = fib!.levels.find((level) => level.ratio === 0.786)!.price;
+    if (check?.detail.includes("38.2")) {
+      expect(check.detail).toContain(Math.min(low, high).toFixed(4));
+      expect(check.detail).toContain(Math.max(low, high).toFixed(4));
+      expect(check.detail).toContain(stop.toFixed(4));
+    } else {
+      expect(check?.detail ?? "").toMatch(/confirmed swing|No 4h lean/);
+    }
+  });
 
   it("a wide spread is NO TRADE even when the 4h base passes", () => {
     const wide = evaluateChecklist({ ...base, bid: 100, ask: 102 });

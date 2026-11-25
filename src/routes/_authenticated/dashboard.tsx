@@ -9,7 +9,6 @@ import { AutomationStrip } from "@/components/AutomationStrip";
 import { deskSummary, toLedgers, type ExcludedPosition } from "@/domain/dashboard";
 import { ProposalsSection } from "@/components/ProposalsSection";
 import { OpenPositionsPanel } from "@/components/OpenPositionsPanel";
-import { HashFocus } from "@/components/HashFocus";
 import { FundsPanel } from "@/components/FundsPanel";
 import { KrakenPortfolioPanel } from "@/components/KrakenPortfolioPanel";
 import { DeskStatusPanel } from "@/components/DeskStatusPanel";
@@ -32,6 +31,9 @@ import { KrakenMinimumBanner } from "@/components/KrakenMinimumBanner";
 import { myTemps } from "@/lib/chain.functions";
 import { pnlBook } from "@/domain/pnl";
 import { PnlChart } from "@/components/PnlChart";
+import { canAccessDailyRiskReview } from "@/domain/admin";
+import { getStaffStatus } from "@/lib/admin.functions";
+import { useAuth } from "@/lib/auth";
 
 /** How often the desk re-reads everything on it. */
 const LIVE_MS = 15_000;
@@ -121,6 +123,14 @@ function Dashboard() {
   const strategiesFn = useServerFn(listStrategies);
   const fundsFn = useServerFn(readFunds);
   const holdingsFn = useServerFn(myTemps);
+  const staffFn = useServerFn(getStaffStatus);
+  const { user } = useAuth();
+  const { data: staff } = useQuery({
+    queryKey: ["staff-status", user?.id ?? null],
+    queryFn: () => staffFn(),
+    enabled: !!user,
+    staleTime: 60_000,
+  });
   const proposals = useQuery({
     queryKey: ["proposals"],
     queryFn: () => proposalsFn(),
@@ -207,11 +217,13 @@ function Dashboard() {
   return (
     <main className="mx-auto max-w-6xl px-4 py-6">
       <SectionTabs section="agency" />
-      <div className="mb-2 flex justify-end">
-        <Link to="/risk-review" className="stencil border-2 border-line bg-paper px-3 py-1">
-          Risk review
-        </Link>
-      </div>
+      {canAccessDailyRiskReview(staff?.role ?? null) && (
+        <div className="mb-2 flex justify-end">
+          <Link to="/risk-review" className="stencil border-2 border-line bg-paper px-3 py-1">
+            Risk review
+          </Link>
+        </div>
+      )}
       <ExitAlertBanner alerts={alerts} />
       <KrakenMinimumBanner />
 
@@ -400,7 +412,6 @@ function Dashboard() {
         )}
       </section>
 
-      <HashFocus />
       <OpenPositionsPanel />
       <ProposalsSection />
     </main>

@@ -30,6 +30,11 @@ export function canReadConsole(role: StaffRole | null): boolean {
   return role !== null;
 }
 
+/** Daily risk review & updates: admin and super_admin only (not support or regular holders). */
+export function canAccessDailyRiskReview(role: StaffRole | null): role is "super_admin" | "admin" {
+  return role === "super_admin" || role === "admin";
+}
+
 /** Controls (kill switch, pausing a desk, granting roles): super_admin only. */
 export function canUseControls(role: StaffRole | null): boolean {
   return role === "super_admin";

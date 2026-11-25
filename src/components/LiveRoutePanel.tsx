@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { readLiveRouteContext, setTradingCountry, submitLiveRoute } from "@/lib/live-route.functions";
 import { robinhoodStatus } from "@/lib/venues.functions";
 import { robinhoodMcpStatus } from "@/lib/robinhood-mcp.functions";
+import { RobinhoodEquityOrderPanel } from "@/components/RobinhoodEquityOrderPanel";
 
 const MODES: { id: LiveMode; label: string; note: string }[] = [
   { id: "kraken", label: "Kraken trading", note: "Existing Direct API path. This path is how the trade is sent." },
@@ -84,7 +85,8 @@ export function LiveRoutePanel() {
         <p>Crypto pairs · Robinhood Crypto API key · {crypto.isPending || crypto.isError ? "status unknown" : crypto.data?.connected ? "connected" : "not connected"}</p>
         <p className="mt-1">Equities · Robinhood Agentic (MCP) OAuth · {agentic.isPending || agentic.isError ? "status unknown" : agentic.data?.connected ? "connected" : "not connected"}</p>
         {agentic.data?.accountLabel && <p className="mt-1 font-mono text-xs">{agentic.data.accountLabel}</p>}
-        <p className="mt-2 text-xs text-ink-muted">Agentic uses its dedicated account. Equity execution remains unavailable until the advertised order tools and execution safeguards are verified. Pending Robinhood approval is not a fill.</p>
+        <p className="mt-2 text-xs text-ink-muted">Agentic uses its dedicated account. Checking a route below saves the setup and places no order. When Agentic is connected, equity orders run Robinhood's advertised order-review tool before placement behind all live and kill-switch gates; pending Robinhood approval is not a failure or a fill.</p>
+        {agentic.data?.connected && <RobinhoodEquityOrderPanel accountLabel={agentic.data.accountLabel ?? null} />}
       </div>}
 
       {mode && mode !== "wallet" && (

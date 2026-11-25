@@ -1,6 +1,8 @@
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 export const readSuggestionCycles = createServerFn({ method: "GET" }).middleware([requireSupabaseAuth]).handler(async ({ context }) => {
+  const { requireAdminRole } = await import("@/lib/admin.server");
+  await requireAdminRole(context.supabase, context.userId);
   const { data: opportunities, error } = await context.supabase.from("review_paper_opportunities").select("id,review_id,suggestion_index,config_hash,stages,created_at,ready_for_paper").eq("user_id", context.userId).order("created_at", { ascending: false }).limit(20);
   if (error) throw new Error("Suggestion cycles could not be read.");
   return Promise.all((opportunities ?? []).map(async opportunity => {

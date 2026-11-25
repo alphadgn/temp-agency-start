@@ -1,4 +1,4 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { StrategyLink } from "@/components/StrategyLink";
 import { useEffect, useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -6,8 +6,8 @@ import { useServerFn } from "@tanstack/react-start";
 
 import { TempPortrait } from "@/components/TempPortrait";
 import { padTokenId } from "@/domain/token";
-import { DESK_TITLE, RANK_TITLE, type Desk } from "@/domain/events";
-import { DESK_BRIEF, deskGateReason, rankReaches } from "@/domain/desks";
+import { DESK_TITLE, RANK_TITLE } from "@/domain/events";
+import { defaultHireDesk } from "@/domain/desks";
 import { foldCareer } from "@/domain/career";
 import {
   SIGNING_MEANS,
@@ -19,24 +19,10 @@ import {
 } from "@/domain/chain";
 import { listWallets, myTemps } from "@/lib/chain.functions";
 import { hireTemps, listAssignments, standDown } from "@/lib/assignments.functions";
-import { listStrategies, useHouseStrategy } from "@/lib/strategy.functions";
-import { runDeskNow } from "@/lib/desk-run.functions";
 import { getTradingControl } from "@/lib/trading.functions";
-import {
-  PRESETS,
-  PRESET_IDS,
-  PRESET_FAMILY,
-  PRESET_THEME,
-  defaultLimits,
-  limitsInForce,
-  limitsProblem,
-  type PresetId,
-  type PresetLimits,
-} from "@/domain/presets";
 import { DeskStatusPanel } from "@/components/DeskStatusPanel";
 import { useLedger } from "@/lib/ledger";
 import { cn } from "@/lib/utils";
-import { venueSelectedClass } from "@/lib/venue-style";
 import { SectionTabs } from "@/components/SectionTabs";
 
 export const Route = createFileRoute("/_authenticated/hire")({
@@ -46,7 +32,7 @@ export const Route = createFileRoute("/_authenticated/hire")({
       {
         name: "description",
         content:
-          "Connect the wallet that holds your TEMPs, read them off Robinhood Chain, hire them and post them to a desk.",
+          "Connect the wallet that holds your TEMPs, read them off Robinhood Chain, hire them onto your roster and start training.",
       },
       { property: "og:title", content: "Hire your TEMPs" },
       {
@@ -61,30 +47,11 @@ export const Route = createFileRoute("/_authenticated/hire")({
   component: HirePage,
 });
 
-const DESKS: readonly Desk[] = ["research", "research_ii", "copilot", "floor", "training"];
-
 /** The holder's picks on this page, kept in the browser so a refresh loses nothing. */
 const DRAFT_KEY = "temp-hire-draft-v1";
 
-type LimitInputs = Record<PresetId, { stake: string; daily: string }>;
-
 interface HireDraft {
   selected: number[];
-  everything: boolean;
-  oneDesk: Desk;
-  perTemp: Record<number, Desk>;
-  venue: "polymarket" | "kraken" | "robinhood" | "both";
-  strategyChoice: PresetId | "own";
-  limits: LimitInputs;
-}
-
-function defaultLimitInputs(): LimitInputs {
-  const out = {} as LimitInputs;
-  for (const id of PRESET_IDS) {
-    const d = defaultLimits(id);
-    out[id] = { stake: String(d.stakeUsd), daily: String(d.dailyCapUsd) };
-  }
-  return out;
 }
 
 function readDraft(): Partial<HireDraft> | null {
@@ -104,64 +71,33 @@ function writeDraft(draft: HireDraft): void {
   }
 }
 
-function parseLimits(input: { stake: string; daily: string }): PresetLimits {
-  return { stakeUsd: Number(input.stake), dailyCapUsd: Number(input.daily) };
-}
-
 function HirePage() {
-  const { events } = useLedger();
+  const { events, reload } = useLedger();
   const wallets = useServerFn(listWallets);
   const holdings = useServerFn(myTemps);
   const hire = useServerFn(hireTemps);
   const postings = useServerFn(listAssignments);
   const stand = useServerFn(standDown);
-  const strategies = useServerFn(listStrategies);
-  const armHouse = useServerFn(useHouseStrategy);
-  const startNow = useServerFn(runDeskNow);
 
   const [busy, setBusy] = useState(false);
+  const [progress, setProgress] = useState<string | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [selected, setSelected] = useState<Set<number>>(new Set());
-  const [everything, setEverything] = useState(false);
-  const [oneDesk, setOneDesk] = useState<Desk>("research");
-  const [perTemp, setPerTemp] = useState<Record<number, Desk>>({});
-  const mode = "live" as const;
-  const [venue, setVenueChoice] = useState<"polymarket" | "kraken" | "robinhood" | "both">("both");
-  const [strategyChoice, setStrategyChoice] = useState<PresetId | "own">("balanced");
   const [hired, setHired] = useState(false);
-  const [limitInputs, setLimitInputs] = useState<LimitInputs>(defaultLimitInputs);
 
   // Bring back the picks from before a refresh, then keep them as they change.
   const [restored, setRestored] = useState(false);
   useEffect(() => {
     const d = readDraft();
-    if (d) {
-      if (Array.isArray(d.selected)) setSelected(new Set(d.selected));
-      if (typeof d.everything === "boolean") setEverything(d.everything);
-      if (d.oneDesk && DESKS.includes(d.oneDesk)) setOneDesk(d.oneDesk);
-      if (d.perTemp) setPerTemp(d.perTemp);
-      if (d.venue) setVenueChoice(d.venue);
-      if (d.strategyChoice) setStrategyChoice(d.strategyChoice);
-      if (d.limits) setLimitInputs({ ...defaultLimitInputs(), ...d.limits });
-    }
+    if (d && Array.isArray(d.selected)) setSelected(new Set(d.selected));
     setRestored(true);
   }, []);
   useEffect(() => {
     if (!restored) return;
-    writeDraft({
-      selected: [...selected],
-      everything,
-      oneDesk,
-      perTemp,
-      venue,
-      strategyChoice,
-      limits: limitInputs,
-    });
-  }, [restored, selected, everything, oneDesk, perTemp, venue, strategyChoice, limitInputs]);
+    writeDraft({ selected: [...selected] });
+  }, [restored, selected]);
 
-  const chosenLimits = strategyChoice === "own" ? null : parseLimits(limitInputs[strategyChoice]);
-  const limitsIssue = chosenLimits ? limitsProblem(chosenLimits) : null;
   const readControl = useServerFn(getTradingControl);
   const queryClient = useQueryClient();
   const controlQuery = useQuery({
@@ -185,8 +121,6 @@ function HirePage() {
       ),
     [postingQuery.data],
   );
-  const strategyQuery = useQuery({ queryKey: ["strategies"], queryFn: () => strategies() });
-  const armedOwn = (strategyQuery.data ?? []).find((s) => s.armed) ?? null;
 
   const refreshChain = async () => {
     setBusy(true);
@@ -220,42 +154,27 @@ function HirePage() {
     setBusy(true);
     setProblem(null);
     setNotice(null);
+    const ids = [...selected];
     try {
-      const ids = [...selected];
       if (ids.length === 0) throw new Error("Pick at least one TEMP.");
-      const messages: string[] = [];
-
-      if (everything) {
-        const res = await hire({ data: { tempIds: ids, desk: oneDesk, mode, venue } });
-        messages.push(`${res.hired} hired, ${res.posted} posted.`, ...res.skipped);
-      } else {
-        for (const id of ids) {
-          const desk = perTemp[id] ?? "research";
-          const res = await hire({ data: { tempIds: [id], desk, mode, venue } });
-          messages.push(
-            `${padTokenId(id)}: ${res.hired} hired, ${res.posted} posted.`,
-            ...res.skipped,
-          );
-        }
-      }
-      void queryClient.invalidateQueries({ queryKey: ["trading-control"] });
-
-      // Work starts now, not at the end of the next interval.
-      const first = await startNow();
-      messages.push(
-        first.ran
-          ? `First shift worked: ${first.proposed} trade${first.proposed === 1 ? "" : "s"} found.`
-          : `First shift did not run: ${first.reason}.`,
-      );
-      setNotice(messages.join(" "));
+      setProgress(`Hiring ${ids.length} TEMP${ids.length === 1 ? "" : "s"} and verifying ownership on-chain...`);
+      const res = await hire({ data: { tempIds: ids } });
+      const summary =
+        res.hired === 0 && res.posted === 0
+          ? "Selected TEMPs are already hired and on your roster."
+          : `${res.hired} hired, ${res.posted} added to your roster. Training starts in the background.`;
+      setNotice([summary, ...res.skipped].join(" "));
       setHired(true);
-      // Hired: the picks are done with; the rest of the draft stays.
       setSelected(new Set());
-      await Promise.all([postingQuery.refetch(), strategyQuery.refetch()]);
+      void queryClient.invalidateQueries({ queryKey: ["trading-control"] });
+      void queryClient.invalidateQueries({ queryKey: ["desk-status"] });
+      await postingQuery.refetch();
+      reload();
     } catch (e) {
       setProblem(e instanceof Error ? e.message : "Nothing was hired.");
     } finally {
       setBusy(false);
+      setProgress(null);
     }
   };
 
@@ -418,7 +337,7 @@ function HirePage() {
                       {postedDesk.get(id)
                         ? `Working: ${DESK_TITLE[postedDesk.get(id)!]}`
                         : picked
-                          ? "Picked: give it a task below"
+                          ? "Picked to hire"
                           : "Not hired yet"}
                     </div>
                   </button>
@@ -431,168 +350,76 @@ function HirePage() {
 
       {held.length > 0 && (
         <section className={cn("panel mt-8 p-4", selected.size > 0 && "order-first")}>
-          <h2 className="text-xl">Give them their tasks</h2>
-          <div className="mt-3 flex flex-wrap gap-2">
-            {(
-              [
-                [false, "A task for each TEMP"],
-                [true, "Same task for all"],
-              ] as const
-            ).map(([on, title]) => (
-              <button
-                key={title}
-                type="button"
-                onClick={() => setEverything(on)}
-                aria-pressed={everything === on}
-                className={cn(
-                  "stencil border-2 border-line px-3 py-2 hard-sm",
-                  everything === on ? "bg-lime" : "bg-paper",
-                )}
-              >
-                {title}
-              </button>
-            ))}
-          </div>
+          <h2 className="text-xl">Hire selected TEMPs</h2>
+          <p className="mt-1 text-sm text-ink-muted">
+            Hiring adds your selected TEMPs to your roster and starts their training in the background.
+            Your account&apos;s Strategy and Live Trading Settings control the market they trade.
+          </p>
 
-          {selected.size === 0 && (
+          {selected.size === 0 ? (
             <p className="mt-3 border-2 border-line-soft bg-sunk p-3 text-sm">
-              Tap a TEMP above to give it a task.
+              Tap one or more TEMPs below to select them for hiring.
             </p>
-          )}
-
-          {everything ? (
-            <div className="mt-4">
-              <div className="stencil text-ink-muted">Task for all {selected.size}</div>
-              <div className="mt-2 flex flex-wrap gap-2">
-                {DESKS.map((d) => (
-                  <button
-                    key={d}
-                    type="button"
-                    onClick={() => setOneDesk(d)}
-                    aria-pressed={oneDesk === d}
-                    className={cn(
-                      "stencil border-2 border-line px-3 py-2",
-                      oneDesk === d ? "bg-lime" : "bg-paper",
-                    )}
-                  >
-                    {DESK_TITLE[d]}
-                  </button>
-                ))}
-              </div>
-              <p className="mt-2 text-sm">{DESK_BRIEF[oneDesk]}</p>
-              <ul className="mt-2 font-mono text-xs text-ink-muted">
-                {[...selected].map((id) => {
-                  const rank = careers.get(id)?.rank ?? "intern";
-                  const gate = rankReaches(rank, oneDesk) ? null : deskGateReason(rank, oneDesk);
-                  return (
-                    <li key={id}>
-                      {padTokenId(id)}:{" "}
-                      {gate
-                        ? `${gate} It trains itself first and works Research until promoted.`
-                        : `can work ${DESK_TITLE[oneDesk]}`}
-                    </li>
-                  );
-                })}
-              </ul>
-            </div>
           ) : (
-            <div className="mt-4 grid gap-3 md:grid-cols-2">
+            <ul className="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
               {[...selected].map((id) => {
                 const rank = careers.get(id)?.rank ?? "intern";
-                const chosen = perTemp[id] ?? "research";
-                const gate = rankReaches(rank, chosen) ? null : deskGateReason(rank, chosen);
                 const posting = postedDesk.get(id);
+                const targetDesk = posting ?? defaultHireDesk(rank);
                 return (
-                  <div key={id} className="flex gap-3 border-2 border-line bg-paper p-3 hard-sm">
-                    <div className="w-24 shrink-0">
+                  <li key={id} className="flex items-center gap-3 border-2 border-line bg-paper p-2.5 hard-sm">
+                    <div className="w-12 shrink-0">
                       <TempPortrait tokenId={id} src={heldQuery.data?.images?.[id]} />
                     </div>
                     <div className="min-w-0 flex-1">
-                      <div className="font-mono text-sm">
+                      <div className="font-mono text-xs font-semibold">
                         {padTokenId(id)} · {RANK_TITLE[rank]}
-                        {heldQuery.data?.rarity?.[id] !== undefined &&
-                          ` · Rarity #${heldQuery.data.rarity[id]}`}
                       </div>
-                      {posting && (
-                        <div className="stencil mt-1 text-ink-muted">
-                          Now: {DESK_TITLE[posting]}
-                        </div>
-                      )}
-                      <div className="stencil mt-2 text-ink-muted">Task</div>
-                      <div className="mt-1 flex flex-wrap gap-1">
-                        {DESKS.map((d) => (
-                          <button
-                            key={d}
-                            type="button"
-                            onClick={() => setPerTemp((prev) => ({ ...prev, [id]: d }))}
-                            aria-pressed={chosen === d}
-                            className={cn(
-                              "stencil border-2 border-line px-2 py-1 text-[10px]",
-                              chosen === d ? "bg-lime" : "bg-paper",
-                            )}
-                          >
-                            {DESK_TITLE[d]}
-                          </button>
-                        ))}
+                      <div className="font-mono text-[11px] text-ink-muted">
+                        {posting ? `Already on ${DESK_TITLE[posting]}` : `Starts on ${DESK_TITLE[targetDesk]}`}
                       </div>
-                      <p className="mt-2 text-xs">{DESK_BRIEF[chosen]}</p>
-                      {gate && (
-                        <p className="mt-1 font-mono text-[11px] text-ink-muted">
-                          {gate} It trains itself first and works Research until promoted.
-                        </p>
-                      )}
                     </div>
-                  </div>
+                  </li>
                 );
               })}
-            </div>
+            </ul>
           )}
 
-          <div className="mt-4 border-y-2 border-line-soft py-3">
+          <div className="mt-4 flex flex-wrap items-center gap-4 border-y-2 border-line-soft py-3">
             <StrategyLink page={{ venue: "user-data", category: "crypto" }} className="stencil underline">Choose your strategy</StrategyLink>
+            <Link to="/live-trading" className="stencil underline">Live Trading Settings</Link>
           </div>
 
-          <div className="mt-4">
-            <div className="stencil text-ink-muted">Market</div>
-            <div className="mt-2 flex flex-wrap gap-2">
-              {(
-                [
-                  ["polymarket", "Prediction market"],
-                  ["kraken", "Kraken spot"],
-                  ["robinhood", "Robinhood spot"],
-                  ["both", "All (spot buys where cheapest)"],
-                ] as const
-              ).map(([key, label]) => (
-                <button
-                  key={key}
-                  type="button"
-                  onClick={() => setVenueChoice(key)}
-                  aria-pressed={venue === key}
-                  className={cn(
-                    "stencil border-2 border-line px-3 py-2",
-                    venue === key ? venueSelectedClass(key) : "bg-paper",
-                  )}
-                >
-                  {label}
-                </button>
-              ))}
-            </div>
-            <p className="mt-1 font-mono text-xs text-ink-muted">
-              You can switch this at any time afterwards.
+          <div className="mt-4 flex flex-wrap items-center gap-3">
+            <button
+              type="button"
+              onClick={() => void submit()}
+              disabled={busy || selected.size === 0}
+              className="stencil min-h-11 cursor-pointer border-2 border-line bg-lime px-4 py-2 text-ink hard-sm disabled:cursor-not-allowed disabled:opacity-40"
+            >
+              {busy
+                ? `Hiring ${selected.size} TEMP${selected.size === 1 ? "" : "s"}...`
+                : `Hire ${selected.size} TEMP${selected.size === 1 ? "" : "s"}`}
+            </button>
+            {progress && (
+              <span className="font-mono text-xs text-ink-muted" role="status">
+                {progress}
+              </span>
+            )}
+          </div>
+          {problem && (
+            <p className="mt-3 border-2 border-tie p-3 font-mono text-xs text-tie" role="alert">
+              {problem}
             </p>
-          </div>
-
-          <button
-            type="button"
-            onClick={() => void submit()}
-            disabled={busy || selected.size === 0 || !!limitsIssue}
-            className="stencil mt-4 border-2 border-line bg-lime px-4 py-2 hard-sm disabled:opacity-40"
-          >
-            Hire {selected.size} and post {selected.size === 1 ? "it" : "them"}
-          </button>
+          )}
+          {notice && (
+            <p className="mt-3 border-2 border-line bg-sunk p-3 font-mono text-xs" role="status">
+              {notice}
+            </p>
+          )}
           <p className="mt-2 font-mono text-xs text-ink-faint">
-            After this they work on their own. Each new TEMP trains itself first (about two and a
-            half hours), then starts trading:{" "}
+            After hiring, each new TEMP trains itself in the background (about two and a half hours)
+            and then works under your account strategy:{" "}
             {automaticNow
               ? "it places trades by itself, inside your caps."
               : "every trade it finds pops up for you to accept or cancel."}

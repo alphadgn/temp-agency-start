@@ -62,3 +62,11 @@ export function rungGap(rank: Rank, desk: Desk): number {
   const floor = DESK_RANK_FLOOR[desk];
   return Math.max(0, RANK_ORDER.indexOf(floor) - RANK_ORDER.indexOf(rank));
 }
+
+/** Default desk when hiring a TEMP from the roster page: Interns enter Training; higher ranks take their top desk. */
+export function defaultHireDesk(rank: Rank): Desk {
+  if (rankReaches(rank, "floor")) return "floor";
+  if (rankReaches(rank, "copilot")) return "copilot";
+  if (rankReaches(rank, "research_ii")) return "research_ii";
+  return "training";
+}

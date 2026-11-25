@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { hashTarget, notificationHref, proposalHref, tradeAnchor } from "@/domain/notification-routing";
+import {
+  hashTarget,
+  notificationHref,
+  parseNotificationHref,
+  proposalHref,
+  tradeAnchor,
+} from "@/domain/notification-routing";
 
 describe("notification routing", () => {
   it("risk review opens the suggestions", () => {
@@ -12,5 +18,13 @@ describe("notification routing", () => {
   it("proposals open the pending proposal", () => {
     expect(proposalHref("abc")).toBe("/dashboard#proposal-abc");
     expect(hashTarget("#proposal-abc").fallback).toBe("proposals");
+  });
+  it("falls back from suggestions to latest-review and splits internal links cleanly", () => {
+    expect(hashTarget("#suggestions")).toEqual({ id: "suggestions", fallback: "latest-review" });
+    expect(parseNotificationHref("/risk-review#market-conditions")).toEqual({
+      path: "/risk-review",
+      hash: "#market-conditions",
+    });
+    expect(parseNotificationHref("/dashboard")).toEqual({ path: "/dashboard", hash: "" });
   });
 });

@@ -3,16 +3,16 @@ import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 import { CfWorkerJsonSchemaValidator } from "@modelcontextprotocol/sdk/validation/cfworker";
 import { z } from "zod";
-import { ROBINHOOD_MCP_URL, CAPABILITIES, advertisedToolSchema, mapCapabilities, requireCapability, type AdvertisedTool, type CapabilityMap, type McpCapability } from "@/domain/robinhood-mcp";
+import { ROBINHOOD_MCP_URL, CAPABILITIES, advertisedToolSchema, extractMcpPayload, mapCapabilities, requireCapability, type AdvertisedTool, type CapabilityMap, type McpCapability } from "@/domain/robinhood-mcp";
 import { accessToken, loadConnection } from "@/lib/robinhood-mcp-auth.server";
 
-class CapabilityError extends Error {}
+export class CapabilityError extends Error {}
 
 const fingerprint = (tool: AdvertisedTool) => createHash("sha256").update(JSON.stringify({ name: tool.name, description: tool.description, inputSchema: tool.inputSchema, annotations: tool.annotations })).digest("hex");
-const fingerprintsOf = (tools: AdvertisedTool[]) => Object.fromEntries(tools.map((tool) => [tool.name, fingerprint(tool)]));
+export const fingerprintsOf = (tools: AdvertisedTool[]) => Object.fromEntries(tools.map((tool) => [tool.name, fingerprint(tool)]));
 
 /** SDK clients are request-local; only durable encrypted tokens are shared between instances. */
-async function withClient<T>(userId: string, work: (client: Client) => Promise<T>, retrySafe = true): Promise<T> {
+export async function withMcpClient<T>(userId: string, work: (client: Client) => Promise<T>, retrySafe = true): Promise<T> {
   for (let attempt = 0; attempt < 2; attempt++) {
     let unauthorized = false;
     const token = await accessToken(userId, attempt === 1);
@@ -34,14 +34,14 @@ async function withClient<T>(userId: string, work: (client: Client) => Promise<T
     } catch (error) {
       if (unauthorized && attempt === 0 && retrySafe) continue;
       if (error instanceof CapabilityError) throw error;
-      throw new Error(unauthorized ? "Robinhood Agentic authorization expired. Reconnect if Verify cannot refresh it." : "Robinhood Agentic request could not be completed. No order was sent by this connection check.");
+      throw new Error(unauthorized ? "Robinhood Agentic authorization expired. Reconnect if Verify cannot refresh it." : retrySafe ? "Robinhood Agentic request could not be completed. No order was sent by this connection check." : "Robinhood Agentic order request did not confirm cleanly. Check open orders in Robinhood before retrying.");
     } finally {
       await client.close().catch(() => undefined);
     }
   }
   throw new Error("Robinhood Agentic authorization failed.");
 }
-async function listAllTools(client: Client): Promise<AdvertisedTool[]> {
+export async function listAllTools(client: Client): Promise<AdvertisedTool[]> {
   const tools: AdvertisedTool[] = [];
   const cursors = new Set<string>();
   let cursor: string | undefined;
@@ -54,8 +54,21 @@ async function listAllTools(client: Client): Promise<AdvertisedTool[]> {
   } while (cursor);
   return tools;
 }
+
+export function parseStoredCapabilityMap(raw: unknown): CapabilityMap {
+  return z.record(z.string(), z.object({ name: z.string(), schema: z.string() })).parse(raw) as CapabilityMap;
+}
+
+export function validateToolArgs(tool: AdvertisedTool, args: Record<string, unknown>, capability: McpCapability): void {
+  const validator = new CfWorkerJsonSchemaValidator();
+  const checked = validator.getValidator(tool.inputSchema)(args);
+  if (!checked.valid) {
+    throw new CapabilityError(`Robinhood Agentic ${capability} arguments did not match its advertised schema. No order was sent.`);
+  }
+}
+
 export async function discoverTools(userId: string) {
-  const tools = await withClient(userId, listAllTools);
+  const tools = await withMcpClient(userId, listAllTools);
   const mapping = mapCapabilities(tools, fingerprintsOf(tools));
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
   const { error } = await supabaseAdmin.from("robinhood_mcp_connections").update({ tools: JSON.parse(JSON.stringify(tools)), capabilities: mapping, updated_at: new Date().toISOString() }).eq("user_id", userId);
@@ -67,15 +80,13 @@ export async function discoverTools(userId: string) {
 export async function callRobinhoodMcpRead(userId: string, capability: "accounts_balance" | "equity_quote" | "open_positions", args: Record<string, unknown> = {}) {
   const row = await loadConnection(userId);
   if (!row) throw new Error("Robinhood Agentic is not connected.");
-  const mapping = z.record(z.string(), z.object({ name: z.string(), schema: z.string() })).parse(row.capabilities) as CapabilityMap;
-  return withClient(userId, async (client) => {
+  const mapping = parseStoredCapabilityMap(row.capabilities);
+  return withMcpClient(userId, async (client) => {
     const tools = await listAllTools(client);
     let tool: AdvertisedTool;
     try { tool = requireCapability(mapping, tools, fingerprintsOf(tools), capability); }
     catch { throw new CapabilityError(`Robinhood Agentic unmatched capability: ${capability}. Verify the connection to inspect its current tools.`); }
-    const validator = new CfWorkerJsonSchemaValidator();
-    const checked = validator.getValidator(tool.inputSchema)(args);
-    if (!checked.valid) throw new CapabilityError(`Robinhood Agentic ${capability} requires account parameters advertised by its tool. No account was guessed.`);
+    validateToolArgs(tool, args, capability);
     const result = await client.callTool({ name: tool.name, arguments: args }, undefined, { timeout: 20000 });
     if (result.isError) throw new CapabilityError(`Robinhood Agentic ${capability} was refused.`);
     return result;
@@ -84,7 +95,7 @@ export async function callRobinhoodMcpRead(userId: string, capability: "accounts
 
 export async function mcpStatus(userId: string) {
   const row = await loadConnection(userId);
-  const mapping = row ? z.record(z.string(), z.object({ name: z.string(), schema: z.string() })).parse(row.capabilities) : {};
+  const mapping = row ? parseStoredCapabilityMap(row.capabilities) : {};
   return { connected: !!row, accountLabel: row?.account_label ?? null, expiresAt: row?.expires_at ?? null, verifiedAt: row?.verified_at ?? null, tools: row ? z.array(advertisedToolSchema).parse(row.tools).map((tool) => tool.name) : [], unmatched: CAPABILITIES.filter((capability) => !mapping[capability]) };
 }
 export async function verifyMcp(userId: string) {
@@ -93,13 +104,7 @@ export async function verifyMcp(userId: string) {
   const result = await callRobinhoodMcpRead(userId, "accounts_balance");
   let accountLabel: string | null = null;
   let buyingPower: number | null = null;
-  let payload: unknown = result.structuredContent;
-  if (!payload && Array.isArray(result.content)) {
-    const text = result.content.find((item) => item.type === "text");
-    if (text && "text" in text && typeof text.text === "string") {
-      try { payload = JSON.parse(text.text); } catch { /* Do not display unstructured account or secret text. */ }
-    }
-  }
+  const payload = extractMcpPayload(result);
   const safeAccount = z.object({ account_label: z.string().max(120).optional(), buying_power: z.union([z.number().finite(), z.string().regex(/^\d+(\.\d+)?$/)]).optional() }).safeParse(payload);
   if (safeAccount.success) {
     accountLabel = safeAccount.data.account_label ?? null;
@@ -116,7 +121,7 @@ export async function verifyMcp(userId: string) {
 export async function requireEquityCapabilities(userId: string, capabilities: McpCapability[] = ["equity_quote", "order_review", "order_place", "order_cancel", "open_positions", "accounts_balance"]) {
   const row = await loadConnection(userId);
   if (!row) throw new Error("Robinhood Agentic is not connected for equities.");
-  const mapping = z.record(z.string(), z.object({ name: z.string(), schema: z.string() })).parse(row.capabilities) as CapabilityMap;
-  const tools = await withClient(userId, listAllTools);
+  const mapping = parseStoredCapabilityMap(row.capabilities);
+  const tools = await withMcpClient(userId, listAllTools);
   for (const capability of capabilities) requireCapability(mapping, tools, fingerprintsOf(tools), capability);
 }

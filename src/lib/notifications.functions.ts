@@ -2,7 +2,8 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-import type { Severity } from "@/domain/notifications";
+import { filterVisibleNotifications, type Severity } from "@/domain/notifications";
+import { canAccessDailyRiskReview } from "@/domain/admin";
 
 export interface FeedItem {
   readonly id: string;
@@ -17,10 +18,11 @@ export interface FeedItem {
 /** The caller's unread notifications (newest 200) and whether the floating button is on. */
 export const readNotifications = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
-  .handler(async ({ context }): Promise<{ unread: FeedItem[]; showButton: boolean }> => {
+  .handler(async ({ context }): Promise<{ unread: FeedItem[]; showButton: boolean; canViewReview: boolean }> => {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { prefsFor } = await import("@/lib/notify.server");
-    const [{ data, error }, prefs] = await Promise.all([
+    const { staffRoleOf } = await import("@/lib/admin.server");
+    const [{ data, error }, prefs, role] = await Promise.all([
       supabaseAdmin
         .from("notifications")
         .select("id,created_at,severity,kind,title,body,link")
@@ -29,11 +31,14 @@ export const readNotifications = createServerFn({ method: "GET" })
         .order("created_at", { ascending: false })
         .limit(200),
       prefsFor(context.userId),
+      staffRoleOf(context.supabase, context.userId),
     ]);
     if (error) throw new Error("Notifications could not be read.");
+    const items = (data ?? []).map((r) => ({ id: r.id, createdAt: r.created_at, severity: r.severity as Severity, kind: r.kind, title: r.title, body: r.body, link: r.link }));
     return {
       showButton: prefs.showFloatingButton,
-      unread: (data ?? []).map((r) => ({ id: r.id, createdAt: r.created_at, severity: r.severity as Severity, kind: r.kind, title: r.title, body: r.body, link: r.link })),
+      canViewReview: canAccessDailyRiskReview(role),
+      unread: filterVisibleNotifications(items, role),
     };
   });
 

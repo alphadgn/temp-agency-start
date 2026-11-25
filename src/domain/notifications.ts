@@ -1,3 +1,5 @@
+import { canAccessDailyRiskReview, type StaffRole } from "./admin";
+
 /**
  * Notification severities and the mapping from trading events. Pure.
  *
@@ -55,4 +57,27 @@ export function severityOf(e: NotifyEvent): Severity {
 /** Unread counts per severity, in display order, only levels with unread items. */
 export function unreadBadges(rows: readonly { severity: Severity; read: boolean }[]): { severity: Severity; count: number }[] {
   return SEVERITY_ORDER.map((severity) => ({ severity, count: rows.filter((r) => !r.read && r.severity === severity).length })).filter((b) => b.count > 0);
+}
+
+/** Notifications belonging to Daily risk review & updates. */
+export function isDailyRiskReviewNotification(item: { readonly kind: string; readonly link: string | null }): boolean {
+  return item.kind === "risk_review" || item.kind === "market_conditions" || (item.link ?? "").startsWith("/risk-review");
+}
+
+/** Hides Daily risk review and market update notices from everyone except admin and super_admin. */
+export function filterVisibleNotifications<T extends { readonly kind: string; readonly link: string | null }>(
+  items: readonly T[],
+  role: StaffRole | null,
+): T[] {
+  return canAccessDailyRiskReview(role) ? [...items] : items.filter((item) => !isDailyRiskReviewNotification(item));
+}
+
+/** Formats an ISO notification timestamp with a readable date and time in UTC. */
+export function formatNotificationTimestamp(iso: string): string {
+  const ms = Date.parse(iso);
+  if (!Number.isFinite(ms)) return "Time unknown";
+  const d = new Date(ms);
+  const date = d.toISOString().slice(0, 10);
+  const time = d.toISOString().slice(11, 16);
+  return `${date} · ${time} UTC`;
 }

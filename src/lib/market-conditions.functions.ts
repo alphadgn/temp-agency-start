@@ -17,7 +17,9 @@ export interface MarketConditionRow {
 /** Latest run's assessments (public market data; read server-side only). */
 export const readMarketConditions = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
-  .handler(async (): Promise<{ rows: MarketConditionRow[] }> => {
+  .handler(async ({ context }): Promise<{ rows: MarketConditionRow[] }> => {
+    const { requireAdminRole } = await import("@/lib/admin.server");
+    await requireAdminRole(context.supabase, context.userId);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { data: last } = await supabaseAdmin.from("market_conditions").select("run_id").order("created_at", { ascending: false }).limit(1);
     const runId = last?.[0]?.run_id;
@@ -41,7 +43,9 @@ export const readMarketConditions = createServerFn({ method: "GET" })
 /** Manual run for the preview demo; refused if the last run is under 15 minutes old. */
 export const runMarketConditionsNow = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .handler(async (): Promise<{ ok: boolean; error?: string }> => {
+  .handler(async ({ context }): Promise<{ ok: boolean; error?: string }> => {
+    const { requireAdminRole } = await import("@/lib/admin.server");
+    await requireAdminRole(context.supabase, context.userId);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { data: last } = await supabaseAdmin.from("market_conditions").select("created_at").order("created_at", { ascending: false }).limit(1);
     const at = last?.[0]?.created_at;

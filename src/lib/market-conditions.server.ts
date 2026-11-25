@@ -16,7 +16,7 @@ import {
 
 /**
  * Public Kraken read for the 20-pair watchlist. One 4h slot, paced calls,
- * and a failed pair becomes an unavailable row. Stores the holder reading,
+ * and a failed pair becomes an unavailable row. Stores the admin reading,
  * the Think Tank packet, the Chief of Staff grade and the knowledge-base
  * snapshot. Never places, proposes or cancels anything.
  */
@@ -126,9 +126,9 @@ export async function runMarketConditions(
           .map((row) => `${row.asset} ${row.lean === "long" ? "LEAN LONG" : "LEAN SHORT"}`)
           .join(", ")
       : "No setups this run.";
-    const { data: holders } = await supabaseAdmin.from("automation_settings").select("user_id");
-    for (const holder of holders ?? []) {
-      await notify(holder.user_id, {
+    const { adminAndSuperAdminUserIds } = await import("@/lib/admin.server");
+    for (const adminId of await adminAndSuperAdminUserIds()) {
+      await notify(adminId, {
         event: { kind: "market_conditions" },
         title: "Market conditions updated (NFA)",
         body: summary,

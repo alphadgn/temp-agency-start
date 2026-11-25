@@ -1,7 +1,11 @@
 import { Link, useRouterState } from "@tanstack/react-router";
+import { useQuery } from "@tanstack/react-query";
+import { useServerFn } from "@tanstack/react-start";
 
-import { SECTIONS, type SectionKey } from "@/lib/sections";
+import { SECTIONS, visibleTabs, type SectionKey } from "@/lib/sections";
 import { StrategyMenuTab } from "@/components/StrategyMenuTab";
+import { getStaffStatus } from "@/lib/admin.functions";
+import { useAuth } from "@/lib/auth";
 import { cn } from "@/lib/utils";
 
 /**
@@ -11,14 +15,23 @@ import { cn } from "@/lib/utils";
  */
 export function SectionTabs({ section }: { section: SectionKey }) {
   const path = useRouterState({ select: (s) => s.location.pathname });
-  const { title, tabs } = SECTIONS[section];
+  const { user } = useAuth();
+  const staffFn = useServerFn(getStaffStatus);
+  const { data: staff } = useQuery({
+    queryKey: ["staff-status", user?.id ?? null],
+    queryFn: () => staffFn(),
+    enabled: !!user,
+    staleTime: 60_000,
+  });
+  const { title } = SECTIONS[section];
+  const tabs = visibleTabs(section, staff?.role ?? null);
 
   return (
     <nav
       aria-label={title}
       className="mb-5 sm:-mx-4 sm:overflow-x-auto sm:border-b-2 sm:border-line sm:px-4"
     >
-      <ul className="flex flex-wrap gap-1.5 sm:min-w-max sm:flex-nowrap sm:gap-1">
+      <ul className="flex flex-wrap justify-center gap-1.5 sm:min-w-full sm:flex-nowrap sm:justify-center sm:gap-1">
         {tabs.map((tab) => {
           const active = tab.menu ? path === tab.to || path.startsWith(`${tab.to}/`) : path === tab.to;
           const shape =

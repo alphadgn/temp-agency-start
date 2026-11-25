@@ -1,5 +1,5 @@
 import type React from "react";
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { MarketConditionsPanel } from "@/components/MarketConditionsPanel";
 import { SuggestionCycles } from "@/components/SuggestionCycles";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -7,7 +7,6 @@ import { useServerFn } from "@tanstack/react-start";
 import { useEffect, useMemo, useState } from "react";
 
 import { SectionTabs } from "@/components/SectionTabs";
-import { HashFocus } from "@/components/HashFocus";
 import { RiskManagementPanel } from "@/components/RiskManagementPanel";
 import { ReviewSuggestionActions } from "@/components/ReviewSuggestionActions";
 import { foldRoster } from "@/domain/roster";
@@ -26,6 +25,8 @@ import { cn } from "@/lib/utils";
 import { useAuth } from "@/lib/auth";
 import { useWalletIdentity } from "@/lib/wallet-slots";
 import { canStagePaper } from "@/domain/review-qc";
+import { canAccessDailyRiskReview } from "@/domain/admin";
+import { getStaffStatus } from "@/lib/admin.functions";
 
 export const Route = createFileRoute("/_authenticated/risk-review")({
   head: () => ({
@@ -69,7 +70,8 @@ function ReviewView({ rec, controls }: { rec: ReviewRecord; controls?: React.Rea
           </li>
         ))}
       </ul>
-      <h3 id={`suggestions-${rec.id}`} className="mt-3 text-base">Suggested adjustments</h3>
+      <div id="suggestions" className="mt-3 scroll-mt-24">
+      <h3 id={`suggestions-${rec.id}`} className="text-base">Suggested adjustments</h3>
       <p className="text-xs text-ink-muted">
         Holder choices are not applied automatically. Paper research is separate from live funds.
       </p>
@@ -96,6 +98,7 @@ function ReviewView({ rec, controls }: { rec: ReviewRecord; controls?: React.Rea
           </li>
         ))}
       </ul>
+      </div>
       {r.dropped.length > 0 && (
         <details className="mt-3 border-2 border-line-soft p-2">
           <summary className="stencil cursor-pointer text-ink-muted">Filtered out by the app ({r.dropped.length})</summary>
@@ -119,7 +122,31 @@ function ReviewView({ rec, controls }: { rec: ReviewRecord; controls?: React.Rea
   );
 }
 
+function NotFoundLike() {
+  return (
+    <main className="mx-auto max-w-3xl px-4 py-16">
+      <h1 className="text-[clamp(1.5rem,7vw,1.875rem)]">Not found</h1>
+      <p className="mt-2 text-sm text-ink-muted">There is nothing at this address.</p>
+      <Link to="/" className="stencil mt-4 inline-block border-2 border-line bg-bg-raised px-3 py-2">Go home</Link>
+    </main>
+  );
+}
+
 function RiskReviewPage() {
+  const { user } = useAuth();
+  const statusFn = useServerFn(getStaffStatus);
+  const { data: staff, isLoading } = useQuery({
+    queryKey: ["staff-status", user?.id ?? null],
+    queryFn: () => statusFn(),
+    enabled: !!user,
+    staleTime: 60_000,
+  });
+  if (isLoading) return <main className="mx-auto max-w-6xl px-4 py-6 font-mono text-xs text-ink-muted">Reading.</main>;
+  if (!canAccessDailyRiskReview(staff?.role ?? null)) return <NotFoundLike />;
+  return <RiskReviewContent />;
+}
+
+function RiskReviewContent() {
   const { user } = useAuth();
   const walletIdentity = useWalletIdentity();
   const qc = useQueryClient();
@@ -232,7 +259,6 @@ function RiskReviewPage() {
 
   return (
     <main className="mx-auto max-w-6xl px-4 py-6">
-      <HashFocus />
       <SectionTabs section="agency" />
       <h1 className="text-2xl">Daily risk review & updates</h1>
       <RiskManagementPanel />
@@ -245,7 +271,7 @@ function RiskReviewPage() {
       </p>
       <Countdown nextAt={next.data?.nextAt ?? null} lastAt={next.data?.lastAt ?? null} />
 
-      <h2 className="mt-8 text-xl">Latest review</h2>
+      <h2 id="latest-review" className="mt-8 scroll-mt-24 text-xl">Latest review</h2>
       {past.isError && <p className="font-mono text-xs text-tie">The latest review could not be read.</p>}
       {!current && past.data?.length === 0 && <p className="text-sm text-ink-muted">None yet. The first automatic review runs within a few minutes of the schedule picking you up, or press Run now (override).</p>}
       {(() => {

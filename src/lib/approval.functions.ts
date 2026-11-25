@@ -804,6 +804,55 @@ async function confirmCore(
       };
     }
 
+    /* Centralized 15-Step Safety Gate: enforces unified sizing, risk, drawdown, and suspensions. */
+    {
+      const { runSafetyGateForOrder } = await import("@/lib/safety-gate.server");
+      const gateProvider = venueOf(proposal);
+      const gateStakeUsd = Math.round(costCents) / 100;
+      const gatePriceUsd = proposal.limit_cents / 100;
+      const { verdict } = await runSafetyGateForOrder({
+        userId: proposal.user_id,
+        proposalId: proposal.id,
+        tempId: proposal.temp_id,
+        environment: proposal.mode === "live" ? "live" : "paper",
+        provider: gateProvider,
+        symbol: proposal.symbol ?? proposal.pair ?? proposal.question,
+        side: "buy",
+        qty: proposal.size,
+        priceUsd: gatePriceUsd > 0 ? gatePriceUsd : 1,
+        stakeUsd: gateStakeUsd,
+        dryRun: false,
+        preflightOk: true,
+        preflightDetail: `Re-price and venue funding cleared at ${liveCents.toFixed(1)}c`,
+        authoritySatisfied: true,
+        authorityDetail:
+          via === "auto"
+            ? "Automatic autonomous authority verified"
+            : `Explicit holder approval (${via})`,
+      });
+      if (!verdict.passed) {
+        const reason = verdict.rejectionReason ?? "Blocked by the 15-Step Safety Gate";
+        await supabaseAdmin
+          .from("proposals")
+          .update({
+            state: "cap_refused",
+            decided_at: new Date(now).toISOString(),
+            decided_via: via,
+            error: reason,
+          })
+          .eq("id", proposal.id)
+          .eq("state", "pending");
+        await record(proposal, "cap_refused", now, reason);
+        return {
+          state: "cap_refused",
+          headline: "Safety Gate refused this order",
+          detail: `${reason}. Nothing was bought.`,
+          ...shape,
+          liveCents,
+        };
+      }
+    }
+
     /* Claim the proposal. One row, one transition, so a replay changes nothing. */
     const { data: claimed } = await supabaseAdmin
       .from("proposals")

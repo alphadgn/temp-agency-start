@@ -10,6 +10,8 @@ export const readReviewDecisions = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: unknown) => z.object({ reviewId: z.string().uuid() }).parse(d))
   .handler(async ({ context, data }) => {
+    const { requireAdminRole } = await import("@/lib/admin.server");
+    await requireAdminRole(context.supabase, context.userId);
     const { data: rows, error } = await context.supabase.from("review_suggestion_decisions").select("suggestion_index,action,candidate_id,source_candidate_id,created_at").eq("user_id", context.userId).eq("review_id", data.reviewId);
     if (error) throw new Error("Suggestion decisions could not be read.");
     return rows ?? [];
@@ -19,6 +21,8 @@ export const decideReviewSuggestion = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: unknown) => z.object({ reviewId: z.string().uuid(), index: z.number().int().min(0).max(100), action: z.enum(["paper", "reject"]), sourceCandidateId: z.string().uuid().optional() }).parse(d))
   .handler(async ({ context, data }): Promise<{ ok: true } | { ok: false; reason: string }> => {
+    const { requireAdminRole } = await import("@/lib/admin.server");
+    await requireAdminRole(context.supabase, context.userId);
     // Authorize the row before loading privileged persistence. Never accept model values from the client.
     const { data: row, error } = await context.supabase.from("risk_reviews").select("id,review,input_summary,created_at").eq("id", data.reviewId).eq("user_id", context.userId).maybeSingle();
     if (error || !row) return { ok: false, reason: "That review is not yours or could not be read." };

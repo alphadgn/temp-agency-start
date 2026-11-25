@@ -31,6 +31,8 @@ export interface ReviewRecord {
 export const riskReviewAccess = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
+    const { requireAdminRole } = await import("@/lib/admin.server");
+    await requireAdminRole(context.supabase, context.userId);
     const { holderTempCount } = await import("@/lib/holder-count.server");
     const countRead = await holderTempCount(context.supabase, context.userId);
     const since = new Date(Date.now() - 3_600_000).toISOString();
@@ -46,6 +48,8 @@ export const riskReviewAccess = createServerFn({ method: "GET" })
 export const listRiskReviews = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }): Promise<ReviewRecord[]> => {
+    const { requireAdminRole } = await import("@/lib/admin.server");
+    await requireAdminRole(context.supabase, context.userId);
     const { data, error } = await context.supabase
       .from("risk_reviews")
       .select("id,created_at,temp_id,strategy_id,model,input_summary,review")
@@ -88,6 +92,8 @@ export const runRiskReview = createServerFn({ method: "POST" })
   )
   .handler(async ({ context, data: input }): Promise<{ ok: true; record: ReviewRecord } | { ok: false; error: string }> => {
     const { supabase, userId } = context;
+    const { requireAdminRole } = await import("@/lib/admin.server");
+    await requireAdminRole(supabase, userId);
     const { holderTempCount } = await import("@/lib/holder-count.server");
     const countRead = await holderTempCount(supabase, userId);
     if (countRead.unreadable) return { ok: false, error: "Couldn't verify holdings right now. Retry shortly." };
@@ -126,6 +132,8 @@ export const runRiskReview = createServerFn({ method: "POST" })
 export const nextRiskReview = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }): Promise<{ lastAt: string | null; nextAt: string | null }> => {
+    const { requireAdminRole } = await import("@/lib/admin.server");
+    await requireAdminRole(context.supabase, context.userId);
     const { DAILY_MS } = await import("@/lib/risk-review-daily.server");
     const { data } = await context.supabase.from("risk_reviews").select("created_at").eq("user_id", context.userId).order("created_at", { ascending: false }).limit(1);
     const lastAt = data?.[0]?.created_at ?? null;

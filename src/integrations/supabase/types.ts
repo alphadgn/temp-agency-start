@@ -2795,6 +2795,60 @@ export type Database = {
         }
         Relationships: []
       }
+      robinhood_mcp_equity_orders: {
+        Row: {
+          created_at: string
+          detail: string
+          id: string
+          limit_price: number
+          order_type: string
+          place_tool: string | null
+          quantity: number
+          review_tool: string | null
+          side: string
+          status: string
+          symbol: string
+          time_in_force: string
+          updated_at: string
+          user_id: string
+          venue_order_id: string | null
+        }
+        Insert: {
+          created_at?: string
+          detail: string
+          id?: string
+          limit_price: number
+          order_type: string
+          place_tool?: string | null
+          quantity: number
+          review_tool?: string | null
+          side: string
+          status: string
+          symbol: string
+          time_in_force?: string
+          updated_at?: string
+          user_id: string
+          venue_order_id?: string | null
+        }
+        Update: {
+          created_at?: string
+          detail?: string
+          id?: string
+          limit_price?: number
+          order_type?: string
+          place_tool?: string | null
+          quantity?: number
+          review_tool?: string | null
+          side?: string
+          status?: string
+          symbol?: string
+          time_in_force?: string
+          updated_at?: string
+          user_id?: string
+          venue_order_id?: string | null
+        }
+        Relationships: []
+      }
       robinhood_mcp_pending: {
         Row: {
           browser_hash: string
@@ -2828,6 +2882,137 @@ export type Database = {
           state_hash?: string
           user_id?: string
           verifier_enc?: string
+        }
+        Relationships: []
+      }
+      safety_gate_decisions: {
+        Row: {
+          config_hash: string
+          created_at: string
+          dry_run: boolean
+          environment: string
+          failed_step: number | null
+          id: string
+          order_ref: string | null
+          passed: boolean
+          passed_count: number
+          price_usd: number
+          proposal_id: string | null
+          provider: string
+          qty: number
+          rejection_reason: string | null
+          side: string
+          stake_usd: number
+          steps: Json
+          strategy_id: string | null
+          symbol: string
+          temp_id: number | null
+          total_steps: number
+          user_id: string
+        }
+        Insert: {
+          config_hash?: string
+          created_at?: string
+          dry_run?: boolean
+          environment: string
+          failed_step?: number | null
+          id?: string
+          order_ref?: string | null
+          passed: boolean
+          passed_count: number
+          price_usd: number
+          proposal_id?: string | null
+          provider: string
+          qty: number
+          rejection_reason?: string | null
+          side: string
+          stake_usd: number
+          steps?: Json
+          strategy_id?: string | null
+          symbol: string
+          temp_id?: number | null
+          total_steps?: number
+          user_id: string
+        }
+        Update: {
+          config_hash?: string
+          created_at?: string
+          dry_run?: boolean
+          environment?: string
+          failed_step?: number | null
+          id?: string
+          order_ref?: string | null
+          passed?: boolean
+          passed_count?: number
+          price_usd?: number
+          proposal_id?: string | null
+          provider?: string
+          qty?: number
+          rejection_reason?: string | null
+          side?: string
+          stake_usd?: number
+          steps?: Json
+          strategy_id?: string | null
+          symbol?: string
+          temp_id?: number | null
+          total_steps?: number
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "safety_gate_decisions_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      senior_trader_flags: {
+        Row: {
+          area: string
+          created_at: string
+          flag_date: string
+          id: string
+          notes: string
+          recheck_fails: number
+          resolved_at: string | null
+          severity: string
+          status: string
+          strategy: string
+          trade_or_setup_id: string
+          updated_at: string
+          venue: string
+        }
+        Insert: {
+          area: string
+          created_at?: string
+          flag_date: string
+          id?: string
+          notes: string
+          recheck_fails?: number
+          resolved_at?: string | null
+          severity: string
+          status: string
+          strategy: string
+          trade_or_setup_id: string
+          updated_at?: string
+          venue: string
+        }
+        Update: {
+          area?: string
+          created_at?: string
+          flag_date?: string
+          id?: string
+          notes?: string
+          recheck_fails?: number
+          resolved_at?: string | null
+          severity?: string
+          status?: string
+          strategy?: string
+          trade_or_setup_id?: string
+          updated_at?: string
+          venue?: string
         }
         Relationships: []
       }
@@ -3187,6 +3372,77 @@ export type Database = {
           user_id?: string
         }
         Relationships: []
+      }
+      unified_trading_configs: {
+        Row: {
+          config_hash: string
+          max_allocated_capital_usd: number | null
+          max_asset_exposure_usd: number | null
+          max_capital_per_agent_usd: number | null
+          max_capital_per_strategy_usd: number | null
+          max_concurrent_positions: number | null
+          max_daily_exposure_usd: number | null
+          max_daily_loss_usd: number | null
+          max_drawdown_pct: number
+          max_loss_per_trade_usd: number | null
+          max_position_size_usd: number | null
+          min_cash_reserve_pct: number
+          suspended_agents: number[]
+          suspended_providers: string[]
+          suspended_strategies: string[]
+          total_capital_usd: number | null
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          config_hash?: string
+          max_allocated_capital_usd?: number | null
+          max_asset_exposure_usd?: number | null
+          max_capital_per_agent_usd?: number | null
+          max_capital_per_strategy_usd?: number | null
+          max_concurrent_positions?: number | null
+          max_daily_exposure_usd?: number | null
+          max_daily_loss_usd?: number | null
+          max_drawdown_pct?: number
+          max_loss_per_trade_usd?: number | null
+          max_position_size_usd?: number | null
+          min_cash_reserve_pct?: number
+          suspended_agents?: number[]
+          suspended_providers?: string[]
+          suspended_strategies?: string[]
+          total_capital_usd?: number | null
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          config_hash?: string
+          max_allocated_capital_usd?: number | null
+          max_asset_exposure_usd?: number | null
+          max_capital_per_agent_usd?: number | null
+          max_capital_per_strategy_usd?: number | null
+          max_concurrent_positions?: number | null
+          max_daily_exposure_usd?: number | null
+          max_daily_loss_usd?: number | null
+          max_drawdown_pct?: number
+          max_loss_per_trade_usd?: number | null
+          max_position_size_usd?: number | null
+          min_cash_reserve_pct?: number
+          suspended_agents?: number[]
+          suspended_providers?: string[]
+          suspended_strategies?: string[]
+          total_capital_usd?: number | null
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "unified_trading_configs_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: true
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       user_roles: {
         Row: {
