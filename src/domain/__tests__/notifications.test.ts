@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest";
 
-import { filterVisibleNotifications, severityOf, unreadBadges } from "@/domain/notifications";
+import {
+  filterVisibleNotifications,
+  formatNotificationTimestamp,
+  severityOf,
+  unreadBadges,
+} from "@/domain/notifications";
 
 describe("notification severities", () => {
   it("paper is green whatever happened", () => {
@@ -50,5 +55,10 @@ describe("notification severities", () => {
     expect(filterVisibleNotifications(feed, "support").map((x) => x.id)).toEqual(["3"]);
     expect(filterVisibleNotifications(feed, "admin").map((x) => x.id)).toEqual(["1", "2", "3", "4"]);
     expect(filterVisibleNotifications(feed, "super_admin").map((x) => x.id)).toEqual(["1", "2", "3", "4"]);
+  });
+
+  it("formats notification dates and times clearly in UTC and handles invalid timestamps", () => {
+    expect(formatNotificationTimestamp("2026-11-24T20:00:00.000Z")).toBe("2026-11-24 · 20:00 UTC");
+    expect(formatNotificationTimestamp("not-a-date")).toBe("Time unknown");
   });
 });

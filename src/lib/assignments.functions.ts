@@ -5,7 +5,7 @@ import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import type { AssignmentChangedEvent, Desk, EmploymentEvent, HiredEvent } from "@/domain/events";
 import { DESK_TITLE } from "@/domain/events";
 import { foldCareer } from "@/domain/career";
-import { deskGateReason, rankReaches } from "@/domain/desks";
+import { defaultHireDesk, deskGateReason, rankReaches } from "@/domain/desks";
 
 /**
  * Hiring and posting. Hiring a TEMP writes a `hired` event; putting it on a
@@ -60,14 +60,18 @@ export const listAssignments = createServerFn({ method: "GET" })
 
 const eventId = () => `ev_${crypto.randomUUID()}`;
 
-async function loadEvents(
+async function loadEventsForTemps(
   supabase: { from: (t: string) => any },
+  userId: string,
+  tempIds: readonly number[],
 ): Promise<EmploymentEvent[]> {
   const { fetchAllPages } = await import("@/lib/paged");
   const data = await fetchAllPages<{ payload: unknown }>((from, to) =>
     supabase
       .from("employment_events")
       .select("payload")
+      .eq("user_id", userId)
+      .in("temp_id", [...tempIds])
       .order("at", { ascending: true })
       .order("id", { ascending: true })
       .range(from, to),
@@ -78,6 +82,8 @@ async function loadEvents(
 /**
  * Hire the TEMPs the holder actually holds, and post them. Ownership is
  * re-read from the contract here: the client's list is not trusted.
+ * Runs as one batch and leaves training to the background schedule/tick so
+ * hiring finishes quickly.
  */
 export const hireTemps = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
@@ -85,9 +91,9 @@ export const hireTemps = createServerFn({ method: "POST" })
     z
       .object({
         tempIds: z.array(z.number().int().min(1).max(2222)).min(1).max(2222),
-        desk: z.enum(DESKS),
+        desk: z.enum(DESKS).optional(),
         mode: z.literal("live").default("live"),
-        venue: z.enum(["polymarket", "kraken", "robinhood", "both"]).default("both"),
+        venue: z.enum(["polymarket", "kraken", "robinhood", "both"]).optional(),
       })
       .parse(data),
   )
@@ -97,41 +103,61 @@ export const hireTemps = createServerFn({ method: "POST" })
     await requireHolder(userId);
     // Reads run as the holder; writes go through server code only.
     const { supabaseAdmin: db } = await import("@/integrations/supabase/client.server");
+    const uniqueTempIds = [...new Set(data.tempIds)];
 
-    const { data: wallets } = await supabase
-      .from("wallet_links")
-      .select("address")
-      .eq("user_id", userId);
+    const [{ data: wallets }, { data: existing }, { data: autoRow }, events] = await Promise.all([
+      supabase.from("wallet_links").select("address").eq("user_id", userId),
+      supabase
+        .from("assignments")
+        .select("id,temp_id,job,venue,mode,active")
+        .eq("user_id", userId)
+        .eq("active", true)
+        .in("temp_id", uniqueTempIds),
+      db.from("automation_settings").select("venue").eq("user_id", userId).maybeSingle(),
+      loadEventsForTemps(supabase, userId, uniqueTempIds),
+    ]);
     const addresses = (wallets ?? []).map((w) => w.address.toLowerCase());
     if (addresses.length === 0) {
       throw new Error("No verified wallet is on this account, so ownership cannot be read.");
     }
 
+    const accountVenue: "polymarket" | "kraken" | "robinhood" | "both" =
+      data.venue ??
+      (autoRow?.venue === "polymarket" || autoRow?.venue === "kraken" || autoRow?.venue === "robinhood"
+        ? autoRow.venue
+        : "both");
+
     const { ownersOf } = await import("@/lib/chain.server");
     // Hiring is the moment ownership must be true, so this reads ownerOf on
     // the contract now, for exactly the TEMPs being hired.
-    const map = { owners: await ownersOf(data.tempIds) };
+    const map = { owners: await ownersOf(uniqueTempIds) };
 
-    const events = await loadEvents(supabase);
     const alreadyHired = new Set(events.filter((e) => e.type === "hired").map((e) => e.tempId));
 
-    const { data: existing } = await supabase
-      .from("assignments")
-      .select("id,temp_id,job,mode,active")
-      .eq("user_id", userId)
-      .eq("active", true);
     const activeByTemp = new Map(
-      (existing ?? []).map((r) => [r.temp_id as number, r as { id: string; job: string; mode: string }]),
+      (existing ?? []).map((r) => [
+        r.temp_id as number,
+        r as { id: string; job: string; venue: string; mode: string },
+      ]),
     );
 
     const skipped: string[] = [];
     const inserts: { user_id: string; payload: EmploymentEvent; temp_id: number; at: string; type: string }[] = [];
+    const deactivateIds: string[] = [];
+    const newAssignments: {
+      user_id: string;
+      temp_id: number;
+      job: Desk;
+      venue: string;
+      mode: "live";
+      active: boolean;
+    }[] = [];
     const asRow = (i: (typeof inserts)[number]) => ({ ...i, payload: i.payload as unknown as never });
     let hired = 0;
     let posted = 0;
     const now = Date.now();
 
-    for (const tempId of data.tempIds) {
+    for (const tempId of uniqueTempIds) {
       const owner = map.owners.get(tempId) ?? null;
       if (!owner || !addresses.includes(owner)) {
         skipped.push(`TEMP ${tempId} is not held by a wallet you have verified.`);
@@ -164,8 +190,8 @@ export const hireTemps = createServerFn({ method: "POST" })
         ...events,
         ...inserts.filter((i) => i.temp_id === tempId).map((i) => i.payload),
       ]);
-      let desk: Desk = data.desk;
-      if (!rankReaches(career.rank, desk)) {
+      let desk: Desk = data.desk ?? defaultHireDesk(career.rank);
+      if (data.desk && !rankReaches(career.rank, desk)) {
         skipped.push(
           `TEMP ${tempId}: ${deskGateReason(career.rank, desk) ?? `it cannot work ${DESK_TITLE[desk]} yet`}: posted to Research instead.`,
         );
@@ -173,55 +199,55 @@ export const hireTemps = createServerFn({ method: "POST" })
       }
 
       const current = activeByTemp.get(tempId);
-      if (current && current.job === desk && current.mode === data.mode) {
+      if (current && current.job === desk && current.mode === data.mode && (!data.venue || current.venue === accountVenue)) {
         continue;
       }
 
-      if (current) {
-        await db.from("assignments").update({ active: false }).eq("id", current.id);
-      }
-      const { data: row, error: insertError } = await db
-        .from("assignments")
-        .insert({
-          user_id: userId,
-          temp_id: tempId,
-          job: desk,
-          venue: data.venue,
-          mode: data.mode,
-          active: true,
-        })
-        .select("id")
-        .single();
-      if (insertError) throw new Error(insertError.message);
-
-      const changed: AssignmentChangedEvent = {
-        id: eventId(),
-        at: now,
-        tempId,
-        type: "assignment_changed",
-        assignmentId: row.id,
-        desk,
-        venue: data.venue,
-        mode: data.mode,
-        active: true,
-        note: `posted to ${DESK_TITLE[desk]} on ${
-          data.venue === "both"
-            ? "the prediction market, Kraken and Robinhood (spot buys where cheapest after fees)"
-            : data.venue === "kraken"
-              ? "Kraken"
-              : data.venue === "robinhood"
-                ? "Robinhood"
-                : "the prediction market"
-        }, ${data.mode} book`,
-      };
-      inserts.push({
+      if (current) deactivateIds.push(current.id);
+      newAssignments.push({
         user_id: userId,
         temp_id: tempId,
-        at: new Date(now).toISOString(),
-        type: "assignment_changed",
-        payload: changed,
+        job: desk,
+        venue: accountVenue,
+        mode: data.mode,
+        active: true,
       });
-      posted++;
+    }
+
+    if (deactivateIds.length > 0) {
+      const { error: offError } = await db.from("assignments").update({ active: false }).in("id", deactivateIds);
+      if (offError) throw new Error(offError.message);
+    }
+
+    if (newAssignments.length > 0) {
+      const { data: rows, error: insertError } = await db
+        .from("assignments")
+        .insert(newAssignments)
+        .select("id,temp_id,job,venue,mode");
+      if (insertError) throw new Error(insertError.message);
+      for (const row of rows ?? []) {
+        const desk = (DESKS as readonly string[]).includes(row.job) ? (row.job as Desk) : "training";
+        const changed: AssignmentChangedEvent = {
+          id: eventId(),
+          at: now,
+          tempId: row.temp_id,
+          type: "assignment_changed",
+          assignmentId: row.id,
+          desk,
+          venue: row.venue,
+          mode: data.mode,
+          active: true,
+          note: `posted to ${DESK_TITLE[desk]} (account settings control market)`,
+        };
+        inserts.push({
+          user_id: userId,
+          temp_id: row.temp_id,
+          at: new Date(now).toISOString(),
+          type: "assignment_changed",
+          payload: changed,
+        });
+        posted++;
+      }
     }
 
     if (inserts.length > 0) {
@@ -229,32 +255,18 @@ export const hireTemps = createServerFn({ method: "POST" })
       if (error) throw new Error(error.message);
     }
 
-    // Posting a TEMP puts it to work. The holder presses nothing after this:
-    // the schedule is on and it runs every 15 minutes.
-    if (posted > 0) {
+    // Ensure an account automation row exists without overwriting an existing market choice.
+    if (posted > 0 && (!autoRow || data.venue)) {
       await db.from("automation_settings").upsert(
         {
           user_id: userId,
           enabled: true,
           interval_minutes: 15,
           mode: data.mode,
-          venue: data.venue,
+          venue: accountVenue,
         } as never,
         { onConflict: "user_id" },
       );
-    }
-
-    // Training starts the moment a TEMP is hired: enrolment and the first
-    // paper decisions are written now, not at the next tick.
-    if (hired > 0) {
-      try {
-        const { trainHolder, liveBoard } = await import("@/lib/training.server");
-        await trainHolder({ supabase: db, userId, now: Date.now(), board: liveBoard(Date.now()) });
-      } catch (e) {
-        skipped.push(
-          `Training will start on the next tick: ${e instanceof Error ? e.message : "it could not start now"}.`,
-        );
-      }
     }
 
     return { hired, posted, skipped };

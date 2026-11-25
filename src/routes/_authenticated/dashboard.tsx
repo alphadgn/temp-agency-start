@@ -9,7 +9,6 @@ import { AutomationStrip } from "@/components/AutomationStrip";
 import { deskSummary, toLedgers, type ExcludedPosition } from "@/domain/dashboard";
 import { ProposalsSection } from "@/components/ProposalsSection";
 import { OpenPositionsPanel } from "@/components/OpenPositionsPanel";
-import { HashFocus } from "@/components/HashFocus";
 import { FundsPanel } from "@/components/FundsPanel";
 import { KrakenPortfolioPanel } from "@/components/KrakenPortfolioPanel";
 import { DeskStatusPanel } from "@/components/DeskStatusPanel";
@@ -413,7 +412,6 @@ function Dashboard() {
         )}
       </section>
 
-      <HashFocus />
       <OpenPositionsPanel />
       <ProposalsSection />
     </main>

@@ -7,7 +7,6 @@ import { useServerFn } from "@tanstack/react-start";
 import { useEffect, useMemo, useState } from "react";
 
 import { SectionTabs } from "@/components/SectionTabs";
-import { HashFocus } from "@/components/HashFocus";
 import { RiskManagementPanel } from "@/components/RiskManagementPanel";
 import { ReviewSuggestionActions } from "@/components/ReviewSuggestionActions";
 import { foldRoster } from "@/domain/roster";
@@ -71,7 +70,8 @@ function ReviewView({ rec, controls }: { rec: ReviewRecord; controls?: React.Rea
           </li>
         ))}
       </ul>
-      <h3 id={`suggestions-${rec.id}`} className="mt-3 text-base">Suggested adjustments</h3>
+      <div id="suggestions" className="mt-3 scroll-mt-24">
+      <h3 id={`suggestions-${rec.id}`} className="text-base">Suggested adjustments</h3>
       <p className="text-xs text-ink-muted">
         Holder choices are not applied automatically. Paper research is separate from live funds.
       </p>
@@ -98,6 +98,7 @@ function ReviewView({ rec, controls }: { rec: ReviewRecord; controls?: React.Rea
           </li>
         ))}
       </ul>
+      </div>
       {r.dropped.length > 0 && (
         <details className="mt-3 border-2 border-line-soft p-2">
           <summary className="stencil cursor-pointer text-ink-muted">Filtered out by the app ({r.dropped.length})</summary>
@@ -258,7 +259,6 @@ function RiskReviewContent() {
 
   return (
     <main className="mx-auto max-w-6xl px-4 py-6">
-      <HashFocus />
       <SectionTabs section="agency" />
       <h1 className="text-2xl">Daily risk review & updates</h1>
       <RiskManagementPanel />
@@ -271,7 +271,7 @@ function RiskReviewContent() {
       </p>
       <Countdown nextAt={next.data?.nextAt ?? null} lastAt={next.data?.lastAt ?? null} />
 
-      <h2 className="mt-8 text-xl">Latest review</h2>
+      <h2 id="latest-review" className="mt-8 scroll-mt-24 text-xl">Latest review</h2>
       {past.isError && <p className="font-mono text-xs text-tie">The latest review could not be read.</p>}
       {!current && past.data?.length === 0 && <p className="text-sm text-ink-muted">None yet. The first automatic review runs within a few minutes of the schedule picking you up, or press Run now (override).</p>}
       {(() => {

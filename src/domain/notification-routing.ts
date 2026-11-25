@@ -16,7 +16,15 @@ export function notificationHref(item: { kind: string; link: string | null }): s
 /** Scroll to a hash target once it renders, falling back to a section id. */
 export function hashTarget(hash: string): { id: string; fallback: string | null } {
   const id = hash.replace(/^#/, "");
+  if (id === "suggestions") return { id, fallback: "latest-review" };
   if (id.startsWith("trade-")) return { id, fallback: "open-positions" };
   if (id.startsWith("proposal-")) return { id, fallback: "proposals" };
   return { id, fallback: null };
+}
+
+/** Splits an internal notification link into pathname and hash (with leading # or empty string). */
+export function parseNotificationHref(href: string): { path: string; hash: string } {
+  const idx = href.indexOf("#");
+  if (idx === -1) return { path: href, hash: "" };
+  return { path: href.slice(0, idx) || "/", hash: href.slice(idx) };
 }

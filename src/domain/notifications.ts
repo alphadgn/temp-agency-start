@@ -71,3 +71,13 @@ export function filterVisibleNotifications<T extends { readonly kind: string; re
 ): T[] {
   return canAccessDailyRiskReview(role) ? [...items] : items.filter((item) => !isDailyRiskReviewNotification(item));
 }
+
+/** Formats an ISO notification timestamp with a readable date and time in UTC. */
+export function formatNotificationTimestamp(iso: string): string {
+  const ms = Date.parse(iso);
+  if (!Number.isFinite(ms)) return "Time unknown";
+  const d = new Date(ms);
+  const date = d.toISOString().slice(0, 10);
+  const time = d.toISOString().slice(11, 16);
+  return `${date} · ${time} UTC`;
+}

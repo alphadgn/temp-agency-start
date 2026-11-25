@@ -16,6 +16,7 @@ import { TopNav } from "@/components/TopNav";
 import { HolderTutorialProvider } from "@/components/HolderTutorial";
 import { HelpDesk } from "@/components/HelpDesk";
 import { FloatingNotifications } from "@/components/FloatingNotifications";
+import { HashFocus } from "@/components/HashFocus";
 import { StackTableLabels } from "@/components/StackTableLabels";
 import { KillSwitchBanner } from "@/components/KillSwitchBanner";
 import { KillSwitchButton } from "@/components/KillSwitchButton";
@@ -187,6 +188,7 @@ function RootComponent() {
             <Outlet />
             <SiteFooter />
             <HelpDesk />
+            <HashFocus />
             <FloatingNotifications />
             <StackTableLabels />
           </HolderTutorialProvider>
