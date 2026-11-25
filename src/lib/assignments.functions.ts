@@ -310,3 +310,18 @@ export const standDown = createServerFn({ method: "POST" })
     if (error) throw new Error(error.message);
     return { ok: true };
   });
+
+/** Trigger one automatic training pass for the signed-in holder's hired TEMPs. */
+export const runTrainingStepNow = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }): Promise<{ appended: number; promoted: readonly number[] }> => {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { trainHolder, liveBoard } = await import("@/lib/training.server");
+    const now = Date.now();
+    return trainHolder({
+      supabase: supabaseAdmin,
+      userId: context.userId,
+      now,
+      board: liveBoard(now),
+    });
+  });

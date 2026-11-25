@@ -31,7 +31,7 @@ export function SectionTabs({ section }: { section: SectionKey }) {
       aria-label={title}
       className="mb-5 sm:-mx-4 sm:overflow-x-auto sm:border-b-2 sm:border-line sm:px-4"
     >
-      <ul className="flex flex-wrap gap-1.5 sm:min-w-max sm:flex-nowrap sm:gap-1">
+      <ul className="flex flex-wrap justify-center gap-1.5 sm:min-w-full sm:flex-nowrap sm:justify-center sm:gap-1">
         {tabs.map((tab) => {
           const active = tab.menu ? path === tab.to || path.startsWith(`${tab.to}/`) : path === tab.to;
           const shape =

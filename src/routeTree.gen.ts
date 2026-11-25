@@ -28,6 +28,7 @@ import { Route as AuthenticatedDashboardRouteImport } from './routes/_authentica
 import { Route as AuthenticatedEmploymentRecordRouteImport } from './routes/_authenticated/employment-record'
 import { Route as AuthenticatedFloorRouteImport } from './routes/_authenticated/floor'
 import { Route as AuthenticatedHireRouteImport } from './routes/_authenticated/hire'
+import { Route as AuthenticatedHiresRouteImport } from './routes/_authenticated/hires'
 import { Route as AuthenticatedJobsRouteImport } from './routes/_authenticated/jobs'
 import { Route as AuthenticatedKrakenRouteImport } from './routes/_authenticated/kraken'
 import { Route as AuthenticatedLiveTradingRouteImport } from './routes/_authenticated/live-trading'
@@ -153,6 +154,11 @@ const AuthenticatedFloorRoute = AuthenticatedFloorRouteImport.update({
 const AuthenticatedHireRoute = AuthenticatedHireRouteImport.update({
   id: '/hire',
   path: '/hire',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
+const AuthenticatedHiresRoute = AuthenticatedHiresRouteImport.update({
+  id: '/hires',
+  path: '/hires',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
 const AuthenticatedJobsRoute = AuthenticatedJobsRouteImport.update({
@@ -327,6 +333,7 @@ export interface FileRoutesByFullPath {
   '/employment-record': typeof AuthenticatedEmploymentRecordRoute
   '/floor': typeof AuthenticatedFloorRoute
   '/hire': typeof AuthenticatedHireRoute
+  '/hires': typeof AuthenticatedHiresRoute
   '/jobs': typeof AuthenticatedJobsRoute
   '/kraken': typeof AuthenticatedKrakenRoute
   '/live-trading': typeof AuthenticatedLiveTradingRoute
@@ -376,6 +383,7 @@ export interface FileRoutesByTo {
   '/employment-record': typeof AuthenticatedEmploymentRecordRoute
   '/floor': typeof AuthenticatedFloorRoute
   '/hire': typeof AuthenticatedHireRoute
+  '/hires': typeof AuthenticatedHiresRoute
   '/jobs': typeof AuthenticatedJobsRoute
   '/kraken': typeof AuthenticatedKrakenRoute
   '/live-trading': typeof AuthenticatedLiveTradingRoute
@@ -427,6 +435,7 @@ export interface FileRoutesById {
   '/_authenticated/employment-record': typeof AuthenticatedEmploymentRecordRoute
   '/_authenticated/floor': typeof AuthenticatedFloorRoute
   '/_authenticated/hire': typeof AuthenticatedHireRoute
+  '/_authenticated/hires': typeof AuthenticatedHiresRoute
   '/_authenticated/jobs': typeof AuthenticatedJobsRoute
   '/_authenticated/kraken': typeof AuthenticatedKrakenRoute
   '/_authenticated/live-trading': typeof AuthenticatedLiveTradingRoute
@@ -478,6 +487,7 @@ export interface FileRouteTypes {
     | '/employment-record'
     | '/floor'
     | '/hire'
+    | '/hires'
     | '/jobs'
     | '/kraken'
     | '/live-trading'
@@ -527,6 +537,7 @@ export interface FileRouteTypes {
     | '/employment-record'
     | '/floor'
     | '/hire'
+    | '/hires'
     | '/jobs'
     | '/kraken'
     | '/live-trading'
@@ -577,6 +588,7 @@ export interface FileRouteTypes {
     | '/_authenticated/employment-record'
     | '/_authenticated/floor'
     | '/_authenticated/hire'
+    | '/_authenticated/hires'
     | '/_authenticated/jobs'
     | '/_authenticated/kraken'
     | '/_authenticated/live-trading'
@@ -767,6 +779,13 @@ declare module '@tanstack/react-router' {
       path: '/hire'
       fullPath: '/hire'
       preLoaderRoute: typeof AuthenticatedHireRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/hires': {
+      id: '/_authenticated/hires'
+      path: '/hires'
+      fullPath: '/hires'
+      preLoaderRoute: typeof AuthenticatedHiresRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/jobs': {
@@ -984,6 +1003,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedEmploymentRecordRoute: typeof AuthenticatedEmploymentRecordRoute
   AuthenticatedFloorRoute: typeof AuthenticatedFloorRoute
   AuthenticatedHireRoute: typeof AuthenticatedHireRoute
+  AuthenticatedHiresRoute: typeof AuthenticatedHiresRoute
   AuthenticatedJobsRoute: typeof AuthenticatedJobsRoute
   AuthenticatedKrakenRoute: typeof AuthenticatedKrakenRoute
   AuthenticatedLiveTradingRoute: typeof AuthenticatedLiveTradingRoute
@@ -1012,6 +1032,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedEmploymentRecordRoute: AuthenticatedEmploymentRecordRoute,
   AuthenticatedFloorRoute: AuthenticatedFloorRoute,
   AuthenticatedHireRoute: AuthenticatedHireRoute,
+  AuthenticatedHiresRoute: AuthenticatedHiresRoute,
   AuthenticatedJobsRoute: AuthenticatedJobsRoute,
   AuthenticatedKrakenRoute: AuthenticatedKrakenRoute,
   AuthenticatedLiveTradingRoute: AuthenticatedLiveTradingRoute,

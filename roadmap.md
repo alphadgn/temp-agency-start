@@ -1,0 +1,11 @@
+# Implementation Roadmap
+
+- [x] Apply database migration for `unified_trading_configs` and `safety_gate_decisions`
+- [x] Build pure domain modules (`hire-progress.ts`, `unified-config.ts`, `safety-gate.ts`)
+- [x] Implement centered 3-tab TEMPs bar (`Your TEMPs`, `Hires`, `Collection`) and `/hires` progress dashboard with re-run training control
+- [x] Implement server handlers for unified configuration, suspensions, and 15-step safety gate audit + enforce in live order confirmation (`confirmCore`)
+- [x] Redesign `/live-trading` into the Unified Live Trading Configuration with collapsed Kraken pairs dropdown, Agent Governance Matrix, Emergency Controls, and 15-Step Safety Gate Audit panel
+- [x] Add unit tests for hire progress, unified config validation, 15-step safety gate, and updated navigation tabs
+- [x] Update `src/AGENTS.md` and `src/content/help-desk-guide.md`
+- [x] Run unit tests (39 passed) and verify clean build (`build OK`)
+- [ ] Holder wallet sign-in visual check on `/hires` and `/live-trading` (requires wallet-linked session in preview)

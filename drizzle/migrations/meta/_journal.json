@@ -337,6 +337,13 @@
       "when": 1795563248575,
       "tag": "0047_robinhood_mcp_equity_orders",
       "breakpoints": true
+    },
+    {
+      "idx": 48,
+      "version": "7",
+      "when": 1795601324132,
+      "tag": "0048_unified_trading_config_and_safety_gate",
+      "breakpoints": true
     }
   ]
 }

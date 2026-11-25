@@ -29,4 +29,9 @@ describe("current menu destination", () => {
     expect(visibleTabs("agency", "admin").some((t) => t.to === "/risk-review")).toBe(true);
     expect(visibleTabs("agency", "super_admin").some((t) => t.to === "/risk-review")).toBe(true);
   });
+  it("places the Hires tab between Your TEMPs and Collection and maps /hires to TEMPs", () => {
+    expect(SECTIONS.temps.tabs.map((t) => t.label)).toEqual(["Your TEMPs", "Hires", "Collection"]);
+    expect(SECTIONS.temps.tabs.map((t) => t.to)).toEqual(["/hire", "/hires", "/collection"]);
+    expect(menuDestinationFor("/hires")).toBe("/hire");
+  });
 });

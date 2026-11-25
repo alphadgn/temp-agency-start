@@ -34,6 +34,7 @@ export const SECTIONS: Record<
     title: "TEMPs",
     tabs: [
       { label: "Your TEMPs", to: "/hire" },
+      { label: "Hires", to: "/hires" },
       { label: "Collection", to: "/collection" },
     ],
   },
