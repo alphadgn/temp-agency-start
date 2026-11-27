@@ -34,8 +34,8 @@ export interface VenueBalance {
 
 export interface VenueOrderRequest {
   readonly symbol: string;
-  /** Buy-only, limit-only, no leverage. */
-  readonly side: "buy";
+  /** Limit only, no leverage. Sell closes a long; it does not open a short. */
+  readonly side: "buy" | "sell";
   readonly volume: number;
   readonly limitPrice: number;
   readonly clientRef: number;

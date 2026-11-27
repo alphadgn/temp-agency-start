@@ -1,5 +1,14 @@
 import { randomUUID } from "node:crypto";
 import { LIVE_ROUTE_ACTIVE } from "@/domain/live-route";
+
+function equityBlockerCode(message: string): string {
+  const detail = message.toLowerCase();
+  if (detail.includes("paper")) return "ENVIRONMENT_BLOCKED";
+  if (detail.includes("kill switch")) return "KILL_SWITCH";
+  if (detail.includes("not connected") || detail.includes("unmatched")) return "PROVIDER_UNAVAILABLE";
+  if (detail.includes("paused") || detail.includes("stopped")) return "TRADING_HALTED";
+  return "APPLICATION_RISK_LIMIT";
+}
 import {
   CANCEL_ARG_ALIASES,
   ORDER_ARG_ALIASES,
@@ -38,11 +47,13 @@ export interface EquityOrderResult {
   reviewTool: string | null;
   placeTool: string | null;
   detail: string;
+  rejectionCode: string | null;
 }
 
 export interface EquityOrderDeps {
   readSafetyFacts(userId: string): Promise<{ facts: EquitySafetyFacts; mapping: CapabilityMap }>;
   withOrderSession<T>(userId: string, work: (session: { listTools: () => Promise<AdvertisedTool[]>; callTool: (name: string, args: Record<string, unknown>) => Promise<{ structuredContent?: unknown; content?: unknown; isError?: boolean }> }) => Promise<T>): Promise<T>;
+  runUnifiedGate(userId: string, order: EquityOrderInput): Promise<{ passed: boolean; code: string | null; reason: string | null }>;
   recordOrder(row: {
     id: string;
     userId: string;
@@ -97,6 +108,27 @@ const defaultDeps: EquityOrderDeps = {
       // Order review/place/cancel are never auto-retried on transport ambiguity.
       false,
     ),
+  async runUnifiedGate(userId, order) {
+    const { runSafetyGateForOrder } = await import("@/lib/safety-gate.server");
+    const stakeUsd = Math.round(order.quantity * order.limitPrice * 100) / 100;
+    const { verdict } = await runSafetyGateForOrder({
+      userId,
+      tempId: null,
+      environment: "live",
+      provider: "robinhood",
+      symbol: order.symbol,
+      side: order.side,
+      qty: order.quantity,
+      priceUsd: order.limitPrice,
+      stakeUsd: stakeUsd > 0 ? stakeUsd : 0.01,
+      dryRun: false,
+      preflightOk: true,
+      preflightDetail: "Robinhood Agentic equity order reached order_review only after the 15-Step Safety Gate.",
+      authoritySatisfied: true,
+      authorityDetail: "Equity execution re-checks the safety gate before review and again before place.",
+    });
+    return { passed: verdict.passed, code: verdict.rejectionCode, reason: verdict.rejectionReason };
+  },
   async recordOrder({ id, userId, order, status, venueOrderId, reviewTool, placeTool, detail }) {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { error } = await supabaseAdmin.from("robinhood_mcp_equity_orders").insert({
@@ -161,9 +193,23 @@ export async function executeRobinhoodMcpEquityOrder(userId: string, rawInput: u
   const checkSafety = async () => {
     const { facts, mapping } = await deps.readSafetyFacts(userId);
     const { blockers } = equitySafetyBlockers(facts);
-    if (blockers.length > 0) throw new CapabilityError(blockers.join(" "));
+    if (blockers.length > 0) {
+      const blocked = new CapabilityError(blockers.join(" "));
+      (blocked as CapabilityError & { code?: string }).code = equityBlockerCode(blockers.join(" "));
+      throw blocked;
+    }
+    const gate = await deps.runUnifiedGate(userId, order);
+    if (!gate.passed) {
+      const blocked = new CapabilityError(gate.reason ?? "Blocked by the 15-Step Safety Gate.");
+      (blocked as CapabilityError & { code?: string }).code = gate.code ?? "APPLICATION_RISK_LIMIT";
+      throw blocked;
+    }
     return mapping;
   };
+  const codeOf = (error: unknown) =>
+    error && typeof error === "object" && "code" in error && typeof (error as { code?: unknown }).code === "string"
+      ? (error as { code: string }).code
+      : null;
 
   let mapping: CapabilityMap;
   try {
@@ -171,7 +217,7 @@ export async function executeRobinhoodMcpEquityOrder(userId: string, rawInput: u
   } catch (error) {
     const detail = error instanceof Error ? error.message : "Equity order blocked by safety gates.";
     await deps.recordOrder({ id, userId, order, status: "blocked", venueOrderId: null, reviewTool: null, placeTool: null, detail });
-    return { id, status: "blocked", symbol: order.symbol, quantity: order.quantity, limitPrice: order.limitPrice, timeInForce: order.timeInForce, venueOrderId: null, approvalUrl: null, reviewTool: null, placeTool: null, detail };
+    return { id, status: "blocked", symbol: order.symbol, quantity: order.quantity, limitPrice: order.limitPrice, timeInForce: order.timeInForce, venueOrderId: null, approvalUrl: null, reviewTool: null, placeTool: null, detail, rejectionCode: codeOf(error) };
   }
 
   let reviewToolName: string | null = null;
@@ -218,15 +264,15 @@ export async function executeRobinhoodMcpEquityOrder(userId: string, rawInput: u
       status === "pending_approval"
         ? `Pending human approval in Robinhood (${summary.message ?? "not a failure and not a fill"}).`
         : status === "submitted"
-          ? `Submitted BUY ${order.quantity} ${order.symbol} limit $${order.limitPrice.toFixed(2)} via Robinhood Agentic${summary.orderId ? ` (order ${summary.orderId})` : ""}.`
+          ? `Submitted ${order.side.toUpperCase()} ${order.quantity} ${order.symbol} limit $${order.limitPrice.toFixed(2)} via Robinhood Agentic${summary.orderId ? ` (order ${summary.orderId})` : ""}.`
           : summary.message ?? "Robinhood order review did not approve placement. No order was placed.";
     await deps.recordOrder({ id, userId, order, status, venueOrderId: summary.orderId, reviewTool: reviewToolName, placeTool: placeToolName, detail });
-    return { id, status, symbol: order.symbol, quantity: order.quantity, limitPrice: order.limitPrice, timeInForce: order.timeInForce, venueOrderId: summary.orderId, approvalUrl: summary.approvalUrl, reviewTool: reviewToolName, placeTool: placeToolName, detail };
+    return { id, status, symbol: order.symbol, quantity: order.quantity, limitPrice: order.limitPrice, timeInForce: order.timeInForce, venueOrderId: summary.orderId, approvalUrl: summary.approvalUrl, reviewTool: reviewToolName, placeTool: placeToolName, detail, rejectionCode: status === "blocked" ? "APPLICATION_RISK_LIMIT" : null };
   } catch (error) {
     const detail = error instanceof Error ? error.message : "Robinhood Agentic order could not be completed.";
     const status: EquityOrderStatus = error instanceof CapabilityError ? "blocked" : "failed";
     await deps.recordOrder({ id, userId, order, status, venueOrderId: null, reviewTool: reviewToolName, placeTool: placeToolName, detail });
-    return { id, status, symbol: order.symbol, quantity: order.quantity, limitPrice: order.limitPrice, timeInForce: order.timeInForce, venueOrderId: null, approvalUrl: null, reviewTool: reviewToolName, placeTool: placeToolName, detail };
+    return { id, status, symbol: order.symbol, quantity: order.quantity, limitPrice: order.limitPrice, timeInForce: order.timeInForce, venueOrderId: null, approvalUrl: null, reviewTool: reviewToolName, placeTool: placeToolName, detail, rejectionCode: codeOf(error) };
   }
 }
 

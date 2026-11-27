@@ -156,15 +156,15 @@ export async function bestBidAsk(key: RobinhoodKey | null, symbols: readonly str
   return parseBestBidAsk(await call(key, "GET", `/api/v1/crypto/marketdata/best_bid_ask/?${q}`));
 }
 
-/** Buy-only limit GTC. client_order_id makes a retry idempotent at Robinhood. */
+/** Limit GTC. client_order_id makes a retry idempotent at Robinhood. Side defaults to buy for existing entry callers. */
 export async function placeLimitBuy(
   key: RobinhoodKey | null,
-  req: { clientOrderId: string; symbol: string; quantity: number; limitPrice: number },
+  req: { clientOrderId: string; symbol: string; quantity: number; limitPrice: number; side?: "buy" | "sell" },
   beforeSend: () => Promise<void>,
 ): Promise<RhOrder> {
   const body = JSON.stringify({
     client_order_id: req.clientOrderId,
-    side: "buy",
+    side: req.side === "sell" ? "sell" : "buy",
     type: "limit",
     symbol: req.symbol.toUpperCase(),
     limit_order_config: {
@@ -178,6 +178,14 @@ export async function placeLimitBuy(
   const o = parseOrder(await call(key, "POST", "/api/v1/crypto/trading/orders/", body));
   if (!o) throw new Error("Robinhood accepted the request but returned no order id");
   return o;
+}
+
+export async function placeLimitOrder(
+  key: RobinhoodKey | null,
+  req: { clientOrderId: string; symbol: string; quantity: number; limitPrice: number; side?: "buy" | "sell" },
+  beforeSend: () => Promise<void>,
+): Promise<RhOrder> {
+  return placeLimitBuy(key, req, beforeSend);
 }
 
 export async function getOrder(key: RobinhoodKey | null, id: string): Promise<RhOrder | null> {

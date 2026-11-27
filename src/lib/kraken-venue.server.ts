@@ -1,11 +1,11 @@
 import { canonicalPair } from "@/domain/kraken";
 import type { VenueAdapter } from "@/domain/venue";
-import { assetPairs, placeSpotOrder, queryOrder, ticker } from "@/lib/kraken.server";
+import { assetPairs, queryOrder, ticker } from "@/lib/kraken.server";
 import { loadKraken } from "@/lib/kraken-credentials.server";
 
 /**
- * Kraken behind the shared venue interface. A thin wrapper over the existing
- * modules: behaviour is unchanged, and the desk still uses those modules.
+ * Kraken behind the shared venue interface. Reads stay on the existing modules.
+ * Live placement is locked in this configuration and never calls the exchange.
  */
 export const krakenAdapter: VenueAdapter = {
   id: "kraken",
@@ -35,18 +35,8 @@ export const krakenAdapter: VenueAdapter = {
     if (!book.ok) throw new Error(book.error);
     return { cashUsd: book.freeCashUsd, totalUsd: book.totalUsd, complete: book.complete };
   },
-  async placeOrder(userId, req) {
-    const stored = await loadKraken(userId);
-    if (!stored?.key || !stored.canTrade) throw new Error("Kraken cannot place orders on this connection");
-    const id = canonicalPair(req.symbol)?.id;
-    const spec = id ? (await assetPairs()).get(id) : undefined;
-    if (!spec) throw new Error("Kraken does not list this pair");
-    const placed = await placeSpotOrder(
-      { spec, volume: req.volume, limitPrice: req.limitPrice, userref: req.clientRef, accountLabel: stored.accountLabel },
-      stored.key,
-      (await import("@/lib/trading-state.server")).switchGate(userId),
-    );
-    return { orderId: placed.txid };
+  async placeOrder() {
+    throw new Error("Kraken is locked in this configuration. No exchange was contacted and no order was sent.");
   },
   async orderStatus(userId, orderId) {
     const stored = await loadKraken(userId);

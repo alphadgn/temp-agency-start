@@ -69,9 +69,10 @@ describe("review before equity placement", () => {
   });
 });
 describe("equity order validation, schema mapping and safety blockers", () => {
-  it("accepts buy-only limit equity orders and rejects invalid or negative inputs", () => {
+  it("accepts buy and sell limit equity orders and rejects invalid or negative inputs", () => {
     expect(equityOrderInputSchema.parse({ symbol: " aapl ", quantity: 2, limitPrice: 185.5 })).toMatchObject({ symbol: "AAPL", side: "buy", orderType: "limit", quantity: 2, limitPrice: 185.5, timeInForce: "gfd" });
-    expect(() => equityOrderInputSchema.parse({ symbol: "AAPL", side: "sell", quantity: 1, limitPrice: 180 })).toThrow();
+    expect(equityOrderInputSchema.parse({ symbol: "AAPL", side: "sell", quantity: 1, limitPrice: 180 }).side).toBe("sell");
+    expect(() => equityOrderInputSchema.parse({ symbol: "AAPL", side: "short", quantity: 1, limitPrice: 180 })).toThrow();
     expect(() => equityOrderInputSchema.parse({ symbol: "AAPL", quantity: -1, limitPrice: 180 })).toThrow();
     expect(() => equityOrderInputSchema.parse({ symbol: "AAPL", quantity: 1, limitPrice: 0 })).toThrow();
     expect(() => equityOrderInputSchema.parse({ symbol: "BAD$TICKER", quantity: 1, limitPrice: 10 })).toThrow();

@@ -299,7 +299,8 @@ export async function balances(key: KrakenKey): Promise<Record<string, string>> 
 
 export interface SpotOrderRequest {
   readonly spec: PairSpec;
-  /** Buy only. Spot, no leverage, no reduce_only, no short. */
+  /** Spot, no leverage, no reduce_only. Omitted side stays a buy. Sell is explicit and is not rewritten into a buy. */
+  readonly side?: "buy" | "sell";
   readonly volume: number;
   readonly limitPrice: number;
   /** Stamped on the order so reconciliation matches fills without guessing. */
@@ -316,7 +317,7 @@ export function orderFields(req: SpotOrderRequest, validate: boolean): Record<st
   // that sentence is in the approval email.
   const fields: Record<string, string> = {
     pair: req.spec.krakenName,
-    type: "buy",
+    type: req.side === "sell" ? "sell" : "buy",
     ordertype: "limit",
     volume: req.volume.toFixed(req.spec.lotDecimals),
     price: req.limitPrice.toFixed(req.spec.pairDecimals),
