@@ -2900,6 +2900,7 @@ export type Database = {
           proposal_id: string | null
           provider: string
           qty: number
+          rejection_code: string | null
           rejection_reason: string | null
           side: string
           stake_usd: number
@@ -2924,6 +2925,7 @@ export type Database = {
           proposal_id?: string | null
           provider: string
           qty: number
+          rejection_code?: string | null
           rejection_reason?: string | null
           side: string
           stake_usd: number
@@ -2948,6 +2950,7 @@ export type Database = {
           proposal_id?: string | null
           provider?: string
           qty?: number
+          rejection_code?: string | null
           rejection_reason?: string | null
           side?: string
           stake_usd?: number
@@ -3391,6 +3394,35 @@ export type Database = {
           suspended_providers: string[]
           suspended_strategies: string[]
           total_capital_usd: number | null
+          per_trade_amount_usd: number | null
+          reserve_balance_usd: number | null
+          max_total_exposure_usd: number | null
+          approved_instruments: string[]
+          position_sizing_method: string
+          fixed_asset_quantity: number | null
+          percent_of_capital: number | null
+          max_daily_trades: number | null
+          max_slippage_pct: number | null
+          order_duration: string
+          order_types: string[]
+          strategy_actions: string[]
+          account_stop_floor_pct: number | null
+          max_consecutive_losses: number | null
+          pause_on_max_daily_loss: boolean
+          pause_on_peak_drawdown: boolean
+          pause_on_consecutive_losses: boolean
+          execution_mode: string
+          perm_open_positions: boolean
+          perm_close_positions: boolean
+          perm_modify_orders: boolean
+          perm_manage_protective: boolean
+          perm_execute_strategies: boolean
+          withdrawals_locked: boolean
+          environment_choice: string
+          provider_choice: string
+          peak_equity_usd: number | null
+          consecutive_losses: number
+          permissions_confirmed: boolean
           updated_at: string
           user_id: string
         }
@@ -3411,6 +3443,35 @@ export type Database = {
           suspended_providers?: string[]
           suspended_strategies?: string[]
           total_capital_usd?: number | null
+          per_trade_amount_usd?: number | null
+          reserve_balance_usd?: number | null
+          max_total_exposure_usd?: number | null
+          approved_instruments?: string[]
+          position_sizing_method?: string
+          fixed_asset_quantity?: number | null
+          percent_of_capital?: number | null
+          max_daily_trades?: number | null
+          max_slippage_pct?: number | null
+          order_duration?: string
+          order_types?: string[]
+          strategy_actions?: string[]
+          account_stop_floor_pct?: number | null
+          max_consecutive_losses?: number | null
+          pause_on_max_daily_loss?: boolean
+          pause_on_peak_drawdown?: boolean
+          pause_on_consecutive_losses?: boolean
+          execution_mode?: string
+          perm_open_positions?: boolean
+          perm_close_positions?: boolean
+          perm_modify_orders?: boolean
+          perm_manage_protective?: boolean
+          perm_execute_strategies?: boolean
+          withdrawals_locked?: boolean
+          environment_choice?: string
+          provider_choice?: string
+          peak_equity_usd?: number | null
+          consecutive_losses?: number
+          permissions_confirmed?: boolean
           updated_at?: string
           user_id: string
         }
@@ -3431,6 +3492,35 @@ export type Database = {
           suspended_providers?: string[]
           suspended_strategies?: string[]
           total_capital_usd?: number | null
+          per_trade_amount_usd?: number | null
+          reserve_balance_usd?: number | null
+          max_total_exposure_usd?: number | null
+          approved_instruments?: string[]
+          position_sizing_method?: string
+          fixed_asset_quantity?: number | null
+          percent_of_capital?: number | null
+          max_daily_trades?: number | null
+          max_slippage_pct?: number | null
+          order_duration?: string
+          order_types?: string[]
+          strategy_actions?: string[]
+          account_stop_floor_pct?: number | null
+          max_consecutive_losses?: number | null
+          pause_on_max_daily_loss?: boolean
+          pause_on_peak_drawdown?: boolean
+          pause_on_consecutive_losses?: boolean
+          execution_mode?: string
+          perm_open_positions?: boolean
+          perm_close_positions?: boolean
+          perm_modify_orders?: boolean
+          perm_manage_protective?: boolean
+          perm_execute_strategies?: boolean
+          withdrawals_locked?: boolean
+          environment_choice?: string
+          provider_choice?: string
+          peak_equity_usd?: number | null
+          consecutive_losses?: number
+          permissions_confirmed?: boolean
           updated_at?: string
           user_id?: string
         }
@@ -3443,6 +3533,54 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
+      }
+      strategy_check_reports: {
+        Row: {
+          id: string
+          run_at: string
+          window_start: string
+          window_end: string
+          headline: string
+          summary: string
+          sections: Json
+          flags: Json
+          paper_net_usd: number
+          flag_count: number
+          status: string
+          created_at: string
+          report_date: string
+        }
+        Insert: {
+          id?: string
+          run_at?: string
+          window_start: string
+          window_end: string
+          headline: string
+          summary?: string
+          sections?: Json
+          flags?: Json
+          paper_net_usd?: number
+          flag_count?: number
+          status: string
+          created_at?: string
+          report_date: string
+        }
+        Update: {
+          id?: string
+          run_at?: string
+          window_start?: string
+          window_end?: string
+          headline?: string
+          summary?: string
+          sections?: Json
+          flags?: Json
+          paper_net_usd?: number
+          flag_count?: number
+          status?: string
+          created_at?: string
+          report_date?: string
+        }
+        Relationships: []
       }
       user_roles: {
         Row: {
@@ -3545,6 +3683,10 @@ export type Database = {
       arm_strategy: {
         Args: { _strategy_id: string; _user_id: string }
         Returns: boolean
+      }
+      ingest_strategy_check_report: {
+        Args: { payload: Json }
+        Returns: string
       }
       candle_coverage: {
         Args: never

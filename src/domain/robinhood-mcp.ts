@@ -22,7 +22,7 @@ export const equitySymbolSchema = z
 
 export const equityOrderInputSchema = z.object({
   symbol: equitySymbolSchema,
-  side: z.literal("buy").default("buy"),
+  side: z.enum(["buy", "sell"]).default("buy"),
   orderType: z.literal("limit").default("limit"),
   quantity: z.number().finite().positive("Quantity must be greater than zero.").max(1_000_000, "Quantity exceeds the safety limit."),
   limitPrice: z.number().finite().positive("Limit price must be greater than zero.").max(1_000_000, "Limit price exceeds the safety limit."),

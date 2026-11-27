@@ -1,5 +1,31 @@
 import { computeConfigHash, type TradingProvider, type UnifiedTradingConfig } from "./unified-config";
 
+/** Structured code for the first failed gate. */
+export function rejectionCodeFor(failed: { readonly step: number; readonly detail: string } | null): string | null {
+  if (!failed) return null;
+  const detail = failed.detail.toLowerCase();
+  if (detail.includes("consecutive")) return "CONSECUTIVE_LOSS_LOCKOUT";
+  if (detail.includes("permission denied") || detail.includes("not granted")) return "PERMISSION_DENIED";
+  if (detail.includes("trade approvals")) return "BROKER_APPROVAL_REQUIRED";
+  if (detail.includes("buying power") || detail.includes("free cash") || detail.includes("below stake") || detail.includes("below the stake")) {
+    return "BUYING_POWER_INSUFFICIENT";
+  }
+  if (detail.includes("reserve")) return "RESERVE_BREACH";
+  if (detail.includes("locked") || detail.includes("not a live venue")) return "PROVIDER_LOCKED";
+  if (detail.includes("kill switch")) return "KILL_SWITCH";
+  if (detail.includes("drawdown")) return "DRAWDOWN_LOCK";
+  if (detail.includes("daily loss")) return "DAILY_LOSS_LOCK";
+  if (detail.includes("approved instrument") || detail.includes("not on the approved")) return "INSTRUMENT_NOT_APPROVED";
+  if (detail.includes("daily trade")) return "DAILY_TRADE_CAP";
+  if (detail.includes("slippage")) return "SLIPPAGE_LIMIT";
+  if (detail.includes("buy-only")) return "BUY_ONLY_REFUSED";
+  if (failed.step === 8 || failed.step === 9 || failed.step === 10) return "APPLICATION_RISK_LIMIT";
+  if (failed.step === 4) return "ENVIRONMENT_BLOCKED";
+  if (failed.step === 5) return "PROVIDER_UNAVAILABLE";
+  if (failed.step === 12) return "PERMISSION_DENIED";
+  return "APPLICATION_RISK_LIMIT";
+}
+
 /**
  * Formal 15-Step Centralized Safety Gate.
  * Pure, deterministic, fail-closed: if any mandatory gate fails, subsequent
@@ -68,6 +94,21 @@ export interface SafetyGateInput {
   /** Execution mode: dryRun stops cleanly without claiming live submission. */
   readonly dryRun: boolean;
   readonly orderRef?: string | null;
+  /**
+   * Extra failures from the five-section config. The caller computes them so
+   * this module does not import the client-shared live-sections module.
+   * Absent keeps the original 15 checks unchanged.
+   */
+  readonly sectionFail?: {
+    readonly provider: string | null;
+    readonly capital: string | null;
+    readonly position: string | null;
+    readonly exposure: string | null;
+    readonly loss: string | null;
+    readonly authority: string | null;
+    readonly strategy: string | null;
+    readonly preflight: string | null;
+  } | null;
 }
 
 export interface SafetyGateVerdict {
@@ -76,6 +117,7 @@ export interface SafetyGateVerdict {
   readonly totalSteps: 15;
   readonly failedStep: number | null;
   readonly rejectionReason: string | null;
+  readonly rejectionCode: string | null;
   readonly configHash: string;
   readonly steps: readonly GateStepResult[];
 }
@@ -103,6 +145,16 @@ export function evaluateSafetyGate(input: SafetyGateInput): SafetyGateVerdict {
   });
   const storedHash = input.config.configHash || expectedHash;
   const steps: GateStepResult[] = [];
+  const sectionFail = input.sectionFail ?? {
+    provider: null,
+    capital: null,
+    position: null,
+    exposure: null,
+    loss: null,
+    authority: null,
+    strategy: null,
+    preflight: null,
+  };
 
   const check = (step: number, name: string, ok: boolean, detail: string) => {
     steps.push({ step, name, status: ok ? "pass" : "fail", detail });
@@ -139,7 +191,7 @@ export function evaluateSafetyGate(input: SafetyGateInput): SafetyGateVerdict {
     input.strategyVenue !== "paper" &&
     input.strategyVenue !== input.provider;
   const strategyOk =
-    input.strategyId !== null && input.strategyArmed && !strategySuspended && !venueMismatch;
+    input.strategyId !== null && input.strategyArmed && !strategySuspended && !venueMismatch && !sectionFail.strategy;
   check(
     2,
     "Strategy Match",
@@ -152,7 +204,9 @@ export function evaluateSafetyGate(input: SafetyGateInput): SafetyGateVerdict {
           ? `${input.strategyName ?? "Strategy"} is suspended.`
           : venueMismatch
             ? `Strategy venue (${input.strategyVenue}) does not match provider (${input.provider}).`
-            : `${input.strategyName ?? input.strategyId} armed for ${input.provider}`,
+            : sectionFail.strategy
+              ? sectionFail.strategy
+              : `${input.strategyName ?? input.strategyId} armed for ${input.provider}`,
   );
 
   // 3. Config Hash
@@ -189,13 +243,16 @@ export function evaluateSafetyGate(input: SafetyGateInput): SafetyGateVerdict {
   // 5. Provider Link
   const providerSuspended = input.config.suspendedProviders.includes(input.provider);
   const providerOk =
+    !sectionFail.provider &&
     !providerSuspended &&
     (input.environment === "paper" ? true : input.providerConnected && input.providerCanTrade);
   check(
     5,
     "Provider Link",
     providerOk,
-    providerSuspended
+    sectionFail.provider
+      ? sectionFail.provider
+      : providerSuspended
       ? `${input.provider} is suspended under emergency provider controls.`
       : input.environment === "paper"
         ? `${input.provider} public market feed (paper mode)`
@@ -236,6 +293,10 @@ export function evaluateSafetyGate(input: SafetyGateInput): SafetyGateVerdict {
         ? `Free cash ${usd(input.freeCashUsd)} is below stake ${usd(input.stakeUsd)}.`
         : `Post-trade cash ${usd(Math.max(0, postTradeCash))} breaches ${input.config.minCashReservePct}% cash reserve (${usd(reserveUsd)}).`;
   }
+  if (capitalOk && sectionFail.capital) {
+    capitalOk = false;
+    capitalDetail = sectionFail.capital;
+  }
   check(7, "Free Capital", capitalOk, capitalDetail);
 
   // 8. Position Cap
@@ -272,6 +333,7 @@ export function evaluateSafetyGate(input: SafetyGateInput): SafetyGateVerdict {
       `${input.openPositionsCount} open positions reached limit ${input.config.maxConcurrentPositions}`,
     );
   }
+  if (sectionFail.position) posProblems.push(sectionFail.position);
   check(
     8,
     "Position Cap",
@@ -307,6 +369,7 @@ export function evaluateSafetyGate(input: SafetyGateInput): SafetyGateVerdict {
       `${input.symbol} exposure ${usd(input.assetExposureUsd + input.stakeUsd)} > cap ${usd(input.config.maxAssetExposureUsd)}`,
     );
   }
+  if (sectionFail.exposure) expProblems.push(sectionFail.exposure);
   check(
     9,
     "Exposure Cap",
@@ -342,6 +405,7 @@ export function evaluateSafetyGate(input: SafetyGateInput): SafetyGateVerdict {
       `account drawdown ${input.currentDrawdownPct.toFixed(2)}% >= ${input.config.maxDrawdownPct.toFixed(2)}% lock`,
     );
   }
+  if (sectionFail.loss) lossProblems.push(sectionFail.loss);
   check(
     10,
     "Loss & Drawdown",
@@ -386,6 +450,7 @@ export function evaluateSafetyGate(input: SafetyGateInput): SafetyGateVerdict {
   if (!input.authoritySatisfied) {
     authProblems.push(input.authorityDetail);
   }
+  if (sectionFail.authority) authProblems.push(sectionFail.authority);
   check(
     12,
     "Trade Authority",
@@ -399,8 +464,8 @@ export function evaluateSafetyGate(input: SafetyGateInput): SafetyGateVerdict {
   check(
     13,
     "Venue Pre-flight",
-    input.preflightOk,
-    input.preflightDetail,
+    input.preflightOk && !sectionFail.preflight,
+    sectionFail.preflight ?? input.preflightDetail,
   );
 
   const priorFailed = steps.find((s) => s.status === "fail") ?? null;
@@ -452,6 +517,7 @@ export function evaluateSafetyGate(input: SafetyGateInput): SafetyGateVerdict {
     totalSteps: 15,
     failedStep: priorFailed?.step ?? null,
     rejectionReason: priorFailed ? `Gate #${priorFailed.step} (${priorFailed.name}): ${priorFailed.detail}` : null,
+    rejectionCode: rejectionCodeFor(priorFailed),
     configHash: expectedHash,
     steps,
   };

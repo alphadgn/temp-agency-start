@@ -1,3 +1,14 @@
+import type {
+  ActivationInput,
+  ChecklistItem,
+  LiveSectionsInput,
+  LiveTradingSections,
+  OrderDuration,
+  SizingMethod,
+} from "@/domain/live-sections";
+
+const DEFAULT_ACTIONS = ["buy", "hold", "dca", "sell", "stop_loss", "take_profit"] as const;
+const DEFAULT_ORDER_TYPES = ["limit"] as const;
 import {
   computeConfigHash,
   DEFAULT_UNIFIED_CONFIG,
@@ -46,6 +57,181 @@ function parseNumbers(raw: unknown): number[] {
 function parseStrings(raw: unknown): string[] {
   if (!Array.isArray(raw)) return [];
   return raw.filter((v): v is string => typeof v === "string" && v.length > 0);
+}
+
+function sizingOf(value: unknown): SizingMethod {
+  return value === "fixed_quantity" || value === "percent_capital" ? value : "fixed_dollar";
+}
+
+function durationOf(value: unknown): OrderDuration {
+  return value === "gtc" ? "gtc" : "gfd";
+}
+
+function textList(value: unknown, fallback: readonly string[]): string[] {
+  const items = parseStrings(value);
+  return items.length > 0 ? items : [...fallback];
+}
+
+function boolOf(value: unknown): boolean {
+  return value === true;
+}
+
+export function sectionsFromRow(data: Record<string, unknown> | null): LiveTradingSections {
+  if (!data) {
+    return {
+      maxAllocatedCapitalUsd: null,
+      perTradeAmountUsd: null,
+      reserveBalanceUsd: null,
+      maxTotalExposureUsd: null,
+      approvedInstruments: [],
+      sizingMethod: "fixed_dollar",
+      fixedAssetQuantity: null,
+      percentOfCapital: null,
+      maxDailyTrades: null,
+      maxSlippagePct: null,
+      orderDuration: "gfd",
+      orderTypes: [...DEFAULT_ORDER_TYPES],
+      strategyActions: [...DEFAULT_ACTIONS],
+      accountStopFloorPct: null,
+      maxConsecutiveLosses: null,
+      pauseOnMaxDailyLoss: true,
+      pauseOnPeakDrawdown: true,
+      pauseOnConsecutiveLosses: true,
+      executionMode: "manual",
+      permOpenPositions: false,
+      permClosePositions: false,
+      permModifyOrders: false,
+      permManageProtective: false,
+      permExecuteStrategies: false,
+      withdrawalsLocked: true,
+      environmentChoice: "paper",
+      providerChoice: "robinhood_mcp",
+      peakEquityUsd: null,
+      consecutiveLosses: 0,
+      permissionsConfirmed: false,
+    };
+  }
+  return {
+    maxAllocatedCapitalUsd: numOrNull(data["max_allocated_capital_usd"]),
+    perTradeAmountUsd: numOrNull(data["per_trade_amount_usd"]),
+    reserveBalanceUsd: numOrNull(data["reserve_balance_usd"]),
+    maxTotalExposureUsd: numOrNull(data["max_total_exposure_usd"]),
+    approvedInstruments: textList(data["approved_instruments"], []),
+    sizingMethod: sizingOf(data["position_sizing_method"]),
+    fixedAssetQuantity: numOrNull(data["fixed_asset_quantity"]),
+    percentOfCapital: numOrNull(data["percent_of_capital"]),
+    maxDailyTrades: numOrNull(data["max_daily_trades"]),
+    maxSlippagePct: numOrNull(data["max_slippage_pct"]),
+    orderDuration: durationOf(data["order_duration"]),
+    orderTypes: textList(data["order_types"], DEFAULT_ORDER_TYPES),
+    strategyActions: textList(data["strategy_actions"], DEFAULT_ACTIONS),
+    accountStopFloorPct: numOrNull(data["account_stop_floor_pct"]),
+    maxConsecutiveLosses: numOrNull(data["max_consecutive_losses"]),
+    pauseOnMaxDailyLoss: true,
+    pauseOnPeakDrawdown: true,
+    pauseOnConsecutiveLosses: true,
+    executionMode: data["execution_mode"] === "autonomous" ? "autonomous" : "manual",
+    permOpenPositions: boolOf(data["perm_open_positions"]),
+    permClosePositions: boolOf(data["perm_close_positions"]),
+    permModifyOrders: boolOf(data["perm_modify_orders"]),
+    permManageProtective: boolOf(data["perm_manage_protective"]),
+    permExecuteStrategies: boolOf(data["perm_execute_strategies"]),
+    withdrawalsLocked: true,
+    environmentChoice: data["environment_choice"] === "live" ? "live" : "paper",
+    providerChoice: "robinhood_mcp",
+    peakEquityUsd: numOrNull(data["peak_equity_usd"]),
+    consecutiveLosses: Math.max(0, numOrNull(data["consecutive_losses"]) ?? 0),
+    permissionsConfirmed: boolOf(data["permissions_confirmed"]),
+  };
+}
+
+export async function loadLiveSections(userId: string): Promise<LiveTradingSections> {
+  const { supabaseAdmin: db } = await import("@/integrations/supabase/client.server");
+  const { data } = await db.from("unified_trading_configs").select("*").eq("user_id", userId).maybeSingle();
+  return sectionsFromRow(data);
+}
+
+export async function saveLiveSectionsFor(
+  userId: string,
+  input: LiveSectionsInput,
+): Promise<{ ok: boolean; errors: readonly string[]; sections: LiveTradingSections; detail: string }> {
+  const { validateLiveSections } = await import("@/domain/live-sections");
+  const current = await loadLiveSections(userId);
+  const candidate: LiveTradingSections = {
+    ...current,
+    ...input,
+    pauseOnMaxDailyLoss: true,
+    pauseOnPeakDrawdown: true,
+    pauseOnConsecutiveLosses: true,
+    withdrawalsLocked: true,
+    providerChoice: "robinhood_mcp",
+    peakEquityUsd: current.peakEquityUsd,
+    consecutiveLosses: current.consecutiveLosses,
+  };
+  let knownEquityUsd: number | null = null;
+  try {
+    const { supabaseAdmin: db } = await import("@/integrations/supabase/client.server");
+    const { readVenueFunds } = await import("@/lib/funds.server");
+    const funds = await readVenueFunds(db, userId, "robinhood");
+    if (funds?.connected) knownEquityUsd = funds.totalUsd ?? funds.availableUsd ?? null;
+  } catch {
+    knownEquityUsd = null;
+  }
+  const errors = [...validateLiveSections(candidate, knownEquityUsd)];
+  if (input.maxLossPerTradeUsd !== null && input.maxDailyLossUsd !== null && input.maxLossPerTradeUsd > input.maxDailyLossUsd) {
+    errors.push("Max risk per trade cannot exceed max daily loss.");
+  }
+  if (errors.length > 0) {
+    return { ok: false, errors, sections: current, detail: errors[0] ?? "Configuration invalid." };
+  }
+  const peakEquityUsd =
+    knownEquityUsd !== null && knownEquityUsd > 0
+      ? Math.max(current.peakEquityUsd ?? 0, knownEquityUsd)
+      : current.peakEquityUsd;
+  const { supabaseAdmin: db } = await import("@/integrations/supabase/client.server");
+  const { error } = await db.from("unified_trading_configs").upsert(
+    {
+      user_id: userId,
+      max_allocated_capital_usd: input.maxAllocatedCapitalUsd,
+      per_trade_amount_usd: input.perTradeAmountUsd,
+      reserve_balance_usd: input.reserveBalanceUsd,
+      max_total_exposure_usd: input.maxTotalExposureUsd,
+      approved_instruments: [...input.approvedInstruments],
+      position_sizing_method: input.sizingMethod,
+      fixed_asset_quantity: input.fixedAssetQuantity,
+      percent_of_capital: input.percentOfCapital,
+      max_daily_trades: input.maxDailyTrades,
+      max_slippage_pct: input.maxSlippagePct,
+      order_duration: input.orderDuration,
+      order_types: [...input.orderTypes],
+      strategy_actions: [...input.strategyActions],
+      account_stop_floor_pct: input.accountStopFloorPct,
+      max_consecutive_losses: input.maxConsecutiveLosses,
+      pause_on_max_daily_loss: true,
+      pause_on_peak_drawdown: true,
+      pause_on_consecutive_losses: true,
+      execution_mode: input.executionMode,
+      perm_open_positions: input.permOpenPositions,
+      perm_close_positions: input.permClosePositions,
+      perm_modify_orders: input.permModifyOrders,
+      perm_manage_protective: input.permManageProtective,
+      perm_execute_strategies: input.permExecuteStrategies,
+      withdrawals_locked: true,
+      environment_choice: input.environmentChoice,
+      provider_choice: "robinhood_mcp",
+      peak_equity_usd: peakEquityUsd,
+      permissions_confirmed: input.permissionsConfirmed,
+      max_loss_per_trade_usd: input.maxLossPerTradeUsd,
+      max_daily_loss_usd: input.maxDailyLossUsd,
+      max_drawdown_pct: input.maxDrawdownPct,
+      max_concurrent_positions: input.maxConcurrentPositions,
+      updated_at: new Date().toISOString(),
+    },
+    { onConflict: "user_id" },
+  );
+  if (error) return { ok: false, errors: [error.message], sections: current, detail: "Could not save the live trading configuration." };
+  const sections = await loadLiveSections(userId);
+  return { ok: true, errors: [], sections, detail: "Live trading configuration saved. No order was sent." };
 }
 
 export async function loadUnifiedConfig(userId: string): Promise<UnifiedTradingConfig> {
@@ -330,6 +516,14 @@ export interface UnifiedDashboardSnapshot {
     readonly openPositions: number;
     readonly exposureUsd: number;
   }[];
+  readonly sections: LiveTradingSections;
+  readonly checklist: readonly ChecklistItem[];
+  readonly openPositions: readonly {
+    readonly symbol: string;
+    readonly qty: number;
+    readonly venue: string;
+  }[];
+  readonly brokerApprovalKnown: false;
 }
 
 export async function readUnifiedDashboardFor(userId: string): Promise<UnifiedDashboardSnapshot> {
@@ -351,6 +545,7 @@ export async function readUnifiedDashboardFor(userId: string): Promise<UnifiedDa
     stratRes,
     assignRes,
     posRes,
+    sections,
   ] = await Promise.all([
     loadUnifiedConfig(userId),
     readTradingControl(userId),
@@ -374,9 +569,10 @@ export async function readUnifiedDashboardFor(userId: string): Promise<UnifiedDa
       .order("temp_id", { ascending: true }),
     db
       .from("positions")
-      .select("temp_id,remaining_qty,entry_price")
+      .select("temp_id,symbol,remaining_qty,entry_price,venue")
       .eq("user_id", userId)
       .eq("status", "open"),
+    loadLiveSections(userId),
   ]);
 
   let krakenFreeCashUsd: number | null = null;
@@ -451,13 +647,67 @@ export async function readUnifiedDashboardFor(userId: string): Promise<UnifiedDa
     };
   });
 
+  const { holderEntryProblem } = await import("@/lib/holder-policy.server");
+  const { LIVE_ROUTE_ACTIVE } = await import("@/domain/live-route");
+  const { activationChecklist, strategyLoosenProblems, validateLiveSections } = await import("@/domain/live-sections");
+  let eligible = true;
+  let eligibilityDetail = "Holder eligibility confirmed.";
+  try {
+    const problem = await holderEntryProblem(userId, "live");
+    if (problem) {
+      eligible = false;
+      eligibilityDetail = problem;
+    }
+  } catch {
+    eligible = false;
+    eligibilityDetail = "Eligibility could not be confirmed.";
+  }
+  const armedStrategy = strategies.find((s) => s.armed) ?? null;
+  const sectionErrors = [
+    ...validateLiveSections(sections, robinhoodFreeCashUsd),
+    ...(armedStrategy
+      ? strategyLoosenProblems(
+          {
+            perTradeAmountUsd: sections.perTradeAmountUsd,
+            maxPositionSizeUsd: config.maxPositionSizeUsd,
+            maxDailyExposureUsd: config.maxDailyExposureUsd,
+            accountStopFloorPct: sections.accountStopFloorPct,
+          },
+          {
+            maxStakeUsd: armedStrategy.maxStakeUsd,
+            dailyCapUsd: armedStrategy.dailyCapUsd,
+            stopLossPct: armedStrategy.stopLossPct,
+            trailingStopPct: armedStrategy.trailingStopPct,
+          },
+        )
+      : []),
+  ];
+  const checklistInput: ActivationInput = {
+    providerConnected: Boolean(rhMcp?.connected),
+    accountSelected: Boolean(rhMcp?.connected),
+    eligible,
+    eligibilityDetail,
+    environmentChoice: sections.environmentChoice,
+    liveRouteActive: LIVE_ROUTE_ACTIVE,
+    buyingPowerUsd: robinhoodFreeCashUsd,
+    sections,
+    sectionErrors,
+    strategyArmed: Boolean(armedStrategy),
+    strategyPaperOnly: Boolean(armedStrategy?.paperOnly),
+    strategyName: armedStrategy?.name ?? null,
+    postedTemps: agents.length,
+    globalKillSwitch: appControlsRes.error ? true : appControlsRes.data?.active === true,
+    tradingState: control.state,
+    brokerApprovalKnown: false,
+  };
+
   return {
     config,
     environment: {
       liveEnabled: profileRes.data?.live_enabled === true,
       tradingState: control.state,
       automatic: control.automatic,
-      globalKillSwitch: appControlsRes.error ? true : appControlsRes.data?.active === true,
+      globalKillSwitch: checklistInput.globalKillSwitch,
     },
     balances: {
       krakenConnected: Boolean(krakenCred),
@@ -474,5 +724,53 @@ export async function readUnifiedDashboardFor(userId: string): Promise<UnifiedDa
     },
     strategies,
     agents,
+    sections,
+    checklist: activationChecklist(checklistInput),
+    openPositions: (posRes.data ?? []).map((position) => ({
+      symbol: position.symbol,
+      qty: Number(position.remaining_qty),
+      venue: position.venue,
+    })),
+    brokerApprovalKnown: false as const,
   };
+}
+
+export async function activateLiveFor(
+  userId: string,
+  supabase: import("@supabase/supabase-js").SupabaseClient<import("@/integrations/supabase/types").Database>,
+): Promise<{ ok: boolean; detail: string; blockers: readonly string[] }> {
+  const snap = await readUnifiedDashboardFor(userId);
+  const pending = snap.checklist.filter((item) => !item.ok);
+  if (pending.length > 0) {
+    return { ok: false, detail: "Live trading stays off until every pre-flight check passes.", blockers: pending.map((item) => `${item.label}: ${item.detail}`) };
+  }
+  if (snap.sections.executionMode === "autonomous" && !snap.brokerApprovalKnown) {
+    return { ok: false, detail: "Autonomous mode does not override Robinhood Trade Approvals.", blockers: ["Robinhood Trade Approvals are not confirmed."] };
+  }
+  const armed = snap.strategies.find((strategy) => strategy.armed);
+  if (!armed) return { ok: false, detail: "No armed strategy.", blockers: ["Arm a strategy before activation."] };
+  const { readGoLive } = await import("@/lib/go-live.server");
+  const { requireBalanceConfirmation } = await import("@/lib/balance-gate.server");
+  const confirmationProblem = await requireBalanceConfirmation(userId, "robinhood");
+  if (confirmationProblem) return { ok: false, detail: confirmationProblem, blockers: [confirmationProblem] };
+  const ready = await readGoLive(userId, armed.id, "robinhood");
+  if (ready.blockers.length > 0) return { ok: false, detail: "Live trading was not changed.", blockers: ready.blockers };
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  const { data: ok, error } = await supabaseAdmin.rpc("go_live", {
+    _user_id: userId,
+    _strategy_id: armed.id,
+    _venue: "robinhood",
+    _auto_exit: ready.hasExits,
+    _audit: { accepted: true, source: "live_trading_activation", acknowledgments: ready.acknowledgments, caps: ready.caps, strategyName: ready.strategyName } as never,
+  });
+  if (error || !ok) return { ok: false, detail: "Live trading was not changed.", blockers: ["The account could not be switched on."] };
+  if (snap.sections.executionMode === "manual") {
+    const { applyAuthority } = await import("@/lib/authority.server");
+    const turned = await applyAuthority({ supabase, userId, automatic: false, agreed: false });
+    if (!turned.ok) {
+      await supabaseAdmin.rpc("stop_live", { _user_id: userId, _audit: { accepted: true, source: "manual_authority_rollback" } as never });
+      return { ok: false, detail: "Manual approval could not be kept, so live was switched back off.", blockers: [turned.detail] };
+    }
+  }
+  return { ok: true, detail: "Live trading is on. Open positions were not liquidated.", blockers: [] };
 }

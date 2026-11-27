@@ -81,12 +81,15 @@ export const robinhoodAdapter: VenueAdapter = {
   },
 
   async placeOrder(userId: string, req: VenueOrderRequest) {
-    const { placeLimitBuy } = await import("@/lib/robinhood-api.server");
-    const o = await placeLimitBuy(await keyFor(userId), {
+    // The 15-step gate runs in confirmCore and in Robinhood Agentic equity execution.
+    // Importing it here would cycle through the funds reader back into this adapter.
+    const { placeLimitOrder } = await import("@/lib/robinhood-api.server");
+    const o = await placeLimitOrder(await keyFor(userId), {
       clientOrderId: crypto.randomUUID(),
       symbol: req.symbol,
       quantity: req.volume,
       limitPrice: req.limitPrice,
+      side: req.side,
     }, (await import("@/lib/trading-state.server")).switchGate(userId));
     return { orderId: o.id };
   },

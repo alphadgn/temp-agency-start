@@ -57,6 +57,7 @@ describe("Robinhood Agentic guarded equity execution (mocked, no real orders)", 
     const deps: EquityOrderDeps = {
       readSafetyFacts: async () => ({ facts: { ...healthyFacts(), liveEnabled: false }, mapping: validMapping }),
       withOrderSession,
+      runUnifiedGate: async () => ({ passed: true, code: null, reason: null }),
       recordOrder: async (r) => { recorded.push(r); },
     };
     const res = await executeRobinhoodMcpEquityOrder("holder-1", { symbol: "AAPL", quantity: 1, limitPrice: 190 }, deps);
@@ -82,6 +83,7 @@ describe("Robinhood Agentic guarded equity execution (mocked, no real orders)", 
             return { structuredContent: { status: "accepted", order_id: "rh-ord-99" } };
           },
         }),
+      runUnifiedGate: async () => ({ passed: true, code: null, reason: null }),
       recordOrder: async (r) => { recorded.push(r); },
     };
     const res = await executeRobinhoodMcpEquityOrder("holder-1", { symbol: "aapl", quantity: 2, limitPrice: 195.25 }, deps);
@@ -103,6 +105,7 @@ describe("Robinhood Agentic guarded equity execution (mocked, no real orders)", 
             return { structuredContent: { status: "pending_human_approval", order_id: "rh-pend-1", approval_url: "https://robinhood.com/agentic/approve/1" } };
           },
         }),
+      runUnifiedGate: async () => ({ passed: true, code: null, reason: null }),
       recordOrder: async () => {},
     };
     const res = await executeRobinhoodMcpEquityOrder("holder-1", { symbol: "MSFT", quantity: 1, limitPrice: 400 }, deps);
@@ -122,6 +125,7 @@ describe("Robinhood Agentic guarded equity execution (mocked, no real orders)", 
               ? { structuredContent: { approved: true, review_id: "rev-7" } }
               : { structuredContent: { requires_approval: true, order_id: "rh-pend-2" } },
         }),
+      runUnifiedGate: async () => ({ passed: true, code: null, reason: null }),
       recordOrder: async () => {},
     };
     const res = await executeRobinhoodMcpEquityOrder("holder-1", { symbol: "NVDA", quantity: 1, limitPrice: 120 }, deps);
@@ -146,6 +150,7 @@ describe("Robinhood Agentic guarded equity execution (mocked, no real orders)", 
             return { structuredContent: { approved: true, review_id: "rev-9" } };
           },
         }),
+      runUnifiedGate: async () => ({ passed: true, code: null, reason: null }),
       recordOrder: async () => {},
     };
     const res = await executeRobinhoodMcpEquityOrder("holder-1", { symbol: "AAPL", quantity: 1, limitPrice: 200 }, deps);
@@ -164,11 +169,48 @@ describe("Robinhood Agentic guarded equity execution (mocked, no real orders)", 
           listTools: async () => [reviewTool, driftedPlace],
           callTool: async (name) => { calls.push(name); return {}; },
         }),
+      runUnifiedGate: async () => ({ passed: true, code: null, reason: null }),
       recordOrder: async () => {},
     };
     const res = await executeRobinhoodMcpEquityOrder("holder-1", { symbol: "AAPL", quantity: 1, limitPrice: 200 }, deps);
     expect(calls).toEqual([]);
     expect(res.status).toBe("blocked");
     expect(res.detail).toContain("order_place");
+  });
+
+  it("blocks before any MCP call when the unified safety gate returns a lockout code", async () => {
+    const withOrderSession = vi.fn();
+    const deps: EquityOrderDeps = {
+      readSafetyFacts: async () => ({ facts: healthyFacts(), mapping: validMapping }),
+      withOrderSession,
+      runUnifiedGate: async () => ({ passed: false, code: "CONSECUTIVE_LOSS_LOCKOUT", reason: "Consecutive-loss lockout: 3 losing trades." }),
+      recordOrder: async () => {},
+    };
+    const res = await executeRobinhoodMcpEquityOrder("holder-1", { symbol: "AAPL", side: "sell", quantity: 1, limitPrice: 180 }, deps);
+    expect(res.status).toBe("blocked");
+    expect(res.rejectionCode).toBe("CONSECUTIVE_LOSS_LOCKOUT");
+    expect(withOrderSession).not.toHaveBeenCalled();
+  });
+
+  it("sends a sell through review and place when the safety gate passes", async () => {
+    const seen: unknown[] = [];
+    const deps: EquityOrderDeps = {
+      readSafetyFacts: async () => ({ facts: healthyFacts(), mapping: validMapping }),
+      withOrderSession: async (_uid, work) =>
+        work({
+          listTools: async () => tools,
+          callTool: async (name, args) => {
+            seen.push(args["side"]);
+            if (name === reviewTool.name) return { structuredContent: { approved: true, review_id: "rev-sell" } };
+            return { structuredContent: { status: "accepted", order_id: "rh-sell-1" } };
+          },
+        }),
+      runUnifiedGate: async () => ({ passed: true, code: null, reason: null }),
+      recordOrder: async () => {},
+    };
+    const res = await executeRobinhoodMcpEquityOrder("holder-1", { symbol: "AAPL", side: "sell", quantity: 1, limitPrice: 180 }, deps);
+    expect(res.status).toBe("submitted");
+    expect(seen).toEqual(["sell", "sell"]);
+    expect(res.detail).toContain("SELL");
   });
 });

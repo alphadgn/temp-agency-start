@@ -344,6 +344,20 @@
       "when": 1795601324132,
       "tag": "0048_unified_trading_config_and_safety_gate",
       "breakpoints": true
+    },
+    {
+      "idx": 49,
+      "version": "7",
+      "when": 1795700000000,
+      "tag": "0049_top20_scan_knowledge_base",
+      "breakpoints": true
+    },
+    {
+      "idx": 50,
+      "version": "7",
+      "when": 1795800000000,
+      "tag": "0050_live_config_and_strategy_reports",
+      "breakpoints": true
     }
   ]
 }

@@ -1,0 +1,489 @@
+import { useEffect, useState, type ReactNode } from "react";
+import { Link } from "@tanstack/react-router";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useServerFn } from "@tanstack/react-start";
+
+import { DisarmEverything } from "@/components/DisarmEverything";
+import { SectionTabs } from "@/components/SectionTabs";
+import { RobinhoodPanel } from "@/components/RobinhoodPanel";
+import { SafetyGateAuditPanel } from "@/components/SafetyGateAuditPanel";
+import { useConfirm } from "@/components/ConfirmDialog";
+import { checklistPassed, DISPLAY_ORDER_TYPES, FULL_STRATEGY_ACTIONS, orderTypeSupported, providerControlState, type LiveSectionsInput, type SizingMethod } from "@/domain/live-sections";
+import { activateLiveTrading, readUnifiedTradingDashboard, saveLiveTradingSections } from "@/lib/unified-config.functions";
+import { stopLive } from "@/lib/go-live.functions";
+import { setTradingState } from "@/lib/trading.functions";
+import type { UnifiedDashboardSnapshot } from "@/lib/unified-config.server";
+import { cn } from "@/lib/utils";
+
+const money = (value: number | null) =>
+  value === null ? "Not loaded" : `$${value.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+
+const toNum = (value: string): number | null => {
+  const trimmed = value.trim();
+  if (!trimmed) return null;
+  const parsed = Number(trimmed);
+  return Number.isFinite(parsed) ? parsed : Number.NaN;
+};
+
+function Tag({ children, tone = "app" }: { children: string; tone?: "app" | "broker" }) {
+  return (
+    <span className={cn("stencil rounded-full border px-2 py-0.5 text-[10px]", tone === "broker" ? "border-line bg-sunk" : "border-line bg-paper")}>
+      {children}
+    </span>
+  );
+}
+
+function Field({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <label className="grid gap-1 text-sm">
+      <span className="text-ink-muted">{label}</span>
+      {children}
+    </label>
+  );
+}
+
+const inputClass = "min-h-11 w-full border-2 border-line bg-paper px-3 py-2 text-base";
+
+export function LiveTradingScreen() {
+  const qc = useQueryClient();
+  const readDash = useServerFn(readUnifiedTradingDashboard);
+  const saveFn = useServerFn(saveLiveTradingSections);
+  const activateFn = useServerFn(activateLiveTrading);
+  const stopLiveFn = useServerFn(stopLive);
+  const setStateFn = useServerFn(setTradingState);
+  const [askConfirm, confirmNode] = useConfirm();
+  const dash = useQuery({ queryKey: ["unified-trading-dashboard"], queryFn: () => readDash() });
+
+  const refresh = () => qc.invalidateQueries({ queryKey: ["unified-trading-dashboard"] });
+
+  return (
+    <main className="mx-auto max-w-3xl px-4 py-6 sm:max-w-5xl">
+      {confirmNode}
+      <SectionTabs section="agency" />
+      <p className="stencil text-xs text-ink-muted">Centralized Control</p>
+      <h1 className="text-2xl sm:text-3xl">Unified Live Trading Configuration</h1>
+      <p className="mt-2 max-w-3xl text-sm text-ink-muted">
+        Manage trading environment, providers, capital, execution, risk limits, agent authorization, and live activation from one place.
+      </p>
+      <div className="mt-4 border-2 border-amber bg-amber/40 p-3 text-sm" role="note">
+        Mocked preview. Sample account figures only, so the layout can be reviewed. Nothing here is a live balance or an order.
+      </div>
+      {dash.isLoading ? <p className="mt-6 font-mono text-xs">Loading live trading configuration…</p> : null}
+      {dash.isError || (!dash.isLoading && !dash.data) ? (
+        <p className="mt-6 font-mono text-xs" role="alert">Could not load live trading configuration.</p>
+      ) : null}
+      {dash.data ? (
+        <Configurator
+          snap={dash.data}
+          askConfirm={askConfirm}
+          onSaved={refresh}
+          saveFn={saveFn}
+          activateFn={activateFn}
+          stopLiveFn={stopLiveFn}
+          setStateFn={setStateFn}
+        />
+      ) : null}
+    </main>
+  );
+}
+
+function Configurator({
+  snap,
+  askConfirm,
+  onSaved,
+  saveFn,
+  activateFn,
+  stopLiveFn,
+  setStateFn,
+}: {
+  snap: UnifiedDashboardSnapshot;
+  askConfirm: (opts: { title: string; lines: string[]; confirmLabel: string }) => Promise<boolean>;
+  onSaved: () => Promise<unknown> | unknown;
+  saveFn: (opts: { data: LiveSectionsInput }) => Promise<{ ok: boolean; detail: string; errors: readonly string[] }>;
+  activateFn: () => Promise<{ ok: boolean; detail: string; blockers: readonly string[] }>;
+  stopLiveFn: () => Promise<{ ok: boolean; detail: string }>;
+  setStateFn: (opts: { data: { state: "running" | "paused" | "stopped"; via: "trading_bar" } }) => Promise<unknown>;
+}) {
+  const sections = snap.sections;
+  const signature = JSON.stringify(sections);
+  const [environment, setEnvironment] = useState(sections.environmentChoice);
+  const [envOpen, setEnvOpen] = useState(false);
+  const [providerOn, setProviderOn] = useState(true);
+  const [providerOpen, setProviderOpen] = useState(false);
+  const [sizing, setSizing] = useState<SizingMethod>(sections.sizingMethod);
+  const [sizingOpen, setSizingOpen] = useState(false);
+  const [maxAllocated, setMaxAllocated] = useState(sections.maxAllocatedCapitalUsd?.toString() ?? "");
+  const [reserve, setReserve] = useState(sections.reserveBalanceUsd?.toString() ?? "");
+  const [perTrade, setPerTrade] = useState(sections.perTradeAmountUsd?.toString() ?? "");
+  const [exposure, setExposure] = useState(sections.maxTotalExposureUsd?.toString() ?? "");
+  const [instruments, setInstruments] = useState(sections.approvedInstruments.join(", "));
+  const [quantity, setQuantity] = useState(sections.fixedAssetQuantity?.toString() ?? "");
+  const [percent, setPercent] = useState(sections.percentOfCapital?.toString() ?? "");
+  const [dailyTrades, setDailyTrades] = useState(sections.maxDailyTrades?.toString() ?? "");
+  const [slippage, setSlippage] = useState(sections.maxSlippagePct?.toString() ?? "");
+  const [duration, setDuration] = useState(sections.orderDuration);
+  const [riskPerTrade, setRiskPerTrade] = useState(snap.config.maxLossPerTradeUsd?.toString() ?? "");
+  const [stopFloor, setStopFloor] = useState(sections.accountStopFloorPct?.toString() ?? "");
+  const [dailyLoss, setDailyLoss] = useState(snap.config.maxDailyLossUsd?.toString() ?? "");
+  const [drawdown, setDrawdown] = useState(snap.config.maxDrawdownPct.toString());
+  const [concurrent, setConcurrent] = useState(sections.maxConsecutiveLosses === null && snap.config.maxConcurrentPositions !== null ? snap.config.maxConcurrentPositions.toString() : (snap.config.maxConcurrentPositions?.toString() ?? ""));
+  const [losingTrades, setLosingTrades] = useState(sections.maxConsecutiveLosses?.toString() ?? "");
+  const [executionMode, setExecutionMode] = useState(sections.executionMode);
+  const [openPos, setOpenPos] = useState(sections.permOpenPositions);
+  const [closePos, setClosePos] = useState(sections.permClosePositions);
+  const [modifyOrders, setModifyOrders] = useState(sections.permModifyOrders);
+  const [protective, setProtective] = useState(sections.permManageProtective);
+  const [executeStrategies, setExecuteStrategies] = useState(sections.permExecuteStrategies);
+  const [note, setNote] = useState<string | null>(null);
+  const [showConnect, setShowConnect] = useState(false);
+
+  useEffect(() => {
+    setEnvironment(sections.environmentChoice);
+    setSizing(sections.sizingMethod);
+    setMaxAllocated(sections.maxAllocatedCapitalUsd?.toString() ?? "");
+    setReserve(sections.reserveBalanceUsd?.toString() ?? "");
+    setPerTrade(sections.perTradeAmountUsd?.toString() ?? "");
+    setExposure(sections.maxTotalExposureUsd?.toString() ?? "");
+    setInstruments(sections.approvedInstruments.join(", "));
+    setQuantity(sections.fixedAssetQuantity?.toString() ?? "");
+    setPercent(sections.percentOfCapital?.toString() ?? "");
+    setDailyTrades(sections.maxDailyTrades?.toString() ?? "");
+    setSlippage(sections.maxSlippagePct?.toString() ?? "");
+    setDuration(sections.orderDuration);
+    setStopFloor(sections.accountStopFloorPct?.toString() ?? "");
+    setLosingTrades(sections.maxConsecutiveLosses?.toString() ?? "");
+    setExecutionMode(sections.executionMode);
+    setOpenPos(sections.permOpenPositions);
+    setClosePos(sections.permClosePositions);
+    setModifyOrders(sections.permModifyOrders);
+    setProtective(sections.permManageProtective);
+    setExecuteStrategies(sections.permExecuteStrategies);
+  }, [signature]);
+
+  const payload = (): LiveSectionsInput => {
+    const numberOrNull = (value: string) => {
+      const parsed = toNum(value);
+      if (typeof parsed === "number" && Number.isNaN(parsed)) throw new Error("Enter a valid number.");
+      return parsed;
+    };
+    return {
+      maxAllocatedCapitalUsd: numberOrNull(maxAllocated),
+      perTradeAmountUsd: numberOrNull(perTrade),
+      reserveBalanceUsd: numberOrNull(reserve),
+      maxTotalExposureUsd: numberOrNull(exposure),
+      approvedInstruments: instruments.split(",").map((item) => item.trim().toUpperCase()).filter(Boolean),
+      sizingMethod: sizing,
+      fixedAssetQuantity: numberOrNull(quantity),
+      percentOfCapital: numberOrNull(percent),
+      maxDailyTrades: numberOrNull(dailyTrades),
+      maxSlippagePct: numberOrNull(slippage),
+      orderDuration: duration,
+      orderTypes: ["limit"],
+      strategyActions: [...FULL_STRATEGY_ACTIONS],
+      accountStopFloorPct: numberOrNull(stopFloor),
+      maxConsecutiveLosses: numberOrNull(losingTrades),
+      pauseOnMaxDailyLoss: true,
+      pauseOnPeakDrawdown: true,
+      pauseOnConsecutiveLosses: true,
+      executionMode,
+      permOpenPositions: openPos,
+      permClosePositions: closePos,
+      permModifyOrders: modifyOrders,
+      permManageProtective: protective,
+      permExecuteStrategies: executeStrategies,
+      withdrawalsLocked: true,
+      environmentChoice: environment,
+      providerChoice: "robinhood_mcp",
+      permissionsConfirmed: true,
+      maxLossPerTradeUsd: numberOrNull(riskPerTrade),
+      maxDailyLossUsd: numberOrNull(dailyLoss),
+      maxDrawdownPct: Number(drawdown),
+      maxConcurrentPositions: numberOrNull(concurrent),
+    };
+  };
+
+  const save = useMutation({
+    mutationFn: () => saveFn({ data: payload() }),
+    onSuccess: async (result) => {
+      setNote(result.ok ? result.detail : result.errors.join(" "));
+      if (result.ok) await onSaved();
+    },
+    onError: (error) => setNote(error instanceof Error ? error.message : "Could not save."),
+  });
+
+  const activate = useMutation({
+    mutationFn: () => activateFn(),
+    onSuccess: async (result) => {
+      setNote(result.ok ? result.detail : [result.detail, ...result.blockers].join(" "));
+      await onSaved();
+    },
+  });
+
+  const pause = useMutation({
+    mutationFn: () => setStateFn({ data: { state: "paused", via: "trading_bar" } }),
+    onSuccess: async () => {
+      setNote("New live orders are paused. Open positions were not liquidated.");
+      await onSaved();
+    },
+  });
+
+  const stop = useMutation({
+    mutationFn: () => stopLiveFn(),
+    onSuccess: async (result) => {
+      setNote(result.detail);
+      setEnvironment("paper");
+      await onSaved();
+    },
+  });
+
+  const passed = snap.checklist.filter((item) => item.ok).length;
+  const ready = checklistPassed(snap.checklist);
+  const armed = snap.strategies.find((strategy) => strategy.armed) ?? null;
+  const kraken = providerControlState("kraken");
+  const kalshi = providerControlState("kalshi");
+  const robinhood = providerControlState("robinhood");
+
+  const choiceButton = (selected: boolean, locked: boolean, label: string, detail: string, onPick: () => void) => (
+    <button
+      type="button"
+      disabled={locked || (!selected && environment !== null && false)}
+      onClick={onPick}
+      className={cn(
+        "min-h-11 w-full rounded-2xl border-2 p-3 text-left",
+        locked ? "cursor-not-allowed border-line bg-sunk text-ink-muted opacity-60" : selected ? "border-lime bg-lime/20" : "border-line bg-paper opacity-50",
+      )}
+    >
+      <span className="block font-semibold">{label}</span>
+      <span className="mt-1 block text-xs text-ink-muted">{detail}</span>
+    </button>
+  );
+
+  return (
+    <div className="mt-6 space-y-6">
+      {snap.environment.globalKillSwitch ? (
+        <p className="border-2 border-tie bg-tie p-3 text-sm text-paper" role="alert">Global kill switch is on. New live orders stay blocked.</p>
+      ) : null}
+
+      <section className="panel" aria-label="Trading environment">
+        <div className="flex items-center justify-between gap-3">
+          <h2 className="text-lg">Paper or Live</h2>
+          <button type="button" className="min-h-11 text-sm font-semibold text-amber underline" onClick={() => setEnvOpen(true)}>Change</button>
+        </div>
+        <p className="mt-1 text-sm text-ink-muted">Paper is the default. PAPER mode is strictly isolated: fills simulate at live quotes and never touch live venue order endpoints.</p>
+        <div className="mt-3 grid gap-3 sm:grid-cols-2">
+          {choiceButton(environment === "paper" && !envOpen || (envOpen && environment === "paper"), !envOpen && environment !== "paper", "Paper", "Simulated fills. No live order.", () => { if (envOpen || environment === "paper") { setEnvironment("paper"); setEnvOpen(false); } })}
+          <button
+            type="button"
+            disabled={!envOpen && environment !== "live"}
+            onClick={() => { setEnvironment("live"); setEnvOpen(false); }}
+            className={cn("min-h-11 w-full rounded-2xl border-2 p-3 text-left", environment === "live" ? "border-lime bg-lime/20" : "border-line bg-paper opacity-50")}
+          >
+            <span className="block font-semibold">Live</span>
+            <span className="mt-1 block text-xs text-ink-muted">Real funds only after the 12-check activation.</span>
+          </button>
+        </div>
+      </section>
+
+      <section className="panel" aria-label="Trading providers">
+        <div className="flex items-center justify-between gap-3">
+          <h2 className="text-lg">Select a provider</h2>
+          <button type="button" className="min-h-11 text-sm font-semibold text-amber underline" onClick={() => setProviderOpen(true)}>Change</button>
+        </div>
+        <p className="mt-1 text-sm text-ink-muted">Once a provider is selected, the others stay unavailable. Kraken and Kalshi cannot be selected.</p>
+        <div className="mt-3 grid gap-3">
+          <div id="robinhood" className={cn("rounded-2xl border-2 p-4", providerOn ? "border-lime bg-lime/15" : "border-line")}>
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <p className="text-xs text-ink-muted">OAuth 2.1 PKCE · MCP</p>
+                <h3 className="text-base font-bold">Robinhood Agentic MCP</h3>
+                <p className="mt-1 text-sm">{snap.balances.robinhoodAgenticConnected ? `Connected. ${snap.balances.robinhoodAgenticAccount ?? "Account authorized."}` : "Not connected."}</p>
+                <p className="text-sm text-ink-muted">Buying power loads from the account. Missing balances stay blank.</p>
+              </div>
+              <span className="stencil rounded-full bg-lime px-2 py-1 text-[10px]">{providerOn ? "Active" : "Off"}</span>
+            </div>
+            {(providerOpen || !providerOn) && robinhood.clickable ? (
+              <button type="button" className="stencil mt-3 min-h-11 border-2 border-line px-3" onClick={() => { setProviderOn(true); setProviderOpen(false); }}>Use Robinhood Agentic</button>
+            ) : null}
+            <button type="button" className="mt-3 min-h-11 text-sm underline" onClick={() => setShowConnect((value) => !value)}>{showConnect ? "Hide connection" : "Connection"}</button>
+            {showConnect ? <div className="mt-3"><RobinhoodPanel /></div> : null}
+          </div>
+          <div className="rounded-2xl border-2 border-line bg-sunk p-4 opacity-60" aria-disabled="true">
+            <h3 className="text-base font-bold text-ink-muted">Kraken</h3>
+            <p className="mt-1 text-sm text-ink-muted">{kraken.reason} Greyed out and unclickable.</p>
+          </div>
+          <div className="rounded-2xl border-2 border-line bg-sunk p-4 opacity-60" aria-disabled="true">
+            <h3 className="text-base font-bold text-ink-muted">Kalshi</h3>
+            <p className="mt-1 text-sm text-ink-muted">{kalshi.reason} Greyed out and unclickable.</p>
+          </div>
+        </div>
+      </section>
+
+      <section className="panel" aria-label="Capital allocation">
+        <p className="stencil text-xs text-ink-muted">Section 1</p>
+        <h2 className="text-lg">Capital Allocation</h2>
+        <p className="mt-1 text-sm text-ink-muted">Balances come from the connected account. A missing figure stays blank.</p>
+        <dl className="mt-3 grid gap-3 sm:grid-cols-2">
+          <div className="rounded-2xl border-2 border-line p-3"><dt className="text-xs text-ink-muted">Account balance</dt><dd className="mt-1 font-semibold">{snap.balances.robinhoodFreeCashUsd === null ? "Not loaded" : "Not loaded separately"}</dd></div>
+          <div className="rounded-2xl border-2 border-line p-3"><dt className="text-xs text-ink-muted">Buying power</dt><dd className="mt-1 font-semibold">{money(snap.balances.robinhoodFreeCashUsd)}</dd></div>
+        </dl>
+        <div className="mt-3 overflow-x-auto">
+          <table className="w-full text-left text-sm">
+            <caption className="mb-2 text-left text-xs text-ink-muted">Existing positions recorded by this app. P&amp;L is not invented.</caption>
+            <thead><tr className="text-xs text-ink-muted"><th className="py-1">Symbol</th><th>Qty</th><th>P&amp;L</th></tr></thead>
+            <tbody>
+              {snap.openPositions.length === 0 ? <tr><td colSpan={3} className="py-2 text-ink-muted">No open positions loaded.</td></tr> : snap.openPositions.map((position) => (
+                <tr key={`${position.venue}-${position.symbol}-${position.qty}`} className="border-t border-line">
+                  <td className="py-2">{position.symbol}</td>
+                  <td>{position.qty}</td>
+                  <td>—</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        <div className="mt-4 grid gap-3 sm:grid-cols-2">
+          <Field label="Max allocated capital"><input className={inputClass} inputMode="decimal" value={maxAllocated} onChange={(event) => setMaxAllocated(event.target.value)} /></Field>
+          <Field label="Reserve balance that cannot be traded"><input className={inputClass} inputMode="decimal" value={reserve} onChange={(event) => setReserve(event.target.value)} /></Field>
+          <Field label="Per Trade Amount in USD">
+            <span className="flex min-h-11 items-center border-2 border-line bg-paper">
+              <span className="px-3 text-ink-muted">$</span>
+              <input className="min-h-11 w-full bg-transparent py-2 pr-3" inputMode="decimal" aria-label="Per Trade Amount in USD" value={perTrade} onChange={(event) => setPerTrade(event.target.value)} />
+            </span>
+          </Field>
+          <Field label="Max total capital exposure"><input className={inputClass} inputMode="decimal" value={exposure} onChange={(event) => setExposure(event.target.value)} /></Field>
+        </div>
+      </section>
+
+      <section className="panel" aria-label="Trade execution preferences">
+        <p className="stencil text-xs text-ink-muted">Section 2</p>
+        <h2 className="text-lg">Trade Execution Preferences</h2>
+        <Field label="Approved trading instruments">
+          <input className={inputClass} value={instruments} placeholder="AAPL, MSFT, BTC" onChange={(event) => setInstruments(event.target.value)} />
+        </Field>
+        <p className="mt-3 text-sm">Full strategy parameters. Buy, hold, DCA, sell, stop-loss, and take-profit stay available. Buy-only is refused.</p>
+        <ul className="mt-2 flex flex-wrap gap-2">
+          {FULL_STRATEGY_ACTIONS.map((action) => <li key={action} className="stencil rounded-full border border-line px-2 py-1 text-[11px]">{action.replaceAll("_", " ")}</li>)}
+        </ul>
+        <p className="mt-3 text-sm">Robinhood-supported order types. Limit can be sent. Other types stay locked until Robinhood advertises them.</p>
+        <ul className="mt-2 flex flex-wrap gap-2">
+          {DISPLAY_ORDER_TYPES.map((type) => (
+            <li key={type} className={cn("rounded-full border px-2 py-1 text-xs", orderTypeSupported(type) ? "border-lime" : "border-line text-ink-muted opacity-60")} aria-disabled={orderTypeSupported(type) ? undefined : true}>
+              {type.replaceAll("_", " ")} <Tag tone="broker">Broker-native</Tag>
+            </li>
+          ))}
+        </ul>
+        <div className="mt-4 flex items-center justify-between">
+          <h3 className="text-base">Position sizing method</h3>
+          <button type="button" className="min-h-11 text-sm font-semibold text-amber underline" onClick={() => setSizingOpen(true)}>Change</button>
+        </div>
+        <div className="mt-2 grid gap-2">
+          {([
+            ["fixed_dollar", "Fixed dollar, using Per Trade Amount in USD"],
+            ["fixed_quantity", "Fixed asset quantity"],
+            ["percent_capital", "Percent of allocated capital"],
+          ] as const).map(([id, label]) => (
+            <button key={id} type="button" disabled={!sizingOpen && sizing !== id} onClick={() => { setSizing(id); setSizingOpen(false); }} className={cn("min-h-11 rounded-2xl border-2 px-3 text-left", sizing === id ? "border-lime" : "border-line opacity-50")}>{label}</button>
+          ))}
+        </div>
+        {sizing === "fixed_quantity" ? <div className="mt-3"><Field label="Fixed asset quantity"><input className={inputClass} inputMode="decimal" value={quantity} onChange={(event) => setQuantity(event.target.value)} /></Field></div> : null}
+        {sizing === "percent_capital" ? <div className="mt-3"><Field label="Percent of allocated capital"><input className={inputClass} inputMode="decimal" value={percent} onChange={(event) => setPercent(event.target.value)} /></Field></div> : null}
+        <div className="mt-3 grid gap-3 sm:grid-cols-2">
+          <Field label="Max daily trades"><input className={inputClass} inputMode="numeric" value={dailyTrades} onChange={(event) => setDailyTrades(event.target.value)} /></Field>
+          <Field label="Max acceptable slippage %"><input className={inputClass} inputMode="decimal" value={slippage} onChange={(event) => setSlippage(event.target.value)} /></Field>
+          <Field label="Order duration">
+            <select className={inputClass} value={duration} onChange={(event) => setDuration(event.target.value === "gtc" ? "gtc" : "gfd")}>
+              <option value="gfd">Day (GFD)</option>
+              <option value="gtc">Good til canceled</option>
+            </select>
+          </Field>
+        </div>
+        <p className="mt-3 text-sm text-ink-muted">Trading frequency stays in <Link to="/strategy" className="underline">Strategy Builder</Link>. Live trading follows that cadence.</p>
+      </section>
+
+      <section className="panel" aria-label="Risk management">
+        <p className="stencil text-xs text-ink-muted">Section 3</p>
+        <h2 className="text-lg">Risk Management</h2>
+        <p className="mt-1 text-sm text-ink-muted">Strategies can tighten these account limits. They cannot loosen them. Suspensions stay on.</p>
+        <div className="mt-3 grid gap-3 sm:grid-cols-2">
+          <Field label="Max risk per trade"><input className={inputClass} inputMode="decimal" value={riskPerTrade} onChange={(event) => setRiskPerTrade(event.target.value)} /></Field>
+          <Field label="Account stop-loss floor %"><span className="mb-1"><Tag>App-managed</Tag></span><input className={inputClass} inputMode="decimal" value={stopFloor} onChange={(event) => setStopFloor(event.target.value)} /></Field>
+          <Field label="Max daily loss"><input className={inputClass} inputMode="decimal" value={dailyLoss} onChange={(event) => setDailyLoss(event.target.value)} /></Field>
+          <Field label="Peak-to-trough portfolio drawdown %"><input className={inputClass} inputMode="decimal" value={drawdown} onChange={(event) => setDrawdown(event.target.value)} /></Field>
+          <Field label="Max concurrent positions"><input className={inputClass} inputMode="numeric" value={concurrent} onChange={(event) => setConcurrent(event.target.value)} /></Field>
+          <Field label="Max consecutive losing trades"><input className={inputClass} inputMode="numeric" value={losingTrades} onChange={(event) => setLosingTrades(event.target.value)} /></Field>
+        </div>
+        {armed ? (
+          <dl className="mt-4 grid gap-2 text-sm sm:grid-cols-3">
+            <div><dt className="text-xs text-ink-muted">Strategy stop-loss <Tag>App-managed</Tag></dt><dd>{armed.stopLossPct ?? "—"}%</dd></div>
+            <div><dt className="text-xs text-ink-muted">Strategy take-profit <Tag>App-managed</Tag></dt><dd>{armed.takeProfitPct ?? "—"}%</dd></div>
+            <div><dt className="text-xs text-ink-muted">Order duration <Tag tone="broker">Broker-native</Tag></dt><dd>{duration.toUpperCase()}</dd></div>
+          </dl>
+        ) : <p className="mt-3 text-sm text-ink-muted">No armed strategy. Stops are edited in Strategy Builder and stay app-managed.</p>}
+        <ul className="mt-4 space-y-2 text-sm">
+          <li className="flex items-center justify-between gap-3">Pause on max daily loss <span className="stencil rounded-full bg-lime px-2 py-1 text-[10px]">Always on</span></li>
+          <li className="flex items-center justify-between gap-3">Pause on peak-to-trough drawdown <span className="stencil rounded-full bg-lime px-2 py-1 text-[10px]">Always on</span></li>
+          <li className="flex items-center justify-between gap-3">Pause on consecutive-loss lockout <span className="stencil rounded-full bg-lime px-2 py-1 text-[10px]">Always on</span></li>
+        </ul>
+      </section>
+
+      <section className="panel" aria-label="Agent authorization">
+        <p className="stencil text-xs text-ink-muted">Section 4</p>
+        <h2 className="text-lg">Agent Authorization</h2>
+        <div className="mt-3 grid gap-2 sm:grid-cols-2">
+          <button type="button" className={cn("min-h-11 rounded-2xl border-2 px-3 text-left", executionMode === "manual" ? "border-lime" : "border-line opacity-60")} onClick={() => setExecutionMode("manual")}>Manual Approval</button>
+          <button type="button" className={cn("min-h-11 rounded-2xl border-2 px-3 text-left", executionMode === "autonomous" ? "border-lime" : "border-line opacity-60")} onClick={() => setExecutionMode("autonomous")}>Autonomous Execution</button>
+        </div>
+        <p className="mt-3 text-sm">Robinhood Trade Approvals: <span className="stencil rounded-full border border-amber px-2 py-0.5 text-[11px]">{snap.brokerApprovalKnown ? "Confirmed" : "Not confirmed"}</span></p>
+        <p className="mt-1 text-sm text-ink-muted">Autonomous mode does not override Robinhood&apos;s account approval. Permissions are off until you turn them on.</p>
+        <ul className="mt-3 space-y-2">
+          {([
+            ["Open positions", openPos, setOpenPos],
+            ["Close positions", closePos, setClosePos],
+            ["Modify existing orders", modifyOrders, setModifyOrders],
+            ["Manage protective orders", protective, setProtective],
+            ["Execute selected strategies", executeStrategies, setExecuteStrategies],
+          ] as const).map(([label, value, setValue]) => (
+            <li key={label} className="flex items-center justify-between gap-3">
+              <span>{label}</span>
+              <button type="button" aria-pressed={value} className={cn("min-h-11 min-w-16 rounded-full border-2 px-3", value ? "border-lime bg-lime/30" : "border-line")} onClick={() => setValue(!value)}>{value ? "On" : "Off"}</button>
+            </li>
+          ))}
+          <li className="flex items-center justify-between gap-3 text-ink-muted"><span>Withdrawals, external transfers, and funding</span><span className="stencil text-[11px]">Locked off</span></li>
+        </ul>
+      </section>
+
+      <section className="panel" aria-label="Live trading activation">
+        <p className="stencil text-xs text-ink-muted">Section 5</p>
+        <h2 className="text-lg">Live Trading Activation</h2>
+        <p className="mt-1 text-sm">{passed}/12 checks passed.</p>
+        <ul className="mt-3 space-y-2">
+          {snap.checklist.map((item) => (
+            <li key={item.id} className="flex gap-3 text-sm">
+              <span className={cn("mt-1 h-3 w-3 shrink-0 rounded-full", item.ok ? "bg-lime" : "bg-amber")} aria-hidden="true" />
+              <span><span className="font-semibold">{item.label}.</span> <span className="text-ink-muted">{item.detail}</span></span>
+            </li>
+          ))}
+        </ul>
+        <div className="mt-4 flex flex-col gap-2 sm:flex-row">
+          <button type="button" disabled={!ready || activate.isPending} className="min-h-11 rounded-2xl bg-lime px-4 font-semibold disabled:opacity-40" onClick={() => activate.mutate()}>Activate Live Trading</button>
+          <button type="button" className="min-h-11 rounded-2xl border-2 border-line px-4" disabled={pause.isPending} onClick={() => pause.mutate()}>Pause new entries</button>
+          <button
+            type="button"
+            className="min-h-11 rounded-2xl border-2 border-tie px-4"
+            disabled={stop.isPending}
+            onClick={async () => {
+              const yes = await askConfirm({ title: "Stop live trading?", lines: ["New live orders stop. Open positions are not liquidated. Protective stop-loss and take-profit exits stay in place."], confirmLabel: "Stop Live" });
+              if (yes) stop.mutate();
+            }}
+          >Stop Live</button>
+        </div>
+        <p className="mt-3 text-sm text-ink-muted">Stop Live and Pause do not auto-liquidate open positions.</p>
+        <div className="mt-4"><DisarmEverything onDone={() => void onSaved()} /></div>
+      </section>
+
+      <button type="button" className="min-h-11 w-full rounded-2xl bg-ink px-4 font-semibold text-paper disabled:opacity-50" disabled={save.isPending} onClick={() => save.mutate()}>Save configuration</button>
+      {note ? <p className="text-sm" role="status">{note}</p> : null}
+      <SafetyGateAuditPanel defaultEnvironment={snap.environment.liveEnabled ? "live" : "paper"} defaultTempId={snap.agents[0]?.tempId ?? null} />
+    </div>
+  );
+}

@@ -2,6 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { liveSectionsInputSchema } from "@/domain/live-sections";
 import { PROVIDERS, unifiedConfigInputSchema } from "@/domain/unified-config";
 import type { UnifiedDashboardSnapshot } from "@/lib/unified-config.server";
 import type { SafetyGateAuditRow } from "@/lib/safety-gate.server";
@@ -33,6 +34,21 @@ export const saveUnifiedTradingConfig = createServerFn({ method: "POST" })
   .handler(async ({ context, data }) => {
     const { saveUnifiedConfigFor } = await import("@/lib/unified-config.server");
     return saveUnifiedConfigFor(context.userId, data.config, data.strategyPatch ?? null);
+  });
+
+export const saveLiveTradingSections = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) => liveSectionsInputSchema.parse(d))
+  .handler(async ({ context, data }) => {
+    const { saveLiveSectionsFor } = await import("@/lib/unified-config.server");
+    return saveLiveSectionsFor(context.userId, { ...data, permissionsConfirmed: true });
+  });
+
+export const activateLiveTrading = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const { activateLiveFor } = await import("@/lib/unified-config.server");
+    return activateLiveFor(context.userId, context.supabase);
   });
 
 export const toggleUnifiedSuspension = createServerFn({ method: "POST" })

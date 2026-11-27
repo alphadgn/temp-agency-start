@@ -5,11 +5,7 @@
  */
 import { ema, rsi, sma } from "@/domain/indicators";
 
-export const WATCHLIST = [
-  { asset: "BTC", krakenPair: "XBTUSD" },
-  { asset: "ETH", krakenPair: "ETHUSD" },
-  { asset: "SOL", krakenPair: "SOLUSD" },
-] as const;
+export { WATCHLIST } from "@/domain/scan-watchlist";
 
 export const RUN_EVERY_MS = 4 * 60 * 60 * 1000;
 

@@ -3,11 +3,14 @@ import { describe, expect, it } from "vitest";
 import { assess, runSlot, WATCHLIST } from "@/domain/market-conditions";
 import { severityOf } from "@/domain/notifications";
 
-const bars = (closes: number[]) => closes.map((c) => ({ high: c * 1.01, low: c * 0.99, close: c, volume: 10 }));
+const bars = (closes: number[]) =>
+  closes.map((c) => ({ high: c * 1.01, low: c * 0.99, close: c, volume: 10 }));
 
 describe("market conditions", () => {
-  it("watches BTC, ETH and SOL", () => {
-    expect(WATCHLIST.map((w) => w.asset)).toEqual(["BTC", "ETH", "SOL"]);
+  it("starts from BTC, ETH and SOL and now watches 20 Kraken USD pairs", () => {
+    expect(WATCHLIST.slice(0, 3).map((w) => w.asset)).toEqual(["BTC", "ETH", "SOL"]);
+    expect(WATCHLIST).toHaveLength(20);
+    expect(new Set(WATCHLIST.map((w) => w.altname)).size).toBe(20);
   });
   it("one run per 4-hour slot", () => {
     expect(runSlot(Date.UTC(2026, 10, 7, 5, 59))).toBe("2026-11-07T04:00:00.000Z");

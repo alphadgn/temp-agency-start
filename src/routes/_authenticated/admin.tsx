@@ -1,4 +1,6 @@
 import { useRef, useState } from "react";
+import { KnowledgeBaseAdmin } from "@/components/KnowledgeBaseAdmin";
+import { StrategyReportsAdmin } from "@/components/StrategyReportsAdmin";
 import { V14ResearchAdmin } from "@/components/V14ResearchAdmin";
 import { Benchmark72hPanel } from "@/components/Benchmark72hPanel";
 import { AdminCategoryHealth } from "@/components/CategoryHealthPanel";
@@ -42,7 +44,7 @@ export const Route = createFileRoute("/_authenticated/admin")({
   component: AdminPage,
 });
 
-type Tab = "overview" | "users" | "health" | "controls" | "audit" | "venue rules" | "category health" | "Think Tank" | "72h benchmark" | "flag log";
+type Tab = "overview" | "users" | "health" | "controls" | "audit" | "venue rules" | "category health" | "Think Tank" | "72h benchmark" | "flag log" | "knowledge base" | "Strategy Reports";
 
 function FlagLog({ canWrite }: { canWrite: boolean }) {
   const list = useServerFn(adminFlagLog);
@@ -99,7 +101,7 @@ function AdminPage() {
   const [tab, setTab] = useState<Tab>("overview");
   if (isLoading) return <main className="mx-auto max-w-6xl px-4 py-6 font-mono text-xs text-ink-muted">Reading.</main>;
   if (!staff?.isStaff) return <NotFoundLike />;
-  const tabs: Tab[] = ["overview", "users", "health", "category health", "venue rules", "flag log", "Think Tank", ...(staff.role === "super_admin" ? (["72h benchmark", "controls"] as Tab[]) : []), ...(staff.role !== "support" ? (["audit"] as Tab[]) : [])];
+  const tabs: Tab[] = ["overview", "users", "health", "category health", "venue rules", "flag log", "Think Tank", ...(staff.role === "super_admin" ? (["knowledge base", "72h benchmark", "Strategy Reports", "controls"] as Tab[]) : []), ...(staff.role !== "support" ? (["audit"] as Tab[]) : [])];
   return (
     <main className="mx-auto max-w-6xl px-4 py-6">
       <h1 className="text-[clamp(1.5rem,7vw,1.875rem)]">Admin</h1>
@@ -125,6 +127,8 @@ function AdminPage() {
           </>
         )}
         {tab === "category health" && <AdminCategoryHealth />}
+        {tab === "knowledge base" && staff.role === "super_admin" && <KnowledgeBaseAdmin />}
+        {tab === "Strategy Reports" && staff.role === "super_admin" && <StrategyReportsAdmin />}
         {tab === "72h benchmark" && staff.role === "super_admin" && <Benchmark72hPanel />}
         {tab === "flag log" && <FlagLog canWrite={staff.role === "super_admin"} />}
         {tab === "controls" && <Controls />}

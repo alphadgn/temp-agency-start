@@ -29,6 +29,7 @@ export function RobinhoodEquityOrderPanel({ accountLabel }: { accountLabel: stri
   const [qty, setQty] = useState("");
   const [limitPrice, setLimitPrice] = useState("");
   const [tif, setTif] = useState<"gfd" | "gtc">("gfd");
+  const [side, setSide] = useState<"buy" | "sell">("buy");
   const [askConfirm, confirmNode] = useConfirm();
 
   const cleanSymbol = symbol.trim().toUpperCase();
@@ -44,7 +45,7 @@ export function RobinhoodEquityOrderPanel({ accountLabel }: { accountLabel: stri
   const submitM = useMutation({
     mutationFn: () =>
       submitOrder({
-        data: { symbol: cleanSymbol, side: "buy", orderType: "limit", quantity: qtyNum, limitPrice: priceNum, timeInForce: tif },
+        data: { symbol: cleanSymbol, side, orderType: "limit", quantity: qtyNum, limitPrice: priceNum, timeInForce: tif },
       }),
     onSuccess: () => qc.invalidateQueries({ queryKey: ["robinhood-mcp-equity-orders"] }),
   });
@@ -60,9 +61,9 @@ export function RobinhoodEquityOrderPanel({ accountLabel }: { accountLabel: stri
   async function handleSubmit() {
     if (!canSubmit || estNotional === null) return;
     const yes = await askConfirm({
-      title: `Submit live equity order: BUY ${qtyNum} ${cleanSymbol}?`,
+      title: `Submit live equity order: ${side.toUpperCase()} ${qtyNum} ${cleanSymbol}?`,
       lines: [
-        `Limit buy $${priceNum.toFixed(2)} (${tif.toUpperCase()}), estimated cost $${estNotional.toFixed(2)}.`,
+        `Limit ${side} $${priceNum.toFixed(2)} (${tif.toUpperCase()}), estimated cost $${estNotional.toFixed(2)}.`,
         `Account: ${accountLabel ?? "Dedicated Robinhood Agentic account"} (real funds).`,
         "Robinhood's order-review tool runs first behind all safety gates. Pending human approval is not a fill or an error.",
       ],
@@ -79,7 +80,7 @@ export function RobinhoodEquityOrderPanel({ accountLabel }: { accountLabel: stri
         <MoneyMode mode={r?.liveEnabled ? "live" : "paper"} />
       </div>
       <p className="mt-1 text-xs text-muted-foreground">
-        Buy-only limit orders in your dedicated Robinhood Agentic account. Every order checks all live gates, runs Robinhood's advertised order-review tool, re-checks the kill switch, and then submits.
+        Limit orders in your dedicated Robinhood Agentic account. Buy opens and sell closes. Every order checks the 15-Step Safety Gate, runs Robinhood's advertised order-review tool, re-checks the kill switch, and then submits.
       </p>
 
       {readyQ.isPending ? (
@@ -100,7 +101,14 @@ export function RobinhoodEquityOrderPanel({ accountLabel }: { accountLabel: stri
         </div>
       )}
 
-      <div className="mt-3 grid gap-2 sm:grid-cols-4">
+      <div className="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-5">
+        <label className="block text-xs">
+          Side
+          <select aria-label="Order side" value={side} onChange={(e) => setSide(e.target.value === "sell" ? "sell" : "buy")} className="mt-1 block min-h-11 w-full border-2 border-foreground bg-background px-2 py-1">
+            <option value="buy">Buy</option>
+            <option value="sell">Sell</option>
+          </select>
+        </label>
         <label className="block text-xs">
           Ticker
           <input aria-label="Equity ticker" value={symbol} maxLength={7} placeholder="AAPL" onChange={(e) => { setSymbol(e.target.value.toUpperCase()); quoteM.reset(); }} className="mt-1 block w-full border-2 border-foreground bg-background px-2 py-1 uppercase" />

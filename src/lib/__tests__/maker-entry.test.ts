@@ -12,6 +12,7 @@ describe("Kraken post-only flag (AddOrder oflags=post)", () => {
     expect(orderFields(req, false)["oflags"]).toBeUndefined();
     expect(orderFields({ ...req, postOnly: true }, false)["oflags"]).toBe("post");
     expect(orderFields({ ...req, postOnly: true }, true)).toMatchObject({ oflags: "post", validate: "true", ordertype: "limit", type: "buy" });
+    expect(orderFields({ ...req, side: "sell" }, false)["type"]).toBe("sell");
   });
 });
 

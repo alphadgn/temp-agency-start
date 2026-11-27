@@ -4,7 +4,7 @@ import { LIVE_ROUTE_ACTIVE } from "@/domain/live-route";
 import { slippageBps, strategyRuleSchema, type StrategyRule } from "@/domain/strategy";
 import { strategyDisplayName } from "@/domain/strategy-names";
 import { takeProfitShortfall } from "@/domain/fees";
-import { loadUnifiedConfig } from "@/lib/unified-config.server";
+import { loadLiveSections, loadUnifiedConfig } from "@/lib/unified-config.server";
 
 function readRules(params: unknown): StrategyRule[] {
   const raw = (params as { rules?: unknown[] } | null)?.rules;
@@ -36,6 +36,7 @@ export interface SafetyGateAuditRow {
   readonly totalSteps: number;
   readonly failedStep: number | null;
   readonly rejectionReason: string | null;
+  readonly rejectionCode: string | null;
   readonly orderRef: string | null;
   readonly steps: readonly GateStepResult[];
   readonly createdAt: string;
@@ -81,6 +82,7 @@ export async function runSafetyGateForOrder(
 
   const [
     config,
+    storedSections,
     control,
     plan,
     profileRes,
@@ -92,6 +94,7 @@ export async function runSafetyGateForOrder(
     todayClosedPosRes,
   ] = await Promise.all([
     loadUnifiedConfig(params.userId),
+    loadLiveSections(params.userId),
     readTradingControl(params.userId),
     loadRosterPlan(params.userId),
     db.from("profiles").select("live_enabled").eq("id", params.userId).maybeSingle(),
@@ -204,10 +207,13 @@ export async function runSafetyGateForOrder(
     const pnl = Number(closed.realised_usd ?? 0);
     if (pnl < 0) dailyLossUsd += Math.abs(pnl);
   }
-  const currentDrawdownPct =
+  const todayDrawdownPct =
     equityUsd !== null && equityUsd > 0 && dailyLossUsd > 0
       ? Math.round((dailyLossUsd / equityUsd) * 10_000) / 100
       : 0;
+  const { liveSectionFailures, peakToTroughDrawdownPct } = await import("@/domain/live-sections");
+  const peakDrawdownPct = peakToTroughDrawdownPct(storedSections.peakEquityUsd, equityUsd) ?? 0;
+  const currentDrawdownPct = Math.max(todayDrawdownPct, peakDrawdownPct);
 
   // Armed strategy rules.
   const armed = armedStratRes.data;
@@ -285,6 +291,20 @@ export async function runSafetyGateForOrder(
         : "Venue slippage and pre-flight validation passed"),
     dryRun: params.dryRun,
     orderRef: params.orderRef ?? null,
+    sectionFail: liveSectionFailures({
+      environment: params.environment,
+      provider: params.provider,
+      symbol: params.symbol,
+      side: params.side,
+      stakeUsd: params.stakeUsd,
+      freeCashUsd,
+      sections: {
+        ...storedSections,
+        tradesToday: (todayProposalsRes.data ?? []).length,
+        quotedSlippagePct: null,
+        brokerApprovalKnown: false,
+      },
+    }),
   });
 
   const { data: inserted, error } = await db
@@ -307,6 +327,7 @@ export async function runSafetyGateForOrder(
       passed_count: verdict.passedCount,
       total_steps: verdict.totalSteps,
       failed_step: verdict.failedStep,
+      rejection_code: verdict.rejectionCode,
       rejection_reason: verdict.rejectionReason,
       order_ref: params.orderRef ?? null,
       steps: verdict.steps as unknown as never,
@@ -334,6 +355,7 @@ export async function runSafetyGateForOrder(
     totalSteps: inserted.total_steps,
     failedStep: inserted.failed_step,
     rejectionReason: inserted.rejection_reason,
+    rejectionCode: inserted.rejection_code,
     orderRef: inserted.order_ref,
     steps: Array.isArray(inserted.steps) ? (inserted.steps as unknown as GateStepResult[]) : [],
     createdAt: inserted.created_at,
@@ -373,6 +395,7 @@ export async function listSafetyGateDecisionsFor(
     totalSteps: row.total_steps,
     failedStep: row.failed_step,
     rejectionReason: row.rejection_reason,
+    rejectionCode: row.rejection_code,
     orderRef: row.order_ref,
     steps: Array.isArray(row.steps) ? (row.steps as unknown as GateStepResult[]) : [],
     createdAt: row.created_at,
