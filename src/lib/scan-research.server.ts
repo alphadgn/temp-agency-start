@@ -1,4 +1,5 @@
 import type { FlagSeverity } from "@/domain/flag-log";
+import { findingKeyForAsset, isFindingBlockedFromThinkTank as findingBlocked } from "@/domain/muse-qc";
 
 /**
  * Think Tank packets and Chief of Staff flags for the top-20 scan.
@@ -51,6 +52,28 @@ async function db(name: string): Promise<() => Table> {
 
 const OPEN_FLAG = new Set(["open", "sent_to_researcher", "revised", "failed_recheck"]);
 
+/** Stricken finding keys. Service role only. An unreadable list fails closed. */
+export async function loadBlockedFindingKeys(): Promise<Set<string>> {
+  const query = await db("think_tank_recommendations");
+  const { data, error } = await query()
+    .select("finding_key")
+    .eq("blocked_from_reentry", true)
+    .limit(1000);
+  if (error) throw new Error(error.message);
+  const keys = new Set<string>();
+  for (const row of data ?? []) {
+    const key = String(row["finding_key"] ?? "").trim();
+    if (key) keys.add(key);
+  }
+  return keys;
+}
+
+/** True when this finding was stricken and must not re-enter the Think Tank scan. */
+export async function isFindingBlockedFromThinkTank(findingKey: string): Promise<boolean> {
+  const blocked = await loadBlockedFindingKeys();
+  return findingBlocked(findingKey, blocked);
+}
+
 export async function readPreviousQc(
   assets: readonly string[],
 ): Promise<Map<string, { status: "passed" | "failed_recheck" | "retired"; recheckFails: number }>> {
@@ -97,8 +120,11 @@ export async function readFailurePatterns(assets: readonly string[]): Promise<Ma
 
 export async function writeScanPackets(rows: readonly PacketWrite[]): Promise<void> {
   if (!rows.length) return;
+  const blocked = await loadBlockedFindingKeys();
+  const admitted = rows.filter((row) => !findingBlocked(findingKeyForAsset(row.asset), blocked));
+  if (!admitted.length) return;
   const query = await db("scan_research_packets");
-  const { error } = await query().upsert(rows, {
+  const { error } = await query().upsert(admitted, {
     onConflict: "run_id,asset",
     ignoreDuplicates: true,
   });
@@ -116,8 +142,10 @@ export async function writeScanFlags(flags: readonly ScanFlag[]): Promise<void> 
       .filter((row) => OPEN_FLAG.has(String(row["status"] ?? "")))
       .map((row) => String(row["strategy"] ?? "")),
   );
+  const blocked = await loadBlockedFindingKeys();
   const today = new Date().toISOString().slice(0, 10);
   for (const flag of flags) {
+    if (findingBlocked(findingKeyForAsset(flag.asset), blocked)) continue;
     const strategy = `Top-20 scan ${flag.asset}`;
     if (open.has(strategy)) continue;
     const { error } = await query().insert({

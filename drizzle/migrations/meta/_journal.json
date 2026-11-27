@@ -365,6 +365,13 @@
       "when": 1795800000001,
       "tag": "0051_restore_missing_config_report_schema",
       "breakpoints": true
+    },
+    {
+      "idx": 52,
+      "version": "7",
+      "when": 1795900000000,
+      "tag": "0052_muse_think_tank",
+      "breakpoints": true
     }
   ]
 }

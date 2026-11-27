@@ -39,11 +39,13 @@ import { Route as AuthenticatedRiskRouteImport } from './routes/_authenticated/r
 import { Route as AuthenticatedRiskReviewRouteImport } from './routes/_authenticated/risk-review'
 import { Route as AuthenticatedRobinhoodRouteImport } from './routes/_authenticated/robinhood'
 import { Route as AuthenticatedStartRouteImport } from './routes/_authenticated/start'
+import { Route as AuthenticatedThinkTankReportsRouteImport } from './routes/_authenticated/think-tank-reports'
 import { Route as AuthenticatedTradesRouteImport } from './routes/_authenticated/trades'
 import { Route as AuthenticatedTrainingRouteImport } from './routes/_authenticated/training'
 import { Route as AuthenticatedWalletRouteImport } from './routes/_authenticated/wallet'
 import { Route as ApiHelpDeskRouteImport } from './routes/api/help-desk'
 import { Route as ApproveTokenRouteImport } from './routes/approve/$token'
+import { Route as McpThinkTankRouteImport } from './routes/mcp/think-tank'
 import { Route as RejectTokenRouteImport } from './routes/reject/$token'
 import { Route as TutorialLiveRouteImport } from './routes/tutorial.live'
 import { Route as TutorialPaperRouteImport } from './routes/tutorial.paper'
@@ -213,6 +215,12 @@ const AuthenticatedStartRoute = AuthenticatedStartRouteImport.update({
   path: '/start',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const AuthenticatedThinkTankReportsRoute =
+  AuthenticatedThinkTankReportsRouteImport.update({
+    id: '/think-tank-reports',
+    path: '/think-tank-reports',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
 const AuthenticatedTradesRoute = AuthenticatedTradesRouteImport.update({
   id: '/trades',
   path: '/trades',
@@ -237,6 +245,11 @@ const ApproveTokenRoute = ApproveTokenRouteImport.update({
   id: '/approve/$token',
   path: '/approve/$token',
   getParentRoute: () => rootRouteImport,
+} as any)
+const McpThinkTankRoute = McpThinkTankRouteImport.update({
+  id: '/think-tank',
+  path: '/think-tank',
+  getParentRoute: () => McpRoute,
 } as any)
 const RejectTokenRoute = RejectTokenRouteImport.update({
   id: '/reject/$token',
@@ -320,7 +333,7 @@ export interface FileRoutesByFullPath {
   '/boards': typeof BoardsRoute
   '/glossary': typeof GlossaryRoute
   '/how-it-works': typeof HowItWorksRoute
-  '/mcp': typeof McpRoute
+  '/mcp': typeof McpRouteWithChildren
   '/signin': typeof SigninRoute
   '/signup': typeof SignupRoute
   '/track-record': typeof TrackRecordRoute
@@ -344,11 +357,13 @@ export interface FileRoutesByFullPath {
   '/risk-review': typeof AuthenticatedRiskReviewRoute
   '/robinhood': typeof AuthenticatedRobinhoodRoute
   '/start': typeof AuthenticatedStartRoute
+  '/think-tank-reports': typeof AuthenticatedThinkTankReportsRoute
   '/trades': typeof AuthenticatedTradesRoute
   '/training': typeof AuthenticatedTrainingRoute
   '/wallet': typeof AuthenticatedWalletRoute
   '/api/help-desk': typeof ApiHelpDeskRoute
   '/approve/$token': typeof ApproveTokenRoute
+  '/mcp/think-tank': typeof McpThinkTankRoute
   '/reject/$token': typeof RejectTokenRoute
   '/tutorial/live': typeof TutorialLiveRoute
   '/tutorial/paper': typeof TutorialPaperRoute
@@ -370,7 +385,7 @@ export interface FileRoutesByTo {
   '/boards': typeof BoardsRoute
   '/glossary': typeof GlossaryRoute
   '/how-it-works': typeof HowItWorksRoute
-  '/mcp': typeof McpRoute
+  '/mcp': typeof McpRouteWithChildren
   '/signin': typeof SigninRoute
   '/signup': typeof SignupRoute
   '/track-record': typeof TrackRecordRoute
@@ -394,11 +409,13 @@ export interface FileRoutesByTo {
   '/risk-review': typeof AuthenticatedRiskReviewRoute
   '/robinhood': typeof AuthenticatedRobinhoodRoute
   '/start': typeof AuthenticatedStartRoute
+  '/think-tank-reports': typeof AuthenticatedThinkTankReportsRoute
   '/trades': typeof AuthenticatedTradesRoute
   '/training': typeof AuthenticatedTrainingRoute
   '/wallet': typeof AuthenticatedWalletRoute
   '/api/help-desk': typeof ApiHelpDeskRoute
   '/approve/$token': typeof ApproveTokenRoute
+  '/mcp/think-tank': typeof McpThinkTankRoute
   '/reject/$token': typeof RejectTokenRoute
   '/tutorial/live': typeof TutorialLiveRoute
   '/tutorial/paper': typeof TutorialPaperRoute
@@ -422,7 +439,7 @@ export interface FileRoutesById {
   '/boards': typeof BoardsRoute
   '/glossary': typeof GlossaryRoute
   '/how-it-works': typeof HowItWorksRoute
-  '/mcp': typeof McpRoute
+  '/mcp': typeof McpRouteWithChildren
   '/signin': typeof SigninRoute
   '/signup': typeof SignupRoute
   '/track-record': typeof TrackRecordRoute
@@ -446,11 +463,13 @@ export interface FileRoutesById {
   '/_authenticated/risk-review': typeof AuthenticatedRiskReviewRoute
   '/_authenticated/robinhood': typeof AuthenticatedRobinhoodRoute
   '/_authenticated/start': typeof AuthenticatedStartRoute
+  '/_authenticated/think-tank-reports': typeof AuthenticatedThinkTankReportsRoute
   '/_authenticated/trades': typeof AuthenticatedTradesRoute
   '/_authenticated/training': typeof AuthenticatedTrainingRoute
   '/_authenticated/wallet': typeof AuthenticatedWalletRoute
   '/api/help-desk': typeof ApiHelpDeskRoute
   '/approve/$token': typeof ApproveTokenRoute
+  '/mcp/think-tank': typeof McpThinkTankRoute
   '/reject/$token': typeof RejectTokenRoute
   '/tutorial/live': typeof TutorialLiveRoute
   '/tutorial/paper': typeof TutorialPaperRoute
@@ -498,11 +517,13 @@ export interface FileRouteTypes {
     | '/risk-review'
     | '/robinhood'
     | '/start'
+    | '/think-tank-reports'
     | '/trades'
     | '/training'
     | '/wallet'
     | '/api/help-desk'
     | '/approve/$token'
+    | '/mcp/think-tank'
     | '/reject/$token'
     | '/tutorial/live'
     | '/tutorial/paper'
@@ -548,11 +569,13 @@ export interface FileRouteTypes {
     | '/risk-review'
     | '/robinhood'
     | '/start'
+    | '/think-tank-reports'
     | '/trades'
     | '/training'
     | '/wallet'
     | '/api/help-desk'
     | '/approve/$token'
+    | '/mcp/think-tank'
     | '/reject/$token'
     | '/tutorial/live'
     | '/tutorial/paper'
@@ -599,11 +622,13 @@ export interface FileRouteTypes {
     | '/_authenticated/risk-review'
     | '/_authenticated/robinhood'
     | '/_authenticated/start'
+    | '/_authenticated/think-tank-reports'
     | '/_authenticated/trades'
     | '/_authenticated/training'
     | '/_authenticated/wallet'
     | '/api/help-desk'
     | '/approve/$token'
+    | '/mcp/think-tank'
     | '/reject/$token'
     | '/tutorial/live'
     | '/tutorial/paper'
@@ -627,7 +652,7 @@ export interface RootRouteChildren {
   BoardsRoute: typeof BoardsRoute
   GlossaryRoute: typeof GlossaryRoute
   HowItWorksRoute: typeof HowItWorksRoute
-  McpRoute: typeof McpRoute
+  McpRoute: typeof McpRouteWithChildren
   SigninRoute: typeof SigninRoute
   SignupRoute: typeof SignupRoute
   TrackRecordRoute: typeof TrackRecordRoute
@@ -858,6 +883,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedStartRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/think-tank-reports': {
+      id: '/_authenticated/think-tank-reports'
+      path: '/think-tank-reports'
+      fullPath: '/think-tank-reports'
+      preLoaderRoute: typeof AuthenticatedThinkTankReportsRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/trades': {
       id: '/_authenticated/trades'
       path: '/trades'
@@ -892,6 +924,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/approve/$token'
       preLoaderRoute: typeof ApproveTokenRouteImport
       parentRoute: typeof rootRouteImport
+    }
+    '/mcp/think-tank': {
+      id: '/mcp/think-tank'
+      path: '/think-tank'
+      fullPath: '/mcp/think-tank'
+      preLoaderRoute: typeof McpThinkTankRouteImport
+      parentRoute: typeof McpRoute
     }
     '/reject/$token': {
       id: '/reject/$token'
@@ -1014,6 +1053,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedRiskReviewRoute: typeof AuthenticatedRiskReviewRoute
   AuthenticatedRobinhoodRoute: typeof AuthenticatedRobinhoodRoute
   AuthenticatedStartRoute: typeof AuthenticatedStartRoute
+  AuthenticatedThinkTankReportsRoute: typeof AuthenticatedThinkTankReportsRoute
   AuthenticatedTradesRoute: typeof AuthenticatedTradesRoute
   AuthenticatedTrainingRoute: typeof AuthenticatedTrainingRoute
   AuthenticatedWalletRoute: typeof AuthenticatedWalletRoute
@@ -1043,6 +1083,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedRiskReviewRoute: AuthenticatedRiskReviewRoute,
   AuthenticatedRobinhoodRoute: AuthenticatedRobinhoodRoute,
   AuthenticatedStartRoute: AuthenticatedStartRoute,
+  AuthenticatedThinkTankReportsRoute: AuthenticatedThinkTankReportsRoute,
   AuthenticatedTradesRoute: AuthenticatedTradesRoute,
   AuthenticatedTrainingRoute: AuthenticatedTrainingRoute,
   AuthenticatedWalletRoute: AuthenticatedWalletRoute,
@@ -1056,6 +1097,16 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
 const AuthenticatedRouteRouteWithChildren =
   AuthenticatedRouteRoute._addFileChildren(AuthenticatedRouteRouteChildren)
 
+interface McpRouteChildren {
+  McpThinkTankRoute: typeof McpThinkTankRoute
+}
+
+const McpRouteChildren: McpRouteChildren = {
+  McpThinkTankRoute: McpThinkTankRoute,
+}
+
+const McpRouteWithChildren = McpRoute._addFileChildren(McpRouteChildren)
+
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AuthenticatedRouteRoute: AuthenticatedRouteRouteWithChildren,
@@ -1063,7 +1114,7 @@ const rootRouteChildren: RootRouteChildren = {
   BoardsRoute: BoardsRoute,
   GlossaryRoute: GlossaryRoute,
   HowItWorksRoute: HowItWorksRoute,
-  McpRoute: McpRoute,
+  McpRoute: McpRouteWithChildren,
   SigninRoute: SigninRoute,
   SignupRoute: SignupRoute,
   TrackRecordRoute: TrackRecordRoute,

@@ -28,10 +28,12 @@ export async function runMarketConditions(
     sleep?: (ms: number) => Promise<void>;
     nowFn?: () => number;
     gapMs?: number;
+    /** 4-hour boundary the Think Tank cycle opened 5 minutes prior. */
+    slot?: string;
   } = {},
 ): Promise<{ ran: boolean; slot: string; errors: string[]; offline: string[]; complete: boolean }> {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-  const slot = runSlot(now);
+  const slot = opts.slot ?? runSlot(now);
   const runId = opts.force ? `${slot}#manual-${now}` : slot;
   const have = new Set<string>();
   if (!opts.force) {

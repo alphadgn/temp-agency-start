@@ -131,6 +131,23 @@ export const Route = createFileRoute("/api/public/cron/run-desks")({
           console.error("[category-health]", e instanceof Error ? e.message : e);
         }
 
+        // Think Tank cycle: 5 minutes before each 4-hour boundary, once per slot.
+        // Research through Chief of Staff, then Muse on /mcp/think-tank. Never places.
+        try {
+          const { runThinkTankCycleIfDue } = await import("@/lib/think-tank-cycle.server");
+          const cycle = await runThinkTankCycleIfDue(now);
+          if (cycle.ran || cycle.errors.length) {
+            const { logSystemEvent } = await import("@/lib/admin.server");
+            await logSystemEvent(
+              "think-tank-cycle",
+              cycle.errors.length === 0 && cycle.status !== "failed",
+              `${cycle.slot} ${cycle.status}`,
+            );
+          }
+        } catch (e) {
+          console.error("[think-tank-cycle]", e instanceof Error ? e.message : e);
+        }
+
         // Current Market Conditions (NFA): once per 4-hour slot, public Kraken data, never places.
         try {
           const { runMarketConditions } = await import("@/lib/market-conditions.server");
