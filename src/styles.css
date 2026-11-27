@@ -733,3 +733,10 @@ html[data-display="smooth"] :focus-visible { border-radius: 8px; }
   .display-control { padding: 8px; gap: 8px; }
   .display-segment { min-width: 70px; }
 }
+
+/* Open notices share one persistent, theme-aware page highlight. */
+.notification-highlight {
+  background-color: color-mix(in srgb, var(--lime) 18%, var(--bg-raised));
+  outline: 3px solid var(--lime);
+  outline-offset: 3px;
+}

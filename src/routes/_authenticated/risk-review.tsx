@@ -27,6 +27,8 @@ import { useWalletIdentity } from "@/lib/wallet-slots";
 import { canStagePaper } from "@/domain/review-qc";
 import { canAccessDailyRiskReview } from "@/domain/admin";
 import { getStaffStatus } from "@/lib/admin.functions";
+import { readReviewDecisions } from "@/lib/review-paper.functions";
+import { visibleReviewAdjustments } from "@/domain/review-visibility";
 
 export const Route = createFileRoute("/_authenticated/risk-review")({
   head: () => ({
@@ -47,6 +49,9 @@ const SEV: Record<string, string> = { high: "bg-tie text-paper", medium: "bg-amb
 function ReviewView({ rec, controls }: { rec: ReviewRecord; controls?: React.ReactNode }) {
   // Older reviews were stored with raw floats; show money to the cent and other numbers to 2 decimals.
   const r = useMemo(() => tidyReview(rec.review), [rec.review]);
+  const readDecisions = useServerFn(readReviewDecisions);
+  const decisions = useQuery({ queryKey: ["review-decisions", rec.id], queryFn: () => readDecisions({ data: { reviewId: rec.id } }) });
+  const adjustments = visibleReviewAdjustments(r.adjustments, decisions.data ?? []);
   return (
     <div className="panel mt-4 p-4">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
@@ -75,9 +80,11 @@ function ReviewView({ rec, controls }: { rec: ReviewRecord; controls?: React.Rea
       <p className="text-xs text-ink-muted">
         Holder choices are not applied automatically. Paper research is separate from live funds.
       </p>
-      {r.adjustments.length === 0 && <p className="text-sm text-ink-muted">None left after the check.</p>}
+      {decisions.isPending && <p className="text-sm text-ink-muted">Reading recommendations...</p>}
+      {decisions.isError && <p role="alert" className="text-sm text-tie">Recommendations could not be read.</p>}
+      {decisions.isSuccess && adjustments.length === 0 && <p className="text-sm text-ink-muted">No recommendations remaining.</p>}
       <ul className="mt-1 space-y-2">
-        {r.adjustments.map((a, i) => (
+        {decisions.isSuccess && adjustments.map(({ suggestion: a, index: i }) => (
           <li key={i} data-actionable-suggestion={a.label !== "applied by the app" ? "" : undefined} className="scroll-mt-24 border-2 border-line p-2 text-sm">
             <div className="flex flex-wrap items-baseline justify-between gap-2">
               <span className="font-mono text-xs">

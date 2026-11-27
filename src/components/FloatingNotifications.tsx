@@ -107,9 +107,9 @@ export function FloatingNotifications() {
 
   const markRead = async (ids: string[] | null) => {
     setMessage("");
-    qc.setQueryData([...KEY, user?.id], (old: typeof q.data) => (old ? { ...old, unread: ids === null ? [] : old.unread.filter((u) => !ids.includes(u.id)) } : old));
     try {
       await mark({ data: { ids } });
+      qc.setQueryData([...KEY, user?.id], (old: typeof q.data) => (old ? { ...old, unread: ids === null ? [] : old.unread.filter((u) => !ids.includes(u.id)) } : old));
     } catch {
       setMessage("The notice could not be marked read. Please try again.");
       throw new Error("The notice could not be marked read.");
@@ -118,6 +118,7 @@ export function FloatingNotifications() {
     }
   };
   const openItem = (item: FeedItem) => {
+    clearHashFocus();
     setMessage("");
     setActiveId(item.id);
     setView("detail");
@@ -141,6 +142,7 @@ export function FloatingNotifications() {
       await markRead([item.id]);
       setActiveId(null);
       setView("list");
+      setOpen(false);
       clearHashFocus();
     } catch { /* Keep the feed open with the error. */ }
   };
@@ -239,7 +241,11 @@ export function FloatingNotifications() {
                   <button
                     type="button"
                     aria-label="Close notifications"
-                    onClick={() => setOpen(false)}
+                    onClick={() => {
+                      setOpen(false);
+                      setActiveId(null);
+                      clearHashFocus();
+                    }}
                     className="grid min-h-11 min-w-11 cursor-pointer place-items-center border-2 border-line bg-paper text-lg leading-none text-ink hover:bg-sunk"
                   >
                     ×

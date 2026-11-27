@@ -8,6 +8,7 @@ export function proposalHref(proposalId: string): string {
 }
 /** Older notices kept generic links: send them to the specific destination by kind. */
 export function notificationHref(item: { kind: string; link: string | null }): string | null {
+  if (item.kind === "market_conditions") return "/risk-review#market-conditions";
   if (item.kind === "risk_review" && (item.link === "/risk-review" || !item.link)) return RISK_REVIEW_HREF;
   if ((item.kind === "fill_buy" || item.kind === "fill_sell") && !item.link) return "/dashboard#open-positions";
   if (item.kind === "proposal" && !item.link) return "/dashboard#proposals";

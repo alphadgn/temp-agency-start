@@ -8,6 +8,11 @@ import {
 } from "@/domain/notification-routing";
 
 describe("notification routing", () => {
+  it("every market update opens Current Market Conditions, including legacy notices", () => {
+    for (const link of [null, "/risk-review", "/risk-review#latest-review", "/risk-review#market-conditions"]) {
+      expect(notificationHref({ kind: "market_conditions", link })).toBe("/risk-review#market-conditions");
+    }
+  });
   it("risk review opens the suggestions", () => {
     expect(notificationHref({ kind: "risk_review", link: "/risk-review" })).toBe("/risk-review#suggestions");
   });

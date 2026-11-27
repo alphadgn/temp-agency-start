@@ -9,3 +9,6 @@
 - [x] Update `src/AGENTS.md` and `src/content/help-desk-guide.md`
 - [x] Run unit tests (39 passed) and verify clean build (`build OK`)
 - [ ] Holder wallet sign-in visual check on `/hires` and `/live-trading` (requires wallet-linked session in preview)
+- [x] Remove rejected recommendations from the Risk Review page (immutable audit retained)
+- [x] Market update notifications scroll to Current Market Conditions and highlight until dismissed or another selected
+- [ ] Verify rejection and notification flows in the holder's real signed-in page (restored session redirects to wallet connection; domain tests and isolated phone/desktop focus checks passed)
