@@ -978,6 +978,60 @@ export type Database = {
         }
         Relationships: []
       }
+      grok_relay_messages: {
+        Row: {
+          approval_note: string | null
+          body: string
+          created_at: string
+          cycle_id: string | null
+          id: number
+          kind: string
+          reply_to: number | null
+          request_id: string | null
+          sender: string
+          thread: string
+        }
+        Insert: {
+          approval_note?: string | null
+          body: string
+          created_at?: string
+          cycle_id?: string | null
+          id?: never
+          kind?: string
+          reply_to?: number | null
+          request_id?: string | null
+          sender: string
+          thread?: string
+        }
+        Update: {
+          approval_note?: string | null
+          body?: string
+          created_at?: string
+          cycle_id?: string | null
+          id?: never
+          kind?: string
+          reply_to?: number | null
+          request_id?: string | null
+          sender?: string
+          thread?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "grok_relay_messages_cycle_id_fkey"
+            columns: ["cycle_id"]
+            isOneToOne: false
+            referencedRelation: "think_tank_cycles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "grok_relay_messages_reply_to_fkey"
+            columns: ["reply_to"]
+            isOneToOne: true
+            referencedRelation: "grok_relay_messages"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       hedge_point_state: {
         Row: {
           cooldown_until: string | null
