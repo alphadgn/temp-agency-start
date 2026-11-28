@@ -2589,6 +2589,30 @@ export type Database = {
         }
         Relationships: []
       }
+      relay_messages: {
+        Row: {
+          body: string
+          created_at: string
+          id: number
+          sender: string
+          thread: string
+        }
+        Insert: {
+          body: string
+          created_at?: string
+          id?: never
+          sender: string
+          thread?: string
+        }
+        Update: {
+          body?: string
+          created_at?: string
+          id?: never
+          sender?: string
+          thread?: string
+        }
+        Relationships: []
+      }
       review_paper_opportunities: {
         Row: {
           config: Json

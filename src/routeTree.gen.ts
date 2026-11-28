@@ -52,6 +52,7 @@ import { Route as TutorialPaperRouteImport } from './routes/tutorial.paper'
 import { Route as DotlovableOauthConsentRouteImport } from './routes/[.]lovable.oauth.consent'
 import { Route as AuthenticatedStrategyIndexRouteImport } from './routes/_authenticated/strategy.index'
 import { Route as AuthenticatedTempsIdRouteImport } from './routes/_authenticated/temps.$id'
+import { Route as ApiPublicRelayMcpRouteImport } from './routes/api/public/relay-mcp'
 import { Route as ApiRobinhoodMcpCallbackRouteImport } from './routes/api/robinhood-mcp/callback'
 import { Route as AuthenticatedStrategyVenueIndexRouteImport } from './routes/_authenticated/strategy.$venue.index'
 import { Route as AuthenticatedStrategyVenueCategoryRouteImport } from './routes/_authenticated/strategy.$venue.$category'
@@ -282,6 +283,11 @@ const AuthenticatedTempsIdRoute = AuthenticatedTempsIdRouteImport.update({
   path: '/temps/$id',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const ApiPublicRelayMcpRoute = ApiPublicRelayMcpRouteImport.update({
+  id: '/api/public/relay-mcp',
+  path: '/api/public/relay-mcp',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiRobinhoodMcpCallbackRoute = ApiRobinhoodMcpCallbackRouteImport.update({
   id: '/api/robinhood-mcp/callback',
   path: '/api/robinhood-mcp/callback',
@@ -369,6 +375,7 @@ export interface FileRoutesByFullPath {
   '/tutorial/paper': typeof TutorialPaperRoute
   '/.lovable/oauth/consent': typeof DotlovableOauthConsentRoute
   '/temps/$id': typeof AuthenticatedTempsIdRoute
+  '/api/public/relay-mcp': typeof ApiPublicRelayMcpRoute
   '/api/robinhood-mcp/callback': typeof ApiRobinhoodMcpCallbackRoute
   '/strategy/': typeof AuthenticatedStrategyIndexRoute
   '/strategy/$venue/$category': typeof AuthenticatedStrategyVenueCategoryRoute
@@ -421,6 +428,7 @@ export interface FileRoutesByTo {
   '/tutorial/paper': typeof TutorialPaperRoute
   '/.lovable/oauth/consent': typeof DotlovableOauthConsentRoute
   '/temps/$id': typeof AuthenticatedTempsIdRoute
+  '/api/public/relay-mcp': typeof ApiPublicRelayMcpRoute
   '/api/robinhood-mcp/callback': typeof ApiRobinhoodMcpCallbackRoute
   '/strategy': typeof AuthenticatedStrategyIndexRoute
   '/strategy/$venue/$category': typeof AuthenticatedStrategyVenueCategoryRoute
@@ -475,6 +483,7 @@ export interface FileRoutesById {
   '/tutorial/paper': typeof TutorialPaperRoute
   '/.lovable/oauth/consent': typeof DotlovableOauthConsentRoute
   '/_authenticated/temps/$id': typeof AuthenticatedTempsIdRoute
+  '/api/public/relay-mcp': typeof ApiPublicRelayMcpRoute
   '/api/robinhood-mcp/callback': typeof ApiRobinhoodMcpCallbackRoute
   '/_authenticated/strategy/': typeof AuthenticatedStrategyIndexRoute
   '/_authenticated/strategy/$venue/$category': typeof AuthenticatedStrategyVenueCategoryRoute
@@ -529,6 +538,7 @@ export interface FileRouteTypes {
     | '/tutorial/paper'
     | '/.lovable/oauth/consent'
     | '/temps/$id'
+    | '/api/public/relay-mcp'
     | '/api/robinhood-mcp/callback'
     | '/strategy/'
     | '/strategy/$venue/$category'
@@ -581,6 +591,7 @@ export interface FileRouteTypes {
     | '/tutorial/paper'
     | '/.lovable/oauth/consent'
     | '/temps/$id'
+    | '/api/public/relay-mcp'
     | '/api/robinhood-mcp/callback'
     | '/strategy'
     | '/strategy/$venue/$category'
@@ -634,6 +645,7 @@ export interface FileRouteTypes {
     | '/tutorial/paper'
     | '/.lovable/oauth/consent'
     | '/_authenticated/temps/$id'
+    | '/api/public/relay-mcp'
     | '/api/robinhood-mcp/callback'
     | '/_authenticated/strategy/'
     | '/_authenticated/strategy/$venue/$category'
@@ -663,6 +675,7 @@ export interface RootRouteChildren {
   TutorialLiveRoute: typeof TutorialLiveRoute
   TutorialPaperRoute: typeof TutorialPaperRoute
   DotlovableOauthConsentRoute: typeof DotlovableOauthConsentRoute
+  ApiPublicRelayMcpRoute: typeof ApiPublicRelayMcpRoute
   ApiRobinhoodMcpCallbackRoute: typeof ApiRobinhoodMcpCallbackRoute
   ApiPublicCronPaperTournamentRoute: typeof ApiPublicCronPaperTournamentRoute
   ApiPublicCronReconcileOrdersRoute: typeof ApiPublicCronReconcileOrdersRoute
@@ -974,6 +987,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedTempsIdRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/api/public/relay-mcp': {
+      id: '/api/public/relay-mcp'
+      path: '/api/public/relay-mcp'
+      fullPath: '/api/public/relay-mcp'
+      preLoaderRoute: typeof ApiPublicRelayMcpRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/robinhood-mcp/callback': {
       id: '/api/robinhood-mcp/callback'
       path: '/api/robinhood-mcp/callback'
@@ -1126,6 +1146,7 @@ const rootRouteChildren: RootRouteChildren = {
   TutorialLiveRoute: TutorialLiveRoute,
   TutorialPaperRoute: TutorialPaperRoute,
   DotlovableOauthConsentRoute: DotlovableOauthConsentRoute,
+  ApiPublicRelayMcpRoute: ApiPublicRelayMcpRoute,
   ApiRobinhoodMcpCallbackRoute: ApiRobinhoodMcpCallbackRoute,
   ApiPublicCronPaperTournamentRoute: ApiPublicCronPaperTournamentRoute,
   ApiPublicCronReconcileOrdersRoute: ApiPublicCronReconcileOrdersRoute,
