@@ -11,6 +11,7 @@ export interface GrokRelayStore {
   request(id: string): Promise<GrokRelayRow | null>;
   reply(id: number): Promise<GrokRelayRow | null>;
   read(thread: string, after: number, limit: number): Promise<GrokRelayRow[]>;
+  recent(thread: string, limit: number): Promise<GrokRelayRow[]>;
   threads(): Promise<unknown>;
   context(cycleId?: string): Promise<Record<string, unknown>>;
 }
@@ -46,6 +47,11 @@ export const grokRelayStore: GrokRelayStore = {
     const db = await client();
     const { data, error } = await db.rpc("grok_relay_thread_heads");
     check(error); return data;
+  },
+  async recent(thread, limit) {
+    const db = await client();
+    const { data, error } = await db.from("grok_relay_messages").select(COLS).eq("thread", thread).order("id", { ascending: false }).limit(limit);
+    check(error); return (data ?? []).reverse();
   },
   async context(cycleId) {
     const db = await client();

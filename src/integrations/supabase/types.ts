@@ -4125,6 +4125,14 @@ export type Database = {
         }
         Returns: boolean
       }
+      grok_relay_thread_heads: {
+        Args: never
+        Returns: {
+          created_at: string
+          id: number
+          thread: string
+        }[]
+      }
       has_role: {
         Args: {
           _role: Database["public"]["Enums"]["app_role"]

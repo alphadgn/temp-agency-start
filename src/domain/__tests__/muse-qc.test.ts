@@ -18,15 +18,15 @@ import {
 const at = "2026-11-07T04:00:00.000Z";
 
 describe("think tank cycle slot", () => {
-  it("opens the next 4-hour boundary 5 minutes prior and keeps one slot key", () => {
-    expect(thinkTankCycleSlot(Date.parse("2026-11-07T03:54:00.000Z")).slotKey).toBe("2026-11-07T00:00:00.000Z");
-    const opened = thinkTankCycleSlot(Date.parse("2026-11-07T03:55:00.000Z"));
-    expect(opened.slotKey).toBe("2026-11-07T04:00:00.000Z");
+  it("opens the next 6-hour report boundary 5 minutes prior and keeps one slot key", () => {
+    expect(thinkTankCycleSlot(Date.parse("2026-11-07T05:54:00.000Z")).slotKey).toBe("2026-11-07T00:00:00.000Z");
+    const opened = thinkTankCycleSlot(Date.parse("2026-11-07T05:55:00.000Z"));
+    expect(opened.slotKey).toBe("2026-11-07T06:00:00.000Z");
     expect(opened.leadMinutes).toBe(5);
-    expect(opened.triggerAt).toBe("2026-11-07T03:55:00.000Z");
-    expect(thinkTankCycleSlot(Date.parse("2026-11-07T07:55:00.000Z")).slotKey).toBe("2026-11-07T08:00:00.000Z");
+    expect(opened.triggerAt).toBe("2026-11-07T05:55:00.000Z");
+    expect(thinkTankCycleSlot(Date.parse("2026-11-07T11:55:00.000Z")).slotKey).toBe("2026-11-07T12:00:00.000Z");
     expect(thinkTankCycleSlot(Date.parse("2026-11-07T23:55:00.000Z")).slotKey).toBe("2026-11-08T00:00:00.000Z");
-    expect(thinkTankCycleSlot(Date.parse("2026-11-07T04:10:00.000Z")).slotKey).toBe("2026-11-07T04:00:00.000Z");
+    expect(thinkTankCycleSlot(Date.parse("2026-11-07T06:10:00.000Z")).slotKey).toBe("2026-11-07T06:00:00.000Z");
   });
 });
 

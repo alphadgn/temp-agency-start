@@ -203,6 +203,14 @@ export async function updateCycle(id: string, patch: Record<string, unknown>): P
   const client = await db();
   const { error } = await client.from("think_tank_cycles").update({ ...patch, updated_at: new Date().toISOString() }).eq("id", id);
   if (error) throw new Error(error.message);
+  // Catch later positive QC/scorecard results too. Relay handoffs never wake xAI
+  // and a delivery failure must not change a research cycle or trading behavior.
+  if ("passed_count" in patch || "live_indicator_scorecard" in patch || "status" in patch) {
+    try {
+      const { publishPositiveGrokReport } = await import("@/lib/grok-report-publisher.server");
+      await publishPositiveGrokReport(id);
+    } catch { /* Original cycle remains readable for Muse; no trade side effects. */ }
+  }
 }
 
 export async function listRecommendations(status?: string | null, limit = 100): Promise<RecommendationRecord[]> {

@@ -1,9 +1,10 @@
 /**
- * One Think Tank cycle per 4-hour update, opened 5 minutes before the boundary.
+ * Four Think Tank reports daily, opened 5 minutes before the 6-hour boundary.
  * Research, fact-check, QC and Chief of Staff record against public reads.
  * Muse is handed the same slot over /mcp/think-tank. No order is placed.
  */
 import { createHmac } from "node:crypto";
+import { runSlot } from "@/domain/market-conditions";
 
 import { emptyStages, preMuseStages, scoreShadowIndicators, shadowInputsFromConditions, thinkTankCycleSlot, type IndicatorShadowInput } from "@/domain/muse-qc";
 
@@ -61,12 +62,17 @@ async function defaultIo(): Promise<ThinkTankCycleIO> {
       return { ran: result.ran, errors: result.errors, complete: result.complete };
     },
     indicatorRows: (slot) => store.indicatorRowsForSlot(slot),
-    dispatch: (payload) => dispatchMuseCycleWebhook(payload),
+    async dispatch(payload) {
+      const { publishPositiveGrokReport } = await import("@/lib/grok-report-publisher.server");
+      const id = payload["cycle_id"];
+      return typeof id === "string" ? publishPositiveGrokReport(id) : { sent: false };
+    },
   };
 }
 
 export async function runThinkTankCycleIfDue(now = Date.now(), io?: ThinkTankCycleIO): Promise<CycleRunResult> {
   const slot = thinkTankCycleSlot(now);
+  const sourceSlot = runSlot(Date.parse(slot.scheduledFor));
   const port = io ?? (await defaultIo());
   const existing = await port.findCycle(slot.slotKey);
   if (existing) return { ran: false, slot: slot.slotKey, status: existing.status, errors: [], webhookSent: false };
@@ -78,7 +84,7 @@ export async function runThinkTankCycleIfDue(now = Date.now(), io?: ThinkTankCyc
     started_at: at,
     status: "running",
     stages: emptyStages(),
-    raw_source_refs: sourceRefs(slot.slotKey),
+    raw_source_refs: sourceRefs(sourceSlot),
     passed_count: 0,
     sent_back_count: 0,
     stricken_count: 0,
@@ -89,8 +95,8 @@ export async function runThinkTankCycleIfDue(now = Date.now(), io?: ThinkTankCyc
   }
 
   try {
-    const market = await port.runMarket(now, slot.slotKey);
-    const rows = await port.indicatorRows(slot.slotKey);
+    const market = await port.runMarket(now, sourceSlot);
+    const rows = await port.indicatorRows(sourceSlot);
     const samples: IndicatorShadowInput[] = shadowInputsFromConditions(rows);
     const scorecard = scoreShadowIndicators(samples, 0, at);
     const stages = preMuseStages(at, {
@@ -106,7 +112,7 @@ export async function runThinkTankCycleIfDue(now = Date.now(), io?: ThinkTankCyc
     await port.updateCycle(inserted.id, {
       status: failed ? "failed" : "awaiting_muse",
       stages,
-      raw_source_refs: sourceRefs(slot.slotKey),
+      raw_source_refs: sourceRefs(sourceSlot),
       live_indicator_scorecard: scorecard,
       report_summary: summary,
       completed_at: failed ? at : null,

@@ -1,0 +1,3 @@
+CREATE FUNCTION public.grok_relay_thread_heads() RETURNS TABLE(thread text, id bigint, created_at timestamptz) LANGUAGE sql STABLE SECURITY INVOKER SET search_path = public AS $$ SELECT DISTINCT ON (m.thread) m.thread,m.id,m.created_at FROM public.grok_relay_messages m ORDER BY m.thread,m.id DESC $$;
+REVOKE ALL ON FUNCTION public.grok_relay_thread_heads() FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.grok_relay_thread_heads() TO service_role;

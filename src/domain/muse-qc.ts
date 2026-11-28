@@ -1,11 +1,11 @@
 /**
- * Muse Think Tank QC. Pure rules for the 5-minute-prior 4-hour cycle,
+ * Muse Think Tank QC. Pure rules for the 5-minute-prior 6-hour report cycle,
  * the 2-strike exclusion, the shadow live-indicator scorecard, and who
  * may read cycle reports. Nothing here places an order or opens a trade.
  */
-import { RUN_EVERY_MS } from "@/domain/market-conditions";
 import type { StaffRole } from "@/domain/admin";
 
+export const THINK_TANK_REPORT_EVERY_MS = 6 * 60 * 60 * 1000;
 export const THINK_TANK_LEAD_MS = 5 * 60 * 1000;
 export const THINK_TANK_REPORT_MIN_TEMPS = 10;
 export const STRIKE_LIMIT = 2;
@@ -125,10 +125,10 @@ export function emptyStages(): StageMap {
   };
 }
 
-/** The 4-hour boundary this clock time belongs to. Opens 5 minutes before that boundary. */
+/** Four report boundaries daily, independent of the public market scan cadence. */
 export function thinkTankCycleSlot(now: number): ThinkTankSlot {
-  const currentBoundary = Math.floor(now / RUN_EVERY_MS) * RUN_EVERY_MS;
-  const nextBoundary = currentBoundary + RUN_EVERY_MS;
+  const currentBoundary = Math.floor(now / THINK_TANK_REPORT_EVERY_MS) * THINK_TANK_REPORT_EVERY_MS;
+  const nextBoundary = currentBoundary + THINK_TANK_REPORT_EVERY_MS;
   const nextTrigger = nextBoundary - THINK_TANK_LEAD_MS;
   const boundary = now >= nextTrigger ? nextBoundary : currentBoundary;
   const triggerAt = boundary - THINK_TANK_LEAD_MS;

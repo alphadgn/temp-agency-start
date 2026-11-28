@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from "vitest";
 import { dispatchMuseCycleWebhook, runThinkTankCycleIfDue, type ThinkTankCycleIO } from "@/lib/think-tank-cycle.server";
 import { thinkTankCycleSlot } from "@/domain/muse-qc";
 
-const now = Date.parse("2026-11-07T03:55:00.000Z");
+const now = Date.parse("2026-11-07T05:55:00.000Z");
 
 function io(partial: Partial<ThinkTankCycleIO> = {}): ThinkTankCycleIO & { calls: string[] } {
   const calls: string[] = [];
