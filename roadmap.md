@@ -2,9 +2,11 @@
 
 ## Grok relay
 - [ ] Add isolated bearer-authenticated MCP relay and private message records
-- [ ] Connect research-only Grok replies and five-minute polling
+- [ ] Connect research-only xAI replies only on explicitly approved Muse requests
+- [ ] Publish positive reports four times daily without waking Grok
+- [ ] Supply Muse instructions and read-only latest Think Tank context
 - [ ] Verify stored message and reply end to end
-- [ ] Securely configure shared relay token and publish endpoint
+- [ ] Securely configure independent Grok token, xAI key and Muse listener; publish endpoint
 
 - [x] Apply database migration for `unified_trading_configs` and `safety_gate_decisions`
 - [x] Build pure domain modules (`hire-progress.ts`, `unified-config.ts`, `safety-gate.ts`)
