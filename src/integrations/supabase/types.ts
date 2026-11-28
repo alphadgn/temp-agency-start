@@ -3408,6 +3408,63 @@ export type Database = {
         }
         Relationships: []
       }
+      think_tank_cycles: {
+        Row: {
+          completed_at: string | null
+          created_at: string
+          id: string
+          live_indicator_scorecard: Json | null
+          muse_notified_at: string | null
+          passed_count: number
+          raw_source_refs: Json
+          report_summary: string | null
+          scheduled_for: string
+          sent_back_count: number
+          slot_key: string
+          stages: Json
+          started_at: string
+          status: string
+          stricken_count: number
+          updated_at: string
+        }
+        Insert: {
+          completed_at?: string | null
+          created_at?: string
+          id?: string
+          live_indicator_scorecard?: Json | null
+          muse_notified_at?: string | null
+          passed_count?: number
+          raw_source_refs?: Json
+          report_summary?: string | null
+          scheduled_for: string
+          sent_back_count?: number
+          slot_key: string
+          stages?: Json
+          started_at?: string
+          status: string
+          stricken_count?: number
+          updated_at?: string
+        }
+        Update: {
+          completed_at?: string | null
+          created_at?: string
+          id?: string
+          live_indicator_scorecard?: Json | null
+          muse_notified_at?: string | null
+          passed_count?: number
+          raw_source_refs?: Json
+          report_summary?: string | null
+          scheduled_for?: string
+          sent_back_count?: number
+          slot_key?: string
+          stages?: Json
+          started_at?: string
+          status?: string
+          stricken_count?: number
+          updated_at?: string
+        }
+        Relationships: []
+      }
       think_tank_events: {
         Row: {
           at: string
@@ -3445,6 +3502,77 @@ export type Database = {
             columns: ["trade_id"]
             isOneToOne: false
             referencedRelation: "account_trades"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      think_tank_recommendations: {
+        Row: {
+          blocked_from_reentry: boolean
+          comparison_evidence: Json
+          created_at: string
+          cycle_id: string | null
+          decided_at: string | null
+          decided_by: string | null
+          fail_count: number
+          finding_key: string
+          id: string
+          kind: string
+          live_indicator_scorecard: Json | null
+          payload: Json
+          rationale: string
+          related_flag_id: string | null
+          related_report_id: string | null
+          status: string
+          stricken_at: string | null
+          title: string
+        }
+        Insert: {
+          blocked_from_reentry?: boolean
+          comparison_evidence?: Json
+          created_at?: string
+          cycle_id?: string | null
+          decided_at?: string | null
+          decided_by?: string | null
+          fail_count?: number
+          finding_key: string
+          id?: string
+          kind: string
+          live_indicator_scorecard?: Json | null
+          payload?: Json
+          rationale: string
+          related_flag_id?: string | null
+          related_report_id?: string | null
+          status: string
+          stricken_at?: string | null
+          title: string
+        }
+        Update: {
+          blocked_from_reentry?: boolean
+          comparison_evidence?: Json
+          created_at?: string
+          cycle_id?: string | null
+          decided_at?: string | null
+          decided_by?: string | null
+          fail_count?: number
+          finding_key?: string
+          id?: string
+          kind?: string
+          live_indicator_scorecard?: Json | null
+          payload?: Json
+          rationale?: string
+          related_flag_id?: string | null
+          related_report_id?: string | null
+          status?: string
+          stricken_at?: string | null
+          title?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "think_tank_recommendations_cycle_id_fkey"
+            columns: ["cycle_id"]
+            isOneToOne: false
+            referencedRelation: "think_tank_cycles"
             referencedColumns: ["id"]
           },
         ]
