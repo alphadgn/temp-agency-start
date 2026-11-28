@@ -10,6 +10,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { getStaffStatus } from "@/lib/admin.functions";
+import { thinkTankReportsVisible } from "@/lib/think-tank-reports.functions";
 import { readArtworkSettings } from "@/lib/site.functions";
 
 const DEFAULT_ARTWORK = { enabled: true, visibility: 10, size: 100 };
@@ -28,10 +29,17 @@ export function TopNav() {
   const menuButtonRef = useRef<HTMLButtonElement | null>(null);
   // The server decides staff status; the browser only reads the boolean.
   const staffFn = useServerFn(getStaffStatus);
+  const reportsFn = useServerFn(thinkTankReportsVisible);
   const artworkFn = useServerFn(readArtworkSettings);
   const { data: staff } = useQuery({
     queryKey: ["staff-status", user?.id ?? null],
     queryFn: () => staffFn(),
+    enabled: !!user,
+    staleTime: 60_000,
+  });
+  const { data: reportsNav } = useQuery({
+    queryKey: ["think-tank-reports-nav", user?.id ?? null],
+    queryFn: () => reportsFn(),
     enabled: !!user,
     staleTime: 60_000,
   });
@@ -215,6 +223,13 @@ export function TopNav() {
                   </Link>
                 </li>
               )}
+              {user && reportsNav?.visible ? (
+                <li className="border-b-2 border-line-soft">
+                  <Link to="/think-tank-reports" onClick={() => setMenu(false)} aria-current={pathname === "/think-tank-reports" ? "page" : undefined} data-current={pathname === "/think-tank-reports" ? "true" : undefined} className="site-menu-link block px-3 py-3 font-display text-base font-bold uppercase">
+                    Cycle reports
+                  </Link>
+                </li>
+              ) : null}
             </ul>
             {isArtworkAdmin && <section aria-label="Background artwork" className="mt-6 border-t-2 border-line pt-4">
               <h2 className="stencil text-ink-muted">Background artwork</h2>

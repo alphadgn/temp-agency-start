@@ -2,6 +2,7 @@
  * Think Tank seats for one coin: Researcher, Fact-check, then QC.
  * The Chief of Staff deep check runs only after a 4h base pass.
  * A flag never pauses a strategy. Two failed QC re-checks retire the setup.
+ * A finding stricken by Muse stays out of this scan and remains stored for backtesting.
  */
 import { SCAN_CHECKLIST } from "@/domain/scan-checklist-config";
 import {
@@ -12,6 +13,9 @@ import {
 } from "@/domain/scan-checklist";
 import type { FlagSeverity } from "@/domain/flag-log";
 import { WATCH_BY_ASSET } from "@/domain/scan-watchlist";
+import { filterAdmittedScanAssets, findingKeyForAsset, isFindingBlockedFromThinkTank } from "@/domain/muse-qc";
+
+export { filterAdmittedScanAssets, findingKeyForAsset, isFindingBlockedFromThinkTank };
 
 export interface FactCheck {
   readonly status: "passed" | "blocked";
