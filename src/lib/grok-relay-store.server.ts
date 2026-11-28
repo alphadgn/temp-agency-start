@@ -8,8 +8,10 @@ export type GrokRelayRow = {
 export type GrokInsert = Pick<GrokRelayRow, "thread" | "sender" | "body" | "kind"> & Partial<Pick<GrokRelayRow, "request_id" | "reply_to" | "cycle_id" | "approval_note">>;
 export interface GrokRelayStore {
   insert(row: GrokInsert): Promise<GrokRelayRow | null>;
+  byId(id: number): Promise<GrokRelayRow | null>;
   request(id: string): Promise<GrokRelayRow | null>;
   reply(id: number): Promise<GrokRelayRow | null>;
+  existingReplyTargets(ids: readonly number[]): Promise<Set<number>>;
   read(thread: string, after: number, limit: number): Promise<GrokRelayRow[]>;
   recent(thread: string, limit: number): Promise<GrokRelayRow[]>;
   threads(): Promise<unknown>;
@@ -28,6 +30,11 @@ export const grokRelayStore: GrokRelayStore = {
     if (error?.code === "23505") return null;
     check(error); return data;
   },
+  async byId(id) {
+    const db = await client();
+    const { data, error } = await db.from("grok_relay_messages").select(COLS).eq("id", id).maybeSingle();
+    check(error); return data;
+  },
   async request(id) {
     const db = await client();
     const { data, error } = await db.from("grok_relay_messages").select(COLS).eq("request_id", id).maybeSingle();
@@ -37,6 +44,17 @@ export const grokRelayStore: GrokRelayStore = {
     const db = await client();
     const { data, error } = await db.from("grok_relay_messages").select(COLS).eq("reply_to", id).maybeSingle();
     check(error); return data;
+  },
+  async existingReplyTargets(ids) {
+    if (!ids.length) return new Set();
+    const db = await client();
+    const { data, error } = await db.from("grok_relay_messages").select("reply_to").in("reply_to", [...ids]);
+    check(error);
+    const out = new Set<number>();
+    for (const row of data ?? []) {
+      if (typeof row.reply_to === "number") out.add(row.reply_to);
+    }
+    return out;
   },
   async read(thread, after, limit) {
     const db = await client();

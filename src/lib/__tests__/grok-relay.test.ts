@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { isGrokRelayAuthorized } from "@/lib/grok-relay-auth.server";
-import { sendApprovedGrokMessage, type GrokRelayDeps } from "@/lib/grok-relay-service.server";
+import { postChiefOfStaffReply, sendApprovedGrokMessage, type GrokRelayDeps } from "@/lib/grok-relay-service.server";
+import { pollChiefOfStaffRelay, type ChiefOfStaffPollDeps } from "@/lib/chief-of-staff-relay-poll.server";
 import { publishPositiveGrokReport } from "@/lib/grok-report-publisher.server";
 import type { GrokRelayRow, GrokRelayStore } from "@/lib/grok-relay-store.server";
 
@@ -12,8 +13,10 @@ function fixture(positive = true) {
       const row: GrokRelayRow = { id: rows.length + 1, request_id: null, reply_to: null, cycle_id: null, approval_note: null, created_at: "2026-11-28T18:00:00Z", ...input };
       rows.push(row); return row;
     },
+    async byId(id) { return rows.find(row => row.id === id) ?? null; },
     async request(id) { return rows.find(row => row.request_id === id) ?? null; },
     async reply(id) { return rows.find(row => row.reply_to === id) ?? null; },
+    async existingReplyTargets(ids) { return new Set(rows.filter(row => row.reply_to !== null && ids.includes(row.reply_to)).map(row => row.reply_to as number)); },
     async read(thread, after, limit) { return rows.filter(row => row.thread === thread && row.id > after).slice(0, limit); },
     async recent(thread, limit) { return rows.filter(row => row.thread === thread).slice(-limit); },
     async threads() { return rows.map(row => row.thread); },
@@ -76,5 +79,54 @@ describe("isolated research relay", () => {
     const fetcher = vi.fn(async () => new Response(null, { status: 204 }));
     expect(await publishPositiveGrokReport("cycle", { store, url: "https://muse.example/report", token: "test-not-a-secret", fetch: fetcher })).toEqual({ sent: true, published: true });
     expect(fetcher).toHaveBeenCalledTimes(1); expect(reply).not.toHaveBeenCalled();
+  });
+  it("polls /api/public/grok-relay-mcp via read_messages and replies via send_message only for unanswered Muse guidance", async () => {
+    const { store, rows, reply, deps } = fixture();
+    const queued = await sendApprovedGrokMessage({ ...input, delivery: "scheduled" }, deps);
+    expect(queued.status).toBe("queued");
+    expect(reply).not.toHaveBeenCalled();
+
+    let cursorValue = 0;
+    const toolCalls: string[] = [];
+    const dispatch = vi.fn(async (request: Request) => {
+      expect(new URL(request.url).pathname).toBe("/api/public/grok-relay-mcp");
+      expect(request.headers.get("authorization")).toBe("Bearer poll-secret");
+      const rpc = await request.json() as { id: number; params: { name: string; arguments: Record<string, unknown> } };
+      toolCalls.push(rpc.params.name);
+      let result: unknown;
+      if (rpc.params.name === "read_messages") {
+        result = await store.read(String(rpc.params.arguments["thread"] ?? "main"), Number(rpc.params.arguments["after_id"] ?? 0), Number(rpc.params.arguments["limit"] ?? 50));
+      } else if (rpc.params.name === "get_think_tank_context") {
+        result = await store.context();
+      } else if (rpc.params.name === "send_message") {
+        result = await postChiefOfStaffReply({
+          sender: "chief_of_staff",
+          thread: String(rpc.params.arguments["thread"] ?? "main"),
+          reply_to: Number(rpc.params.arguments["reply_to"]),
+          kind: (rpc.params.arguments["kind"] as "reply" | "failure") ?? "reply",
+          body: String(rpc.params.arguments["body"] ?? ""),
+        }, { store });
+      }
+      return Response.json({ jsonrpc: "2.0", id: rpc.id, result: { content: [{ type: "text", text: JSON.stringify(result) }] } });
+    });
+    const pollDeps: ChiefOfStaffPollDeps = {
+      token: () => "poll-secret",
+      ready: () => true,
+      dispatch,
+      store,
+      cursor: { async get() { return cursorValue; }, async set(_t, id) { cursorValue = id; } },
+      reply,
+    };
+
+    const first = await pollChiefOfStaffRelay({ thread: "main", origin: "https://tempagency.wtf" }, pollDeps);
+    expect(first).toEqual({ thread: "main", read: 1, unanswered: 1, replied: 1, failed: 0, cursor: 1 });
+    expect(toolCalls).toEqual(["read_messages", "get_think_tank_context", "send_message"]);
+    expect(reply).toHaveBeenCalledTimes(1);
+    expect(rows.map((r) => [r.sender, r.kind, r.reply_to])).toEqual([["muse", "message", null], ["chief_of_staff", "reply", 1]]);
+
+    // Second poll sees only the Chief of Staff's own reply and does not call xAI again.
+    const second = await pollChiefOfStaffRelay({ thread: "main", origin: "https://tempagency.wtf" }, pollDeps);
+    expect(second).toEqual({ thread: "main", read: 1, unanswered: 0, replied: 0, failed: 0, cursor: 2 });
+    expect(reply).toHaveBeenCalledTimes(1);
   });
 });

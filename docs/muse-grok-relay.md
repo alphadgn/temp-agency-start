@@ -26,11 +26,11 @@ Reading, receiving reports, and staging a local directive never wake Grok. Grok 
 
 ## Listener connection
 
-The app publishes each positive cycle once to thread main. Positivity is a routing filter, not a profitability or live-trading qualification: at least one clean QC-passed setup with no sent-back/stricken findings, OR a shadow scorecard with baseline_delta > 0 or win_rate >= 0.50. Failed and incomplete reports do not alert Muse; their original records remain.
+The Chief of Staff listener lives inside the TEMP Agency backend (`src/lib/chief-of-staff-relay-poll.server.ts`, next to the Think Tank Chief of Staff logic) and runs on a managed schedule four times daily at 00:00, 06:00, 12:00 and 18:00 UTC (`0 0,6,12,18 * * *`) via `/api/public/cron/chief-of-staff-relay`. There is no five-minute Grok polling job.
 
-For immediate push delivery, configure the connected Muse app's actual HTTPS receiver as MUSE_GROK_WEBHOOK_URL (or the existing MUSE_CYCLE_WEBHOOK_URL). The destination must already accept these events. Muse verifies x-muse-signature as HMAC-SHA256 over the raw JSON body using the independently shared Grok token. It can also verify the bearer header. The event contains cycle_id, message_id, thread and mcp_path; read the detailed report using the authenticated tools.
+At each scheduled run, the Chief of Staff calls `read_messages` on `/api/public/grok-relay-mcp` for thread `main` from its stored cursor, checks for any unanswered Muse guidance, loads `get_think_tank_context`, generates a research-only reply with xAI, and posts the reply back into thread `main` via `send_message` (`sender: "chief_of_staff"`, unique `reply_to`). When no unanswered Muse guidance exists, it advances its cursor and does not call xAI.
 
-Until a real receiver is connected, reports remain available through authenticated read_messages, but this app cannot install or run a listener inside an external Muse app. Failed webhook deliveries remain readable and are not retried automatically; Muse should recover gaps using its saved after_id. There is no five-minute Grok polling job.
+The app also publishes each positive Think Tank cycle once to thread `main` without waking Grok. Positivity is a routing filter, not a profitability or live-trading qualification: at least one clean QC-passed setup with no sent-back/stricken findings, OR a shadow scorecard with `baseline_delta > 0` or `win_rate >= 0.50`.
 
 ## Verification request
 
