@@ -1,5 +1,11 @@
 # Implementation Roadmap
 
+## Grok relay
+- [ ] Add isolated bearer-authenticated MCP relay and private message records
+- [ ] Connect research-only Grok replies and five-minute polling
+- [ ] Verify stored message and reply end to end
+- [ ] Securely configure shared relay token and publish endpoint
+
 - [x] Apply database migration for `unified_trading_configs` and `safety_gate_decisions`
 - [x] Build pure domain modules (`hire-progress.ts`, `unified-config.ts`, `safety-gate.ts`)
 - [x] Implement centered 3-tab TEMPs bar (`Your TEMPs`, `Hires`, `Collection`) and `/hires` progress dashboard with re-run training control
