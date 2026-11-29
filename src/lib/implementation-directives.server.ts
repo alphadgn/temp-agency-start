@@ -1,4 +1,5 @@
 import { z } from "zod";
+import type { SupabaseClient } from "@supabase/supabase-js";
 import {
   DIRECTIVE_LIST_LIMIT,
   DIRECTIVE_STATUSES,
@@ -34,7 +35,28 @@ const rowSchema = z.object({
 
 async function client() {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-  return supabaseAdmin;
+  // The committed outbox migration is not yet in the generated database types.
+  // Keep this schema scoped to the existing outbox; runtime validation stays below.
+  type OutboxDatabase = {
+    public: {
+      Tables: {
+        implementation_directives: {
+          Row: ImplementationDirective & Record<string, unknown>;
+          Insert: Pick<ImplementationDirective, "request_id" | "source_message_id" | "thread" | "title" | "body" | "status"> & Record<string, unknown>;
+          Update: Partial<ImplementationDirective> & Record<string, unknown>;
+          Relationships: [];
+        };
+      };
+      Views: Record<string, never>;
+      Functions: {
+        transition_implementation_directive: {
+          Args: { p_request_id: string; p_status: string; p_commit_sha: string | null; p_note: string | null };
+          Returns: ImplementationDirective & Record<string, unknown>;
+        };
+      };
+    };
+  };
+  return supabaseAdmin as unknown as SupabaseClient<OutboxDatabase>;
 }
 
 function parseRow(value: unknown): ImplementationDirective {
