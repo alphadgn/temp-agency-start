@@ -1,5 +1,13 @@
 import { relayThread, selectUnansweredMuseGuidance } from "@/domain/grok-relay";
+import {
+  chiefDirectiveAcknowledgement,
+  directiveEscalationBody,
+  directiveNeedsEscalation,
+  type DirectiveOutbox,
+  type ImplementationDirective,
+} from "@/domain/implementation-directives";
 import { handleGrokRelayMcpRequest } from "@/lib/grok-relay-http.server";
+import { directiveOutbox } from "@/lib/implementation-directives.server";
 import { type GrokRelayRow, type GrokRelayStore, grokRelayStore } from "@/lib/grok-relay-store.server";
 import { GrokReplyError, requestGrokReply, type GrokReplyInput } from "@/lib/grok-reply.server";
 
@@ -16,6 +24,8 @@ export interface ChiefOfStaffPollDeps {
   cursor: RelayCursorStore;
   reply: (input: GrokReplyInput) => Promise<string>;
   maxPerRun?: number;
+  directives?: Pick<DirectiveOutbox, "byRequestIds" | "escalationCandidates">;
+  now?: () => Date;
 }
 
 export interface ChiefOfStaffPollResult {
@@ -53,6 +63,7 @@ export const defaultChiefOfStaffPollDeps: ChiefOfStaffPollDeps = {
   cursor: defaultCursorStore,
   reply: requestGrokReply,
   maxPerRun: 5,
+  directives: directiveOutbox,
 };
 
 async function parseMcpToolJson<T>(response: Response, tool: string): Promise<T> {
@@ -110,12 +121,45 @@ export async function pollChiefOfStaffRelay(
   }
 
   let rpcId = 1;
+  // The per-minute recovery calls this same function with maxPerRun 1. Escalation
+  // stays on the scheduled and wake polls so a stall is not repeated every minute.
+  const escalateStale = (deps.maxPerRun ?? 5) > 1;
+  const escalate = async () => {
+    if (!escalateStale || !deps.directives) return;
+    const now = deps.now?.() ?? new Date();
+    const seen = new Set<string>();
+    let candidates: ImplementationDirective[] = [];
+    try {
+      candidates = await deps.directives.escalationCandidates(now);
+    } catch (error) {
+      console.error("[grok-relay] directive escalation lookup failed", error instanceof Error ? error.message : "unknown error");
+      return;
+    }
+    for (const row of candidates) {
+      if (row.thread !== thread) continue;
+      if (!directiveNeedsEscalation(row, now.getTime())) continue;
+      if (seen.has(row.request_id)) continue;
+      seen.add(row.request_id);
+      try {
+        await callMcpTool(deps, origin, token, rpcId++, "send_message", {
+          sender: "chief_of_staff",
+          thread: row.thread,
+          kind: "escalation",
+          body: directiveEscalationBody(row, now.getTime()),
+        });
+      } catch (error) {
+        console.error("[grok-relay] directive escalation failed", error instanceof Error ? error.message : "unknown error");
+      }
+    }
+  };
+
   const messages = await callMcpTool<GrokRelayRow[]>(deps, origin, token, rpcId++, "read_messages", {
     thread,
     after_id: cursor,
     limit: 100,
   });
   if (!messages.length) {
+    await escalate();
     return { thread, read: 0, unanswered: 0, replied: 0, failed: 0, cursor };
   }
 
@@ -128,17 +172,29 @@ export async function pollChiefOfStaffRelay(
 
   if (!batch.length) {
     if (highestReadId > cursor) await deps.cursor.set(thread, highestReadId);
+    await escalate();
     return { thread, read: messages.length, unanswered: 0, replied: 0, failed: 0, cursor: highestReadId };
   }
 
-  if (!deps.ready()) {
-    return { thread, read: messages.length, unanswered: allUnanswered.length, replied: 0, failed: 0, cursor, skippedReason: "XAI_API_KEY not configured" };
+  const requestIds = batch.flatMap((msg) => msg.request_id ? [msg.request_id] : []);
+  const directiveByRequest = new Map<string, ImplementationDirective>();
+  if (deps.directives && requestIds.length) {
+    for (const row of await deps.directives.byRequestIds(requestIds)) directiveByRequest.set(row.request_id, row);
   }
+  const researchLeft = batch.some((msg) => !msg.request_id || !directiveByRequest.has(msg.request_id));
 
-  const [context, recentHistory] = await Promise.all([
-    callMcpTool<Record<string, unknown>>(deps, origin, token, rpcId++, "get_think_tank_context", {}),
-    deps.store.recent(thread, 12),
-  ]);
+  let context: Record<string, unknown> = {};
+  let recentHistory: GrokRelayRow[] = [];
+  if (researchLeft) {
+    if (!deps.ready()) {
+      await escalate();
+      return { thread, read: messages.length, unanswered: allUnanswered.length, replied: 0, failed: 0, cursor, skippedReason: "XAI_API_KEY not configured" };
+    }
+    [context, recentHistory] = await Promise.all([
+      callMcpTool<Record<string, unknown>>(deps, origin, token, rpcId++, "get_think_tank_context", {}),
+      deps.store.recent(thread, 12),
+    ]);
+  }
 
   let replied = 0;
   let failed = 0;
@@ -159,25 +215,39 @@ export async function pollChiefOfStaffRelay(
       lastHandledId = Math.max(lastHandledId, msg.id);
       continue;
     }
+    const directive = msg.request_id ? directiveByRequest.get(msg.request_id) ?? null : null;
     try {
-      const history = recentHistory.slice(-12).map(({ sender, body, created_at }) => ({ sender, body, created_at }));
-      const replyBody = await deps.reply({ body: msg.body, history, context });
-      await callMcpTool(deps, origin, token, rpcId++, "send_message", {
-        sender: "chief_of_staff",
-        thread,
-        reply_to: msg.id,
-        kind: "reply",
-        body: replyBody,
-      });
+      if (directive) {
+        await callMcpTool(deps, origin, token, rpcId++, "send_message", {
+          sender: "chief_of_staff",
+          thread,
+          reply_to: msg.id,
+          kind: "reply",
+          body: chiefDirectiveAcknowledgement(directive),
+        });
+      } else {
+        const history = recentHistory.slice(-12).map(({ sender, body, created_at }) => ({ sender, body, created_at }));
+        const replyBody = await deps.reply({ body: msg.body, history, context });
+        await callMcpTool(deps, origin, token, rpcId++, "send_message", {
+          sender: "chief_of_staff",
+          thread,
+          reply_to: msg.id,
+          kind: "reply",
+          body: replyBody,
+        });
+      }
       replied += 1;
     } catch (error) {
-      const detail = error instanceof GrokReplyError ? error.message : "The scheduled research reply did not complete.";
+      const detail = directive
+        ? "The outbox acknowledgement was not stored. No code was written, filed, amended, or deployed."
+        : error instanceof GrokReplyError ? error.message : "The scheduled research reply did not complete.";
+      const suffix = directive ? "" : " No trades or strategy changes were made. This request will not call xAI again.";
       await callMcpTool(deps, origin, token, rpcId++, "send_message", {
         sender: "chief_of_staff",
         thread,
         reply_to: msg.id,
         kind: "failure",
-        body: `${detail} No trades or strategy changes were made. This request will not call xAI again.`,
+        body: `${detail}${suffix}`,
       });
       failed += 1;
     }
@@ -187,5 +257,6 @@ export async function pollChiefOfStaffRelay(
   // Stop before a capped or actively claimed request so a later run can finish the queue.
   const nextCursor = blocked || allUnanswered.length > batch.length ? lastHandledId : Math.max(highestReadId, lastHandledId);
   if (nextCursor > cursor) await deps.cursor.set(thread, nextCursor);
+  await escalate();
   return { thread, read: messages.length, unanswered: allUnanswered.length, replied, failed, cursor: nextCursor };
 }
