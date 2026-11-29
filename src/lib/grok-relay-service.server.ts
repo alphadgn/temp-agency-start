@@ -13,6 +13,7 @@ import { type GrokRelayStore, grokRelayStore } from "@/lib/grok-relay-store.serv
 import { requestGrokReply, type GrokReplyInput } from "@/lib/grok-reply.server";
 import { wakeChiefOfStaffRelay } from "@/lib/grok-relay-wake.server";
 import { directiveOutbox } from "@/lib/implementation-directives.server";
+import { scheduleDirectiveWebhook } from "@/lib/directive-webhook.server";
 
 export interface GrokRelayDeps {
   store: GrokRelayStore;
@@ -35,13 +36,14 @@ export type RelaySendInput = z.input<typeof relaySendSchema>;
 async function ensureDirective(deps: GrokRelayDeps, input: SendGrokMessage, sourceMessageId: number) {
   if (input.kind !== "implementation_directive") return;
   const outbox = deps.directives ?? directiveOutbox;
-  await outbox.insert({
+  const row = await outbox.insert({
     request_id: input.request_id,
     source_message_id: sourceMessageId,
     thread: input.thread,
     title: directiveTitleFromBody(input.body),
     body: input.body,
   });
+  if (row.inserted) scheduleDirectiveWebhook(row);
 }
 
 /** Stores approved guidance and returns before any paid model call begins. */

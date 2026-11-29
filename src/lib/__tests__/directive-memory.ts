@@ -17,7 +17,7 @@ export function memoryDirectiveOutbox(clock: () => Date = () => new Date()): Dir
     writes,
     async insert(draft: DirectiveDraft) {
       const existing = rows.find((row) => row.request_id === draft.request_id);
-      if (existing) return existing;
+      if (existing) return { ...existing, inserted: false };
       const at = draft.created_at ?? clock().toISOString();
       const row: ImplementationDirective = {
         id: rows.length + 1,
@@ -38,7 +38,7 @@ export function memoryDirectiveOutbox(clock: () => Date = () => new Date()): Dir
       };
       rows.push(row);
       writes.push("implementation_directives");
-      return row;
+      return { ...row, inserted: true };
     },
     async byRequestIds(ids) {
       const wanted = new Set(ids);
