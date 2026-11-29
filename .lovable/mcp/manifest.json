@@ -97,6 +97,106 @@
           "additionalProperties": false
         },
         "outputSchema": null
+      },
+      {
+        "name": "list_pending_directives",
+        "title": "List pending directives",
+        "description": "List implementation directives in pending or failed status, oldest first. Signed-in holders only. Read-only.",
+        "annotations": {
+          "readOnlyHint": true,
+          "idempotentHint": true,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "limit": {
+              "description": "Page size, default 20, maximum 20.",
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 20
+            }
+          },
+          "additionalProperties": false
+        },
+        "outputSchema": null
+      },
+      {
+        "name": "get_directive",
+        "title": "Get directive",
+        "description": "Read one implementation directive by request_id. Signed-in holders only. Read-only.",
+        "annotations": {
+          "readOnlyHint": true,
+          "idempotentHint": true,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "request_id": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            }
+          },
+          "required": [
+            "request_id"
+          ],
+          "additionalProperties": false
+        },
+        "outputSchema": null
+      },
+      {
+        "name": "update_directive_status",
+        "title": "Update directive status",
+        "description": "Move one implementation directive along pending, picked_up, implemented, verified, or failed. Admin and super_admin holders only. Writes implementation_directives and nothing else.",
+        "annotations": {
+          "readOnlyHint": false,
+          "destructiveHint": false,
+          "idempotentHint": false,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "request_id": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            },
+            "status": {
+              "type": "string",
+              "enum": [
+                "pending",
+                "picked_up",
+                "implemented",
+                "verified",
+                "failed"
+              ]
+            },
+            "commit_sha": {
+              "description": "Required when status is implemented.",
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 80
+            },
+            "note": {
+              "description": "Stored as last_error when status is failed.",
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 2000
+            }
+          },
+          "required": [
+            "request_id",
+            "status"
+          ],
+          "additionalProperties": false
+        },
+        "outputSchema": null
       }
     ]
   }
