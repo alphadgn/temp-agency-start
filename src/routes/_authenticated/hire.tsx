@@ -24,6 +24,8 @@ import { DeskStatusPanel } from "@/components/DeskStatusPanel";
 import { useLedger } from "@/lib/ledger";
 import { cn } from "@/lib/utils";
 import { SectionTabs } from "@/components/SectionTabs";
+import { Button } from "@/components/ui/button";
+import { availableHireIds } from "@/domain/hire-eligibility";
 
 export const Route = createFileRoute("/_authenticated/hire")({
   head: () => ({
@@ -113,7 +115,7 @@ function HirePage() {
     enabled: (walletQuery.data?.length ?? 0) > 0,
     refetchInterval: 60_000,
   });
-  const postingQuery = useQuery({ queryKey: ["assignments"], queryFn: () => postings() });
+  const postingQuery = useQuery({ queryKey: ["assignments"], queryFn: () => postings(), refetchInterval: 30_000 });
   const postedDesk = useMemo(
     () =>
       new Map(
@@ -137,6 +139,19 @@ function HirePage() {
   };
 
   const held = heldQuery.data?.tokenIds ?? [];
+  const employmentKnown = postingQuery.isSuccess && !postingQuery.error;
+  const available = employmentKnown ? availableHireIds(held, postedDesk) : [];
+  const selectedIds = employmentKnown
+    ? availableHireIds([...selected].filter((id) => held.includes(id)), postedDesk)
+    : [];
+  const selectedCount = selectedIds.length;
+  useEffect(() => {
+    if (!employmentKnown || !heldQuery.isSuccess) return;
+    setSelected((previous) => {
+      const next = availableHireIds([...previous].filter((id) => held.includes(id)), postedDesk);
+      return next.length === previous.size ? previous : new Set(next);
+    });
+  }, [employmentKnown, heldQuery.isSuccess, held, postedDesk]);
   const careers = useMemo(
     () => new Map(held.map((id) => [id, foldCareer(id, events)])),
     [held, events],
@@ -144,6 +159,7 @@ function HirePage() {
 
   const toggle = (id: number) =>
     setSelected((prev) => {
+      if (busy || !employmentKnown || postedDesk.has(id)) return prev;
       const next = new Set(prev);
       if (next.has(id)) next.delete(id);
       else next.add(id);
@@ -154,17 +170,18 @@ function HirePage() {
     setBusy(true);
     setProblem(null);
     setNotice(null);
-    const ids = [...selected];
+    const ids = selectedIds;
     try {
+      if (!employmentKnown) throw new Error("Employment could not be checked. Nothing was hired.");
       if (ids.length === 0) throw new Error("Pick at least one TEMP.");
       setProgress(`Hiring ${ids.length} TEMP${ids.length === 1 ? "" : "s"} and verifying ownership on-chain...`);
       const res = await hire({ data: { tempIds: ids } });
       const summary =
         res.hired === 0 && res.posted === 0
-          ? "Selected TEMPs are already hired and on your roster."
+          ? "Nothing was hired."
           : `${res.hired} hired, ${res.posted} added to your roster. Training starts in the background.`;
       setNotice([summary, ...res.skipped].join(" "));
-      setHired(true);
+      setHired(res.posted > 0);
       setSelected(new Set());
       void queryClient.invalidateQueries({ queryKey: ["trading-control"] });
       void queryClient.invalidateQueries({ queryKey: ["desk-status"] });
@@ -291,35 +308,49 @@ function HirePage() {
                 You hold {held.length} TEMP{held.length === 1 ? "" : "s"}. Tap the ones you want to
                 hire.
               </p>
-              <button
+              <Button
                 type="button"
-                onClick={() => setSelected(new Set(held))}
+                variant="outline"
+                disabled={busy || available.length === 0}
+                onClick={() => setSelected(new Set(available))}
                 className="stencil border-2 border-line bg-paper px-3 py-1 hard-sm"
               >
                 Select all
-              </button>
-              {selected.size > 0 && (
+              </Button>
+              {selectedCount > 0 && (
                 <button
                   type="button"
                   onClick={() => setSelected(new Set())}
                   className="stencil border-2 border-line bg-paper px-3 py-1"
                 >
-                  Clear ({selected.size})
+                  Clear ({selectedCount})
                 </button>
               )}
             </div>
+            {!employmentKnown ? (
+              <p className="mt-2 font-mono text-xs text-ink-muted" role="status">
+                {postingQuery.error ? "Employment could not be checked. Hiring is unavailable." : "Checking employment..."}
+              </p>
+            ) : available.length === 0 ? (
+              <p className="mt-2 font-mono text-xs text-ink-muted">All held TEMPs are currently employed.</p>
+            ) : null}
             <div className="mt-3 grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-6">
               {held.map((id) => {
                 const career = careers.get(id);
-                const picked = selected.has(id);
+                const posting = postedDesk.get(id);
+                const employed = postedDesk.has(id);
+                const picked = !employed && selectedIds.includes(id);
                 return (
-                  <button
+                  <Button
                     key={id}
                     type="button"
                     onClick={() => toggle(id)}
+                    variant="outline"
+                    disabled={busy || !employmentKnown || employed}
                     aria-pressed={picked}
                     className={cn(
-                      "border-2 border-line bg-paper p-2 text-left hard-sm",
+                      "block h-auto whitespace-normal border-2 border-line bg-paper p-2 text-left hard-sm disabled:cursor-not-allowed",
+                      employed && "bg-sunk opacity-60",
                       picked && "outline outline-2 outline-lime",
                     )}
                   >
@@ -334,13 +365,13 @@ function HirePage() {
                       {career ? RANK_TITLE[career.rank] : "Intern"}
                     </div>
                     <div className="mt-1 font-mono text-[10px] text-ink-muted">
-                      {postedDesk.get(id)
-                        ? `Working: ${DESK_TITLE[postedDesk.get(id)!]}`
+                      {posting
+                        ? `EMPLOYED · ${DESK_TITLE[posting]}`
                         : picked
                           ? "Picked to hire"
                           : "Not hired yet"}
                     </div>
-                  </button>
+                  </Button>
                 );
               })}
             </div>
@@ -349,23 +380,22 @@ function HirePage() {
       </section>
 
       {held.length > 0 && (
-        <section className={cn("panel mt-8 p-4", selected.size > 0 && "order-first")}>
+        <section className={cn("panel mt-8 p-4", selectedCount > 0 && "order-first")}>
           <h2 className="text-xl">Hire selected TEMPs</h2>
           <p className="mt-1 text-sm text-ink-muted">
             Hiring adds your selected TEMPs to your roster and starts their training in the background.
             Your account&apos;s Strategy and Live Trading Settings control the market they trade.
           </p>
 
-          {selected.size === 0 ? (
+          {selectedCount === 0 ? (
             <p className="mt-3 border-2 border-line-soft bg-sunk p-3 text-sm">
               Tap one or more TEMPs below to select them for hiring.
             </p>
           ) : (
             <ul className="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
-              {[...selected].map((id) => {
+              {selectedIds.map((id) => {
                 const rank = careers.get(id)?.rank ?? "intern";
-                const posting = postedDesk.get(id);
-                const targetDesk = posting ?? defaultHireDesk(rank);
+                const targetDesk = defaultHireDesk(rank);
                 return (
                   <li key={id} className="flex items-center gap-3 border-2 border-line bg-paper p-2.5 hard-sm">
                     <div className="w-12 shrink-0">
@@ -376,7 +406,7 @@ function HirePage() {
                         {padTokenId(id)} · {RANK_TITLE[rank]}
                       </div>
                       <div className="font-mono text-[11px] text-ink-muted">
-                        {posting ? `Already on ${DESK_TITLE[posting]}` : `Starts on ${DESK_TITLE[targetDesk]}`}
+                        {`Starts on ${DESK_TITLE[targetDesk]}`}
                       </div>
                     </div>
                   </li>
@@ -391,16 +421,16 @@ function HirePage() {
           </div>
 
           <div className="mt-4 flex flex-wrap items-center gap-3">
-            <button
+            <Button
               type="button"
               onClick={() => void submit()}
-              disabled={busy || selected.size === 0}
+              disabled={busy || !employmentKnown || selectedCount === 0}
               className="stencil min-h-11 cursor-pointer border-2 border-line bg-lime px-4 py-2 text-ink hard-sm disabled:cursor-not-allowed disabled:opacity-40"
             >
               {busy
-                ? `Hiring ${selected.size} TEMP${selected.size === 1 ? "" : "s"}...`
-                : `Hire ${selected.size} TEMP${selected.size === 1 ? "" : "s"}`}
-            </button>
+                ? `Hiring ${selectedCount} TEMP${selectedCount === 1 ? "" : "s"}...`
+                : `Hire ${selectedCount} TEMP${selectedCount === 1 ? "" : "s"}`}
+            </Button>
             {progress && (
               <span className="font-mono text-xs text-ink-muted" role="status">
                 {progress}

@@ -1,5 +1,11 @@
 # Implementation Roadmap
 
+## Employed TEMP hiring safeguard
+- [x] Lock employed TEMPs, exclude them from Select all and restored/submitted selections
+- [x] Refuse active employment in hireTemps without replacing postings; 11 regression tests passed
+- [x] Save the hiring safeguards and Help Desk guidance
+- [ ] Verify the holder hiring screen end to end (secure restored session redirects to wallet connection; no authentication changes made)
+
 ## Personal Strategy Reports P&L
 - [x] Add owner-only Paper/Live chart beside the synchronized P&L value with 24h, 7d, 30d and All Time filters
 - [x] Test period totals, mode separation and zero-trade behavior (13 tests passed); isolated desktop/mobile zero-state controls checked with no overflow

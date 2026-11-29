@@ -6,6 +6,8 @@ import type { AssignmentChangedEvent, Desk, EmploymentEvent, HiredEvent } from "
 import { DESK_TITLE } from "@/domain/events";
 import { foldCareer } from "@/domain/career";
 import { defaultHireDesk, deskGateReason, rankReaches } from "@/domain/desks";
+import { availableHireIds } from "@/domain/hire-eligibility";
+import { padTokenId } from "@/domain/token";
 
 /**
  * Hiring and posting. Hiring a TEMP writes a `hired` event; putting it on a
@@ -105,7 +107,7 @@ export const hireTemps = createServerFn({ method: "POST" })
     const { supabaseAdmin: db } = await import("@/integrations/supabase/client.server");
     const uniqueTempIds = [...new Set(data.tempIds)];
 
-    const [{ data: wallets }, { data: existing }, { data: autoRow }, events] = await Promise.all([
+    const [walletResult, assignmentResult, { data: autoRow }, events] = await Promise.all([
       supabase.from("wallet_links").select("address").eq("user_id", userId),
       supabase
         .from("assignments")
@@ -116,6 +118,10 @@ export const hireTemps = createServerFn({ method: "POST" })
       db.from("automation_settings").select("venue").eq("user_id", userId).maybeSingle(),
       loadEventsForTemps(supabase, userId, uniqueTempIds),
     ]);
+    if (walletResult.error) throw new Error(walletResult.error.message);
+    if (assignmentResult.error) throw new Error("Employment could not be checked. Nothing was hired.");
+    const wallets = walletResult.data;
+    const existing = assignmentResult.data;
     const addresses = (wallets ?? []).map((w) => w.address.toLowerCase());
     if (addresses.length === 0) {
       throw new Error("No verified wallet is on this account, so ownership cannot be read.");
@@ -142,8 +148,11 @@ export const hireTemps = createServerFn({ method: "POST" })
     );
 
     const skipped: string[] = [];
+    for (const [tempId, current] of activeByTemp) {
+      const desk = (DESKS as readonly string[]).includes(current.job) ? DESK_TITLE[current.job as Desk] : "an active desk";
+      skipped.push(`TEMP ${padTokenId(tempId)} is already employed on ${desk} and cannot be hired while employed.`);
+    }
     const inserts: { user_id: string; payload: EmploymentEvent; temp_id: number; at: string; type: string }[] = [];
-    const deactivateIds: string[] = [];
     const newAssignments: {
       user_id: string;
       temp_id: number;
@@ -157,7 +166,7 @@ export const hireTemps = createServerFn({ method: "POST" })
     let posted = 0;
     const now = Date.now();
 
-    for (const tempId of uniqueTempIds) {
+    for (const tempId of availableHireIds(uniqueTempIds, activeByTemp)) {
       const owner = map.owners.get(tempId) ?? null;
       if (!owner || !addresses.includes(owner)) {
         skipped.push(`TEMP ${tempId} is not held by a wallet you have verified.`);
@@ -198,12 +207,6 @@ export const hireTemps = createServerFn({ method: "POST" })
         desk = "research";
       }
 
-      const current = activeByTemp.get(tempId);
-      if (current && current.job === desk && current.mode === data.mode && (!data.venue || current.venue === accountVenue)) {
-        continue;
-      }
-
-      if (current) deactivateIds.push(current.id);
       newAssignments.push({
         user_id: userId,
         temp_id: tempId,
@@ -212,11 +215,6 @@ export const hireTemps = createServerFn({ method: "POST" })
         mode: data.mode,
         active: true,
       });
-    }
-
-    if (deactivateIds.length > 0) {
-      const { error: offError } = await db.from("assignments").update({ active: false }).in("id", deactivateIds);
-      if (offError) throw new Error(offError.message);
     }
 
     if (newAssignments.length > 0) {
