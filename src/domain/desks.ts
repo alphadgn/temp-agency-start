@@ -19,7 +19,7 @@ export const DESK_ORDER: readonly Desk[] = ["research", "research_ii", "copilot"
 
 export const DESK_BRIEF: Record<Desk, string> = {
   research: "Forms views and records decisions. Places nothing.",
-  research_ii: "Works the same rules as Research with a larger stake allowance, real orders only.",
+  research_ii: "Same questions as Research. Analysts research and place nothing. Junior Trader and above may paper trade inside the career mandate.",
   copilot: "Proposes an order and waits. Only your signature completes it.",
   floor: "Works to a standing mandate you set, inside a drawdown and turnover ceiling.",
   training: "Modules that pay XP against a named skill. Never produces a position.",
