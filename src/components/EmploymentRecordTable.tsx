@@ -41,6 +41,7 @@ const TYPE_LABEL: Record<EmploymentEvent["type"], string> = {
   position_updated: "position updated",
   strategy_updated: "strategy updated",
   trading_state: "trading switch",
+  governance: "governance",
 };
 
 const PAGE = 200;
@@ -191,6 +192,8 @@ function describe(event: EmploymentEvent): { what: string; reason: string | null
       return { what: `${strategyDisplayName(event.strategyName)}: ${event.detail}`, reason: null };
     case "trading_state":
       return { what: event.detail, reason: null };
+    case "governance":
+      return { what: `${event.mark.replaceAll("_", " ")}: ${event.note}`, reason: "no xp: a governance mark is evidence, not a reward" };
   }
 
 }

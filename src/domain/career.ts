@@ -1,3 +1,4 @@
+import { EMPTY_EVIDENCE, careerPromotionGates, type CareerEvidence, type FloorDesignation } from "./career-ladder";
 import { RANK_ORDER, type Desk, type EmploymentEvent, type Rank, type Skill } from "./events";
 
 /**
@@ -27,6 +28,8 @@ export interface CareerRecord {
   /** Assignments given and not yet sealed. Folded, never stored. */
   readonly openAssignments: readonly OpenAssignment[];
   readonly xpAwards: readonly { at: number; amount: number; reason: string }[];
+  /** Competency and gate evidence. Paper fill count is not a dollar amount. */
+  readonly evidence: CareerEvidence;
 }
 
 export interface OpenAssignment {
@@ -71,8 +74,31 @@ export function foldCareer(tempId: number, events: readonly EmploymentEvent[]): 
   const sealedAssignments: string[] = [];
   const openAssignments = new Map<string, OpenAssignment>();
   const xpAwards: { at: number; amount: number; reason: string }[] = [];
+  const seenIds = new Set<string>();
+  let trainingModules = 0;
+  let rationales = 0;
+  let citations = 0;
+  let paperFills = 0;
+  const openViolations = new Set<string>();
+  const openFreezes = new Set<string>();
+  let mentorship = 0;
+  let leadershipMarks = 0;
+  let strategyContributions = 0;
+  let floorQualifications = 0;
+  let teamContributions = 0;
+  let researchQuality = 0;
+  const designations = new Set<FloorDesignation>();
 
   const ordered = [...events].sort((a, b) => a.at - b.at);
+
+  const award = (event: EmploymentEvent, amount: number, skill: Skill, reason: string) => {
+    if (seenIds.has(event.id)) return false;
+    seenIds.add(event.id);
+    xp += amount;
+    xpBySkill[skill] += amount;
+    xpAwards.push({ at: event.at, amount, reason });
+    return true;
+  };
 
   for (const event of ordered) {
     if (event.tempId !== tempId) continue;
@@ -93,24 +119,21 @@ export function foldCareer(tempId: number, events: readonly EmploymentEvent[]): 
         shiftsWorked += 1;
         break;
       case "work_unit":
+        if (!award(event, event.xp.amount, event.xp.skill, event.xp.reason)) break;
         unitsOfWork += 1;
-        xp += event.xp.amount;
-        xpBySkill[event.xp.skill] += event.xp.amount;
-        xpAwards.push({ at: event.at, amount: event.xp.amount, reason: event.xp.reason });
+        if (event.xp.reason.startsWith("training module ")) trainingModules += 1;
         break;
       case "decision":
+        if (!award(event, event.xp.amount, event.xp.skill, event.xp.reason)) break;
         decisionsRecorded += 1;
         if (event.stance === "stand_aside") standAsides += 1;
-        xp += event.xp.amount;
-        xpBySkill[event.xp.skill] += event.xp.amount;
-        xpAwards.push({ at: event.at, amount: event.xp.amount, reason: event.xp.reason });
+        if (event.rationale.trim().length > 0) rationales += 1;
         break;
       // Filing a note is not the achievement, so `intel_published` pays
       // nothing. Being useful to a trader is, so `intel_cited` pays its author.
       case "intel_cited":
-        xp += event.xp.amount;
-        xpBySkill[event.xp.skill] += event.xp.amount;
-        xpAwards.push({ at: event.at, amount: event.xp.amount, reason: event.xp.reason });
+        if (!award(event, event.xp.amount, event.xp.skill, event.xp.reason)) break;
+        citations += 1;
         break;
 
       case "assignment_given":
@@ -126,6 +149,7 @@ export function foldCareer(tempId: number, events: readonly EmploymentEvent[]): 
         });
         break;
       case "assignment_sealed": {
+        if (!award(event, event.xp.amount, event.xp.skill, event.xp.reason)) break;
         sealedAssignments.push(event.assignmentId);
         openAssignments.delete(event.assignmentId);
         requiredTotal += event.decisionsRequired;
@@ -136,9 +160,29 @@ export function foldCareer(tempId: number, events: readonly EmploymentEvent[]): 
         const to =
           event.mandateTurnoverTurns > 0 ? event.turnoverTurns / event.mandateTurnoverTurns : null;
         if (to !== null) turnoverVsMandate = Math.max(turnoverVsMandate ?? 0, to);
-        xp += event.xp.amount;
-        xpBySkill[event.xp.skill] += event.xp.amount;
-        xpAwards.push({ at: event.at, amount: event.xp.amount, reason: event.xp.reason });
+        break;
+      }
+      case "financial_result":
+        if (event.mode !== "paper" || seenIds.has(event.id)) break;
+        seenIds.add(event.id);
+        paperFills += 1;
+        break;
+      case "governance": {
+        if (seenIds.has(event.id)) break;
+        seenIds.add(event.id);
+        if (event.mark === "violation") openViolations.add(event.ref);
+        if (event.mark === "violation_resolved") openViolations.delete(event.ref);
+        if (event.mark === "risk_freeze") openFreezes.add(event.ref);
+        if (event.mark === "risk_resolved") openFreezes.delete(event.ref);
+        if (event.mark === "mentorship") mentorship += 1;
+        if (event.mark === "leadership") leadershipMarks += 1;
+        if (event.mark === "strategy_contribution") strategyContributions += 1;
+        if (event.mark === "floor_qualification") floorQualifications += 1;
+        if (event.mark === "team_contribution") teamContributions += 1;
+        if (event.mark === "research_quality") researchQuality += 1;
+        if (event.mark === "designation_specialist") designations.add("specialist");
+        if (event.mark === "designation_lead") designations.add("lead");
+        if (event.mark === "designation_manager") designations.add("manager");
         break;
       }
       case "promotion_granted":
@@ -169,6 +213,31 @@ export function foldCareer(tempId: number, events: readonly EmploymentEvent[]): 
     sealedAssignments,
     openAssignments: [...openAssignments.values()],
     xpAwards,
+    evidence: {
+      ...EMPTY_EVIDENCE,
+      trainingModules,
+      researchXp: xpBySkill.research,
+      pricingXp: xpBySkill.pricing,
+      riskXp: xpBySkill.risk,
+      executionXp: xpBySkill.execution,
+      decisions: decisionsRecorded,
+      rationales,
+      citations,
+      sealed: sealedAssignments.length,
+      coverage: requiredTotal > 0 ? recordedTotal / requiredTotal : null,
+      drawdown: drawdownVsMandate,
+      turnover: turnoverVsMandate,
+      paperFills,
+      unresolvedViolations: openViolations.size,
+      riskFrozen: openFreezes.size > 0 || (drawdownVsMandate !== null && drawdownVsMandate > 1),
+      mentorship,
+      leadershipMarks,
+      strategyContributions,
+      floorQualifications,
+      teamContributions,
+      researchQuality,
+      designations: [...designations],
+    },
   };
 }
 
@@ -182,6 +251,10 @@ export interface PromotionRequirement {
   readonly label: string;
   readonly met: boolean;
   readonly detail: string;
+  readonly required?: string;
+  readonly current?: string;
+  readonly evidence?: string;
+  readonly reason?: string;
 }
 
 export interface PromotionVerdict {
@@ -277,11 +350,12 @@ export function evaluatePromotion(record: CareerRecord): PromotionVerdict {
     },
   ];
 
+  const all = [...requirements, ...careerPromotionGates(record.rank, record.evidence ?? EMPTY_EVIDENCE)];
   return {
     currentRank: record.rank,
     nextRank,
-    promotable: requirements.every((r) => r.met),
-    requirements,
+    promotable: all.every((r) => r.met),
+    requirements: all,
   };
 }
 

@@ -368,6 +368,30 @@ export interface StrategyUpdatedEvent extends EventBase {
  * trading bar or the floating Kill switch. Written by the server under the
  * holder's lowest hired TEMP: the switch is account-wide, the record is per TEMP.
  */
+/**
+ * Append-only career evidence that is not XP. A mark never awards XP and
+ * never changes rank by itself. `risk_resolved` is the only way a freeze lifts.
+ */
+export interface GovernanceEvent extends EventBase {
+  readonly type: "governance";
+  readonly mark:
+    | "violation"
+    | "violation_resolved"
+    | "risk_freeze"
+    | "risk_resolved"
+    | "mentorship"
+    | "leadership"
+    | "strategy_contribution"
+    | "floor_qualification"
+    | "team_contribution"
+    | "research_quality"
+    | "designation_specialist"
+    | "designation_lead"
+    | "designation_manager";
+  readonly ref: string;
+  readonly note: string;
+}
+
 export interface TradingStateEvent extends EventBase {
   readonly type: "trading_state";
   readonly state: "running" | "paused" | "stopped";
@@ -403,7 +427,8 @@ export type EmploymentEvent =
   | FinancialResultEvent
   | PositionUpdatedEvent
   | StrategyUpdatedEvent
-  | TradingStateEvent;
+  | TradingStateEvent
+  | GovernanceEvent;
 
 
 /** A per-TEMP ledger. Append with appendEvent; never splice, never patch. */
