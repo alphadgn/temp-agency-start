@@ -10,7 +10,7 @@
 - [x] Add Chief of Staff backend relay polling job (`0 0,6,12,18 * * *` UTC) on `/api/public/grok-relay-mcp`
 - [x] Create managed 4x/day schedule (`temp-agency-chief-of-staff-relay`, `0 0,6,12,18 * * *`)
 - [x] Publish the app and confirm `/api/public/grok-relay-mcp` responds as a live MCP endpoint
-- [ ] Verify production immediate sends return `queued` in seconds and the Chief replies in thread `main` (queued acknowledgement passed in 1.37 seconds; background reply recovery is being fixed)
+- [x] Verify production immediate sends return `queued` in seconds and the Chief replies in thread `main` (1.55-second acknowledgement; Chief reply stored in 5 minutes 58 seconds; duplicate returned the stored reply; custom domain queued in 0.58 seconds)
 
 - [x] Apply database migration for `unified_trading_configs` and `safety_gate_decisions`
 - [x] Build pure domain modules (`hire-progress.ts`, `unified-config.ts`, `safety-gate.ts`)
