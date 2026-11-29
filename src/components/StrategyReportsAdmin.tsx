@@ -4,9 +4,7 @@ import { useServerFn } from "@tanstack/react-start";
 
 import { adminResolveStrategyFlag, adminStrategyReports } from "@/lib/strategy-reports.functions";
 import { cn } from "@/lib/utils";
-
-const money = (value: number) =>
-  `${value < 0 ? "-" : ""}$${Math.abs(value).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+import { ReportPnlPanel } from "@/components/ReportPnlPanel";
 
 /** Super admin only. The server function checks the role again. */
 export function StrategyReportsAdmin() {
@@ -55,8 +53,8 @@ export function StrategyReportsAdmin() {
         <article className="border-2 border-line bg-bg-raised p-4">
           <p className="font-mono text-xs text-ink-muted">{selected.reportDate} · {selected.windowStart} to {selected.windowEnd}</p>
           <h3 className="mt-1 text-lg">{selected.headline}</h3>
+          <ReportPnlPanel />
           <dl className="mt-3 grid gap-3 sm:grid-cols-2">
-            <div><dt className="text-xs text-ink-muted">Paper net P&amp;L</dt><dd className="font-mono text-lg">{money(selected.paperNetUsd)}</dd></div>
             <div><dt className="text-xs text-ink-muted">Flags</dt><dd className="font-mono text-lg">{selected.flagCount}</dd></div>
           </dl>
           <p className="mt-3 text-sm">{selected.summary}</p>

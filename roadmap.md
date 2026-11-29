@@ -1,5 +1,11 @@
 # Implementation Roadmap
 
+## Personal Strategy Reports P&L
+- [x] Add owner-only Paper/Live chart beside the synchronized P&L value with 24h, 7d, 30d and All Time filters
+- [x] Test period totals, mode separation and zero-trade behavior (13 tests passed); isolated desktop/mobile zero-state controls checked with no overflow
+- [ ] Verify real signed-in Strategy Reports end to end (restored email session fails existing wallet-only gate; no auth changes made)
+- [x] Update Help Desk guidance and save the change
+
 ## Grok relay
 - [x] Add isolated bearer-authenticated MCP relay and private message records
 - [x] Connect research-only xAI replies only on explicitly approved Muse requests
