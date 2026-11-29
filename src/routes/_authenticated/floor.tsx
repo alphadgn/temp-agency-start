@@ -88,6 +88,7 @@ function FloorCard({ career, name }: { career: CareerRecord; name: string }) {
             )}
             {" · "}
             {career.sealedAssignments.length} sealed
+            {career.rank === "floor_trader" ? " · qualified Floor Trader" : " · not a qualified Floor Trader"}
           </div>
         </div>
       </div>
@@ -197,7 +198,8 @@ function TheFloor() {
       <p className="mt-2 max-w-2xl text-sm text-ink-muted">
         The L4 desk. A TEMP here works to a standing mandate you set, inside a drawdown ceiling and
         a turnover ceiling. Usage below is career data folded from the record. No profit figure
-        appears on this page.
+        appears on this page. Only a Floor Trader is a qualified Floor Trader. A Senior Trader on
+        this desk is not one.
       </p>
 
       <DeskRunPanel />

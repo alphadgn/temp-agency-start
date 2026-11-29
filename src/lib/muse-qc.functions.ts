@@ -38,3 +38,26 @@ export const decideMuseRecommendation = createServerFn({ method: "POST" })
     await audit(context.userId, data.decision === "accept" ? "muse_qc_accept" : "muse_qc_reject", data.id, result.recommendation.findingKey);
     return { status: result.recommendation.status, handoff: result.handoff };
   });
+
+export const adminStrategyFiles = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    await requireSuperAdmin(context);
+    const { audit } = await import("@/lib/admin.server");
+    const { listStrategyFiles } = await import("@/lib/career-strategy-file.server");
+    const files = await listStrategyFiles(50);
+    await audit(context.userId, "career_strategy_files_read", null, null);
+    return { files };
+  });
+
+export const amendCareerStrategyFile = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: unknown) => z.object({ findingKey: z.string().min(1).max(160), note: z.string().min(1).max(4000) }).parse(input))
+  .handler(async ({ context, data }) => {
+    await requireSuperAdmin(context);
+    const { audit } = await import("@/lib/admin.server");
+    const { amendFiledStrategy } = await import("@/lib/career-strategy-file.server");
+    await amendFiledStrategy({ findingKey: data.findingKey, note: data.note, nowIso: new Date().toISOString() });
+    await audit(context.userId, "career_strategy_file_amend", null, data.findingKey);
+    return { ok: true as const };
+  });

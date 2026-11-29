@@ -31,6 +31,8 @@ export const RECOMMENDATION_STATUSES = [
   "accepted",
   "rejected",
   "withdrawn",
+  "filed",
+  "muse_review",
 ] as const;
 export type RecommendationStatus = (typeof RECOMMENDATION_STATUSES)[number];
 

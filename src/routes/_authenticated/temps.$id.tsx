@@ -14,6 +14,7 @@ import { CopilotProposals } from "@/components/CopilotProposals";
 import { TempIntelSection } from "@/components/IntelBoard";
 import { useReferenceNow } from "@/lib/now";
 import { rankReaches } from "@/domain/desks";
+import { CareerLadderPanel } from "@/components/CareerLadderPanel";
 
 
 export const Route = createFileRoute("/_authenticated/temps/$id")({
@@ -197,6 +198,8 @@ function TempProfile() {
           ))}
         </ul>
       </section>
+
+      <CareerLadderPanel career={career} verdict={verdict} events={events} />
 
       <section className="mt-6">
         <h2 className="text-lg">Skills</h2>

@@ -414,6 +414,13 @@
       "when": 1795920000000,
       "tag": "0058_implementation_directives",
       "breakpoints": true
+    },
+    {
+      "idx": 59,
+      "version": "7",
+      "when": 1795921000000,
+      "tag": "0059_career_strategy_files",
+      "breakpoints": true
     }
   ]
 }
