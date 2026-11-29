@@ -2,8 +2,35 @@ import { GROK_RESEARCH_INSTRUCTIONS } from "@/domain/grok-relay";
 import { scrubMusePayload } from "@/domain/muse-qc";
 
 export const GROK_REPLY_TIMEOUT_MS = 120000;
+export const GROK_REPLY_CONTEXT_CHAR_LIMIT = 60000;
+export const GROK_REPLY_MAX_TOKENS = 1000;
 export interface GrokReplyInput { body: string; history: unknown; context: unknown; signal?: AbortSignal }
 export class GrokReplyError extends Error {}
+
+function record(value: unknown): Record<string, unknown> {
+  return value && typeof value === "object" && !Array.isArray(value) ? value as Record<string, unknown> : {};
+}
+
+/** Keeps the complete approved directive while bounding supporting evidence as valid JSON. */
+export function grokReplyUserContent(input: GrokReplyInput): string {
+  const history = Array.isArray(input.history) ? input.history.slice(-6).map((item) => {
+    const row = record(item);
+    const body = typeof row["body"] === "string" ? row["body"] : "";
+    return { ...row, body: body.length > 6000 ? `${body.slice(0, 6000)} [older history truncated]` : body };
+  }) : [];
+  const context = record(input.context);
+  for (const rows of [8, 4, 2, 0]) {
+    const bounded: Record<string, unknown> = { ...context };
+    for (const key of ["packets", "report_market_conditions", "latest_market_conditions"]) {
+      if (Array.isArray(bounded[key])) bounded[key] = bounded[key].slice(0, rows);
+    }
+    bounded["context_window"] = `Model-call evidence window: at most ${rows} newest rows per evidence collection and six recent history rows. Omitted rows remain available through get_think_tank_context. The complete current guidance is never truncated.`;
+    const content = JSON.stringify({ guidance: input.body, thread_history: history, think_tank: bounded });
+    if (content.length <= GROK_REPLY_CONTEXT_CHAR_LIMIT) return content;
+  }
+  throw new GrokReplyError("The Think Tank context is too large for a bounded research request.");
+}
+
 export async function requestGrokReply(input: GrokReplyInput, fetchImpl: typeof fetch = fetch): Promise<string> {
   const key = process.env["XAI_API_KEY"];
   if (!key) throw new Error("The xAI key is not configured.");
@@ -15,8 +42,8 @@ export async function requestGrokReply(input: GrokReplyInput, fetchImpl: typeof 
     headers: { authorization: `Bearer ${key}`, "content-type": "application/json" },
     body: JSON.stringify({ model, messages: [
       { role: "system", content: GROK_RESEARCH_INSTRUCTIONS },
-      { role: "user", content: JSON.stringify({ guidance: input.body, thread_history: input.history, think_tank: input.context }).slice(0, 90000) },
-    ], max_tokens: 3000, stream: false }),
+      { role: "user", content: grokReplyUserContent(input) },
+    ], max_tokens: GROK_REPLY_MAX_TOKENS, reasoning_effort: "low", stream: false }),
   }).catch(() => { throw new GrokReplyError("The xAI research request timed out or was interrupted."); });
   if (!response.ok) throw new GrokReplyError(`xAI request failed (HTTP ${response.status}). No research result was produced.`);
   const raw: unknown = await response.json();

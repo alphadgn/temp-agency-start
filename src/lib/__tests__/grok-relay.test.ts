@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import { isGrokRelayAuthorized } from "@/lib/grok-relay-auth.server";
 import { postChiefOfStaffReply, sendApprovedGrokMessage, type GrokRelayDeps } from "@/lib/grok-relay-service.server";
 import { pollChiefOfStaffRelay, type ChiefOfStaffPollDeps } from "@/lib/chief-of-staff-relay-poll.server";
-import { GROK_REPLY_TIMEOUT_MS } from "@/lib/grok-reply.server";
+import { GROK_REPLY_CONTEXT_CHAR_LIMIT, GROK_REPLY_MAX_TOKENS, GROK_REPLY_TIMEOUT_MS, grokReplyUserContent } from "@/lib/grok-reply.server";
 import { publishPositiveGrokReport } from "@/lib/grok-report-publisher.server";
 import type { GrokRelayRow, GrokRelayStore } from "@/lib/grok-relay-store.server";
 
@@ -36,8 +36,26 @@ function fixture(positive = true) {
 }
 const input = { body: "Review the positive report", thread: "main", request_id: "e250616f-3fcd-4445-8b33-758e434a3380", approved: true as const, approval_note: "TheRon: Send it" };
 describe("isolated research relay", () => {
-  it("allows 120 seconds for background xAI research", () => {
+  it("allows 120 seconds for background xAI research with a bounded low-latency response", () => {
     expect(GROK_REPLY_TIMEOUT_MS).toBe(120000);
+    expect(GROK_REPLY_MAX_TOKENS).toBe(1000);
+  });
+  it("bounds supporting evidence as valid JSON without truncating the approved directive", () => {
+    const guidance = "TheRon approved this exact research directive.";
+    const content = grokReplyUserContent({
+      body: guidance,
+      history: Array.from({ length: 12 }, (_, id) => ({ sender: "muse", body: `history ${id} ${"h".repeat(7000)}` })),
+      context: {
+        packets: Array.from({ length: 20 }, (_, id) => ({ id, detail: "p".repeat(10000) })),
+        report_market_conditions: [],
+        latest_market_conditions: [],
+      },
+    });
+    expect(content.length).toBeLessThanOrEqual(GROK_REPLY_CONTEXT_CHAR_LIMIT);
+    const parsed = JSON.parse(content) as { guidance: string; think_tank: { packets: unknown[]; context_window: string } };
+    expect(parsed.guidance).toBe(guidance);
+    expect(parsed.think_tank.packets.length).toBeLessThan(20);
+    expect(parsed.think_tank.context_window).toContain("Omitted rows remain available");
   });
   it("requires its own bearer token and refuses query/header alternatives", () => {
     const req = (url: string, headers: HeadersInit = {}) => new Request(url, { headers });
