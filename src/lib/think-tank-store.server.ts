@@ -1,6 +1,7 @@
 /**
  * Service-role access to Think Tank cycles and Muse recommendations.
- * No order, strategy, or kill-switch writes. Stricken rows are updated, never deleted.
+ * No order, holder-strategy, or kill-switch writes. A pass files a paper-only
+ * setup through career-strategy-file.server. Stricken rows are updated, never deleted.
  */
 import {
   applySendBackVerdict,
@@ -221,6 +222,12 @@ export async function listRecommendations(status?: string | null, limit = 100): 
   return data.map(recommendationOf);
 }
 
+export async function findRecommendation(findingKey: string, status: string): Promise<RecommendationRecord | null> {
+  const client = await db();
+  const rows = await read(client.from("think_tank_recommendations").select(REC_COLS).eq("finding_key", findingKey).eq("status", status).limit(1));
+  return rows[0] ? recommendationOf(rows[0]) : null;
+}
+
 export async function getRecommendation(id: string): Promise<RecommendationRecord | null> {
   const client = await db();
   const rows = await read(client.from("think_tank_recommendations").select(REC_COLS).eq("id", id).limit(1));
@@ -275,7 +282,7 @@ async function strikeFinding(findingKey: string, nowIso: string, failCount: numb
 export async function submitQcVerdict(input: {
   readonly cycleId: string;
   readonly findingKey: string;
-  readonly verdict: "pass" | "send_back";
+  readonly verdict: "pass" | "send_back" | "no_improvement";
   readonly title: string;
   readonly rationale: string;
   readonly payload: unknown;
@@ -299,19 +306,41 @@ export async function submitQcVerdict(input: {
     await markMuseCompleted(input.cycleId, input.nowIso, "Muse QC kept a stricken finding in the record.");
     return kept;
   }
+  if (input.verdict === "no_improvement") {
+    const { closeMuseReviewCopy } = await import("@/lib/career-strategy-file.server");
+    await closeMuseReviewCopy(input.findingKey);
+    const filed = await findRecommendation(input.findingKey, "filed");
+    if (!filed) throw new Error("No filed setup for that finding.");
+    return filed;
+  }
   if (input.verdict === "pass") {
+    const { chiefPassFiling } = await import("@/domain/career-filing");
+    const filing = chiefPassFiling({ findingKey: input.findingKey, title: input.title, rationale: input.rationale, payload: input.payload });
     const saved = await insertRecommendation({
       cycle_id: input.cycleId,
       finding_key: input.findingKey,
       kind: "qc_verdict",
-      status: "pending",
+      status: filing.status,
       title: input.title,
+      rationale: input.rationale,
+      payload: filing.file.setup,
+      fail_count: 0,
+      blocked_from_reentry: false,
+    });
+    await insertRecommendation({
+      cycle_id: input.cycleId,
+      finding_key: input.findingKey,
+      kind: "report_note",
+      status: filing.museCopy.status,
+      title: filing.museCopy.title,
       rationale: input.rationale,
       payload: input.payload ?? {},
       fail_count: 0,
       blocked_from_reentry: false,
     });
-    await bumpCycle(input.cycleId, { passed_count: 1 }, input.nowIso, "Muse QC posted a pass. It is pending review.");
+    const { filePassedSetup } = await import("@/lib/career-strategy-file.server");
+    await filePassedSetup({ recommendationId: saved.id, findingKey: input.findingKey, title: input.title, rationale: input.rationale, payload: input.payload });
+    await bumpCycle(input.cycleId, { passed_count: 1 }, input.nowIso, filing.summary);
     return saved;
   }
   const strike = applySendBackVerdict(prior, input.nowIso);

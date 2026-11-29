@@ -124,8 +124,16 @@ function HowItWorksPage() {
         </div>
         <p>
           A promotion needs sealed evidence from completed assignments: the assignment ids are
-          carried in the promotion event. No rank, including Floor Trader, ever holds a capability
-          that can move funds.
+          carried in the promotion event. It also needs the competency minimums for the current
+          rank. Those scores are folded from the record. There is no self-assessment. Decision
+          coverage, mandate drawdown and turnover, and the competency gates are separate
+          measures. No rank, including Floor Trader, ever holds a capability that can move funds.
+        </p>
+        <p>
+          Career-game paper orders start at Junior Trader. Interns and Analysts research and do
+          not paper-execute those jobs. Account paper and live eligibility are a separate check.
+          Only a Floor Trader is a qualified Floor Trader. Reaching the desk as a Senior Trader
+          does not award that rank.
         </p>
       </Section>
 

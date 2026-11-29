@@ -108,7 +108,7 @@ async function defaultCall(name: MuseToolName, args: Record<string, unknown>): P
     const saved = await store.submitQcVerdict({
       cycleId: requireText(str(args, "cycle_id"), "cycle_id", 80),
       findingKey: requireText(str(args, "finding_key"), "finding_key", 160),
-      verdict: str(args, "verdict") === "send_back" ? "send_back" : str(args, "verdict") === "pass" ? "pass" : (() => { throw new Error("verdict must be pass or send_back."); })(),
+      verdict: str(args, "verdict") === "send_back" ? "send_back" : str(args, "verdict") === "pass" ? "pass" : str(args, "verdict") === "no_improvement" ? "no_improvement" : (() => { throw new Error("verdict must be pass, send_back, or no_improvement."); })(),
       title: requireText(str(args, "title"), "title", 200),
       rationale: requireText(str(args, "rationale"), "rationale", 4000),
       payload: args["payload"] ?? {},

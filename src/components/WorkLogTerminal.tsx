@@ -127,6 +127,8 @@ function line(event: EmploymentEvent): {
       return { text: `strategy updated: ${strategyDisplayName(event.strategyName)}: ${event.detail}`, tone: "normal" };
     case "trading_state":
       return { text: event.detail, tone: event.state === "running" ? "normal" : "refusal" };
+    case "governance":
+      return { text: `governance: ${event.mark.replaceAll("_", " ")}: ${event.note}`, tone: event.mark === "violation" || event.mark === "risk_freeze" ? "refusal" : "normal" };
   }
 
 }

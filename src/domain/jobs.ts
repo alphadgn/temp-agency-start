@@ -1,10 +1,11 @@
 import type { Desk, Rank, Skill } from "./events";
+import { careerPaperOrderAllowed } from "./career-ladder";
 import { analystOrHigher } from "./holder-policy";
 
-const PAPER_PLACING_JOBS = new Set(["J-PAP-01", "J-PAP-02", "J-COP-01", "J-COP-02", "J-FLR-01"]);
+const PAPER_PLACING_JOBS = new Set(["J-PAP-01", "J-PAP-02", "J-COP-01", "J-COP-02", "J-FLR-01", "J-FLR-02"]);
 export function jobExecutionMode(jobId: string, rank: Rank): "paper" | "live" | null {
+  if (PAPER_PLACING_JOBS.has(jobId)) return careerPaperOrderAllowed(rank) ? "paper" : null;
   if (!analystOrHigher(rank)) return null;
-  if (PAPER_PLACING_JOBS.has(jobId) && rank !== "floor_trader") return "paper";
   return "live";
 }
 
@@ -69,20 +70,20 @@ export const JOBS: readonly Job[] = [
     jobId: "J-PAP-01",
     title: "Research Desk II, weekly rotation",
     desk: "research_ii",
-    rankFloor: "analyst",
+    rankFloor: "junior_trader",
     decisionsRequired: 15,
     mandateDrawdownBps: 300,
     mandateTurnoverTurns: 2,
     xpOnSeal: 180,
     xpSkill: "execution",
     brief:
-      "Work the week's question set: size and time every position at the venue's posted price within the strategy caps, and place what clears.",
+      "Paper only. Work the week's question set inside the Junior Trader mandate. Nothing is sent to a live venue.",
   },
   {
     jobId: "J-PAP-02",
     title: "Edge floor calibration",
     desk: "research_ii",
-    rankFloor: "analyst",
+    rankFloor: "junior_trader",
     decisionsRequired: 10,
     mandateDrawdownBps: 250,
     mandateTurnoverTurns: 1.5,

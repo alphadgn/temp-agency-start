@@ -218,7 +218,8 @@ function Home() {
         </p>
         <p className="mt-2 text-sm">
           It starts on Research with no ability to trade. Rank is earned from logged work alone -
-          units of work, decision coverage, drawdown and turnover against its mandate. Profit never
+          units of work, decision coverage, drawdown and turnover against its mandate, and the
+          competency minimums for that rank. Scores are not self-assessed. Profit never
           contributes. Longer explanations are on{" "}
           <Link to="/how-it-works" className="underline">
             How it works

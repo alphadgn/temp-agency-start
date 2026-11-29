@@ -6,10 +6,11 @@ import { validateLiveIndicatorScorecard, type LiveIndicatorScorecard } from "@/d
 import { adminMuseQc, decideMuseRecommendation } from "@/lib/muse-qc.functions";
 import { cn } from "@/lib/utils";
 
-type FilterId = "pending" | "live" | "sent" | "stricken";
+type FilterId = "pending" | "live" | "sent" | "stricken" | "filed";
 
 const FILTERS: { id: FilterId; label: string }[] = [
   { id: "pending", label: "Pending QC" },
+  { id: "filed", label: "Filed" },
   { id: "live", label: "Live-Indicator Eval" },
   { id: "sent", label: "Sent Back (1/2)" },
   { id: "stricken", label: "Stricken · Backtest Only" },
@@ -34,6 +35,7 @@ function cardOf(value: unknown): LiveIndicatorScorecard | null {
 
 function matches(row: Recommendation, filter: FilterId): boolean {
   if (filter === "pending") return row.status === "pending";
+  if (filter === "filed") return row.status === "filed";
   if (filter === "live") return row.status === "live_indicator_eval";
   if (filter === "sent") return row.status === "sent_back" && row.failCount === 1 && !row.blockedFromReentry;
   return row.status === "stricken_backtest_only" || row.blockedFromReentry;
@@ -95,7 +97,7 @@ export function MuseQcAdmin() {
         <span className="stencil rounded-full border border-line px-3 py-1 text-xs">/mcp/think-tank · Independent QC</span>
       </div>
       <p className="max-w-3xl text-sm text-ink-muted">
-        Super admin only. Accept and Reject are recorded. An accepted item is not applied by itself.
+        Super admin only. A pass files a paper setup and does not wait here. Accept and Reject still apply only to a leftover pending row, and accepting does not arm a strategy.
       </p>
       <div className="flex flex-wrap gap-2">
         {FILTERS.map((item) => (
