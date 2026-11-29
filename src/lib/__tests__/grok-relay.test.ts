@@ -2,11 +2,13 @@ import { describe, expect, it, vi } from "vitest";
 import { isGrokRelayAuthorized } from "@/lib/grok-relay-auth.server";
 import { postChiefOfStaffReply, sendApprovedGrokMessage, type GrokRelayDeps } from "@/lib/grok-relay-service.server";
 import { pollChiefOfStaffRelay, type ChiefOfStaffPollDeps } from "@/lib/chief-of-staff-relay-poll.server";
+import { GROK_REPLY_TIMEOUT_MS } from "@/lib/grok-reply.server";
 import { publishPositiveGrokReport } from "@/lib/grok-report-publisher.server";
 import type { GrokRelayRow, GrokRelayStore } from "@/lib/grok-relay-store.server";
 
 function fixture(positive = true) {
   const rows: GrokRelayRow[] = [];
+  const claims = new Set<number>();
   const store: GrokRelayStore = {
     async insert(input) {
       if (rows.some(row => (input.request_id && row.request_id === input.request_id) || (input.reply_to && row.reply_to === input.reply_to) || (input.kind === "positive_report" && row.kind === input.kind && row.cycle_id === input.cycle_id))) return null;
@@ -16,6 +18,11 @@ function fixture(positive = true) {
     async byId(id) { return rows.find(row => row.id === id) ?? null; },
     async request(id) { return rows.find(row => row.request_id === id) ?? null; },
     async reply(id) { return rows.find(row => row.reply_to === id) ?? null; },
+    async claim(id) {
+      if (claims.has(id) || rows.some(row => row.reply_to === id)) return false;
+      claims.add(id);
+      return true;
+    },
     async existingReplyTargets(ids) { return new Set(rows.filter(row => row.reply_to !== null && ids.includes(row.reply_to)).map(row => row.reply_to as number)); },
     async read(thread, after, limit) { return rows.filter(row => row.thread === thread && row.id > after).slice(0, limit); },
     async recent(thread, limit) { return rows.filter(row => row.thread === thread).slice(-limit); },
@@ -23,11 +30,15 @@ function fixture(positive = true) {
     async context() { return { cycle: { id: "cycle", status: "awaiting_muse", stages: { chief_of_staff: { status: "completed" } }, passed_count: positive ? 1 : 0, sent_back_count: 0, stricken_count: 0 }, packets: [], latest_market_conditions: [{ price: 123, created_at: "2026-11-28T16:00:00Z" }] }; },
   };
   const reply = vi.fn(async () => "Guidance received: research only. TheRon keeps all trading decisions.");
-  const deps: GrokRelayDeps = { store, reply, ready: () => true };
-  return { store, rows, reply, deps };
+  const wake = vi.fn(async () => {});
+  const deps: GrokRelayDeps = { store, reply, ready: () => true, wake };
+  return { store, rows, reply, wake, deps };
 }
 const input = { body: "Review the positive report", thread: "main", request_id: "e250616f-3fcd-4445-8b33-758e434a3380", approved: true as const, approval_note: "TheRon: Send it" };
 describe("isolated research relay", () => {
+  it("allows 120 seconds for background xAI research", () => {
+    expect(GROK_REPLY_TIMEOUT_MS).toBe(120000);
+  });
   it("requires its own bearer token and refuses query/header alternatives", () => {
     const req = (url: string, headers: HeadersInit = {}) => new Request(url, { headers });
     expect(isGrokRelayAuthorized(req("https://tempagency.wtf/api/public/grok-relay-mcp", { authorization: "Bearer dedicated-test" }), "dedicated-test")).toBe(true);
@@ -35,16 +46,18 @@ describe("isolated research relay", () => {
     expect(isGrokRelayAuthorized(req("https://tempagency.wtf/api/public/grok-relay-mcp?token=dedicated-test", { "x-relay-token": "dedicated-test" }), "dedicated-test")).toBe(false);
     expect(isGrokRelayAuthorized(req("https://tempagency.wtf"), "")).toBe(false);
   });
-  it("stores Muse guidance, feeds actual report context and stores the Grok reply once", async () => {
-    const { deps, rows, reply } = fixture();
-    const first = await sendApprovedGrokMessage(input, deps);
-    expect(first.status).toBe("replied");
-    expect(rows.map(row => row.sender)).toEqual(["muse", "grok"]);
-    expect(rows[1]?.body).toContain("Guidance received");
-    expect(reply.mock.calls[0]).toBeDefined();
+  it("queues immediate guidance and wakes the Chief without waiting for xAI", async () => {
+    const { deps, rows, reply, wake } = fixture();
+    const first = await sendApprovedGrokMessage({ ...input, delivery: "immediate" }, deps);
+    expect(first.status).toBe("queued");
+    expect(first.background).toBe(true);
+    expect(rows.map(row => row.sender)).toEqual(["muse"]);
+    expect(wake).toHaveBeenCalledWith("main");
+    expect(reply).not.toHaveBeenCalled();
     const second = await sendApprovedGrokMessage(input, deps);
     expect(second.duplicate).toBe(true);
-    expect(reply).toHaveBeenCalledTimes(1);
+    expect(wake).toHaveBeenCalledTimes(1);
+    expect(reply).not.toHaveBeenCalled();
   });
   it("does not wake Grok without approval", async () => {
     const { deps, reply } = fixture();
@@ -52,9 +65,10 @@ describe("isolated research relay", () => {
     expect(reply).not.toHaveBeenCalled();
   });
   it("claims concurrent requests before any paid call", async () => {
-    const { deps, reply } = fixture();
+    const { deps, reply, wake } = fixture();
     await Promise.all([sendApprovedGrokMessage(input, deps), sendApprovedGrokMessage(input, deps)]);
-    expect(reply).toHaveBeenCalledTimes(1);
+    expect(wake).toHaveBeenCalledTimes(1);
+    expect(reply).not.toHaveBeenCalled();
   });
   it("publishes once per positive report and never wakes Grok", async () => {
     const { store, rows, reply } = fixture();
@@ -128,5 +142,29 @@ describe("isolated research relay", () => {
     const second = await pollChiefOfStaffRelay({ thread: "main", origin: "https://tempagency.wtf" }, pollDeps);
     expect(second).toEqual({ thread: "main", read: 1, unanswered: 0, replied: 0, failed: 0, cursor: 2 });
     expect(reply).toHaveBeenCalledTimes(1);
+  });
+  it("does not call xAI or post a failure while another worker holds the request lease", async () => {
+    const { store, reply, deps } = fixture();
+    const queued = await sendApprovedGrokMessage(input, deps);
+    expect(await store.claim(queued.request.id)).toBe(true);
+    const dispatch = vi.fn(async (request: Request) => {
+      const rpc = await request.json() as { id: number; params: { name: string; arguments: Record<string, unknown> } };
+      if (rpc.params.name === "send_message") throw new Error("A leased request must not be answered by a second worker.");
+      const result = rpc.params.name === "read_messages"
+        ? await store.read("main", 0, 50)
+        : await store.context();
+      return Response.json({ jsonrpc: "2.0", id: rpc.id, result: { content: [{ type: "text", text: JSON.stringify(result) }] } });
+    });
+    const pollDeps: ChiefOfStaffPollDeps = {
+      token: () => "poll-secret",
+      ready: () => true,
+      dispatch,
+      store,
+      cursor: { async get() { return 0; }, async set() { throw new Error("An active lease must hold the cursor."); } },
+      reply,
+    };
+    const result = await pollChiefOfStaffRelay({ thread: "main" }, pollDeps);
+    expect(result).toMatchObject({ unanswered: 1, replied: 0, failed: 0, cursor: 0 });
+    expect(reply).not.toHaveBeenCalled();
   });
 });

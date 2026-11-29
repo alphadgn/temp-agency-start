@@ -1,13 +1,14 @@
 import { GROK_RESEARCH_INSTRUCTIONS } from "@/domain/grok-relay";
 import { scrubMusePayload } from "@/domain/muse-qc";
 
+export const GROK_REPLY_TIMEOUT_MS = 120000;
 export interface GrokReplyInput { body: string; history: unknown; context: unknown; signal?: AbortSignal }
 export class GrokReplyError extends Error {}
 export async function requestGrokReply(input: GrokReplyInput, fetchImpl: typeof fetch = fetch): Promise<string> {
   const key = process.env["XAI_API_KEY"];
   if (!key) throw new Error("The xAI key is not configured.");
   const model = process.env["GROK_RELAY_MODEL"] || "grok-4.7";
-  const timeout = AbortSignal.timeout(45000);
+  const timeout = AbortSignal.timeout(GROK_REPLY_TIMEOUT_MS);
   const signal = input.signal ? AbortSignal.any([input.signal, timeout]) : timeout;
   const response = await fetchImpl("https://api.x.ai/v1/chat/completions", {
     method: "POST", redirect: "manual", signal,

@@ -1032,6 +1032,29 @@ export type Database = {
           },
         ]
       }
+      grok_relay_work_leases: {
+        Row: {
+          lease_until: string
+          message_id: number
+        }
+        Insert: {
+          lease_until: string
+          message_id: number
+        }
+        Update: {
+          lease_until?: string
+          message_id?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "grok_relay_work_leases_message_id_fkey"
+            columns: ["message_id"]
+            isOneToOne: true
+            referencedRelation: "grok_relay_messages"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       hedge_point_state: {
         Row: {
           cooldown_until: string | null
@@ -4041,6 +4064,10 @@ export type Database = {
       }
       claim_desk_run: {
         Args: { _token: string; _user_id: string }
+        Returns: boolean
+      }
+      claim_grok_relay_work: {
+        Args: { p_message_id: number }
         Returns: boolean
       }
       claim_help_desk_message: {

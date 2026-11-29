@@ -13,25 +13,25 @@ When a report arrives:
 2. Notify TheRon directly with the findings and exact recommended directive.
 3. Prepare that directive locally. Do not send it or wake Grok yet.
 4. Wait for TheRon's explicit green light. Only then call send_message with approved=true, the exact approval_note, and a new UUID request_id. This is Muse's attestation of the approval, not an independent confirmation screen in this app.
-5. Report Grok's reply to TheRon. Keep all work research-only. No trade, strategy change or order command exists on this relay.
+5. send_message returns status "queued" in seconds, before xAI runs. Poll read_messages for the Chief of Staff's reply and report it to TheRon. Keep all work research-only. No trade, strategy change or order command exists on this relay.
 
-Reading, receiving reports, and staging a local directive never wake Grok. Grok runs only for approved send_message calls. Failed or timed-out requests do not automatically retry xAI: reuse request_id to read the existing result, and obtain approval before a new request.
+Reading, receiving reports, and staging a local directive never wake Grok. An approved send_message queues the immutable guidance and immediately wakes the Chief in the background; the existing four-times-daily schedule remains the fallback. Failed or timed-out research calls do not automatically retry xAI: reuse request_id to read the existing result, and obtain approval before a new request.
 
 ## MCP tools
 
 - read_messages: thread (default main), after_id (default 0), limit (1..100). Oldest first. Save the last id for the next read.
 - list_threads: all thread heads.
 - get_think_tank_context: optional cycle_id; includes that cycle's source packets, matched market observations and latest stored observations. No holder trades, balances, wallets or credentials.
-- send_message: body (1..20000 characters), thread, request_id (UUID), approved (must be true), approval_note (1..2000 characters). Returns stored request and research reply, or a failure record. Reuse the same request_id on transport retry; do not mint a new id just because the response timed out.
+- send_message: body (1..20000 characters), thread, request_id (UUID), approved (must be true), approval_note (1..2000 characters). Both delivery values return the stored request with status "queued" and no inline reply. Read the thread for the Chief of Staff's later reply or failure record. Reuse the same request_id on transport retry; do not mint a new id just because a connection was interrupted.
 
 ## Listener connection
 
 The Chief of Staff listener lives inside the TEMP Agency backend (`src/lib/chief-of-staff-relay-poll.server.ts`, next to the Think Tank Chief of Staff logic) and runs on a managed schedule four times daily at 00:00, 06:00, 12:00 and 18:00 UTC (`0 0,6,12,18 * * *`) via `/api/public/cron/chief-of-staff-relay`. There is no five-minute Grok polling job.
 
-At each scheduled run, the Chief of Staff calls `read_messages` on `/api/public/grok-relay-mcp` for thread `main` from its stored cursor, checks for any unanswered Muse guidance, loads `get_think_tank_context`, generates a research-only reply with xAI, and posts the reply back into thread `main` via `send_message` (`sender: "chief_of_staff"`, unique `reply_to`). When no unanswered Muse guidance exists, it advances its cursor and does not call xAI.
+On an approved send, the server wakes this same listener in the background after returning `queued`. At each immediate or scheduled run, the Chief of Staff calls `read_messages` on `/api/public/grok-relay-mcp` for thread `main` from its stored cursor, checks for unanswered Muse guidance, claims a private ten-minute processing lease, loads `get_think_tank_context`, generates a research-only reply with xAI (up to 120 seconds), and posts the reply back into thread `main` via `send_message` (`sender: "chief_of_staff"`, unique `reply_to`). Overlapping workers cannot make duplicate paid calls. When no unanswered Muse guidance exists, it advances its cursor and does not call xAI.
 
 The app also publishes each positive Think Tank cycle once to thread `main` without waking Grok. Positivity is a routing filter, not a profitability or live-trading qualification: at least one clean QC-passed setup with no sent-back/stricken findings, OR a shadow scorecard with `baseline_delta > 0` or `win_rate >= 0.50`.
 
 ## Verification request
 
-After initialize and notifications/initialized, call send_message with a new UUID and explicit approved test permission. Suggested body: "Connection test only. Name the guidance you received from Muse and confirm that TheRon keeps all trading decisions. Do not place trades or claim any new market observations." Read main afterward and confirm the stored Grok reply names the guidance. This makes one real xAI call and can incur xAI usage charges.
+After initialize and notifications/initialized, call send_message with delivery "immediate", a new UUID and explicit approved test permission. Suggested body: "Connection test only. Name the guidance you received from Muse and confirm that TheRon keeps all trading decisions. Do not place trades or claim any new market observations." Confirm the send returns status "queued" in seconds, then poll read_messages and confirm the stored Chief of Staff reply names the guidance. This makes one real xAI call in the background and can incur xAI usage charges.

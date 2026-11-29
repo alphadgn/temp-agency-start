@@ -4,10 +4,10 @@ import { postChiefOfStaffReply, sendApprovedGrokMessage, defaultGrokRelayDeps } 
 
 export default defineTool({
   name: "send_message", title: "Send approved guidance or Chief of Staff reply",
-  description: "For Muse: send approved guidance (approved=true, approval_note, request_id; delivery immediate or scheduled). For Chief of Staff: post a research reply referencing reply_to without calling xAI.",
+  description: "For Muse: queue approved guidance (approved=true, approval_note, request_id); both delivery values return queued before xAI runs. For Chief of Staff: post a research reply referencing reply_to without calling xAI.",
   inputSchema: sendMessageToolShape,
   annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: true },
-  handler: async (input, ctx) => {
+  handler: async (input) => {
     if (input.sender === "chief_of_staff") {
       const result = await postChiefOfStaffReply(
         {
@@ -31,7 +31,6 @@ export default defineTool({
         delivery: input.delivery,
       },
       defaultGrokRelayDeps,
-      ctx.signal,
     );
     return { content: [{ type: "text", text: JSON.stringify(result) }], isError: result.status === "failed" };
   },

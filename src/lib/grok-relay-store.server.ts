@@ -11,6 +11,7 @@ export interface GrokRelayStore {
   byId(id: number): Promise<GrokRelayRow | null>;
   request(id: string): Promise<GrokRelayRow | null>;
   reply(id: number): Promise<GrokRelayRow | null>;
+  claim(id: number): Promise<boolean>;
   existingReplyTargets(ids: readonly number[]): Promise<Set<number>>;
   read(thread: string, after: number, limit: number): Promise<GrokRelayRow[]>;
   recent(thread: string, limit: number): Promise<GrokRelayRow[]>;
@@ -44,6 +45,12 @@ export const grokRelayStore: GrokRelayStore = {
     const db = await client();
     const { data, error } = await db.from("grok_relay_messages").select(COLS).eq("reply_to", id).maybeSingle();
     check(error); return data;
+  },
+  async claim(id) {
+    const db = await client();
+    const { data, error } = await db.rpc("claim_grok_relay_work", { p_message_id: id });
+    check(error);
+    return data === true;
   },
   async existingReplyTargets(ids) {
     if (!ids.length) return new Set();

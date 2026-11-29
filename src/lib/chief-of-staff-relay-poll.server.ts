@@ -12,7 +12,7 @@ export interface ChiefOfStaffPollDeps {
   token: () => string;
   ready: () => boolean;
   dispatch: (request: Request) => Promise<Response>;
-  store: Pick<GrokRelayStore, "existingReplyTargets" | "reply" | "recent">;
+  store: Pick<GrokRelayStore, "claim" | "existingReplyTargets" | "reply" | "recent">;
   cursor: RelayCursorStore;
   reply: (input: GrokReplyInput) => Promise<string>;
   maxPerRun?: number;
@@ -142,8 +142,19 @@ export async function pollChiefOfStaffRelay(
 
   let replied = 0;
   let failed = 0;
+  let blocked = false;
   let lastHandledId = cursor;
   for (const msg of batch) {
+    if (await deps.store.reply(msg.id)) {
+      lastHandledId = Math.max(lastHandledId, msg.id);
+      continue;
+    }
+    // A cross-instance lease prevents a background wake and a scheduled poll
+    // from making overlapping paid calls for the same immutable request.
+    if (!await deps.store.claim(msg.id)) {
+      blocked = true;
+      break;
+    }
     if (await deps.store.reply(msg.id)) {
       lastHandledId = Math.max(lastHandledId, msg.id);
       continue;
@@ -173,8 +184,8 @@ export async function pollChiefOfStaffRelay(
     lastHandledId = Math.max(lastHandledId, msg.id);
   }
 
-  // If we hit the per-run batch cap, stop cursor at the last handled Muse message so remaining ones run next cycle.
-  const nextCursor = allUnanswered.length > batch.length ? lastHandledId : Math.max(highestReadId, lastHandledId);
+  // Stop before a capped or actively claimed request so a later run can finish the queue.
+  const nextCursor = blocked || allUnanswered.length > batch.length ? lastHandledId : Math.max(highestReadId, lastHandledId);
   if (nextCursor > cursor) await deps.cursor.set(thread, nextCursor);
   return { thread, read: messages.length, unanswered: allUnanswered.length, replied, failed, cursor: nextCursor };
 }
