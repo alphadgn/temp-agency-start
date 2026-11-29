@@ -1055,60 +1055,6 @@ export type Database = {
           },
         ]
       }
-      implementation_directives: {
-        Row: {
-          attempts: number
-          body: string
-          commit_sha: string | null
-          created_at: string
-          id: number
-          implemented_at: string | null
-          last_error: string | null
-          picked_up_at: string | null
-          request_id: string
-          source_message_id: number
-          status: string
-          thread: string
-          title: string | null
-          updated_at: string
-          verified_at: string | null
-        }
-        Insert: {
-          attempts?: number
-          body: string
-          commit_sha?: string | null
-          created_at?: string
-          id?: never
-          implemented_at?: string | null
-          last_error?: string | null
-          picked_up_at?: string | null
-          request_id: string
-          source_message_id: number
-          status?: string
-          thread?: string
-          title?: string | null
-          updated_at?: string
-          verified_at?: string | null
-        }
-        Update: {
-          attempts?: number
-          body?: string
-          commit_sha?: string | null
-          created_at?: string
-          id?: never
-          implemented_at?: string | null
-          last_error?: string | null
-          picked_up_at?: string | null
-          request_id?: string
-          source_message_id?: number
-          status?: string
-          thread?: string
-          title?: string | null
-          updated_at?: string
-          verified_at?: string | null
-        }
-        Relationships: []
-      }
       hedge_point_state: {
         Row: {
           cooldown_until: string | null
@@ -4213,31 +4159,6 @@ export type Database = {
           id: number
           thread: string
         }[]
-      }
-      transition_implementation_directive: {
-        Args: {
-          p_commit_sha: string | null
-          p_note: string | null
-          p_request_id: string
-          p_status: string
-        }
-        Returns: {
-          attempts: number
-          body: string
-          commit_sha: string | null
-          created_at: string
-          id: number
-          implemented_at: string | null
-          last_error: string | null
-          picked_up_at: string | null
-          request_id: string
-          source_message_id: number
-          status: string
-          thread: string
-          title: string | null
-          updated_at: string
-          verified_at: string | null
-        }
       }
       has_role: {
         Args: {
