@@ -8,6 +8,7 @@ import {
   directiveTitleFromBody,
   isPendingListStatus,
   type DirectiveDraft,
+  type DirectiveInsertResult,
   type DirectiveOutbox,
   type DirectiveTransitionInput,
   type ImplementationDirective,
@@ -76,7 +77,7 @@ function transitionError(message: string): Error {
 
 /** Service-role outbox. Reads and the idempotent insert use the table. Status changes use the SQL function only. */
 export const directiveOutbox: DirectiveOutbox = {
-  async insert(draft: DirectiveDraft): Promise<ImplementationDirective> {
+  async insert(draft: DirectiveDraft): Promise<DirectiveInsertResult> {
     const db = await client();
     const { data, error } = await db.from("implementation_directives").insert({
       request_id: draft.request_id,
@@ -89,10 +90,10 @@ export const directiveOutbox: DirectiveOutbox = {
     if (error?.code === "23505") {
       const existing = await this.get(draft.request_id);
       if (!existing) throw new Error("Directive claim unavailable.");
-      return existing;
+      return { ...existing, inserted: false };
     }
     if (error) throw new Error("Directive storage unavailable.");
-    return parseRow(data);
+    return { ...parseRow(data), inserted: true };
   },
   async byRequestIds(ids: readonly string[]): Promise<ImplementationDirective[]> {
     if (!ids.length) return [];

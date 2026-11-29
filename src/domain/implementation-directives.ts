@@ -41,9 +41,12 @@ export interface DirectiveTransitionInput {
   note?: string;
 }
 
+/** Insert result. `inserted` is false when request_id already had a row. */
+export type DirectiveInsertResult = ImplementationDirective & { inserted: boolean };
+
 /** The only outbox port. Insert is idempotent on request_id. Transitions go through one function. */
 export interface DirectiveOutbox {
-  insert(draft: DirectiveDraft): Promise<ImplementationDirective>;
+  insert(draft: DirectiveDraft): Promise<DirectiveInsertResult>;
   byRequestIds(ids: readonly string[]): Promise<ImplementationDirective[]>;
   escalationCandidates(now: Date): Promise<ImplementationDirective[]>;
   listPending(limit: number): Promise<{ total: number; rows: ImplementationDirective[] }>;

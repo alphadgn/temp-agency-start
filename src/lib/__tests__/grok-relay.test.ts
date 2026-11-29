@@ -8,6 +8,7 @@ import { GROK_REPLY_CONTEXT_CHAR_LIMIT, GROK_REPLY_MAX_TOKENS, GROK_REPLY_TIMEOU
 import { publishPositiveGrokReport } from "@/lib/grok-report-publisher.server";
 import type { GrokRelayRow, GrokRelayStore } from "@/lib/grok-relay-store.server";
 import { getDirective, listPendingDirectives, updateDirectiveStatus } from "@/lib/mcp/tools/directives";
+import { DIRECTIVE_WEBHOOK_TIMEOUT_MS, pushNewDirective } from "@/lib/directive-webhook.server";
 import { memoryDirectiveOutbox } from "./directive-memory";
 
 function fixture(positive = true) {
@@ -505,5 +506,114 @@ describe("isolated research relay", () => {
     expect(String(escalations[1]?.arguments["body"])).toContain("Status: failed");
     expect(String(escalations[0]?.arguments["body"])).not.toContain("Do not resend this sentence.");
     expect(reply).not.toHaveBeenCalled();
+  });
+
+  const hookUrl = "https://listener.example/directive";
+  const hookSecret = "test-webhook-secret";
+  const markedDirective = {
+    body: "Docs-only title\nBody line that must not be posted.",
+    thread: "main",
+    request_id: "99999999-9999-4999-8999-999999999999",
+    approved: true as const,
+    approval_note: "TheRon: Send it",
+    kind: "implementation_directive" as const,
+  };
+
+  function restoreWebhook() {
+    vi.unstubAllEnvs();
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  }
+
+  it("posts once when a directive row is new, with the outbox id and no body text", async () => {
+    vi.stubEnv("DIRECTIVE_WEBHOOK_URL", hookUrl);
+    vi.stubEnv("DIRECTIVE_WEBHOOK_SECRET", hookSecret);
+    const calls: { url: string; init: RequestInit }[] = [];
+    vi.stubGlobal("fetch", vi.fn((url: string, init: RequestInit) => {
+      calls.push({ url, init });
+      return Promise.resolve(new Response(null, { status: 204 }));
+    }));
+    const directives = memoryDirectiveOutbox(() => new Date("2026-11-29T21:00:00.000Z"));
+    const { deps, reply } = fixture();
+    deps.directives = directives;
+    const sent = await sendApprovedGrokMessage(markedDirective, deps);
+    expect(sent.status).toBe("queued");
+    expect(reply).not.toHaveBeenCalled();
+    expect(calls).toHaveLength(1);
+    expect(calls[0]?.url).toBe(hookUrl);
+    const headers = new Headers(calls[0]?.init.headers);
+    expect(headers.get("authorization")).toBe(`Bearer ${hookSecret}`);
+    expect(headers.get("content-type")).toBe("application/json");
+    const payload = JSON.parse(String(calls[0]?.init.body)) as Record<string, unknown>;
+    expect(payload).toEqual({
+      event: "implementation_directive.created",
+      outbox_id: 1,
+      request_id: markedDirective.request_id,
+      title: "Docs-only title",
+      source_message_id: sent.request.id,
+      created_at: "2026-11-29T21:00:00.000Z",
+    });
+    expect(payload).not.toHaveProperty("body");
+    expect(JSON.stringify(payload)).not.toContain("Body line that must not be posted.");
+    expect(calls[0]?.init.signal).toBeInstanceOf(AbortSignal);
+    expect(DIRECTIVE_WEBHOOK_TIMEOUT_MS).toBe(5000);
+
+    await sendApprovedGrokMessage(markedDirective, deps);
+    expect(directives.rows).toHaveLength(1);
+    expect(calls).toHaveLength(1);
+    restoreWebhook();
+  });
+
+  it("does not post for an unmarked research message or when the webhook env is unset", async () => {
+    const fetchMock = vi.fn(() => Promise.resolve(new Response(null, { status: 204 })));
+    vi.stubGlobal("fetch", fetchMock);
+    const directives = memoryDirectiveOutbox();
+    const { deps } = fixture();
+    deps.directives = directives;
+    await sendApprovedGrokMessage(input, deps);
+    vi.stubEnv("DIRECTIVE_WEBHOOK_URL", "");
+    vi.stubEnv("DIRECTIVE_WEBHOOK_SECRET", hookSecret);
+    await sendApprovedGrokMessage(markedDirective, deps);
+    vi.stubEnv("DIRECTIVE_WEBHOOK_URL", hookUrl);
+    vi.stubEnv("DIRECTIVE_WEBHOOK_SECRET", "");
+    await sendApprovedGrokMessage({ ...markedDirective, request_id: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa" }, deps);
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(directives.rows.map((row) => row.request_id)).toEqual([
+      markedDirective.request_id,
+      "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+    ]);
+    restoreWebhook();
+  });
+
+  it("keeps the Muse send queued when the webhook fails or times out", async () => {
+    vi.stubEnv("DIRECTIVE_WEBHOOK_URL", hookUrl);
+    vi.stubEnv("DIRECTIVE_WEBHOOK_SECRET", hookSecret);
+    const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+    vi.stubGlobal("fetch", vi.fn(() => Promise.reject(new Error("network down"))));
+    const directives = memoryDirectiveOutbox();
+    const { deps, reply } = fixture();
+    deps.directives = directives;
+    const started = Date.now();
+    const failed = await sendApprovedGrokMessage(markedDirective, deps);
+    expect(failed.status).toBe("queued");
+    expect(Date.now() - started).toBeLessThan(1000);
+    expect(directives.rows).toHaveLength(1);
+    expect(reply).not.toHaveBeenCalled();
+    await vi.waitFor(() => expect(errorSpy).toHaveBeenCalled());
+    const logged = errorSpy.mock.calls.flat().map(String).join(" ");
+    expect(logged).toContain("[grok-relay] directive webhook failed");
+    expect(logged).toContain(markedDirective.request_id);
+    expect(logged).not.toContain(hookSecret);
+    errorSpy.mockClear();
+
+    const slow = vi.fn((_url: string, init?: RequestInit) => new Promise((_resolve, reject) => {
+      const signal = init?.signal;
+      if (!signal) reject(new Error("missing timeout"));
+      else signal.addEventListener("abort", () => reject(signal.reason));
+    }));
+    await expect(pushNewDirective(directives.rows[0]!, slow as typeof fetch, 20)).resolves.toBeUndefined();
+    expect(errorSpy.mock.calls.flat().map(String).join(" ")).toContain(markedDirective.request_id);
+    expect(errorSpy.mock.calls.flat().map(String).join(" ")).not.toContain(hookSecret);
+    restoreWebhook();
   });
 });
