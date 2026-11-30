@@ -5,6 +5,7 @@ import {
   DIRECTIVE_STATUSES,
   applyDirectiveTransition,
   directiveNeedsEscalation,
+  directiveNotifyDue,
   directiveTitleFromBody,
   isPendingListStatus,
   type DirectiveDraft,
@@ -14,7 +15,7 @@ import {
   type ImplementationDirective,
 } from "@/domain/implementation-directives";
 
-const COLS = "id,request_id,source_message_id,thread,title,body,status,commit_sha,last_error,attempts,created_at,updated_at,picked_up_at,implemented_at,verified_at";
+const COLS = "id,request_id,source_message_id,thread,title,body,status,commit_sha,last_error,attempts,created_at,updated_at,picked_up_at,implemented_at,verified_at,last_notified_at,last_notify_attempt_at,notify_attempts";
 
 const rowSchema = z.object({
   id: z.coerce.number(),
@@ -32,6 +33,9 @@ const rowSchema = z.object({
   picked_up_at: z.string().nullable(),
   implemented_at: z.string().nullable(),
   verified_at: z.string().nullable(),
+  last_notified_at: z.string().nullable().optional().default(null),
+  last_notify_attempt_at: z.string().nullable().optional().default(null),
+  notify_attempts: z.coerce.number().optional().default(0),
 });
 
 async function client() {
@@ -53,6 +57,10 @@ async function client() {
         transition_implementation_directive: {
           Args: { p_request_id: string; p_status: string; p_commit_sha: string | null; p_note: string | null };
           Returns: ImplementationDirective & Record<string, unknown>;
+        };
+        record_directive_notify: {
+          Args: { p_request_id: string; p_at: string; p_sent: boolean };
+          Returns: undefined;
         };
       };
     };
@@ -137,5 +145,16 @@ export const directiveOutbox: DirectiveOutbox = {
     if (error) throw transitionError(error.message);
     const row = Array.isArray(data) ? data[0] : data;
     return parseRow(row);
+  },
+  async pendingUnnotified(now: Date): Promise<ImplementationDirective[]> {
+    const db = await client();
+    const { data, error } = await db.from("implementation_directives").select(COLS).eq("status", "pending");
+    if (error) throw new Error("Directive storage unavailable.");
+    return (data ?? []).map(parseRow).filter((row) => directiveNotifyDue(row, now.getTime()));
+  },
+  async recordNotify(requestId: string, at: string, sent: boolean): Promise<void> {
+    const db = await client();
+    const { error } = await db.rpc("record_directive_notify", { p_request_id: requestId, p_at: at, p_sent: sent });
+    if (error) throw new Error("Directive notify record unavailable.");
   },
 };

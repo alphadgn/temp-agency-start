@@ -6,6 +6,7 @@ import {
   type DirectiveOutbox,
   type ImplementationDirective,
 } from "@/domain/implementation-directives";
+import { backfillUnnotifiedDirectives } from "@/lib/directive-webhook.server";
 import { handleGrokRelayMcpRequest } from "@/lib/grok-relay-http.server";
 import { directiveOutbox } from "@/lib/implementation-directives.server";
 import { type GrokRelayRow, type GrokRelayStore, grokRelayStore } from "@/lib/grok-relay-store.server";
@@ -24,7 +25,7 @@ export interface ChiefOfStaffPollDeps {
   cursor: RelayCursorStore;
   reply: (input: GrokReplyInput) => Promise<string>;
   maxPerRun?: number;
-  directives?: Pick<DirectiveOutbox, "byRequestIds" | "escalationCandidates">;
+  directives?: Pick<DirectiveOutbox, "byRequestIds" | "escalationCandidates"> & Partial<Pick<DirectiveOutbox, "pendingUnnotified" | "recordNotify">>;
   now?: () => Date;
 }
 
@@ -115,6 +116,19 @@ export async function pollChiefOfStaffRelay(
   const thread = relayThread.parse(options.thread);
   const origin = options.origin || "https://tempagency.wtf";
   const token = deps.token();
+  if (deps.directives?.pendingUnnotified && deps.directives.recordNotify) {
+    try {
+      const now = deps.now?.() ?? new Date();
+      const rows = await deps.directives.pendingUnnotified(now);
+      await backfillUnnotifiedDirectives({
+        rows,
+        nowMs: now.getTime(),
+        record: (requestId, atIso, sent) => deps.directives!.recordNotify!(requestId, atIso, sent),
+      });
+    } catch (error) {
+      console.error("[grok-relay] directive notify backfill failed", error instanceof Error ? error.message : "unknown error");
+    }
+  }
   const cursor = await deps.cursor.get(thread);
   if (!token) {
     return { thread, read: 0, unanswered: 0, replied: 0, failed: 0, cursor, skippedReason: "GROK_RELAY_TOKEN not configured" };

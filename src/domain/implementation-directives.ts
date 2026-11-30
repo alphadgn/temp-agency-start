@@ -5,6 +5,8 @@ export type DirectiveStatus = (typeof DIRECTIVE_STATUSES)[number];
 
 export const DIRECTIVE_PENDING_STALE_MS = 12 * 60 * 60 * 1000;
 export const DIRECTIVE_IMPLEMENTED_STALE_MS = 24 * 60 * 60 * 1000;
+/** A pending row with no successful notify is retried at most this often. */
+export const DIRECTIVE_NOTIFY_INTERVAL_MS = 60 * 60 * 1000;
 export const DIRECTIVE_LIST_LIMIT = 20;
 
 export interface ImplementationDirective {
@@ -23,6 +25,11 @@ export interface ImplementationDirective {
   picked_up_at: string | null;
   implemented_at: string | null;
   verified_at: string | null;
+  /** Set only after the listener POST returns ok. */
+  last_notified_at?: string | null;
+  /** Set on every attempt, including a failed POST, so retries stay hourly. */
+  last_notify_attempt_at?: string | null;
+  notify_attempts?: number;
 }
 
 export interface DirectiveDraft {
@@ -52,6 +59,10 @@ export interface DirectiveOutbox {
   listPending(limit: number): Promise<{ total: number; rows: ImplementationDirective[] }>;
   get(requestId: string): Promise<ImplementationDirective | null>;
   transition(input: DirectiveTransitionInput, now: Date): Promise<ImplementationDirective>;
+  /** Pending rows that still need a listener POST. */
+  pendingUnnotified(now: Date): Promise<ImplementationDirective[]>;
+  /** Records one attempt. `sent` sets last_notified_at. Does not change status. */
+  recordNotify(requestId: string, at: string, sent: boolean): Promise<void>;
 }
 
 const NEXT: Record<DirectiveStatus, readonly DirectiveStatus[]> = {
@@ -146,4 +157,19 @@ export function chiefDirectiveAcknowledgement(row: Pick<ImplementationDirective,
 
 export function isPendingListStatus(status: DirectiveStatus): boolean {
   return status === "pending" || status === "failed";
+}
+
+/**
+ * Pending, never successfully notified, and not attempted in the last hour.
+ * A recorded success stops further posts. A failed attempt waits out the hour.
+ */
+export function directiveNotifyDue(
+  row: Pick<ImplementationDirective, "status" | "last_notified_at" | "last_notify_attempt_at">,
+  nowMs: number,
+): boolean {
+  if (row.status !== "pending") return false;
+  if (row.last_notified_at) return false;
+  const attempt = row.last_notify_attempt_at ? Date.parse(row.last_notify_attempt_at) : NaN;
+  if (Number.isFinite(attempt) && nowMs - attempt < DIRECTIVE_NOTIFY_INTERVAL_MS) return false;
+  return true;
 }

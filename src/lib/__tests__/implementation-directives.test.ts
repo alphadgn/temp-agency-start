@@ -2,10 +2,13 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import {
   applyDirectiveTransition,
+  DIRECTIVE_NOTIFY_INTERVAL_MS,
   directiveNeedsEscalation,
+  directiveNotifyDue,
   type DirectiveStatus,
   type ImplementationDirective,
 } from "@/domain/implementation-directives";
+import { backfillUnnotifiedDirectives } from "@/lib/directive-webhook.server";
 import { getDirective, listPendingDirectives, updateDirectiveStatus, type DirectiveToolDeps } from "@/lib/mcp/tools/directives";
 import { memoryDirectiveOutbox } from "./directive-memory";
 
@@ -161,5 +164,54 @@ describe("implementation directive outbox", () => {
     expect(sql).toContain("ALTER TABLE public.implementation_directives ENABLE ROW LEVEL SECURITY");
     expect(sql).not.toContain("grok_relay_messages");
     expect(journal).toContain("0058_implementation_directives");
+  });
+});
+
+describe("directive notify backfill", () => {
+  const pending = row("pending");
+
+  it("posts a pending row once, then waits an hour after a failed attempt", async () => {
+    const now = Date.parse("2026-11-30T00:00:00.000Z");
+    expect(directiveNotifyDue(pending, now)).toBe(true);
+    expect(directiveNotifyDue({ ...pending, last_notified_at: "2026-11-29T00:00:00.000Z" }, now)).toBe(false);
+    expect(directiveNotifyDue({ ...pending, status: "picked_up" }, now)).toBe(false);
+    expect(directiveNotifyDue({ ...pending, last_notify_attempt_at: new Date(now - DIRECTIVE_NOTIFY_INTERVAL_MS + 1).toISOString() }, now)).toBe(false);
+    expect(directiveNotifyDue({ ...pending, last_notify_attempt_at: new Date(now - DIRECTIVE_NOTIFY_INTERVAL_MS).toISOString() }, now)).toBe(true);
+
+    const posts: string[] = [];
+    const records: { id: string; sent: boolean }[] = [];
+    const first = await backfillUnnotifiedDirectives({
+      rows: [pending, { ...pending, id: 2, request_id: "66666666-6666-4666-8666-666666666666", last_notified_at: "2026-11-29T00:00:00.000Z" }],
+      nowMs: now,
+      push: async (item) => {
+        posts.push(item.request_id);
+        return item.id === 1 ? "failed" : "sent";
+      },
+      record: async (id, _at, sent) => { records.push({ id, sent }); },
+    });
+    expect(first).toEqual({ due: 1, sent: 0, failed: 1 });
+    expect(posts).toEqual([pending.request_id]);
+    expect(records).toEqual([{ id: pending.request_id, sent: false }]);
+
+    const skipped = await backfillUnnotifiedDirectives({
+      rows: [pending],
+      nowMs: now,
+      push: async () => "skipped",
+      record: async () => { throw new Error("a missing listener must not be recorded"); },
+    });
+    expect(skipped).toEqual({ due: 1, sent: 0, failed: 0 });
+  });
+
+  it("keeps the notify migration additive and service-role only", () => {
+    const sql = readFileSync(new URL("../../../drizzle/migrations/0060_directive_notify_backfill.sql", import.meta.url), "utf8");
+    const journal = readFileSync(new URL("../../../drizzle/migrations/meta/_journal.json", import.meta.url), "utf8");
+    expect(sql).toContain("ADD COLUMN last_notified_at timestamptz");
+    expect(sql).toContain("ADD COLUMN last_notify_attempt_at timestamptz");
+    expect(sql).toContain("ADD COLUMN notify_attempts integer NOT NULL DEFAULT 0");
+    expect(sql).toContain("CREATE FUNCTION public.record_directive_notify");
+    expect(sql).toContain("GRANT EXECUTE ON FUNCTION public.record_directive_notify(text, timestamptz, boolean) TO service_role");
+    expect(sql).toContain("status = 'pending'");
+    expect(sql).not.toMatch(/DROP TABLE/i);
+    expect(journal).toContain("0060_directive_notify_backfill");
   });
 });

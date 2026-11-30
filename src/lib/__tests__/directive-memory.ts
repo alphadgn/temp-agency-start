@@ -1,6 +1,7 @@
 import {
   applyDirectiveTransition,
   directiveNeedsEscalation,
+  directiveNotifyDue,
   isPendingListStatus,
   type DirectiveDraft,
   type DirectiveOutbox,
@@ -62,6 +63,17 @@ export function memoryDirectiveOutbox(clock: () => Date = () => new Date()): Dir
       rows[index] = next;
       writes.push("implementation_directives");
       return next;
+    },
+    async pendingUnnotified(now) {
+      return rows.filter((row) => directiveNotifyDue(row, now.getTime()));
+    },
+    async recordNotify(requestId, at, sent) {
+      const row = rows.find((item) => item.request_id === requestId);
+      if (!row || row.status !== "pending") return;
+      row.notify_attempts = (row.notify_attempts ?? 0) + 1;
+      row.last_notify_attempt_at = at;
+      if (sent) row.last_notified_at = at;
+      writes.push("implementation_directives");
     },
   };
 }
