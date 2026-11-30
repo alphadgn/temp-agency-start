@@ -445,6 +445,67 @@ describe("isolated research relay", () => {
     expect(reply).not.toHaveBeenCalled();
   });
 
+  it("re-posts an unnotified pending row from the per-minute recovery and not again within the hour", async () => {
+    const now = new Date("2026-11-30T00:00:00.000Z");
+    const pending: ImplementationDirective = {
+      id: 4,
+      request_id: "88888888-8888-4888-8888-888888888888",
+      source_message_id: 4,
+      thread: "main",
+      title: "Backfill title",
+      body: "Backfill title",
+      status: "pending",
+      commit_sha: null,
+      last_error: null,
+      attempts: 0,
+      created_at: "2026-11-29T00:00:00.000Z",
+      updated_at: "2026-11-29T00:00:00.000Z",
+      picked_up_at: null,
+      implemented_at: null,
+      verified_at: null,
+    };
+    const posts: string[] = [];
+    const { store, reply } = fixture();
+    const directives = {
+      async byRequestIds() { return []; },
+      async escalationCandidates() { throw new Error("The per-minute recovery must not escalate."); },
+      async pendingUnnotified(at: Date) {
+        const { directiveNotifyDue } = await import("@/domain/implementation-directives");
+        return directiveNotifyDue(pending, at.getTime()) ? [pending] : [];
+      },
+      async recordNotify(_id: string, at: string, sent: boolean) {
+        pending.last_notify_attempt_at = at;
+        if (sent) pending.last_notified_at = at;
+      },
+    };
+    vi.stubEnv("DIRECTIVE_WEBHOOK_URL", "https://listener.example/hook");
+    vi.stubEnv("DIRECTIVE_WEBHOOK_SECRET", "hook-secret");
+    vi.stubGlobal("fetch", vi.fn((_url: string, init: RequestInit) => {
+      posts.push(String(JSON.parse(String(init.body)).request_id));
+      return Promise.resolve(new Response(null, { status: 204 }));
+    }));
+    const poll = () => pollChiefOfStaffRelay({ thread: "main" }, {
+      token: () => "poll-secret",
+      ready: () => true,
+      dispatch: async (request: Request) => {
+        const rpc = await request.json() as { id: number };
+        return Response.json({ jsonrpc: "2.0", id: rpc.id, result: { content: [{ type: "text", text: "[]" }] } });
+      },
+      store,
+      cursor: { async get() { return 0; }, async set() {} },
+      reply,
+      maxPerRun: 1,
+      now: () => now,
+      directives,
+    });
+    await poll();
+    expect(posts).toEqual([pending.request_id]);
+    await poll();
+    expect(posts).toEqual([pending.request_id]);
+    vi.unstubAllGlobals();
+    vi.unstubAllEnvs();
+  });
+
   it("escalates an unverified implementation after 24 hours and a directive with two attempts", async () => {
     const now = new Date("2026-11-29T18:00:00.000Z");
     const base: ImplementationDirective = {
@@ -611,7 +672,7 @@ describe("isolated research relay", () => {
       if (!signal) reject(new Error("missing timeout"));
       else signal.addEventListener("abort", () => reject(signal.reason));
     }));
-    await expect(pushNewDirective(directives.rows[0]!, slow as typeof fetch, 20)).resolves.toBeUndefined();
+    await expect(pushNewDirective(directives.rows[0]!, slow as typeof fetch, 20)).resolves.toBe("failed");
     expect(errorSpy.mock.calls.flat().map(String).join(" ")).toContain(markedDirective.request_id);
     expect(errorSpy.mock.calls.flat().map(String).join(" ")).not.toContain(hookSecret);
     restoreWebhook();

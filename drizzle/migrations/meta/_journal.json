@@ -421,6 +421,13 @@
       "when": 1795921000000,
       "tag": "0059_career_strategy_files",
       "breakpoints": true
+    },
+    {
+      "idx": 60,
+      "version": "7",
+      "when": 1795922000000,
+      "tag": "0060_directive_notify_backfill",
+      "breakpoints": true
     }
   ]
 }
