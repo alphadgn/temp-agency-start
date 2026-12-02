@@ -155,7 +155,7 @@ Backtests: the Short (paper) page shows a BACKTEST of the current default settin
 - The card shows "Dealer positioning: live (Deribit, as of hh:mm:ss)" or "unavailable — not used", "Order flow: live (Kraken trades)", each pair's state (watching, armed, entry pending, open, cooldown, blocked, cancelled) with the reason, every setting (saved as numbered versions; an open position keeps its version's exits), and a BACKTEST over the last 30 days of stored data. Full-mode backtests only use dealer snapshots stored at the time and say "insufficient point-in-time options data" until there are enough. A backtest is not a claim of profit.
 
 ## Glossary
-How it works > Glossary lists every trading term, searchable and grouped by category, with its sources. A small "?" next to a term on the strategy pages and in the rule checks shows its definition.
+How it works > Glossary lists every trading term, searchable and grouped by category, with its sources. A small "?" next to a term on the strategy pages and in the rule checks shows its definition. Career tracks lists the expert-track titles (Senior Technical Analyst, Lead Technical Analyst, Principal Technical Analyst, Distinguished) and the management-track titles (Head of Technical Analysis / Director, Lead / Head of Desk, Principal Trader / PM, Partner). Each of those entries has a definition and an example, and none has a Calc.
 
 ## Full price history and the probability model
 - Backtests use the longest history stored: Kraken's published hourly, 4-hour and daily candles back to each pair's first trade (Bitcoin from 2013, Ether from 2015, Solana from 2021), 15-minute for two years, 5-minute for one year and 1-minute for 90 days.
