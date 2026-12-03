@@ -1,5 +1,7 @@
 import { nextAgentName } from "@/domain/strategy-names";
-import type { Database, Json } from "@/integrations/supabase/types";
+import type { Database, Json as DbJson } from "@/integrations/supabase/types";
+// Required jsonb columns refuse null, so every stored value here is typed non-null.
+type Json = NonNullable<DbJson>;
 import { atrPctSeries, configKey, monthBook, pickOnTrain, runSweep, sweepGrid, type SweepBars, type SweepCandidate, type SweepConfig } from "@/domain/exit-sweep";
 import { minimumOrderUsd } from "@/domain/exit-guard";
 import { hedgeDefaults } from "@/domain/hedge-point";

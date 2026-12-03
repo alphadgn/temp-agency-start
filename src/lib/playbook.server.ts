@@ -1,5 +1,7 @@
 import { STRATEGY_NAMES, strategyDisplayName } from "@/domain/strategy-names";
-import type { Database, Json } from "@/integrations/supabase/types";
+import type { Database, Json as DbJson } from "@/integrations/supabase/types";
+// Required jsonb columns refuse null, so every stored value here is typed non-null.
+type Json = NonNullable<DbJson>;
 import { agentMayTrade, candidateStats, SPOT_STAKE_USD, CHALLENGER_BUDGET_USD, type CandidateStats } from "@/domain/paper-tournament";
 import { conditionsFromTrades, matchConditions, nextStatus, recheckVerdict, type PlaybookConditions } from "@/domain/playbook";
 import { monteCarlo } from "@/domain/probability";

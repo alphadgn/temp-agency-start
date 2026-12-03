@@ -1,5 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
-import type { Database, Json } from "@/integrations/supabase/types";
+import type { Database, Json as DbJson } from "@/integrations/supabase/types";
+// Required jsonb columns refuse null, so every stored value here is typed non-null.
+type Json = NonNullable<DbJson>;
 import { applyFilter, contextFromSummary, filterSuggestions, reviewSchema } from "@/domain/risk-review";
 import { paperAdjustment } from "@/domain/review-paper";
 import { configHash } from "@/domain/suggestion-research";
