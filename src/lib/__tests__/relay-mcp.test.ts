@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { handleRelayMcp, type RelayMessageRow, type RelayStore } from "../relay-mcp.server";
 
@@ -160,5 +161,17 @@ describe("relay-mcp", () => {
     const emptyJson = (await emptyBody.json()) as { result: { isError: boolean; content: Array<{ text: string }> } };
     expect(emptyJson.result.isError).toBe(true);
     expect(emptyJson.result.content[0]?.text).toBe("body is required");
+  });
+
+  it("does not poll the relay from the one-minute reconcile route", () => {
+    const reconcile = readFileSync(new URL("../../routes/api/public/cron/reconcile-orders.ts", import.meta.url), "utf8");
+    const scheduled = readFileSync(new URL("../../routes/api/public/cron/chief-of-staff-relay.ts", import.meta.url), "utf8");
+    expect(reconcile).not.toContain("pollChiefOfStaffRelay");
+    expect(reconcile).not.toContain("handleRelayMcp");
+    expect(reconcile).not.toContain("grok-relay");
+    expect(reconcile).not.toContain("relay-mcp");
+    expect(reconcile).not.toContain("chief-of-staff-relay");
+    expect(scheduled).toContain("pollChiefOfStaffRelay");
+    expect(scheduled).toContain("00:00, 06:00, 12:00, 18:00 UTC");
   });
 });

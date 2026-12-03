@@ -141,31 +141,11 @@ export const Route = createFileRoute("/api/public/cron/reconcile-orders")({
         }
         candleNote += `; ${tournament}`;
 
-        // Relay recovery rides this existing one-minute run after every trading
-        // step. One lease and one request per pass prevent overlap and bound work;
-        // no additional frequent schedule is created.
-        let relayNote = "not run";
-        try {
-          const url = new URL(request.url);
-          const { defaultChiefOfStaffPollDeps, pollChiefOfStaffRelay } = await import("@/lib/chief-of-staff-relay-poll.server");
-          const relay = await pollChiefOfStaffRelay(
-            { thread: "main", origin: `${url.protocol}//${url.host}` },
-            { ...defaultChiefOfStaffPollDeps, maxPerRun: 1 },
-          );
-          relayNote = `read ${relay.read}, unanswered ${relay.unanswered}, replied ${relay.replied}, failed ${relay.failed}`;
-          if (relay.unanswered || relay.replied || relay.failed || relay.skippedReason) {
-            const { logSystemEvent } = await import("@/lib/admin.server");
-            await logSystemEvent("cron:chief-of-staff-relay", relay.failed === 0 && !relay.skippedReason, `fallback: ${relayNote}`);
-          }
-        } catch (e) {
-          relayNote = `failed: ${e instanceof Error ? e.message.slice(0, 120) : "error"}`;
-          console.error("[chief-of-staff-relay-fallback]", relayNote);
-        }
         {
           const { logSystemEvent } = await import("@/lib/admin.server");
           await logSystemEvent("cron:reconcile-orders", failed === 0, `${users.length} holders, ${checked} checked, ${filled} filled, ${exits} exits, ${failed} failed; ${candleNote}`.slice(0, 500));
         }
-        return Response.json({ holders: users.length, checked, filled, exits, failed, candles: candleNote, relay: relayNote });
+        return Response.json({ holders: users.length, checked, filled, exits, failed, candles: candleNote });
       },
     },
   },

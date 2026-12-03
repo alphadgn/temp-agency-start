@@ -220,6 +220,23 @@ describe("directive notify backfill", () => {
     expect(spec).not.toContain("The Chief stays text-only by design.");
   });
 
+  it("wakes a new directive from the insert webhook and backfills only on the four-times-daily poll", () => {
+    const reconcile = readFileSync(new URL("../../routes/api/public/cron/reconcile-orders.ts", import.meta.url), "utf8");
+    const scheduled = readFileSync(new URL("../../routes/api/public/cron/chief-of-staff-relay.ts", import.meta.url), "utf8");
+    const poller = readFileSync(new URL("../chief-of-staff-relay-poll.server.ts", import.meta.url), "utf8");
+    const service = readFileSync(new URL("../grok-relay-service.server.ts", import.meta.url), "utf8");
+    const webhook = readFileSync(new URL("../directive-webhook.server.ts", import.meta.url), "utf8");
+    expect(reconcile).not.toContain("pollChiefOfStaffRelay");
+    expect(reconcile).not.toContain("backfillUnnotifiedDirectives");
+    expect(reconcile).not.toContain("scheduleDirectiveWebhook");
+    expect(scheduled).toContain("pollChiefOfStaffRelay");
+    expect(scheduled).toContain("00:00, 06:00, 12:00, 18:00 UTC");
+    expect(poller).toContain("backfillUnnotifiedDirectives");
+    expect(service).toContain("if (row.inserted) scheduleDirectiveWebhook(row)");
+    expect(webhook).toContain("DIRECTIVE_WEBHOOK_URL");
+    expect(webhook).toContain("export async function backfillUnnotifiedDirectives");
+  });
+
   it("keeps the notify migration additive and service-role only", () => {
     const sql = readFileSync(new URL("../../../drizzle/migrations/0060_directive_notify_backfill.sql", import.meta.url), "utf8");
     const journal = readFileSync(new URL("../../../drizzle/migrations/meta/_journal.json", import.meta.url), "utf8");
