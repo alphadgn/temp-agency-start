@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it, vi } from "vitest";
 import { GROK_RESEARCH_INSTRUCTIONS } from "@/domain/grok-relay";
 import type { ImplementationDirective } from "@/domain/implementation-directives";
@@ -471,34 +472,23 @@ describe("isolated research relay", () => {
     expect(escalations[0]?.arguments["sender"]).toBe("chief_of_staff");
   });
 
-  it("does not escalate from the per-minute single-request recovery", async () => {
-    const now = new Date("2026-11-29T18:00:00.000Z");
-    const calls: string[] = [];
-    const { store, reply } = fixture();
-    const pollDeps: ChiefOfStaffPollDeps = {
-      token: () => "poll-secret",
-      ready: () => true,
-      dispatch: vi.fn(async (request: Request) => {
-        const rpc = await request.json() as { id: number; params: { name: string } };
-        calls.push(rpc.params.name);
-        return Response.json({ jsonrpc: "2.0", id: rpc.id, result: { content: [{ type: "text", text: "[]" }] } });
-      }),
-      store,
-      cursor: { async get() { return 0; }, async set() {} },
-      reply,
-      maxPerRun: 1,
-      now: () => now,
-      directives: {
-        async byRequestIds() { return []; },
-        async escalationCandidates() { throw new Error("The per-minute recovery must not read the outbox for escalation."); },
-      },
-    };
-    await pollChiefOfStaffRelay({ thread: "main" }, pollDeps);
-    expect(calls).toEqual(["read_messages"]);
-    expect(reply).not.toHaveBeenCalled();
+  it("does not poll the relay from the one-minute reconcile route", () => {
+    const reconcile = readFileSync(new URL("../../routes/api/public/cron/reconcile-orders.ts", import.meta.url), "utf8");
+    expect(reconcile).not.toContain("pollChiefOfStaffRelay");
+    expect(reconcile).not.toContain("chief-of-staff-relay");
+    expect(reconcile).not.toContain("backfillUnnotifiedDirectives");
+    expect(reconcile).not.toContain("scheduleDirectiveWebhook");
+    expect(reconcile).not.toContain("DIRECTIVE_WEBHOOK_URL");
+    expect(reconcile).toContain("reconcileVenueOrdersFor");
+    expect(reconcile).toContain("managePositionsFor");
+    expect(reconcile).toContain("syncCandles");
+    expect(reconcile).toContain("syncFlowBars");
+    expect(reconcile).toContain("runScheduledAgents");
+    expect(reconcile).toContain("tickAllTournaments");
+    expect(reconcile).toContain("cron:reconcile-orders");
   });
 
-  it("re-posts an unnotified pending row from the per-minute recovery and not again within the hour", async () => {
+  it("re-posts an unnotified pending row from the four-times-daily Chief relay poll and not again within the hour", async () => {
     const now = new Date("2026-11-30T00:00:00.000Z");
     const pending: ImplementationDirective = {
       id: 4,
@@ -521,7 +511,7 @@ describe("isolated research relay", () => {
     const { store, reply } = fixture();
     const directives = {
       async byRequestIds() { return []; },
-      async escalationCandidates() { throw new Error("The per-minute recovery must not escalate."); },
+      async escalationCandidates() { return []; },
       async pendingUnnotified(at: Date) {
         const { directiveNotifyDue } = await import("@/domain/implementation-directives");
         return directiveNotifyDue(pending, at.getTime()) ? [pending] : [];
@@ -547,7 +537,7 @@ describe("isolated research relay", () => {
       store,
       cursor: { async get() { return 0; }, async set() {} },
       reply,
-      maxPerRun: 1,
+      maxPerRun: 5,
       now: () => now,
       directives,
     });
@@ -555,6 +545,10 @@ describe("isolated research relay", () => {
     expect(posts).toEqual([pending.request_id]);
     await poll();
     expect(posts).toEqual([pending.request_id]);
+    const scheduled = readFileSync(new URL("../../routes/api/public/cron/chief-of-staff-relay.ts", import.meta.url), "utf8");
+    expect(scheduled).toContain("pollChiefOfStaffRelay");
+    expect(scheduled).toContain("00:00, 06:00, 12:00, 18:00 UTC");
+    expect(scheduled).not.toContain("maxPerRun");
     vi.unstubAllGlobals();
     vi.unstubAllEnvs();
   });

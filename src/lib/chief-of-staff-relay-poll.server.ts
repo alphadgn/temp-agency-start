@@ -135,8 +135,9 @@ export async function pollChiefOfStaffRelay(
   }
 
   let rpcId = 1;
-  // The per-minute recovery calls this same function with maxPerRun 1. Escalation
-  // stays on the scheduled and wake polls so a stall is not repeated every minute.
+  // Escalation runs on the four-times-daily poll and the approved-enqueue wake.
+  // A single-request call does not repeat a stall notice. The one-minute
+  // reconciliation run does not call this function.
   const escalateStale = (deps.maxPerRun ?? 5) > 1;
   const escalate = async () => {
     if (!escalateStale || !deps.directives) return;
