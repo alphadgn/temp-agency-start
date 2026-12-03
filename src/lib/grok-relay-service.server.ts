@@ -5,10 +5,9 @@ import {
   sendGrokMessageSchema,
   sendMessageToolShape,
   type SendChiefOfStaffReplyInput,
-  type SendGrokMessage,
   type SendGrokMessageInput,
 } from "@/domain/grok-relay";
-import { directiveTitleFromBody, type DirectiveOutbox } from "@/domain/implementation-directives";
+import { directiveTitleFromBody, type DirectiveInsertResult, type DirectiveOutbox } from "@/domain/implementation-directives";
 import { type GrokRelayStore, grokRelayStore } from "@/lib/grok-relay-store.server";
 import { requestGrokReply, type GrokReplyInput } from "@/lib/grok-reply.server";
 import { wakeChiefOfStaffRelay } from "@/lib/grok-relay-wake.server";
@@ -33,8 +32,12 @@ export const defaultGrokRelayDeps: GrokRelayDeps = {
 const relaySendSchema = z.object(sendMessageToolShape);
 export type RelaySendInput = z.input<typeof relaySendSchema>;
 
-async function ensureDirective(deps: GrokRelayDeps, input: SendGrokMessage, sourceMessageId: number) {
-  if (input.kind !== "implementation_directive") return;
+async function ensureDirective(
+  deps: GrokRelayDeps,
+  input: { kind?: string | undefined; request_id: string; thread: string; body: string },
+  sourceMessageId: number,
+): Promise<DirectiveInsertResult | null> {
+  if (input.kind !== "implementation_directive") return null;
   const outbox = deps.directives ?? directiveOutbox;
   const row = await outbox.insert({
     request_id: input.request_id,
@@ -44,6 +47,7 @@ async function ensureDirective(deps: GrokRelayDeps, input: SendGrokMessage, sour
     body: input.body,
   });
   if (row.inserted) scheduleDirectiveWebhook(row);
+  return row;
 }
 
 /** Stores approved guidance and returns before any paid model call begins. */
@@ -109,12 +113,65 @@ export async function postChiefOfStaffEscalation(
   return { request: null, reply: inserted, duplicate: false, status: "escalated" as const };
 }
 
+const chiefDirectiveFields = z.object({
+  body: z.string().trim().min(1).max(20000),
+  thread: relayThread,
+  request_id: z.uuid(),
+});
+
+function sameChiefCommand(prior: { sender: string; thread: string; body: string }, input: { thread: string; body: string }) {
+  return prior.sender === "chief_of_staff" && prior.thread === input.thread && prior.body === input.body;
+}
+
+/**
+ * Chief command. One outbox row, no Muse approval, no xAI call.
+ * The relay kind check has no directive value, so the thread row stays kind "message".
+ * The outbox row is the command. This path never calls update_directive_status.
+ */
+export async function postChiefDirective(
+  raw: { body?: unknown; thread?: unknown; request_id?: unknown },
+  deps: GrokRelayDeps,
+) {
+  const input = chiefDirectiveFields.parse({ body: raw.body, thread: raw.thread, request_id: raw.request_id });
+  const command = async (sourceId: number, source: Awaited<ReturnType<GrokRelayStore["byId"]>>, duplicate: boolean) => {
+    const directive = await ensureDirective(deps, { ...input, kind: "implementation_directive" }, sourceId);
+    if (!directive || !source) throw new Error("Directive was not stored.");
+    return {
+      request: source,
+      reply: null,
+      duplicate,
+      status: duplicate ? "already_recorded" as const : "commanded" as const,
+      directive: { id: directive.id, request_id: directive.request_id, status: directive.status },
+    };
+  };
+  const prior = await deps.store.request(input.request_id);
+  if (prior) {
+    if (!sameChiefCommand(prior, input)) throw new Error("request_id already belongs to a different request.");
+    return command(prior.id, prior, true);
+  }
+  const request = await deps.store.insert({
+    thread: input.thread,
+    sender: "chief_of_staff",
+    kind: "message",
+    body: input.body,
+    request_id: input.request_id,
+  });
+  if (!request) {
+    const winner = await deps.store.request(input.request_id);
+    if (!winner || !sameChiefCommand(winner, input)) throw new Error("request_id already belongs to a different request.");
+    return command(winner.id, winner, true);
+  }
+  return command(request.id, request, false);
+}
+
 /** Routes one send_message call. The directive marker is visible here and is not stored on the relay row. */
 export async function routeGrokSend(raw: RelaySendInput, deps: GrokRelayDeps) {
   const input = relaySendSchema.parse(raw);
   if (input.sender === "chief_of_staff") {
     if (input.kind === "escalation") return postChiefOfStaffEscalation({ body: input.body, thread: input.thread }, deps);
-    if (input.kind === "implementation_directive") throw new Error("Chief of Staff replies cannot be implementation directives.");
+    if (input.kind === "implementation_directive") {
+      return postChiefDirective({ body: input.body, thread: input.thread, request_id: input.request_id }, deps);
+    }
     return postChiefOfStaffReply({
       sender: "chief_of_staff",
       body: input.body,
