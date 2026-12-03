@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it, vi } from "vitest";
 import { GROK_RESEARCH_INSTRUCTIONS } from "@/domain/grok-relay";
 import type { ImplementationDirective } from "@/domain/implementation-directives";
@@ -471,7 +472,7 @@ describe("isolated research relay", () => {
     expect(escalations[0]?.arguments["sender"]).toBe("chief_of_staff");
   });
 
-  it("does not escalate from the per-minute single-request recovery", async () => {
+  it("does not escalate from a single-message pass", async () => {
     const now = new Date("2026-11-29T18:00:00.000Z");
     const calls: string[] = [];
     const { store, reply } = fixture();
@@ -490,7 +491,7 @@ describe("isolated research relay", () => {
       now: () => now,
       directives: {
         async byRequestIds() { return []; },
-        async escalationCandidates() { throw new Error("The per-minute recovery must not read the outbox for escalation."); },
+        async escalationCandidates() { throw new Error("A single-message pass must not read the outbox for escalation."); },
       },
     };
     await pollChiefOfStaffRelay({ thread: "main" }, pollDeps);
@@ -498,7 +499,7 @@ describe("isolated research relay", () => {
     expect(reply).not.toHaveBeenCalled();
   });
 
-  it("re-posts an unnotified pending row from the per-minute recovery and not again within the hour", async () => {
+  it("re-posts an unnotified pending row from the four-times-daily Chief relay poll and not again within the hour", async () => {
     const now = new Date("2026-11-30T00:00:00.000Z");
     const pending: ImplementationDirective = {
       id: 4,
@@ -521,7 +522,7 @@ describe("isolated research relay", () => {
     const { store, reply } = fixture();
     const directives = {
       async byRequestIds() { return []; },
-      async escalationCandidates() { throw new Error("The per-minute recovery must not escalate."); },
+      async escalationCandidates() { return []; },
       async pendingUnnotified(at: Date) {
         const { directiveNotifyDue } = await import("@/domain/implementation-directives");
         return directiveNotifyDue(pending, at.getTime()) ? [pending] : [];
@@ -547,7 +548,7 @@ describe("isolated research relay", () => {
       store,
       cursor: { async get() { return 0; }, async set() {} },
       reply,
-      maxPerRun: 1,
+      maxPerRun: 5,
       now: () => now,
       directives,
     });
@@ -557,6 +558,32 @@ describe("isolated research relay", () => {
     expect(posts).toEqual([pending.request_id]);
     vi.unstubAllGlobals();
     vi.unstubAllEnvs();
+  });
+
+  it("wakes a new directive from the insert webhook and leaves the per-minute reconcile route alone", () => {
+    const read = (path: string) => readFileSync(new URL(path, import.meta.url), "utf8");
+    const reconcile = read("../../routes/api/public/cron/reconcile-orders.ts");
+    const chief = read("../../routes/api/public/cron/chief-of-staff-relay.ts");
+    const poller = read("../chief-of-staff-relay-poll.server.ts");
+    const send = read("../grok-relay-service.server.ts");
+    const rules = read("../mcp/grok-relay/AGENTS.md");
+    expect(reconcile).not.toContain("pollChiefOfStaffRelay");
+    expect(reconcile).not.toContain("cron:chief-of-staff-relay");
+    expect(reconcile).not.toContain("chief-of-staff-relay-fallback");
+    expect(reconcile).not.toContain("backfillUnnotifiedDirectives");
+    expect(reconcile).not.toContain("scheduleDirectiveWebhook");
+    expect(reconcile).toContain("reconcileVenueOrdersFor");
+    expect(reconcile).toContain("managePositionsFor");
+    expect(reconcile).toContain("syncCandles");
+    expect(reconcile).toContain("syncFlowBars");
+    expect(reconcile).toContain("runScheduledAgents");
+    expect(reconcile).toContain("tickAllTournaments");
+    expect(chief).toContain("00:00, 06:00, 12:00, 18:00 UTC");
+    expect(chief).toContain("pollChiefOfStaffRelay");
+    expect(poller).toContain("backfillUnnotifiedDirectives");
+    expect(send).toContain("if (row.inserted) scheduleDirectiveWebhook(row);");
+    expect(rules).not.toContain("one-minute reconciliation");
+    expect(rules).toContain("0 0,6,12,18 * * *");
   });
 
   it("escalates an unverified implementation after 24 hours and a directive with two attempts", async () => {

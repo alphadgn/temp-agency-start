@@ -232,4 +232,26 @@ describe("directive notify backfill", () => {
     expect(sql).not.toMatch(/DROP TABLE/i);
     expect(journal).toContain("0060_directive_notify_backfill");
   });
+
+  it("keeps notify backfill on the four-times-daily Chief poll and the insert webhook", () => {
+    const read = (path: string) => readFileSync(new URL(path, import.meta.url), "utf8");
+    const poller = read("../chief-of-staff-relay-poll.server.ts");
+    const webhook = read("../directive-webhook.server.ts");
+    const send = read("../grok-relay-service.server.ts");
+    const reconcile = read("../../routes/api/public/cron/reconcile-orders.ts");
+    const chief = read("../../routes/api/public/cron/chief-of-staff-relay.ts");
+    expect(webhook).toContain("export async function backfillUnnotifiedDirectives");
+    expect(webhook).toContain("export function scheduleDirectiveWebhook");
+    expect(poller).toContain("backfillUnnotifiedDirectives");
+    expect(send).toContain("scheduleDirectiveWebhook");
+    expect(chief).toContain("pollChiefOfStaffRelay");
+    expect(chief).toContain("00:00, 06:00, 12:00, 18:00 UTC");
+    expect(reconcile).not.toContain("backfillUnnotifiedDirectives");
+    expect(reconcile).not.toContain("pollChiefOfStaffRelay");
+    expect(reconcile).not.toContain("scheduleDirectiveWebhook");
+    const schedules = read("../../../supabase/migrations/20261014010000_schedule_reconcile_orders.sql");
+    expect(schedules).toContain("temp-agency-reconcile-orders");
+    expect(schedules).not.toContain("implementation_directive");
+    expect(schedules).not.toContain("backfillUnnotifiedDirectives");
+  });
 });

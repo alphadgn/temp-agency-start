@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { handleRelayMcp, type RelayMessageRow, type RelayStore } from "../relay-mcp.server";
 
@@ -160,5 +161,19 @@ describe("relay-mcp", () => {
     const emptyJson = (await emptyBody.json()) as { result: { isError: boolean; content: Array<{ text: string }> } };
     expect(emptyJson.result.isError).toBe(true);
     expect(emptyJson.result.content[0]?.text).toBe("body is required");
+  });
+
+  it("does not schedule a directive listener or poll the Chief relay", () => {
+    const server = readFileSync(new URL("../relay-mcp.server.ts", import.meta.url), "utf8");
+    const route = readFileSync(new URL("../../routes/api/public/relay-mcp.ts", import.meta.url), "utf8");
+    for (const src of [server, route]) {
+      expect(src).not.toContain("pollChiefOfStaffRelay");
+      expect(src).not.toContain("backfillUnnotifiedDirectives");
+      expect(src).not.toContain("scheduleDirectiveWebhook");
+      expect(src).not.toContain("implementation_directives");
+      expect(src).not.toContain("setInterval");
+      expect(src).not.toContain("cron.schedule");
+    }
+    expect(route).toContain("handleRelayMcp");
   });
 });

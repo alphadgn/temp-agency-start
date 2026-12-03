@@ -15,7 +15,7 @@ When a report arrives:
 4. Wait for TheRon's explicit green light. Only then call send_message with approved=true, the exact approval_note, and a new UUID request_id. This is Muse's attestation of the approval, not an independent confirmation screen in this app.
 5. send_message returns status "queued" in seconds, before xAI runs. Poll read_messages for the Chief of Staff's reply and report it to TheRon. Keep all work research-only. No trade, strategy change or order command exists on this relay.
 
-Reading, receiving reports, and staging a local directive never wake Grok. An approved send_message queues the immutable guidance and immediately wakes the Chief in the background; the existing one-minute reconciliation run and four-times-daily schedule remain the fallbacks. Failed or timed-out research calls do not automatically retry xAI: reuse request_id to read the existing result, and obtain approval before a new request.
+Reading, receiving reports, and staging a local directive never wake Grok. An approved send_message queues the immutable guidance and immediately wakes the Chief in the background; the four-times-daily schedule remains the fallback. A new implementation directive is posted once to the directive webhook on insert and is not scanned from the per-minute reconciliation run. Failed or timed-out research calls do not automatically retry xAI: reuse request_id to read the existing result, and obtain approval before a new request.
 
 ## MCP tools
 
