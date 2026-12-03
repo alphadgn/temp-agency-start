@@ -4,7 +4,7 @@ import { routeGrokSend, defaultGrokRelayDeps } from "@/lib/grok-relay-service.se
 
 export default defineTool({
   name: "send_message", title: "Send approved guidance or Chief of Staff reply",
-  description: "For Muse: queue approved guidance (approved=true, approval_note, request_id). Pass kind implementation_directive for code or build work; an unmarked message stays research guidance. Both delivery values return queued before xAI runs. For Chief of Staff: post a research reply referencing reply_to without calling xAI, or kind escalation for a stall notice.",
+  description: "For Muse: queue approved guidance (approved=true, approval_note, request_id). Pass kind implementation_directive for code or build work; an unmarked message stays research guidance. Both delivery values return queued before xAI runs. For Chief of Staff: post a research reply referencing reply_to without calling xAI, kind escalation for a stall notice, or kind implementation_directive with a new request_id to write one outbox command. A Chief directive needs no Muse approval and does not call xAI. This tool cannot update directive status.",
   inputSchema: sendMessageToolShape,
   annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: true },
   handler: async (input) => {

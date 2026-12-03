@@ -150,9 +150,9 @@ export function directiveEscalationBody(row: ImplementationDirective, nowMs: num
   return `Escalation: request_id ${row.request_id}. Title: ${title}. Age: ${age}. Status: ${row.status}. The directive was not re-sent and the outbox row was not duplicated.`;
 }
 
-/** Chief acknowledgement. Names the outbox id and status and claims no implementation. */
+/** Chief acknowledgement for a Muse directive. Names the outbox id and status and claims no implementation. */
 export function chiefDirectiveAcknowledgement(row: Pick<ImplementationDirective, "id" | "status">): string {
-  return `Received. Outbox #${row.id}, status ${row.status}. Implementation is done by Cursor through the outbox. No code was written, filed, amended, or deployed, and no build result was observed.`;
+  return `Received. Outbox #${row.id}, status ${row.status}. Implementation is done by Grokbot through the outbox. No code was written, filed, amended, or deployed, and no build result was observed.`;
 }
 
 export function isPendingListStatus(status: DirectiveStatus): boolean {

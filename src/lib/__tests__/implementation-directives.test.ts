@@ -144,6 +144,12 @@ describe("implementation directive outbox", () => {
     expect(server).not.toContain("grok_relay_messages");
     expect(tool).not.toContain(".from(");
     expect(server.match(/transition_implementation_directive/g)?.length).toBeGreaterThan(0);
+    const relay = readFileSync(new URL("../mcp/grok-relay/index.ts", import.meta.url), "utf8");
+    const relaySend = readFileSync(new URL("../mcp/grok-relay/tools/send-message.ts", import.meta.url), "utf8");
+    expect(relay).not.toContain("update_directive_status");
+    expect(relay).not.toContain("updateDirectiveStatus");
+    expect(relaySend).not.toContain("update_directive_status");
+    expect(relaySend).toContain("This tool cannot update directive status.");
   });
 
   it("keeps the migration additive, service-role only, and off the relay log", () => {
@@ -200,6 +206,18 @@ describe("directive notify backfill", () => {
       record: async () => { throw new Error("a missing listener must not be recorded"); },
     });
     expect(skipped).toEqual({ due: 1, sent: 0, failed: 0 });
+  });
+
+  it("keeps the Chief close rule on Grokbot and off the relay tools", () => {
+    const rule = readFileSync(new URL("../../../docs/cursor-directive-rule.md", import.meta.url), "utf8");
+    const spec = readFileSync(new URL("../../../lovable-pipeline-relay-to-cursor-2026-11-29.md", import.meta.url), "utf8");
+    expect(rule).toContain("A Chief of Staff directive in the outbox is sufficient authority to act.");
+    expect(rule).toContain("Close duplicates as `failed`.");
+    expect(rule).toContain("There is no delete status.");
+    expect(rule).toContain("The Chief's relay tools do not have `update_directive_status`");
+    expect(spec).toContain("the chief executioner inside Grokbot");
+    expect(spec).toContain("She does not write code herself.");
+    expect(spec).not.toContain("The Chief stays text-only by design.");
   });
 
   it("keeps the notify migration additive and service-role only", () => {
