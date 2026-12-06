@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { createPortal } from "react-dom";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { useRouter } from "@tanstack/react-router";
 
@@ -11,9 +11,10 @@ import {
   unreadBadges,
   type Severity,
 } from "@/domain/notifications";
-import { markNotificationsRead, readNotifications, type FeedItem } from "@/lib/notifications.functions";
+import { deleteNotification, markNotificationsRead, readNotifications, type FeedItem } from "@/lib/notifications.functions";
 import { useAuth } from "@/lib/auth";
 import { Button } from "@/components/ui/button";
+import { SwipeNotificationCard } from "@/components/SwipeNotificationCard";
 import { Bell, RefreshCw } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { notificationHref, parseNotificationHref } from "@/domain/notification-routing";
@@ -48,7 +49,10 @@ export function FloatingNotifications() {
   const [mounted, setMounted] = useState(false);
   useEffect(() => setMounted(true), []);
   const read = useServerFn(readNotifications);
-  const mark = useServerFn(markNotificationsRead);
+  const markFn = useServerFn(markNotificationsRead);
+  const deleteFn = useServerFn(deleteNotification);
+  const markMutation = useMutation({ mutationFn: markFn });
+  const deleteMutation = useMutation({ mutationFn: deleteFn });
   const qc = useQueryClient();
   const q = useQuery({ queryKey: [...KEY, user?.id], queryFn: () => read(), enabled: ready && !!user, refetchInterval: 30_000, refetchOnWindowFocus: true });
   const [open, setOpen] = useState(false);
@@ -56,6 +60,7 @@ export function FloatingNotifications() {
   const [activeId, setActiveId] = useState<string | null>(null);
   const [view, setView] = useState<"list" | "detail">("list");
   const [message, setMessage] = useState("");
+  const [previewId, setPreviewId] = useState<string | null>(null);
   const buttonRef = useRef<HTMLButtonElement | null>(null);
   const panelRef = useRef<HTMLDivElement | null>(null);
 
@@ -64,6 +69,14 @@ export function FloatingNotifications() {
   const badges = useMemo(() => unreadBadges(unread.map((u) => ({ severity: u.severity, read: false }))), [unread]);
   const top = badges[0]?.severity ?? null;
   const activeItem = useMemo(() => (activeId ? unread.find((u) => u.id === activeId) ?? null : null), [unread, activeId]);
+
+  // Capture the opening card, not a new card after each successful action.
+  const visibleUnread = useRef(unread);
+  visibleUnread.current = unread;
+  useEffect(() => {
+    const firstSeverity = SEVERITY_ORDER.find((sev) => (!filter || sev === filter) && visibleUnread.current.some((u) => u.severity === sev));
+    setPreviewId(open && view === "list" ? visibleUnread.current.find((u) => u.severity === firstSeverity)?.id ?? null : null);
+  }, [open, view, filter]);
 
   useEffect(() => {
     if (unread.length === 0) {
@@ -108,7 +121,7 @@ export function FloatingNotifications() {
   const markRead = async (ids: string[] | null) => {
     setMessage("");
     try {
-      await mark({ data: { ids } });
+      await markMutation.mutateAsync({ data: { ids } });
       qc.setQueryData([...KEY, user?.id], (old: typeof q.data) => (old ? { ...old, unread: ids === null ? [] : old.unread.filter((u) => !ids.includes(u.id)) } : old));
     } catch {
       setMessage("The notice could not be marked read. Please try again.");
@@ -116,6 +129,16 @@ export function FloatingNotifications() {
     } finally {
       void qc.invalidateQueries({ queryKey: KEY });
     }
+  };
+  const deleteItem = async (id: string) => {
+    setMessage("");
+    try {
+      await deleteMutation.mutateAsync({ data: { id } });
+      qc.setQueryData([...KEY, user?.id], (old: typeof q.data) => old ? { ...old, unread: old.unread.filter((u) => u.id !== id) } : old);
+    } catch {
+      setMessage("The notification could not be deleted. Please try again.");
+      throw new Error("The notification could not be deleted.");
+    } finally { void qc.invalidateQueries({ queryKey: KEY }); }
   };
   const openItem = (item: FeedItem) => {
     clearHashFocus();
@@ -253,6 +276,7 @@ export function FloatingNotifications() {
                 </div>
               </div>
               <div className="min-h-0 flex-1 overflow-y-auto p-3">
+                <p className="mb-2 font-mono text-[10px] text-ink-muted">Swipe left to delete. Swipe right to mark read.</p>
                 {message && <p role="alert" className="mb-2 font-mono text-xs text-tie">{message}</p>}
                 {filter && (
                   <button
@@ -276,11 +300,12 @@ export function FloatingNotifications() {
                         {items.map((item) => {
                           const isActive = activeId === item.id;
                           return (
-                            <li key={item.id}>
-                              <button
-                                type="button"
-                                aria-current={isActive ? "true" : undefined}
-                                onClick={() => openItem(item)}
+                            <SwipeNotificationCard key={item.id}
+                                preview={previewId === item.id}
+                                label={item.title}
+                                active={isActive}
+                                onOpen={() => openItem(item)}
+                                onAction={(action) => action === "read" ? markRead([item.id]) : deleteItem(item.id)}
                                 className={cn(
                                   "block w-full cursor-pointer border-2 px-3 py-2 text-left whitespace-normal transition-colors",
                                   isActive
@@ -302,8 +327,7 @@ export function FloatingNotifications() {
                                 {item.body && (
                                   <span className="mt-1 block line-clamp-2 text-xs text-ink-muted">{item.body}</span>
                                 )}
-                              </button>
-                            </li>
+                            </SwipeNotificationCard>
                           );
                         })}
                       </ul>

@@ -28,6 +28,7 @@ export const readNotifications = createServerFn({ method: "GET" })
         .select("id,created_at,severity,kind,title,body,link")
         .eq("user_id", context.userId)
         .is("read_at", null)
+        .is("deleted_at", null)
         .order("created_at", { ascending: false })
         .limit(200),
       prefsFor(context.userId),
@@ -48,10 +49,23 @@ export const markNotificationsRead = createServerFn({ method: "POST" })
   .inputValidator((d: unknown) => z.object({ ids: z.array(z.string().uuid()).max(200).nullable() }).parse(d))
   .handler(async ({ data, context }) => {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    let q = supabaseAdmin.from("notifications").update({ read_at: new Date().toISOString() }).eq("user_id", context.userId).is("read_at", null);
+    let q = supabaseAdmin.from("notifications").update({ read_at: new Date().toISOString() }).eq("user_id", context.userId).is("read_at", null).is("deleted_at", null);
     if (data.ids) q = q.in("id", data.ids);
     const { error } = await q;
     if (error) throw new Error("Could not mark as read.");
+    return { ok: true as const };
+  });
+
+/** Delete from the feed, preserving the dedupe/audit record and never touching a trade. */
+export const deleteNotification = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) => z.object({ id: z.string().uuid() }).parse(d))
+  .handler(async ({ data, context }) => {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { error } = await supabaseAdmin.from("notifications")
+      .update({ deleted_at: new Date().toISOString() })
+      .eq("user_id", context.userId).eq("id", data.id).is("deleted_at", null);
+    if (error) throw new Error("The notification could not be deleted.");
     return { ok: true as const };
   });
 

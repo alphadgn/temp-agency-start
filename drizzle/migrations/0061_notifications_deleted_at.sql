@@ -1,0 +1,2 @@
+ALTER TABLE public.notifications ADD COLUMN IF NOT EXISTS deleted_at timestamptz;
+CREATE INDEX IF NOT EXISTS notifications_user_unread_visible_idx ON public.notifications (user_id, created_at DESC) WHERE read_at IS NULL AND deleted_at IS NULL;

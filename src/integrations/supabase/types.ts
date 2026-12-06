@@ -1843,6 +1843,7 @@ export type Database = {
           body: string
           created_at: string
           dedupe_key: string
+          deleted_at: string | null
           id: string
           kind: string
           link: string | null
@@ -1856,6 +1857,7 @@ export type Database = {
           body?: string
           created_at?: string
           dedupe_key: string
+          deleted_at?: string | null
           id?: string
           kind: string
           link?: string | null
@@ -1868,6 +1870,7 @@ export type Database = {
           body?: string
           created_at?: string
           dedupe_key?: string
+          deleted_at?: string | null
           id?: string
           kind?: string
           link?: string | null

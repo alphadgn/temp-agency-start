@@ -1,5 +1,11 @@
 # Implementation Roadmap
 
+## Notification swipe actions
+- [x] Add server-only deletion marker while preserving records and dedupe keys
+- [x] Build left Delete, right Mark read, vertical-scroll-safe gestures and opening cue
+- [x] Test owner-scoped writes and gesture thresholds (20 tests); isolated real-card touch/mouse/keyboard checks passed
+- [ ] Verify real holder feed end to end (restored session still requests wallet connection; real notices were not modified)
+
 ## Employed TEMP hiring safeguard
 - [x] Lock employed TEMPs, exclude them from Select all and restored/submitted selections
 - [x] Refuse active employment in hireTemps without replacing postings; 11 regression tests passed
