@@ -1,7 +1,8 @@
 -- Additive outbox for approved implementation directives.
 -- Service role only. The relay message log is not changed. Transitions go through one function.
 
-CREATE TABLE public.implementation_directives (
+-- Safe to re-run: these objects were already applied to the database before the history row was written.
+CREATE TABLE IF NOT EXISTS public.implementation_directives (
   id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
   request_id text NOT NULL UNIQUE,
   source_message_id bigint NOT NULL,
@@ -23,12 +24,13 @@ GRANT SELECT, INSERT ON public.implementation_directives TO service_role;
 GRANT USAGE, SELECT ON SEQUENCE public.implementation_directives_id_seq TO service_role;
 REVOKE ALL ON public.implementation_directives FROM PUBLIC, anon, authenticated;
 ALTER TABLE public.implementation_directives ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS implementation_directives_server_only ON public.implementation_directives;
 CREATE POLICY implementation_directives_server_only ON public.implementation_directives
   AS RESTRICTIVE FOR ALL TO anon, authenticated USING (false) WITH CHECK (false);
-CREATE INDEX implementation_directives_status_created_idx
+CREATE INDEX IF NOT EXISTS implementation_directives_status_created_idx
   ON public.implementation_directives (status, created_at, id);
 
-CREATE FUNCTION public.transition_implementation_directive(
+CREATE OR REPLACE FUNCTION public.transition_implementation_directive(
   p_request_id text,
   p_status text,
   p_commit_sha text,

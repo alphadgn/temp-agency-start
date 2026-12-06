@@ -1,12 +1,13 @@
 -- Listener backfill for implementation directives created before the webhook.
 -- Service role only. Status changes stay on transition_implementation_directive.
 
+-- Safe to re-run: these objects were already applied to the database before the history row was written.
 ALTER TABLE public.implementation_directives
-  ADD COLUMN last_notified_at timestamptz,
-  ADD COLUMN last_notify_attempt_at timestamptz,
-  ADD COLUMN notify_attempts integer NOT NULL DEFAULT 0 CHECK (notify_attempts >= 0);
+  ADD COLUMN IF NOT EXISTS last_notified_at timestamptz,
+  ADD COLUMN IF NOT EXISTS last_notify_attempt_at timestamptz,
+  ADD COLUMN IF NOT EXISTS notify_attempts integer NOT NULL DEFAULT 0 CHECK (notify_attempts >= 0);
 
-CREATE FUNCTION public.record_directive_notify(
+CREATE OR REPLACE FUNCTION public.record_directive_notify(
   p_request_id text,
   p_at timestamptz,
   p_sent boolean

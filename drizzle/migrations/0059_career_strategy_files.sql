@@ -16,7 +16,8 @@ ALTER TABLE public.think_tank_recommendations ADD CONSTRAINT think_tank_recommen
     'muse_review'
   ));
 
-CREATE TABLE public.think_tank_strategy_files (
+-- Safe to re-run: these objects were already applied to the database before the history row was written.
+CREATE TABLE IF NOT EXISTS public.think_tank_strategy_files (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   finding_key text NOT NULL UNIQUE,
   recommendation_id uuid,
@@ -33,5 +34,6 @@ CREATE TABLE public.think_tank_strategy_files (
 GRANT ALL ON public.think_tank_strategy_files TO service_role;
 REVOKE ALL ON public.think_tank_strategy_files FROM PUBLIC, anon, authenticated;
 ALTER TABLE public.think_tank_strategy_files ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS think_tank_strategy_files_server_only ON public.think_tank_strategy_files;
 CREATE POLICY think_tank_strategy_files_server_only ON public.think_tank_strategy_files
   AS RESTRICTIVE FOR ALL TO anon, authenticated USING (false) WITH CHECK (false);
