@@ -19,8 +19,7 @@ export const readLiveRouteContext = createServerFn({ method: "POST" })
     const control = await readTradingControl(context.userId);
     const { data: p } = await context.supabase.from("profiles").select("trading_country").eq("id", context.userId).maybeSingle();
     const { data: mine } = await context.supabase.from("live_trade_setups").select("id, live_mode, chain, trading_type, route, leverage, allowed, blocked_reasons, placed, live_xp, created_at").order("created_at", { ascending: false }).limit(10);
-    const { data: board } = await context.supabase.rpc("live_leaderboard");
-    return { tradingState: control.state, country: p?.trading_country ?? null, recent: mine ?? [], leaderboard: board ?? [], active: LIVE_ROUTE_ACTIVE };
+    return { tradingState: control.state, country: p?.trading_country ?? null, recent: mine ?? [], active: LIVE_ROUTE_ACTIVE };
   });
 
 export const setTradingCountry = createServerFn({ method: "POST" })
