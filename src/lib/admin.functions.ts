@@ -494,6 +494,16 @@ export const admin72hBenchmark = createServerFn({ method: "GET" })
     return buildEpochs(reviews, trades, now);
   });
 
+/** Promotion benchmark graph: super_admin only. Reads monthly counts. Places nothing. */
+export const adminPromotionBenchmark = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const role = await requireStaff(context);
+    if (role !== "super_admin") throw new Error("Not found");
+    const { readPromotionBenchmark } = await import("@/lib/promotion-benchmark.server");
+    return readPromotionBenchmark();
+  });
+
 /** Staff only. Flag notes never leave this console. A flag does not pause a strategy. */
 export const adminFlagLog = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
