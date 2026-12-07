@@ -3,6 +3,7 @@ import {
   FOUNDER_WALLET,
   canAccessDailyRiskReview,
   canReadConsole,
+  canReadRuleBooks,
   canUseControls,
   grantProblem,
   killSwitchRefusal,
@@ -17,17 +18,21 @@ describe("staff access", () => {
     expect(role).toBeNull();
     expect(canReadConsole(role)).toBe(false);
     expect(canUseControls(role)).toBe(false);
+    expect(canReadRuleBooks(role)).toBe(false);
   });
 
   it("the founder's verified wallet is super_admin even without a role row", () => {
     const role = resolveStaffRole({ roles: [], wallets: [FOUNDER_WALLET.toUpperCase().replace("0X", "0x")] });
     expect(role).toBe("super_admin");
     expect(canUseControls(role)).toBe(true);
+    expect(canReadRuleBooks(role)).toBe(true);
   });
 
   it("support reads but cannot use controls; admin cannot either", () => {
     expect(canUseControls(resolveStaffRole({ roles: ["support"], wallets: [] }))).toBe(false);
     expect(canUseControls(resolveStaffRole({ roles: ["admin"], wallets: [] }))).toBe(false);
+    expect(canReadRuleBooks(resolveStaffRole({ roles: ["support"], wallets: [] }))).toBe(false);
+    expect(canReadRuleBooks(resolveStaffRole({ roles: ["admin"], wallets: [] }))).toBe(false);
     expect(canReadConsole(resolveStaffRole({ roles: ["support"], wallets: [] }))).toBe(true);
   });
 

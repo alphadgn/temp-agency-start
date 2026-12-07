@@ -1,5 +1,8 @@
 import type { FlagSeverity } from "@/domain/flag-log";
-import { findingKeyForAsset, isFindingBlockedFromThinkTank as findingBlocked } from "@/domain/muse-qc";
+import {
+  findingKeyForAsset,
+  isFindingBlockedFromThinkTank as findingBlocked,
+} from "@/domain/muse-qc";
 
 /**
  * Think Tank packets and Chief of Staff flags for the top-20 scan.
@@ -19,6 +22,8 @@ export interface PacketWrite {
   readonly setup: boolean;
   readonly checklist: unknown;
   readonly deep_check: unknown;
+  readonly indicator_readings: unknown;
+  readonly setup_report: unknown;
 }
 
 export interface ScanFlag {

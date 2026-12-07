@@ -463,6 +463,13 @@
       "when": 1796648000000,
       "tag": "0065_temp_live_close_xp",
       "breakpoints": true
+    },
+    {
+      "idx": 66,
+      "version": "7",
+      "when": 1796685600000,
+      "tag": "0066_researcher_indicator_readings",
+      "breakpoints": true
     }
   ]
 }
