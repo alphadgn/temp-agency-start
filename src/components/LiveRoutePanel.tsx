@@ -147,11 +147,19 @@ export function LiveRoutePanel() {
         </div>
       )}
 
-      <div className="mt-4">
-        <h3 className="stencil text-xs">Saved setups</h3>
-        {(ctx.data?.recent ?? []).length === 0 ? <p className="text-sm">None yet.</p> : (
-          <ul className="break-words text-xs">{ctx.data?.recent.map((s) => <li key={s.id} className="stencil">{s.created_at.slice(0, 16)} · {s.route} · {s.leverage}x · {s.allowed ? "allowed" : "blocked"} · {s.placed ? "placed" : "not placed"}</li>)}</ul>
-        )}
+      <div className="mt-4 grid gap-4 sm:grid-cols-2">
+        <div>
+          <h3 className="stencil text-xs">Saved setups</h3>
+          {(ctx.data?.recent ?? []).length === 0 ? <p className="text-sm">None yet.</p> : (
+            <ul className="break-words text-xs">{ctx.data?.recent.map((s) => <li key={s.id} className="stencil">{s.created_at.slice(0, 16)} · {s.route} · {s.leverage}x · {s.allowed ? "allowed" : "blocked"} · {s.placed ? "placed" : "not placed"}</li>)}</ul>
+          )}
+        </div>
+        <div>
+          <h3 className="stencil text-xs">Live Leaderboard (Live XP)</h3>
+          {(ctx.data?.leaderboard ?? []).length === 0 ? <p className="text-sm">No live trades placed yet.</p> : (
+            <ol className="break-words text-xs">{ctx.data?.leaderboard.map((b) => <li key={b.token_id} className="stencil">TEMP #{b.token_id} · {b.live_xp} XP · {b.placed_trades} trades</li>)}</ol>
+          )}
+        </div>
       </div>
     </section>
   );

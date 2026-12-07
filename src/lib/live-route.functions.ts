@@ -2,7 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-import { evaluateLiveRoute, liveXpFor, LIVE_ROUTE_ACTIVE, type LiveRouteDecision } from "@/domain/live-route";
+import { evaluateLiveRoute, LIVE_ROUTE_ACTIVE, type LiveRouteDecision } from "@/domain/live-route";
 import { checkedRouteResult } from "@/domain/robinhood-mcp";
 
 const input = z.object({
@@ -19,7 +19,11 @@ export const readLiveRouteContext = createServerFn({ method: "POST" })
     const control = await readTradingControl(context.userId);
     const { data: p } = await context.supabase.from("profiles").select("trading_country").eq("id", context.userId).maybeSingle();
     const { data: mine } = await context.supabase.from("live_trade_setups").select("id, live_mode, chain, trading_type, route, leverage, allowed, blocked_reasons, placed, live_xp, created_at").order("created_at", { ascending: false }).limit(10);
-    return { tradingState: control.state, country: p?.trading_country ?? null, recent: mine ?? [], active: LIVE_ROUTE_ACTIVE };
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { syncTempLiveXp } = await import("@/lib/temp-live-xp.server");
+    await syncTempLiveXp(supabaseAdmin);
+    const { data: board } = await context.supabase.rpc("live_leaderboard");
+    return { tradingState: control.state, country: p?.trading_country ?? null, recent: mine ?? [], leaderboard: board ?? [], active: LIVE_ROUTE_ACTIVE };
   });
 
 export const setTradingCountry = createServerFn({ method: "POST" })
@@ -51,7 +55,7 @@ export const submitLiveRoute = createServerFn({ method: "POST" })
     const { error } = await supabaseAdmin.from("live_trade_setups").insert({
       user_id: context.userId, live_mode: data.mode, chain: data.chain ?? null,
       trading_type: data.type ?? null, route: decision.route ?? "incomplete", leverage: data.leverage, country,
-      allowed: decision.allowed, blocked_reasons: decision.reasons, placed: checked.placed, live_xp: liveXpFor(checked.placed),
+      allowed: decision.allowed, blocked_reasons: decision.reasons, placed: checked.placed, live_xp: 0,
     });
     if (error) throw new Error("Could not save route check. No order was placed.");
     return { ...decision, ...checked };
