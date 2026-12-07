@@ -154,11 +154,12 @@ describe("every Strategy venue/category page renders for a signed-in holder", { 
     }
   });
 
-  it("Kraken · Crypto has Re-entry, Perfect Pullback and the #short section", async () => {
-    const { StrategyPairPage } = await import("@/components/StrategyPairPage");
-    const html = await renderAt("/strategy/kraken/crypto", () => <StrategyPairPage venueId="kraken" categoryId="crypto" />, "/strategy/$venue/$category");
-    expect(html).toContain('id="short"');
-    expect(html).toContain("Perfect Pullback");
+  it("Kraken · Crypto retains Perfect Pullback and the legacy Short anchor in the selector", async () => {
+    const { strategyViews, selectedStrategyView } = await import("@/domain/strategy-views");
+    const { strategiesFor } = await import("@/domain/strategy-sources");
+    const views = strategyViews(strategiesFor("kraken", "crypto"), []);
+    expect(selectedStrategyView(views, "", "short")?.source.id).toBe("short");
+    expect(views.some((v) => v.label.includes("Perfect Pullback"))).toBe(true);
   });
 });
 

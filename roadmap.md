@@ -1,5 +1,12 @@
 # Implementation Roadmap
 
+## Focused strategy dropdown
+- [x] Deliver a rendered visual mockup
+- [x] Show one selected saved strategy or configuration view across available venue/category pages
+- [x] Check selection/default rules and safety regressions (59 tests); isolated real dropdown verified at 440px and 1280px with no overflow
+- [ ] Verify the real holder strategy page (restored email session redirects to the existing wallet-only gate; no account or trading writes made)
+
+
 ## Notification swipe actions
 - [x] Add server-only deletion marker while preserving records and dedupe keys
 - [x] Build left Delete, right Mark read, vertical-scroll-safe gestures and opening cue

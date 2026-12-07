@@ -111,3 +111,6 @@
 - Unified Live Trading Configuration (`/live-trading`) is the five-section screen (capital, execution, risk, authorization, activation) in `src/domain/live-sections.ts`. Kraken and Kalshi are locked on that screen. Writes stay service-role only. `confirmCore`, Robinhood equity execution, and the Robinhood adapter pass the fail-closed 15-Step Safety Gate (`src/domain/safety-gate.ts` / `src/lib/safety-gate.server.ts`), which appends immutable audit rows to `safety_gate_decisions` with a rejection code. Strategy Reports are super-admin only through `strategy_check_reports`.
 
 - Notification swipe actions use `SwipeNotificationCard` and pure `notification-swipe.ts` thresholds. Deletion is an owner-scoped `deleted_at` marker, not a row delete, so audit/dedupe records survive; feed reads exclude deleted notices.
+
+- Strategy page display options are derived only by `strategyViews` / `selectedStrategyView` in `src/domain/strategy-views.ts`, using registry scopes and canonical names; URL selection mounts one saved strategy or configure view, never changes authority, and preserves legacy anchors.
+- `autoDecide` is wrapped in `createServerOnlyFn` because its exported helper must never make the approval decision graph reachable from the browser.

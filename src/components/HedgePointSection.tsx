@@ -40,12 +40,12 @@ function flowLine(status: HedgeStatus | undefined, quote: string): string {
   return age <= 180 ? "Order flow: live (Kraken trades)" : `Order flow: stale (last bar ${hhmmss(latest)} UTC)`;
 }
 
-export function HedgePointSection({ source }: { source: StrategySource }) {
+export function HedgePointSection({ source, selectedStrategy }: { source: StrategySource; selectedStrategy: StoredStrategy | null }) {
   const hv = source.hedge!;
   const status = useServerFn(readHedgeStatus);
   const st = useQuery({ queryKey: ["hedge-status"], queryFn: () => status(), refetchInterval: 30_000 });
   const strategies = useStrategies();
-  const mine = (strategies.data ?? []).filter((s) => s.kind === "hedge_point" && s.hedge?.variant === hv.variant && s.hedge?.venue === hv.venue);
+  const mine = selectedStrategy ? [selectedStrategy] : [];
   const defaults = hedgeDefaults(hv.variant, hv.venue);
   return (
     <section id={source.anchor} aria-label={source.label} className="mt-6 scroll-mt-4">
@@ -82,8 +82,8 @@ export function HedgePointSection({ source }: { source: StrategySource }) {
       {mine.map((s) => (
         <SavedHedge key={s.id} s={s} status={st.data} />
       ))}
-      <HedgeBacktestPanel variant={hv.variant} />
-      {hv.variant === "flow" && <ProbabilityPanel kind="hedge_point_flow" title="Probability model: The Hedge Point, Order Flow Only" />}
+      {selectedStrategy && <HedgeBacktestPanel variant={hv.variant} />}
+      {selectedStrategy && hv.variant === "flow" && <ProbabilityPanel kind="hedge_point_flow" title="Probability model: The Hedge Point, Order Flow Only" />}
     </section>
   );
 }

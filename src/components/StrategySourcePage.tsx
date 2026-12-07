@@ -21,7 +21,7 @@ import {
   saveStrategy,
   setStrategyArmed,
 } from "@/lib/strategy.functions";
-import { STRATEGIES_KEY, distinctStrategies, useStrategies } from "@/lib/strategies";
+import { STRATEGIES_KEY, useStrategies } from "@/lib/strategies";
 import { PullbackStrategyCard } from "@/components/PullbackStrategyCard";
 import { PULLBACK_THEME } from "@/domain/pullback";
 import { rsiBuyBelowOf, rsiSellAboveOf, slippageBps, spotEdgeFloorPoints, spotEntryOf } from "@/domain/strategy";
@@ -94,7 +94,7 @@ function RuleTable({ rules, columns = CANONICAL_HEADERS }: { rules: readonly Str
  * strategies, the builder shows the upload and the holder's own strategies,
  * scoped to the page's category.
  */
-export function StrategySourcePage({ source }: { source: StrategySource }) {
+export function StrategySourcePage({ source, selectedStrategy }: { source: StrategySource; selectedStrategy: StoredStrategy | null }) {
   const strategies = useStrategies();
   const queryClient = useQueryClient();
   const mapAi = useServerFn(mapCsvWithAi);
@@ -273,7 +273,7 @@ export function StrategySourcePage({ source }: { source: StrategySource }) {
     }
   }
 
-  const all = distinctStrategies(strategies.data ?? []);
+  const all = selectedStrategy ? [selectedStrategy] : [];
   const house = all.filter((s) => s.source === "house");
   const userMade = all.filter(
     (s) =>
@@ -305,7 +305,7 @@ export function StrategySourcePage({ source }: { source: StrategySource }) {
             <p className="mt-1 text-sm">{source.intro}</p>
             <PriceHistory className="mt-3" />
           </section>
-          {source.kinds.includes("short") && <ShortStrategyCard />}
+          {!selectedStrategy && source.kinds.includes("short") && <ShortStrategyCard />}
           <section className="mt-8">
             <h2 className="text-xl">Saved {source.label} strategies</h2>
             {listState}
@@ -320,8 +320,8 @@ export function StrategySourcePage({ source }: { source: StrategySource }) {
                 ))}
             </div>
           </section>
-          {source.kinds.includes("short") && <BacktestPanel kind="short" title="Backtest: Short (paper) on BTC, ETH and SOL, full stored history" />}
-          {source.kinds.includes("short") && <ProbabilityPanel kind="short" title="Probability model: Short (paper)" />}
+          {selectedStrategy && source.kinds.includes("short") && <BacktestPanel kind="short" title="Backtest: Short (paper) on BTC, ETH and SOL, full stored history" />}
+          {selectedStrategy && source.kinds.includes("short") && <ProbabilityPanel kind="short" title="Probability model: Short (paper)" />}
         </div>
       )}
 
@@ -333,7 +333,7 @@ export function StrategySourcePage({ source }: { source: StrategySource }) {
             {source.venue === "robinhood" && <RobinhoodNotConnected className="mt-3" />}
             <PriceHistory className="mt-3" />
           </VenueSurface>
-          {source.kinds.includes("pullback") && <PullbackStrategyCard />}
+          {!selectedStrategy && source.kinds.includes("pullback") && <PullbackStrategyCard />}
           <section className="mt-8">
             <h2 className="text-xl">Saved {source.label} strategies</h2>
             {listState}
@@ -351,14 +351,14 @@ export function StrategySourcePage({ source }: { source: StrategySource }) {
                 ))}
             </div>
           </section>
-          {source.kinds.includes("reentry") && <ProbabilityPanel kind="reentry" title="Probability model: Re-entry (default settings)" />}
-          {source.kinds.includes("pullback") && <ProbabilityPanel kind="pullback" title="Probability model: Perfect Pullback (simplified hourly replay)" />}
+          {selectedStrategy?.kind === "reentry" && <ProbabilityPanel kind="reentry" title="Probability model: Re-entry (default settings)" />}
+          {selectedStrategy?.kind === "pullback" && <ProbabilityPanel kind="pullback" title="Probability model: Perfect Pullback (simplified hourly replay)" />}
         </div>
       )}
 
       {builder && (
         <div>
-      <section className="panel mt-6 p-4">
+      {!selectedStrategy && <><section className="panel mt-6 p-4">
         <p className="text-sm text-ink-muted">{source.intro}</p>
         <PriceHistory className="mt-3" />
         <h2 className="mt-4 text-xl">Build a strategy</h2>
@@ -491,6 +491,7 @@ export function StrategySourcePage({ source }: { source: StrategySource }) {
         </section>
       )}
 
+      </>}
           <section className="mt-8">
             <h2 className="text-xl">Your strategies</h2>
             {listState}

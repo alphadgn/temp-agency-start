@@ -1,4 +1,4 @@
-import { createServerFn } from "@tanstack/react-start";
+import { createServerFn, createServerOnlyFn } from "@tanstack/react-start";
 import { z } from "zod";
 
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
@@ -1277,10 +1277,10 @@ async function placeRobinhoodOrder(
  * the same confirmCore: re-price and slippage, caps, concentration, live
  * funds, allowlist and the venue preflight. Only the human click is gone.
  */
-export async function autoDecide(proposalId: string, userId: string): Promise<DecisionResult> {
+export const autoDecide = createServerOnlyFn(async (proposalId: string, userId: string): Promise<DecisionResult> => {
   const proposal = await loadOwn(proposalId, userId);
   return decideAndNotify(proposal, () => confirmCore(proposal, Date.now(), "auto"));
-}
+});
 
 /** Claims once across workers; a failed send is recorded, never retried or allowed to block an order. */
 async function decideAndNotify(proposal: ProposalRow | null, decide: () => Promise<DecisionResult>): Promise<DecisionResult> {

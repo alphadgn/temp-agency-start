@@ -15,6 +15,9 @@ import { EntryScorePanel } from "@/components/EntryScorePanel";
 import { PaperTournamentPanel } from "@/components/PaperTournamentPanel";
 import { PlaybookPanel } from "@/components/PlaybookPanel";
 import { PredictionMarketsOptIn } from "@/components/PredictionMarketsOptIn";
+import { StrategyDropdownSelector } from "@/components/StrategyDropdownSelector";
+import { strategyViews, selectedStrategyView } from "@/domain/strategy-views";
+import { useStrategies } from "@/lib/strategies";
 import {
   strategiesFor,
   strategyCategoryById,
@@ -27,13 +30,18 @@ import {
  * that pair's strategies, or, when the venue does not offer the category,
  * which venue does. Nothing can be armed on a "not on this venue" page.
  */
-export function StrategyPairPage({ venueId, categoryId }: { venueId: string; categoryId: string }) {
+export function StrategyPairPage({ venueId, categoryId, selectedId = "", anchor = "", onSelect = () => {} }: {
+  venueId: string; categoryId: string; selectedId?: string; anchor?: string; onSelect?: (id: string) => void;
+}) {
+  const strategies = useStrategies();
   const venue = strategyVenueById(venueId);
   const category = strategyCategoryById(categoryId);
   // Picking a venue in the Strategy menu sets the app-wide accent (saved for the holder).
   useSelectAccent(venue?.id ?? "");
   if (!venue || !category) return null;
   const sources = strategiesFor(venue.id, category.id);
+  const views = strategyViews(sources, strategies.data ?? []);
+  const selected = selectedStrategyView(views, selectedId, anchor);
   return (
     <main className="mx-auto max-w-6xl px-4 py-6">
       <SectionTabs section="agency" />
@@ -48,26 +56,20 @@ export function StrategyPairPage({ venueId, categoryId }: { venueId: string; cat
             A strategy places nothing until you press Go live or Go paper on it. Other venues and categories are in the
             Strategy menu above.
           </p>
-          {sources.map((s) =>
-            s.template === "hedge" ? (
-              <div key={s.id}>
-                <HedgePointSection source={s} />
-                {s.id === "the-hedge-point-flow" && <Back2TheFuturePanel strategy="hedge" />}
+          {strategies.isLoading ? <p className="mt-6 font-mono text-xs">Reading your strategies.</p> : strategies.error ?
+            <p className="mt-6 font-mono text-xs text-tie">Your saved strategies could not be read. Refresh to try again.</p> : selected && <>
+              <StrategyDropdownSelector views={views} selected={selected} onChange={onSelect} />
+              <div key={selected.id}>
+                {selected.source.template === "hedge" ? <>
+                  <HedgePointSection source={selected.source} selectedStrategy={selected.strategy} />
+                  {selected.source.id === "the-hedge-point-flow" && selected.strategy && <Back2TheFuturePanel strategy="hedge" />}
+                </> : selected.source.template === "prediction" ? <GroupStrategyPage source={selected.source} /> : <>
+                  <StrategySourcePage source={selected.source} selectedStrategy={selected.strategy} />
+                  {selected.source.id === "kraken" && selected.strategy && (selected.strategy.kind === "reentry" || selected.strategy.kind === "pullback") &&
+                    <Back2TheFuturePanel strategy={selected.strategy.kind} />}
+                </>}
               </div>
-            ) : s.template === "prediction" ? (
-              <GroupStrategyPage key={s.id} source={s} />
-            ) : (
-              <div key={s.id}>
-                <StrategySourcePage source={s} />
-                {s.id === "kraken" && (
-                  <>
-                    <Back2TheFuturePanel strategy="reentry" />
-                    <Back2TheFuturePanel strategy="pullback" />
-                  </>
-                )}
-              </div>
-            ),
-          )}
+            </>}
           {venue.id === "kraken" && category.id === "crypto" && <EntryScorePanel kind="spot" />}
           {venue.id === "kalshi" && category.id === "prediction" && <PredictionMarketsOptIn />}
           {venue.id === "kalshi" && <EntryScorePanel kind="prediction" />}

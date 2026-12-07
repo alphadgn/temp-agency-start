@@ -1,4 +1,4 @@
-import { createFileRoute, Link, notFound } from "@tanstack/react-router";
+import { createFileRoute, Link, notFound, useLocation } from "@tanstack/react-router";
 
 import { SectionTabs } from "@/components/SectionTabs";
 import { StrategyPairPage } from "@/components/StrategyPairPage";
@@ -12,6 +12,8 @@ import {
 
 /** One page per venue and category in the registry; the Strategy menu links here. */
 export const Route = createFileRoute("/_authenticated/strategy/$venue/$category")({
+  validateSearch: (search: Record<string, unknown>): { strategy?: string } =>
+    typeof search["strategy"] === "string" ? { strategy: search["strategy"] } : {},
   beforeLoad: ({ params }) => {
     if (!strategyVenueById(params.venue) || !strategyCategoryById(params.category)) throw notFound();
   },
@@ -40,7 +42,11 @@ export const Route = createFileRoute("/_authenticated/strategy/$venue/$category"
 
 function StrategyPairRoute() {
   const { venue, category } = Route.useParams();
-  return <StrategyPairPage venueId={venue} categoryId={category} />;
+  const { strategy } = Route.useSearch();
+  const { hash } = useLocation();
+  const navigate = Route.useNavigate();
+  return <StrategyPairPage venueId={venue} categoryId={category} selectedId={strategy ?? ""} anchor={hash}
+    onSelect={(id) => void navigate({ search: (prev) => ({ ...prev, strategy: id }), hash: "", resetScroll: false })} />;
 }
 
 function StrategyPairNotFound() {
