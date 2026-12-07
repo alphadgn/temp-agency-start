@@ -1,8 +1,13 @@
+import { bookMid, fromKrakenBook } from "@/domain/book-depth";
 import { confluence } from "@/domain/market-confluence";
 import { marketOverlays } from "@/domain/market-overlays";
 import { runSlot } from "@/domain/market-conditions";
+import { projectLiquidationClusters } from "@/domain/liquidation-clusters";
+import { buildPairAnalysis, type PairAnalysis } from "@/domain/review-suite";
 import { applyQc, factCheckScan, gradeDeepCheck, qcScan } from "@/domain/scan-pipeline";
 import type { ScanChecklist } from "@/domain/scan-checklist";
+import { SCAN_CHECKLIST } from "@/domain/scan-checklist-config";
+import { thinnerBookQuoteUsd } from "@/domain/kraken-public";
 import { WATCHLIST } from "@/domain/scan-watchlist";
 import { notify } from "@/lib/notify.server";
 import { collectScan, type PairReading } from "@/lib/scan-collect.server";
@@ -66,6 +71,8 @@ export async function runMarketConditions(
   ]);
   let saved = 0;
   const wrote = new Set<string>();
+  const review = await loadReviewContext(opts.fetch).catch(() => null);
+  let btcCloses: number[] = [];
   const collected = await collectScan({
     pairs: todo,
     ...(opts.fetch ? { fetchImpl: opts.fetch } : {}),
@@ -78,9 +85,12 @@ export async function runMarketConditions(
         previous.get(reading.asset) ?? null,
         patterns.get(reading.asset) ?? "",
       );
+      const analysis = review ? analysisOf(reading, review, btcCloses) : null;
+      if (reading.asset === "BTC" && reading.input) btcCloses = reading.input.bars4h.map((bar) => bar.close);
+      if (analysis) await rememberReading(reading, analysis).catch((error: unknown) => errors.push(messageOf(error)));
       const { error } = await supabaseAdmin
         .from("market_conditions")
-        .upsert([marketRow(runId, reading, published.checklist)], {
+        .upsert([marketRow(runId, reading, published.checklist, analysis)], {
           onConflict: "run_id,asset",
           ignoreDuplicates: true,
         });
@@ -93,7 +103,14 @@ export async function runMarketConditions(
       const checklist = published.checklist;
       const side = await Promise.all([
         writeScanPackets([
-          { ...published.packet, run_id: runId, setup: checklist?.setup ?? false },
+          {
+            ...published.packet,
+            run_id: runId,
+            setup: checklist?.setup ?? false,
+            checklist: analysis
+              ? { ...(published.packet.checklist as object), analysis }
+              : published.packet.checklist,
+          },
         ]).catch(messageOf),
         checklist
           ? refreshScanSnapshots([snapshotOf(runId, reading, checklist)]).catch(messageOf)
@@ -220,7 +237,7 @@ function packetRow(
   };
 }
 
-function marketRow(runId: string, reading: PairReading, published: ScanChecklist | null) {
+function marketRow(runId: string, reading: PairReading, published: ScanChecklist | null, analysis: PairAnalysis | null) {
   if (!published || reading.unavailable) {
     return {
       run_id: runId,
@@ -242,6 +259,7 @@ function marketRow(runId: string, reading: PairReading, published: ScanChecklist
         unavailable: true,
         error: reading.error,
         checklist: { setup: false, basePassed: false, checks: [] },
+        analysis,
       },
       reason: `Unavailable: ${reading.error ?? "Kraken public data was not read."}`,
     };
@@ -273,6 +291,7 @@ function marketRow(runId: string, reading: PairReading, published: ScanChecklist
           takerRatio: published.takerRatio,
           target: published.target,
         },
+        analysis,
       }),
     ),
     reason: published.reason,
@@ -302,4 +321,71 @@ function snapshotOf(runId: string, reading: PairReading, published: ScanChecklis
 
 function messageOf(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
+}
+
+interface ReviewContext {
+  readonly gaps: import("@/domain/cme-gaps").CmeGap[];
+  readonly snapshots: Map<string, import("@/domain/book-depth").DepthSnapshot[]>;
+  readonly cot: { BTC: import("@/domain/cot-positioning").CotPrint[]; ETH: import("@/domain/cot-positioning").CotPrint[] };
+  readonly coinglass: import("@/domain/liquidation-clusters").ClusterRead | null;
+}
+
+async function loadReviewContext(fetchImpl?: typeof fetch): Promise<ReviewContext> {
+  const { loadStoredSuite, saveCmeGaps, saveCot } = await import("@/lib/analysis-store.server");
+  const { loadPublicSuite } = await import("@/lib/analysis-public.server");
+  const [stored, pub] = await Promise.all([
+    loadStoredSuite(),
+    loadPublicSuite(fetchImpl).catch(() => null),
+  ]);
+  if (pub?.gaps.length) await saveCmeGaps(pub.gaps).catch(() => undefined);
+  if (pub?.cot.BTC.length) await saveCot("BTC", pub.cot.BTC).catch(() => undefined);
+  if (pub?.cot.ETH.length) await saveCot("ETH", pub.cot.ETH).catch(() => undefined);
+  return {
+    gaps: pub?.gaps.length ? pub.gaps : stored.gaps,
+    snapshots: stored.snapshots,
+    cot: pub && (pub.cot.BTC.length || pub.cot.ETH.length) ? pub.cot : stored.cot,
+    coinglass: pub?.coinglass ?? null,
+  };
+}
+
+function analysisOf(reading: import("@/lib/scan-collect.server").PairReading, ctx: ReviewContext, btcCloses: readonly number[]): PairAnalysis | null {
+  if (!reading.input || reading.unavailable || !reading.checklist) return null;
+  const book = fromKrakenBook(reading.book);
+  const futures = reading.input.futures;
+  const recorded = typeof futures === "object" ? futures : null;
+  const projection = projectLiquidationClusters({
+    prices: reading.input.bars4h.map((bar) => bar.close),
+    openInterest: recorded?.openInterest ?? null,
+    fundingRate: recorded?.fundingRate ?? null,
+  });
+  const direction = reading.checklist.baseLean === "long" || reading.checklist.baseLean === "short" ? reading.checklist.baseLean : null;
+  return buildPairAnalysis({
+    asset: reading.asset,
+    price: reading.checklist.price,
+    direction,
+    bars: reading.input.bars4h,
+    btcCloses,
+    bid: reading.input.bid,
+    ask: reading.input.ask,
+    book,
+    thinBookUsd: book ? thinnerBookQuoteUsd(book, SCAN_CHECKLIST.deepCheck.depthLevels) : reading.bookQuoteUsd,
+    snapshots: ctx.snapshots.get(reading.asset) ?? [],
+    futures,
+    gaps: ctx.gaps,
+    cotPrints: reading.asset === "ETH" ? ctx.cot.ETH : reading.asset === "BTC" ? ctx.cot.BTC : [],
+    liquidation: reading.asset === "BTC" && ctx.coinglass ? ctx.coinglass : projection,
+    entry: reading.checklist.price,
+    stop: reading.checklist.invalidation,
+    target: reading.checklist.target,
+  });
+}
+
+async function rememberReading(reading: import("@/lib/scan-collect.server").PairReading, analysis: PairAnalysis): Promise<void> {
+  const { saveDepthSnapshot, saveSpread } = await import("@/lib/analysis-store.server");
+  const book = fromKrakenBook(reading.book);
+  const mid = book ? bookMid(book) : null;
+  if (book && mid !== null) {
+    await saveDepthSnapshot(reading.asset, reading.altname, { at: Date.now(), mid, bids: book.bids, asks: book.asks });
+  }
+  if (analysis.book.spreadPct !== null) await saveSpread(reading.asset, analysis.book.spreadPct);
 }

@@ -8,7 +8,6 @@ import {
   flowImbalanceF,
   fundingZ,
   largePrintShare,
-  liquidationProxy,
   macdHistPct,
   maxPain,
   oiQuadrant,
@@ -237,7 +236,19 @@ export async function readMarketSignal(id: string, pair: string, now: number): P
         const c = f.candles15;
         const atr = atrWilder(c, 14);
         if (!oiNow || !oiThen || c.length < 16 || atr === null) return reading(null, null, KF, { note: "not enough 15-minute history" });
-        return reading(liquidationProxy(oiThen.close, oiNow.close, Math.abs(c.at(-1)!.c - c.at(-2)!.c), atr), oiNow.t, `${KF} open interest + 15 m candles`, { note: "spread condition not checked" });
+        const { liquidationCascade } = await import("@/domain/liquidation-clusters");
+        const { spreadHistoryFor } = await import("@/lib/analysis-store.server");
+        const history = await spreadHistoryFor(asset);
+        const spreadNow = history.at(-1) ?? null;
+        const flag = liquidationCascade({
+          oiThen: oiThen.close,
+          oiNow: oiNow.close,
+          ret15mAbs: Math.abs(c.at(-1)!.c - c.at(-2)!.c),
+          atr15m: atr,
+          spreadNow,
+          spreadHistory: history.slice(0, -1),
+        });
+        return reading(flag, oiNow.t, `${KF} open interest + 15 m candles + stored spreads`, flag === null ? { note: "spread history is still too short to check the 3× median leg" } : {});
       }
       case "gex":
       case "gamma_flip_distance": {
@@ -271,8 +282,14 @@ export async function readMarketSignal(id: string, pair: string, now: number): P
         const rv = Math.sqrt(lr.reduce((s, x) => s + (x - m) ** 2, 0) / (lr.length - 1)) * Math.sqrt(8760) * 100;
         return reading(atm.iv! - rv, o.at, `${DB} ATM mark IV + ${KO} 7 d realised`);
       }
-      case "spoof_guard":
-        return reading(null, null, "Kraken L2 WebSocket", { note: "needs a live order-book stream the server cannot hold open" });
+      case "spoof_guard": {
+        const { snapshotsFor } = await import("@/lib/analysis-store.server");
+        const { spoofFromSnapshots } = await import("@/domain/book-depth");
+        const snaps = await snapshotsFor(asset);
+        const spoof = spoofFromSnapshots(snaps);
+        const at = snaps.at(-1)?.at ?? null;
+        return reading(spoof.value, spoof.value === null ? null : at, "consecutive Kraken Depth snapshots", { note: spoof.detail });
+      }
       default:
         return reading(null, null, "none", { note: `${id}: unknown signal` });
     }

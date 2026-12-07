@@ -442,6 +442,13 @@
       "when": 1796523000000,
       "tag": "0062_promotion_benchmark_months",
       "breakpoints": true
+    },
+    {
+      "idx": 63,
+      "version": "7",
+      "when": 1796621623000,
+      "tag": "0063_analysis_suite",
+      "breakpoints": true
     }
   ]
 }

@@ -115,7 +115,9 @@ export async function armSavedSetup(
       source: plan.row.source,
       kind: plan.row.kind,
       raw_text: plan.row.raw_text,
-      params: plan.row.params,
+      params: (await import("@/domain/analysis-filters")).withDefaultAnalysisFilters(
+        (plan.row.params ?? {}) as Record<string, unknown>,
+      ),
       armed: false,
       // Row mode is the scheduler's lookup key. go_paper keeps live_enabled false, so the desk runs the paper engine.
       mode: "live",

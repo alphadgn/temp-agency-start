@@ -213,7 +213,11 @@ export async function applySweepConfig(userId: string, backtestId: string, strat
         source: "csv",
         raw_csv: "",
         raw_text: `Paper-only copy of "${prep.target.name}" with the swept configuration ${prep.label} (backtest ${backtestId}).`,
-        params: { ...((prep.target.params ?? {}) as Record<string, unknown>), paper_only: PAPER_ONLY_REASON, back2future: { backtestId, key: prep.view.key } } as never,
+        params: (await import("@/domain/analysis-filters")).withDefaultAnalysisFilters({
+          ...((prep.target.params ?? {}) as Record<string, unknown>),
+          paper_only: PAPER_ONLY_REASON,
+          back2future: { backtestId, key: prep.view.key },
+        }) as never,
         armed: false,
         mode: "live",
         kind: "reentry",

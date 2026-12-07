@@ -38,6 +38,7 @@ import { getSweepPanel } from "@/lib/back2future.functions";
 import { BacktestPanel } from "@/components/BacktestPanel";
 import { ProbabilityPanel } from "@/components/ProbabilityPanel";
 import { SavedShortCard, ShortStrategyCard } from "@/components/ShortStrategyCard";
+import { StrategyAnalysis } from "@/components/StrategyAnalysis";
 import { scopeBuilderRules, strategyCategoryById, type StrategySource } from "@/domain/strategy-sources";
 
 type DraftSource = "csv" | "csv+ai" | "xlsx" | "xlsx+ai" | "text+ai";
@@ -552,6 +553,7 @@ function StrategyCard({
         </p>
       )}
       <StrategyWarnings rules={s.rules} kraken={tradesOn === "kraken"} rewardRisk={s.kind !== "pullback"} />
+      <StrategyAnalysis strategyId={s.id} asset={r?.asset ?? s.short?.assets[0] ?? null} filters={s.analysisFilters ?? null} />
       <div className="mt-3">
         {tradesOn === "paper" ? <p className="mb-2 font-mono text-xs">This strategy's venue column is paper, so it can only Go paper.</p> : null}
         <GoLiveActions strategyId={s.id} venue={tradesOn === "robinhood" ? "robinhood" : "kraken"} armed={s.armed} />
