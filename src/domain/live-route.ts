@@ -5,6 +5,7 @@
  * Robinhood, futures hand off to Kraken; wallet perps are blocked for US users.
  */
 import type { TradingState } from "@/domain/kill-switch";
+import { CLOSE_POINTS, closePoints, nyDay } from "@/domain/holder-policy";
 
 export type LiveMode = "kraken" | "robinhood" | "wallet";
 export type WalletChain = "robinhood_chain" | "ethereum" | "base" | "arbitrum";
@@ -88,7 +89,66 @@ export function evaluateLiveRoute(r: LiveRouteRequest): LiveRouteDecision {
   return { route, allowed: reasons.length === 0, reasons };
 }
 
-/** Setup/placement earns no points; only qualifying account closes score. */
-export function liveXpFor(_placed: boolean): number {
-  return 0;
+/**
+ * One closed live trade already attributed to the TEMP that placed it.
+ * `netUsd` is net after fees. Forced zero-holdings closes never score.
+ */
+export interface TempLiveClose {
+  readonly tokenId: number;
+  readonly netUsd: number;
+  readonly closedAtMs: number;
+  readonly forced: boolean;
+}
+
+export interface ScoredTempLiveClose extends TempLiveClose {
+  readonly id: string;
+  readonly nyDay: string;
+  readonly liveXp: number;
+}
+
+/** Same account-board rule: $5 net after fees, 100 points, 20 scoring closes per New York day. */
+export const LIVE_XP_PER_CLOSE = CLOSE_POINTS;
+
+const FORCED_LIVE_CLOSE = new Set(["zero_holdings", "forced", "liquidation", "weekly_research_reset"]);
+
+export function isForcedLiveClose(closeReason: string | null | undefined): boolean {
+  if (!closeReason) return false;
+  const reason = closeReason.trim().toLowerCase();
+  return FORCED_LIVE_CLOSE.has(reason) || reason.startsWith("zero_holdings");
+}
+
+/**
+ * Score each TEMP's own closes. The daily cap is per TEMP, in close order.
+ * A close under $5 or a forced close scores 0 and does not use a daily slot.
+ * Setup and placement are not inputs: they earn nothing.
+ */
+export function scoreLiveCloses(closes: readonly (TempLiveClose & { readonly id: string })[]): ScoredTempLiveClose[] {
+  const byToken = new Map<number, (TempLiveClose & { id: string })[]>();
+  for (const close of closes) {
+    if (!Number.isInteger(close.tokenId) || close.tokenId < 1 || close.tokenId > 2222) continue;
+    const rows = byToken.get(close.tokenId) ?? [];
+    rows.push(close);
+    byToken.set(close.tokenId, rows);
+  }
+  const scored: ScoredTempLiveClose[] = [];
+  for (const [tokenId, rows] of byToken) {
+    const ordered = rows.slice().sort((a, b) => a.closedAtMs - b.closedAtMs || a.id.localeCompare(b.id));
+    const used = new Map<string, number>();
+    for (const close of ordered) {
+      if (!Number.isFinite(close.closedAtMs)) continue;
+      const day = nyDay(close.closedAtMs);
+      const dailyCount = used.get(day) ?? 0;
+      const liveXp = closePoints({ netUsd: close.netUsd, dailyCount, forced: close.forced, holder: true });
+      if (liveXp > 0) used.set(day, dailyCount + 1);
+      scored.push({ ...close, tokenId, nyDay: day, liveXp });
+    }
+  }
+  return scored;
+}
+
+/** Live XP for one TEMP. An empty list, including a route check, is 0. */
+export function liveXpFor(closes: readonly TempLiveClose[], tokenId: number): number {
+  return scoreLiveCloses(closes.map((close, index) => ({ ...close, id: `${close.closedAtMs}:${index}` })))
+    .filter((row) => row.tokenId === tokenId)
+    .reduce((sum, row) => sum + row.liveXp, 0);
 }

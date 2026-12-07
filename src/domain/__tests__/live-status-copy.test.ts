@@ -43,16 +43,18 @@ describe("live status copy", () => {
     expect(frames).toContain('liveTradingStatusCopy("Live trading remains inactive in this preview.")');
   });
 
-  it("drops the dead live XP panel and does not call wallet margin or perps available", () => {
+  it("keeps the live XP panel and does not call wallet margin or perps available", () => {
     const panel = read("../../components/LiveRoutePanel.tsx");
-    expect(panel).not.toContain("Live Leaderboard");
-    expect(panel).not.toContain("leaderboard");
+    expect(panel).toContain("Live Leaderboard (Live XP)");
+    expect(panel).toContain("leaderboard");
     expect(panel).toContain('id: "margin", label: "Margin", status: "NOT WIRED"');
     expect(panel).toContain('id: "perpetuals", label: "Perpetuals", status: "NOT WIRED"');
     expect(panel).toContain('id: "spot", label: "Spot", status: "AVAILABLE"');
     expect(panel).not.toContain("BLOCKED FOR US USERS");
     const reader = read("../../lib/live-route.functions.ts");
-    expect(reader).not.toContain("live_leaderboard");
-    expect(reader).not.toContain("leaderboard");
+    expect(reader).toContain("live_leaderboard");
+    expect(reader).toContain("syncTempLiveXp");
+    expect(reader).toContain("live_xp: 0");
+    expect(reader).not.toContain("liveXpFor");
   });
 });
