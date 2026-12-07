@@ -515,3 +515,24 @@ export const adminAdvanceFlag = createServerFn({ method: "POST" })
     const { advanceSeniorFlag } = await import("@/lib/flag-log.server");
     return advanceSeniorFlag(data.id, data.to);
   });
+
+/** Promotion benchmark graph. super_admin only. Reads stored month counts and places nothing. */
+export const adminPromotionBenchmark = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const role = await requireStaff(context);
+    if (role !== "super_admin") throw new Error("Not found");
+    const { buildPromotionBenchmark } = await import("@/domain/promotion-benchmark");
+    const d = await db();
+    const rows: { period_start: string; positive_count: unknown; negative_count: unknown }[] = [];
+    for (let from = 0; ; from += 1000) {
+      const { data, error } = await d.from("promotion_benchmark_months").select("period_start,positive_count,negative_count").order("period_start").range(from, from + 999);
+      if (error) throw new Error("promotion benchmark could not be read");
+      rows.push(...(data ?? []));
+      if (!data || data.length < 1000) break;
+    }
+    return buildPromotionBenchmark(
+      rows.map((row) => ({ periodStart: String(row.period_start), positive: row.positive_count, negative: row.negative_count })),
+      Date.now(),
+    );
+  });

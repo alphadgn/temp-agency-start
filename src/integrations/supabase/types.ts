@@ -2586,6 +2586,31 @@ export type Database = {
         }
         Relationships: []
       }
+      promotion_benchmark_months: {
+        Row: {
+          created_at: string
+          id: number
+          negative_count: number
+          period_start: string
+          positive_count: number
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          id?: never
+          negative_count?: number
+          period_start: string
+          positive_count?: number
+        }
+        Update: {
+          created_at?: string
+          id?: never
+          negative_count?: number
+          period_start?: string
+          positive_count?: number
+        }
+        Relationships: []
+      }
       proposals: {
         Row: {
           approve_token_hash: string | null
