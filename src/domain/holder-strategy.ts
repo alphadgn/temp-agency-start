@@ -13,7 +13,7 @@ import { strategyRuleSchema, type StrategyRule } from "@/domain/strategy";
 
 export const DESK_PATH_COPY =
   "The desk uses the saved strategy and risk limits. This path is how the trade is sent.";
-export const LIVE_OFF_NOTE = "Live trading is off.";
+export const LIVE_OFF_NOTE = "Live trading is active under the go-live gates.";
 export const THINK_TANK_QC_PASSED = false;
 export const THINK_TANK_NOTE = "Think Tank Strategy can be opened, but no setup has passed QC yet.";
 export const PAPER_ARM_NOTE =
@@ -267,7 +267,7 @@ export function deskPlan(setup: HolderStrategy): DeskPlan {
           rules: [],
           short: parsed.data,
           category: "crypto",
-          paper_only: "Account builder paper arm. Live trading is off.",
+          paper_only: "Account builder paper arm. This copy stays on paper.",
         },
       },
     };
@@ -321,7 +321,7 @@ export function deskPlan(setup: HolderStrategy): DeskPlan {
       params: {
         rules,
         category: "crypto",
-        paper_only: "Account builder paper arm. Live trading is off.",
+        paper_only: "Account builder paper arm. This copy stays on paper.",
       },
     },
   };

@@ -83,7 +83,7 @@ export function StyleRulesEditor({ rules, onChange, country }: { rules: StyleRul
         </label>
       )}
       <p className={issue ? "font-mono text-xs text-tie" : "font-mono text-xs text-ink-muted"}>
-        {issue ?? "These rules save with this hire. Live trading is off: nothing is placed."}
+        {issue ?? "These rules save with this hire. Nothing is placed from this screen. Live trading is active under the go-live gates."}
       </p>
     </div>
   );

@@ -140,7 +140,7 @@ describe("holder strategy account validation", () => {
     expect(page).not.toMatch(/\/hire|handles the asset/);
     expect(page).toContain("Go live");
     expect(page).toContain("LIVE_OFF_NOTE");
-    expect(LIVE_OFF_NOTE).toBe("Live trading is off.");
+    expect(LIVE_OFF_NOTE).toBe("Live trading is active under the go-live gates.");
     const server = readFileSync(
       new URL("../../lib/holder-strategy.server.ts", import.meta.url),
       "utf8",

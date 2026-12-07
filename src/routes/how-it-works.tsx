@@ -10,13 +10,13 @@ export const Route = createFileRoute("/how-it-works")({
       {
         name: "description",
         content:
-          "What is a TEMP? The six ranks and five desks, how XP is earned, the append-only record, what the work is, and why the app can never move funds.",
+          "Use your Temp Agent to climb the employment ladder and up the leaderboard or trade live on your behalf. What is a TEMP? The six ranks and five desks, how XP is earned, the append-only record, what the work is, and why the app can never withdraw funds.",
       },
       { property: "og:title", content: "How it works: TEMP Agency" },
       {
         property: "og:description",
         content:
-          "The long explanation: career, the record, the work, and what stops a bad trade.",
+          "Use your Temp Agent to climb the employment ladder and up the leaderboard or trade live on your behalf.",
       },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
@@ -50,8 +50,7 @@ function HowItWorksPage() {
       <SectionTabs section="how" />
       <h1 className="text-2xl">How it works</h1>
       <p className="mt-2 max-w-3xl text-sm">
-        This page is the long version. Everything the rest of the app shows is folded from the same
-        record described here.
+        Use your Temp Agent to climb the employment ladder and up the leaderboard or trade live on your behalf.
       </p>
 
       <nav aria-label="On this page" className="mt-5 max-w-3xl border-2 border-line bg-paper p-3">
@@ -59,10 +58,10 @@ function HowItWorksPage() {
           {[
             ["what-a-temp-is", "What is a TEMP?"],
             ["the-ladder", "The ladder and the desks"],
-            ["xp", "How XP is earned"],
+            ["xp", "Account points and work-quality ranks"],
             ["record", "The append-only record"],
-            ["desk", "What the work actually is"],
-            ["no-funds", "Why the app cannot move funds"],
+            ["desk", "Holder eligibility"],
+            ["no-funds", "Why the app cannot withdraw funds"],
             ["risk", "Risk: what stops a bad trade"],
           ].map(([id, label]) => (
             <li key={id}>
@@ -127,7 +126,7 @@ function HowItWorksPage() {
           carried in the promotion event. It also needs the competency minimums for the current
           rank. Those scores are folded from the record. There is no self-assessment. Decision
           coverage, mandate drawdown and turnover, and the competency gates are separate
-          measures. No rank, including Floor Trader, ever holds a capability that can move funds.
+          measures. No rank, including Floor Trader, ever holds a capability that can withdraw or transfer funds.
         </p>
         <p>
           Career-game paper orders start at Junior Trader. Interns and Analysts research and do
@@ -166,11 +165,11 @@ function HowItWorksPage() {
 
       <Section id="desk" title="Holder eligibility">
         <p>A holder owns at least one TEMP across all linked wallets. Failed ownership reads retain the last-known count. Nonholders may browse, read tutorials and view boards, but cannot hire, train, save strategies, trade or earn points.</p>
-        <p>Paper needs a currently held Analyst-or-higher agent, not a live unlock. Live needs a recorded Floor Trader unlock or Analyst-or-higher override, a currently held Analyst-or-higher agent and approval. An override pauses that agent's climb. Live remains inactive in this preview.</p>
+        <p>Paper needs a currently held Analyst-or-higher agent, not a live unlock. Live needs a recorded Floor Trader unlock or Analyst-or-higher override, a currently held Analyst-or-higher agent and approval. An override pauses that agent's climb. Live trading is active under the go-live gates.</p>
         <p>Each paper and live open-slot pool equals the number of NFTs held, tightened by strategy limits. Selling some NFTs never closes positions early. Selling all ends paper funds, clears points and live unlock, and queues positions flat without scores. Rebuy starts fresh $10,000 paper with Intern rank; history and titles stay.</p>
       </Section>
-      <Section id="no-funds" title="Trading authority">
-        <p>Choose your strategy on the account Strategy page. Kraken, Robinhood and wallet routes reuse the same location, leverage, approval, revocation and kill-switch checks. No withdrawal path is provided. This preview does not activate or place real trades.</p>
+      <Section id="no-funds" title="Why the app cannot withdraw funds">
+        <p>Choose your strategy on the account Strategy page. Kraken, Robinhood and wallet routes reuse the same location, leverage, approval, revocation and kill-switch checks. No withdrawal path is provided.</p>
       </Section>
       <Section id="risk" title="Risk: what stops a bad trade">
         <p>
