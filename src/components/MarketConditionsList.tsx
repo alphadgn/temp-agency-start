@@ -2,6 +2,7 @@ import { useState } from "react";
 
 import { MarketOverlaysReadout } from "@/components/MarketOverlaysReadout";
 import { PairAnalysisSummary } from "@/components/PairAnalysisSummary";
+import { ResearcherReadings } from "@/components/ResearcherReadings";
 import { VenueChip, VenueSurface } from "@/components/VenueSurface";
 import type { ScanListRow } from "@/domain/scan-pipeline";
 import { visibleScanRows } from "@/domain/scan-pipeline";
@@ -112,6 +113,11 @@ export function MarketConditionsList({
                     {row.unavailable
                       ? "UNAVAILABLE"
                       : `${LEAN[row.lean] ?? row.lean} · ${row.confidence}`}
+                    {row.indicators.researcher?.verdict === "fail"
+                      ? " · FAIL"
+                      : row.indicators.researcher?.verdict === "pass"
+                        ? " · PASS"
+                        : ""}
                   </span>
                   {row.checks.length > 0 && (
                     <span className="mt-2 flex flex-wrap gap-1">
@@ -164,7 +170,10 @@ export function MarketConditionsList({
                       </div>
                     ) : null}
                     <MarketOverlaysReadout overlays={row.indicators.overlays} />
-                    {row.indicators.analysis ? <PairAnalysisSummary analysis={row.indicators.analysis} /> : null}
+                    {row.indicators.analysis ? (
+                      <PairAnalysisSummary analysis={row.indicators.analysis} />
+                    ) : null}
+                    <ResearcherReadings packet={row.indicators.researcher} />
                   </div>
                 )}
               </li>

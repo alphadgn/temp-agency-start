@@ -3,6 +3,12 @@ import { confluence } from "@/domain/market-confluence";
 import { marketOverlays } from "@/domain/market-overlays";
 import { runSlot } from "@/domain/market-conditions";
 import { projectLiquidationClusters } from "@/domain/liquidation-clusters";
+import {
+  applyResearcherGate,
+  buildResearcherPacket,
+  type ResearcherCycleInput,
+  type ResearcherPacket,
+} from "@/domain/researcher-packet";
 import { buildPairAnalysis, type PairAnalysis } from "@/domain/review-suite";
 import { applyQc, factCheckScan, gradeDeepCheck, qcScan } from "@/domain/scan-pipeline";
 import type { ScanChecklist } from "@/domain/scan-checklist";
@@ -72,6 +78,9 @@ export async function runMarketConditions(
   let saved = 0;
   const wrote = new Set<string>();
   const review = await loadReviewContext(opts.fetch).catch(() => null);
+  const { readResearcherCycle } = await import("@/lib/researcher-cycle.server");
+  const publicCycle = await readResearcherCycle(opts.fetch).catch(() => null);
+  let btcDaily: number[] | null = null;
   let btcCloses: number[] = [];
   const collected = await collectScan({
     pairs: todo,
@@ -80,17 +89,32 @@ export async function runMarketConditions(
     ...(opts.nowFn ? { now: opts.nowFn } : {}),
     ...(opts.gapMs !== undefined ? { gapMs: opts.gapMs } : {}),
     onReading: async (reading) => {
+      if (reading.asset === "BTC" && reading.input)
+        btcDaily = reading.input.bars1d.map((bar) => bar.close);
       const published = publish(
         reading,
         previous.get(reading.asset) ?? null,
         patterns.get(reading.asset) ?? "",
+        {
+          observedAt: new Date((opts.nowFn ?? Date.now)()).toISOString(),
+          cycle: {
+            fearGreed: publicCycle?.fearGreed ?? null,
+            btcDominance: publicCycle?.btcDominance ?? null,
+            stablecoins: publicCycle?.stablecoins ?? null,
+            btcDailyCloses: btcDaily,
+          },
+        },
       );
       const analysis = review ? analysisOf(reading, review, btcCloses) : null;
-      if (reading.asset === "BTC" && reading.input) btcCloses = reading.input.bars4h.map((bar) => bar.close);
-      if (analysis) await rememberReading(reading, analysis).catch((error: unknown) => errors.push(messageOf(error)));
+      if (reading.asset === "BTC" && reading.input)
+        btcCloses = reading.input.bars4h.map((bar) => bar.close);
+      if (analysis)
+        await rememberReading(reading, analysis).catch((error: unknown) =>
+          errors.push(messageOf(error)),
+        );
       const { error } = await supabaseAdmin
         .from("market_conditions")
-        .upsert([marketRow(runId, reading, published.checklist, analysis)], {
+        .upsert([marketRow(runId, reading, published.checklist, analysis, published.research)], {
           onConflict: "run_id,asset",
           ignoreDuplicates: true,
         });
@@ -163,11 +187,22 @@ function publish(
   reading: PairReading,
   previous: { status: "passed" | "failed_recheck" | "retired"; recheckFails: number } | null,
   failurePatterns: string,
+  research: { observedAt: string; cycle: ResearcherCycleInput },
 ) {
   if (reading.unavailable || !reading.input || !reading.checklist) {
+    const packetResearch = researcherPacketFor(reading, null, research);
     return {
       checklist: null as ScanChecklist | null,
-      packet: packetRow(reading, "blocked", "waiting", "passed", previous?.recheckFails ?? 0, null),
+      packet: packetRow(
+        reading,
+        "blocked",
+        "waiting",
+        "passed",
+        previous?.recheckFails ?? 0,
+        null,
+        packetResearch,
+      ),
+      research: packetResearch,
       grade: {
         ran: false,
         problems: [] as string[],
@@ -199,8 +234,10 @@ function publish(
     futures: reading.futuresState,
     failurePatterns,
   });
+  const packetResearch = researcherPacketFor(reading, checklist, research);
+  const gated = applyResearcherGate(checklist, packetResearch);
   return {
-    checklist,
+    checklist: gated,
     packet: packetRow(
       reading,
       "passed",
@@ -208,7 +245,9 @@ function publish(
       qc.status,
       qc.recheckFails,
       grade,
+      packetResearch,
     ),
+    research: packetResearch,
     grade,
   };
 }
@@ -220,24 +259,79 @@ function packetRow(
   qc: string,
   fails: number,
   grade: { ran: boolean; problems: readonly string[]; severity: string | null } | null,
+  research: ResearcherPacket,
 ) {
   return {
     asset: reading.asset,
     pair: reading.altname,
-    researcher_status: researcher,
+    researcher_status:
+      researcher === "blocked" ? "blocked" : research.verdict === "fail" ? "failed" : researcher,
     fact_check_status: fact,
     qc_status: qc,
     qc_recheck_fails: fails,
     base_passed: reading.checklist?.basePassed ?? false,
-    setup: false,
+    setup: research.verdict === "pass",
     checklist: reading.checklist
-      ? { checks: reading.checklist.checks, reason: reading.checklist.reason }
-      : { error: reading.error },
+      ? {
+          checks: reading.checklist.checks,
+          reason:
+            research.verdict === "fail"
+              ? `FAIL: ${research.failReasons.join(" ")}`
+              : reading.checklist.reason,
+          researcher: research,
+        }
+      : { error: reading.error, researcher: research },
+    indicator_readings: research.fields,
+    setup_report: {
+      standardId: research.standardId,
+      qualifyingSetup: research.qualifyingSetup,
+      verdict: research.verdict,
+      incomplete: research.incomplete,
+      failReasons: research.failReasons,
+      disposition: research.disposition,
+      items: research.report,
+    },
     deep_check: grade,
   };
 }
 
-function marketRow(runId: string, reading: PairReading, published: ScanChecklist | null, analysis: PairAnalysis | null) {
+function researcherPacketFor(
+  reading: PairReading,
+  checklist: ScanChecklist | null,
+  research: { observedAt: string; cycle: ResearcherCycleInput },
+): ResearcherPacket {
+  const futures = reading.input?.futures ?? (reading.futuresState === "na" ? "na" : "unavailable");
+  return buildResearcherPacket({
+    asset: reading.asset,
+    pair: reading.altname,
+    timeframe: "4h",
+    observedAt: research.observedAt,
+    price: checklist?.price ?? null,
+    lean: checklist?.lean ?? "no_trade",
+    confidence: checklist?.confidence ?? null,
+    bars: reading.input?.bars4h ?? [],
+    dailyCloses: reading.input?.bars1d.map((bar) => bar.close) ?? [],
+    book: reading.book,
+    bookQuoteUsd: reading.bookQuoteUsd,
+    futures,
+    entryIdea: checklist?.entryIdea ?? null,
+    invalidation: checklist?.invalidation ?? null,
+    target: checklist?.target ?? null,
+    makerRatio: checklist?.makerRatio ?? null,
+    takerRatio: checklist?.takerRatio ?? null,
+    setup: checklist?.setup ?? false,
+    reason: checklist?.reason ?? reading.error ?? "No qualifying setup",
+    cycle: research.cycle,
+  });
+}
+
+function marketRow(
+  runId: string,
+  reading: PairReading,
+  published: ScanChecklist | null,
+  analysis: PairAnalysis | null,
+  research: ResearcherPacket,
+) {
   if (!published || reading.unavailable) {
     return {
       run_id: runId,
@@ -260,6 +354,7 @@ function marketRow(runId: string, reading: PairReading, published: ScanChecklist
         error: reading.error,
         checklist: { setup: false, basePassed: false, checks: [] },
         analysis,
+        researcher: research,
       },
       reason: `Unavailable: ${reading.error ?? "Kraken public data was not read."}`,
     };
@@ -292,6 +387,7 @@ function marketRow(runId: string, reading: PairReading, published: ScanChecklist
           target: published.target,
         },
         analysis,
+        researcher: research,
       }),
     ),
     reason: published.reason,
@@ -326,7 +422,10 @@ function messageOf(error: unknown): string {
 interface ReviewContext {
   readonly gaps: import("@/domain/cme-gaps").CmeGap[];
   readonly snapshots: Map<string, import("@/domain/book-depth").DepthSnapshot[]>;
-  readonly cot: { BTC: import("@/domain/cot-positioning").CotPrint[]; ETH: import("@/domain/cot-positioning").CotPrint[] };
+  readonly cot: {
+    BTC: import("@/domain/cot-positioning").CotPrint[];
+    ETH: import("@/domain/cot-positioning").CotPrint[];
+  };
   readonly coinglass: import("@/domain/liquidation-clusters").ClusterRead | null;
 }
 
@@ -348,7 +447,11 @@ async function loadReviewContext(fetchImpl?: typeof fetch): Promise<ReviewContex
   };
 }
 
-function analysisOf(reading: import("@/lib/scan-collect.server").PairReading, ctx: ReviewContext, btcCloses: readonly number[]): PairAnalysis | null {
+function analysisOf(
+  reading: import("@/lib/scan-collect.server").PairReading,
+  ctx: ReviewContext,
+  btcCloses: readonly number[],
+): PairAnalysis | null {
   if (!reading.input || reading.unavailable || !reading.checklist) return null;
   const book = fromKrakenBook(reading.book);
   const futures = reading.input.futures;
@@ -358,7 +461,10 @@ function analysisOf(reading: import("@/lib/scan-collect.server").PairReading, ct
     openInterest: recorded?.openInterest ?? null,
     fundingRate: recorded?.fundingRate ?? null,
   });
-  const direction = reading.checklist.baseLean === "long" || reading.checklist.baseLean === "short" ? reading.checklist.baseLean : null;
+  const direction =
+    reading.checklist.baseLean === "long" || reading.checklist.baseLean === "short"
+      ? reading.checklist.baseLean
+      : null;
   return buildPairAnalysis({
     asset: reading.asset,
     price: reading.checklist.price,
@@ -368,7 +474,9 @@ function analysisOf(reading: import("@/lib/scan-collect.server").PairReading, ct
     bid: reading.input.bid,
     ask: reading.input.ask,
     book,
-    thinBookUsd: book ? thinnerBookQuoteUsd(book, SCAN_CHECKLIST.deepCheck.depthLevels) : reading.bookQuoteUsd,
+    thinBookUsd: book
+      ? thinnerBookQuoteUsd(book, SCAN_CHECKLIST.deepCheck.depthLevels)
+      : reading.bookQuoteUsd,
     snapshots: ctx.snapshots.get(reading.asset) ?? [],
     futures,
     gaps: ctx.gaps,
@@ -380,12 +488,20 @@ function analysisOf(reading: import("@/lib/scan-collect.server").PairReading, ct
   });
 }
 
-async function rememberReading(reading: import("@/lib/scan-collect.server").PairReading, analysis: PairAnalysis): Promise<void> {
+async function rememberReading(
+  reading: import("@/lib/scan-collect.server").PairReading,
+  analysis: PairAnalysis,
+): Promise<void> {
   const { saveDepthSnapshot, saveSpread } = await import("@/lib/analysis-store.server");
   const book = fromKrakenBook(reading.book);
   const mid = book ? bookMid(book) : null;
   if (book && mid !== null) {
-    await saveDepthSnapshot(reading.asset, reading.altname, { at: Date.now(), mid, bids: book.bids, asks: book.asks });
+    await saveDepthSnapshot(reading.asset, reading.altname, {
+      at: Date.now(),
+      mid,
+      bids: book.bids,
+      asks: book.asks,
+    });
   }
   if (analysis.book.spreadPct !== null) await saveSpread(reading.asset, analysis.book.spreadPct);
 }
