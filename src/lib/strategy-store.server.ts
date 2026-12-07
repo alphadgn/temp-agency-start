@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { withConfluenceDefaults } from "@/domain/confluence-filters";
 import { strategyRuleSchema, type StrategyRule } from "@/domain/strategy";
 
 /**
@@ -34,7 +35,7 @@ export async function insertUserStrategy(userId: string, input: UserStrategyInpu
       source: data.source,
       raw_csv: data.rawCsv,
       raw_text: data.rawText,
-      params: { rules: data.rules, category: data.category } as never,
+      params: withConfluenceDefaults({ rules: data.rules, category: data.category }) as never,
       armed: false,
       mode: "live",
     })

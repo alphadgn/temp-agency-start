@@ -1,6 +1,7 @@
 import { useState } from "react";
 
 import { MarketOverlaysReadout } from "@/components/MarketOverlaysReadout";
+import { StructureSummary } from "@/components/StructureSummary";
 import { VenueChip, VenueSurface } from "@/components/VenueSurface";
 import type { ScanListRow } from "@/domain/scan-pipeline";
 import { visibleScanRows } from "@/domain/scan-pipeline";
@@ -163,6 +164,7 @@ export function MarketConditionsList({
                       </div>
                     ) : null}
                     <MarketOverlaysReadout overlays={row.indicators.overlays} />
+                    <StructureSummary summary={row.indicators.structure} />
                   </div>
                 )}
               </li>

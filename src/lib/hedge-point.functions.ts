@@ -44,7 +44,7 @@ export const saveHedgeStrategy = createServerFn({ method: "POST" })
       .from("strategies")
       .insert({
         user_id: context.userId, name: hedgeLabel(p) + (p.venue === "kalshi" ? " (paper, Kalshi)" : ""), source: "house", kind: "hedge_point",
-        raw_text: "Order flow and estimated dealer positioning.", params: { rules: hedgeRules(p), hedge: p } as never, armed: false, mode: "live",
+        raw_text: "Order flow and estimated dealer positioning.", params: (await import("@/domain/confluence-filters")).withConfluenceDefaults({ rules: hedgeRules(p), hedge: p }) as never, armed: false, mode: "live",
       })
       .select("id")
       .single();

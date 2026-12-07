@@ -298,6 +298,9 @@ export interface StoredStrategy {
   readonly autoExitAgreedAt: string | null;
   /** A Back 2 the Future paper copy: it can never trade real funds. */
   readonly paperOnly?: boolean;
+  /** True once this strategy has a saved confluence set. Armed strategies stay unset until the holder confirms. */
+  readonly confluenceAdopted?: boolean;
+  readonly confluenceFilterIds?: readonly string[];
 }
 
 function readRules(params: unknown): StrategyRule[] {
@@ -320,6 +323,7 @@ export const listStrategies = createServerFn({ method: "GET" })
       .order("created_at", { ascending: false });
     if (error) throw new Error(error.message);
     const { strategyDisplayName, strategyFingerprint, strategyLabel } = await import("@/domain/strategy-names");
+    const { readConfluenceChoice, confluenceFiltersFor } = await import("@/domain/confluence-filters");
     return (data ?? []).map((r) => ({
       id: r.id,
       name: strategyDisplayName(r.name),
@@ -338,6 +342,8 @@ export const listStrategies = createServerFn({ method: "GET" })
       hedge: strategyKindOf(r.kind) === "hedge_point" ? readHedgeParams((r.params as { hedge?: unknown } | null)?.hedge) : null,
       autoExitAgreedAt: r.auto_exit_agreed_at,
       paperOnly: Boolean((r.params as { paper_only?: unknown } | null)?.paper_only),
+      confluenceAdopted: readConfluenceChoice(r.params).adopted,
+      confluenceFilterIds: confluenceFiltersFor({ armed: r.armed, params: r.params }),
     }));
   });
 
@@ -496,7 +502,7 @@ export const saveShortStrategy = createServerFn({ method: "POST" })
         source: "house",
         kind: "short",
         raw_text: SHORT_THEME,
-        params: { rules: [], short: parsed.data } as never,
+        params: (await import("@/domain/confluence-filters")).withConfluenceDefaults({ rules: [], short: parsed.data }) as never,
         armed: false,
         mode: "live",
       })
@@ -779,7 +785,7 @@ export async function armHousePreset(
       source: "house",
       raw_csv: presetCsv(preset, limits),
       raw_text: shape.detail + own,
-      params: { rules, preset, ...(limits ? { limits } : {}) } as never,
+      params: (await import("@/domain/confluence-filters")).withConfluenceDefaults({ rules, preset, ...(limits ? { limits } : {}) }) as never,
       armed: false,
       mode: "live",
     })
@@ -864,7 +870,7 @@ export const savePullbackStrategy = createServerFn({ method: "POST" })
         source: "house",
         kind: "pullback",
         raw_text: PULLBACK_THEME,
-        params: { rules, pullback: data.params, caps: data.caps } as never,
+        params: (await import("@/domain/confluence-filters")).withConfluenceDefaults({ rules, pullback: data.params, caps: data.caps }) as never,
         armed: false,
         mode: "live",
       })
@@ -872,4 +878,24 @@ export const savePullbackStrategy = createServerFn({ method: "POST" })
       .single();
     if (error) throw new Error(error.message);
     return { id: row.id };
+  });
+
+/** Saves the confluence set only. It does not change gates, arming, or orders. */
+export const setConfluenceFilters = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((data: unknown) => z.object({ id: z.string().uuid(), ids: z.array(z.string().max(80)).max(40) }).parse(data))
+  .handler(async ({ data, context }): Promise<{ ok: true } | { ok: false; reason: string }> => {
+    const { requireHolder } = await import("@/lib/holder-policy.server");
+    await requireHolder(context.userId);
+    const { DEFAULT_ON_FILTER_IDS, isDefaultOnFilter } = await import("@/domain/confluence-filters");
+    const chosen = new Set(data.ids.filter((id) => isDefaultOnFilter(id)));
+    const ids = DEFAULT_ON_FILTER_IDS.filter((id) => chosen.has(id));
+    const db = (await import("@/integrations/supabase/client.server")).supabaseAdmin;
+    const { data: row, error } = await db.from("strategies").select("params").eq("id", data.id).eq("user_id", context.userId).maybeSingle();
+    if (error) throw new Error(error.message);
+    if (!row) return { ok: false, reason: "That strategy is not yours or no longer exists." };
+    const params = { ...((row.params ?? {}) as Record<string, unknown>), confluence_filters: [...ids] };
+    const { error: upd } = await db.from("strategies").update({ params: params as never }).eq("id", data.id).eq("user_id", context.userId);
+    if (upd) throw new Error(upd.message);
+    return { ok: true };
   });

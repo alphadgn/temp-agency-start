@@ -1,5 +1,7 @@
 import { confluence } from "@/domain/market-confluence";
 import { marketOverlays } from "@/domain/market-overlays";
+import { buildPairStructure, type PairStructureSummary } from "@/domain/review-structure";
+import type { SignalReadings } from "@/domain/signals";
 import { runSlot } from "@/domain/market-conditions";
 import { applyQc, factCheckScan, gradeDeepCheck, qcScan } from "@/domain/scan-pipeline";
 import type { ScanChecklist } from "@/domain/scan-checklist";
@@ -66,6 +68,8 @@ export async function runMarketConditions(
   ]);
   let saved = 0;
   const wrote = new Set<string>();
+  const shared = await loadShared().catch(() => ({ gaps: [], cot: [], btcPrice: null as number | null }));
+  let btcPrice = shared.btcPrice;
   const collected = await collectScan({
     pairs: todo,
     ...(opts.fetch ? { fetchImpl: opts.fetch } : {}),
@@ -78,9 +82,11 @@ export async function runMarketConditions(
         previous.get(reading.asset) ?? null,
         patterns.get(reading.asset) ?? "",
       );
+      if (reading.asset === "BTC" && published.checklist?.price) btcPrice = published.checklist.price;
+      const structure = await structureFor(reading, published.checklist, shared.gaps, shared.cot, btcPrice).catch(() => null);
       const { error } = await supabaseAdmin
         .from("market_conditions")
-        .upsert([marketRow(runId, reading, published.checklist)], {
+        .upsert([marketRow(runId, reading, published.checklist, structure)], {
           onConflict: "run_id,asset",
           ignoreDuplicates: true,
         });
@@ -93,7 +99,7 @@ export async function runMarketConditions(
       const checklist = published.checklist;
       const side = await Promise.all([
         writeScanPackets([
-          { ...published.packet, run_id: runId, setup: checklist?.setup ?? false },
+          { ...published.packet, run_id: runId, setup: checklist?.setup ?? false, checklist: { ...(published.packet.checklist as object), structure } },
         ]).catch(messageOf),
         checklist
           ? refreshScanSnapshots([snapshotOf(runId, reading, checklist)]).catch(messageOf)
@@ -220,7 +226,7 @@ function packetRow(
   };
 }
 
-function marketRow(runId: string, reading: PairReading, published: ScanChecklist | null) {
+function marketRow(runId: string, reading: PairReading, published: ScanChecklist | null, structure: PairStructureSummary | null) {
   if (!published || reading.unavailable) {
     return {
       run_id: runId,
@@ -242,6 +248,7 @@ function marketRow(runId: string, reading: PairReading, published: ScanChecklist
         unavailable: true,
         error: reading.error,
         checklist: { setup: false, basePassed: false, checks: [] },
+        structure,
       },
       reason: `Unavailable: ${reading.error ?? "Kraken public data was not read."}`,
     };
@@ -273,6 +280,7 @@ function marketRow(runId: string, reading: PairReading, published: ScanChecklist
           takerRatio: published.takerRatio,
           target: published.target,
         },
+        structure,
       }),
     ),
     reason: published.reason,
@@ -302,4 +310,72 @@ function snapshotOf(runId: string, reading: PairReading, published: ScanChecklis
 
 function messageOf(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
+}
+
+async function loadShared() {
+  const { loadSharedStructure } = await import("@/lib/market-structure.server");
+  return loadSharedStructure();
+}
+
+async function structureFor(
+  reading: PairReading,
+  published: ScanChecklist | null,
+  gaps: import("@/domain/cme-gaps").CmeGap[],
+  cot: import("@/domain/cot-positioning").CotObservation[],
+  btcPrice: number | null,
+): Promise<PairStructureSummary | null> {
+  if (!reading.input) return null;
+  const futures = typeof reading.input.futures === "object" ? reading.input.futures : null;
+  const { loadDepthSnapshots, readCoinglassHeatmap, recordPairBook } = await import("@/lib/market-structure.server");
+  const book = reading.book;
+  if (book) await recordPairBook(reading.altname, book.bids, book.asks, reading.input.bid, reading.input.ask).catch(() => undefined);
+  const [snapshots, readings, heatmap] = await Promise.all([
+    loadDepthSnapshots(reading.altname).catch(() => []),
+    readingsFor(reading.altname),
+    readCoinglassHeatmap(reading.asset).catch(() => null),
+  ]);
+  const recent = reading.input.bars4h.slice(-12).map((bar) => bar.close);
+  return buildPairStructure({
+    pair: reading.altname,
+    asset: reading.asset,
+    price: published?.price ?? null,
+    btcPrice: reading.asset === "BTC" ? published?.price ?? btcPrice : btcPrice,
+    lean: published?.lean ?? "no_trade",
+    bars4h: reading.input.bars4h,
+    hourly: [],
+    bid: reading.input.bid,
+    ask: reading.input.ask,
+    bids: book?.bids ?? [],
+    asks: book?.asks ?? [],
+    snapshots,
+    invalidation: published?.invalidation ?? null,
+    target: published?.target ?? null,
+    makerRatio: published?.makerRatio ?? null,
+    cmeGaps: gaps,
+    fundingRate: futures?.fundingRate ?? null,
+    fundingZ: null,
+    openInterest: futures?.openInterest ?? null,
+    oiQuadrant: null,
+    basisBps: futures?.basisPct !== undefined && futures?.basisPct !== null ? futures.basisPct * 100 : null,
+    recentPrices: recent,
+    liquidation: heatmap,
+    cotRows: cot,
+    readings,
+    bookQuoteUsd: reading.bookQuoteUsd,
+  });
+}
+
+async function readingsFor(pair: string): Promise<SignalReadings> {
+  try {
+    const { readMarketSignal } = await import("@/lib/market-signals.server");
+    const { thinkTankFilterIds } = await import("@/domain/confluence-filters");
+    const now = Date.now();
+    const out: Record<string, import("@/domain/signals").SignalReading> = {};
+    for (const id of thinkTankFilterIds()) {
+      out[id] = await readMarketSignal(id, pair, now).catch(() => ({ value: null, at: null, source: id, note: "not read this scan" }));
+    }
+    return out;
+  } catch {
+    return {};
+  }
 }

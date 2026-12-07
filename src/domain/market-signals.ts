@@ -156,7 +156,7 @@ export function oiQuadrant(dPrice: number, dOi: number): 1 | 2 | 3 | 4 | null {
 }
 export const QUADRANT_NAME = { 1: "new longs", 2: "short covering", 3: "new shorts", 4: "long liquidation" } as const;
 
-/** Liquidation-cascade proxy: OI down more than 5% in 15 minutes and a 15-minute move larger than 3 ATR (15m). */
+/** Liquidation-cascade proxy before the spread leg: OI down more than 5% in 15 minutes and a 15-minute move larger than 3 ATR (15m). The spread leg is `cascadeWithSpread`. */
 export function liquidationProxy(oiThen: number, oiNow: number, ret15mAbs: number, atr15m: number): number | null {
   if (!(oiThen > 0) || !(atr15m > 0)) return null;
   return (oiNow - oiThen) / oiThen < -0.05 && ret15mAbs > 3 * atr15m ? 1 : 0;

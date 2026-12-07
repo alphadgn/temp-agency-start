@@ -3,6 +3,7 @@ import { evaluateLiveRoute } from "@/domain/live-route";
 import { categoryRulesProblem } from "@/domain/category-rules";
 import { takeProfitShortfall } from "@/domain/fees";
 import { shortParamsSchema } from "@/domain/short";
+import { withConfluenceDefaults } from "@/domain/confluence-filters";
 import { strategyRuleSchema, type StrategyRule } from "@/domain/strategy";
 
 /**
@@ -318,11 +319,11 @@ export function deskPlan(setup: HolderStrategy): DeskPlan {
       kind: "reentry",
       source: "account",
       raw_text,
-      params: {
+      params: withConfluenceDefaults({
         rules,
         category: "crypto",
         paper_only: "Account builder paper arm. Live trading is off.",
-      },
+      }),
     },
   };
 }

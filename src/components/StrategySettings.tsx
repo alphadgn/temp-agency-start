@@ -29,6 +29,7 @@ import {
 } from "@/lib/strategy.functions";
 import { STRATEGIES_KEY } from "@/lib/strategies";
 import { StrategyParamsEditor } from "@/components/StrategyParamsEditor";
+import { ConfluenceFiltersCard } from "@/components/ConfluenceFiltersCard";
 import { SignalFiltersEditor } from "@/components/SignalFiltersEditor";
 
 /** Re-entry and User data strategies: every setting of the spot evaluator, applied to every rule. */
@@ -69,6 +70,7 @@ export function ReentrySettings({ s, rule }: { s: StoredStrategy; rule: Strategy
       }}
     />
     <SignalFiltersEditor key={`sf-${JSON.stringify(rule.signal_filters ?? null)}`} strategyId={s.id} current={rule.signal_filters ?? null} />
+    <ConfluenceFiltersCard key={`cf-${s.id}-${s.confluenceAdopted ? "1" : "0"}`} strategy={s} />
     </>
   );
 }
@@ -78,6 +80,7 @@ export function SavedPullbackSettings({ s, params, rule }: { s: StoredStrategy; 
   const qc = useQueryClient();
   const save = useServerFn(setPullbackSettings);
   return (
+    <>
     <StrategyParamsEditor
       key={JSON.stringify([params, rule])}
       title="Every setting this strategy uses"
@@ -90,6 +93,8 @@ export function SavedPullbackSettings({ s, params, rule }: { s: StoredStrategy; 
         return r;
       }}
     />
+    <ConfluenceFiltersCard key={`cf-${s.id}-${s.confluenceAdopted ? "1" : "0"}`} strategy={s} />
+    </>
   );
 }
 
@@ -123,6 +128,7 @@ export function ShortSettings({ s }: { s: StoredStrategy | null }) {
   const update = useServerFn(setShortParams);
   const base: ShortParams = s?.short ?? SHORT_DEFAULTS;
   return (
+    <>
     <StrategyParamsEditor
       key={JSON.stringify(base)}
       title={s ? "Every setting this strategy uses" : "Settings"}
@@ -144,5 +150,7 @@ export function ShortSettings({ s }: { s: StoredStrategy | null }) {
         return { ok: true };
       }}
     />
+    {s ? <ConfluenceFiltersCard key={`cf-${s.id}-${s.confluenceAdopted ? "1" : "0"}`} strategy={s} /> : null}
+    </>
   );
 }

@@ -1,6 +1,8 @@
 import { createServerFn } from "@tanstack/react-start";
+import { z } from "zod";
 
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import type { PairStructureSummary } from "@/domain/review-structure";
 
 export interface MarketConditionRow {
   readonly asset: string;
@@ -10,7 +12,7 @@ export interface MarketConditionRow {
   readonly confidence: "low" | "medium" | "high";
   readonly entryIdea: string | null;
   readonly invalidation: number | null;
-  readonly indicators: { rsi14: number | null; ema20: number | null; ema50: number | null; trend: string; volumeRatio: number | null; confluence?: import("@/domain/market-confluence").Confluence; overlays?: import("@/domain/market-overlays").MarketOverlays; pair?: string; name?: string; unavailable?: boolean; checklist?: { setup?: boolean; basePassed?: boolean; checks?: { id: string; label: string; state: "pass" | "fail" | "na"; detail: string }[] } };
+  readonly indicators: { rsi14: number | null; ema20: number | null; ema50: number | null; trend: string; volumeRatio: number | null; confluence?: import("@/domain/market-confluence").Confluence; overlays?: import("@/domain/market-overlays").MarketOverlays; structure?: import("@/domain/review-structure").PairStructureSummary; pair?: string; name?: string; unavailable?: boolean; checklist?: { setup?: boolean; basePassed?: boolean; checks?: { id: string; label: string; state: "pass" | "fail" | "na"; detail: string }[] } };
   readonly reason: string;
 }
 
@@ -53,4 +55,18 @@ export const runMarketConditionsNow = createServerFn({ method: "POST" })
     const { runMarketConditions } = await import("@/lib/market-conditions.server");
     const r = await runMarketConditions(Date.now(), { force: true });
     return r.ran ? { ok: true } : { ok: false, error: r.errors[0] ?? "Kraken public data could not be read." };
+  });
+
+/** The stored public structure for one watchlist asset. No holder records. */
+export const readPublicStructure = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((data: unknown) => z.object({ asset: z.string().trim().min(1).max(12) }).parse(data))
+  .handler(async ({ data, context }): Promise<{ summary: PairStructureSummary | null }> => {
+    const { requireHolder } = await import("@/lib/holder-policy.server");
+    await requireHolder(context.userId);
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: rows } = await supabaseAdmin.from("market_conditions").select("indicators").eq("asset", data.asset.toUpperCase()).order("created_at", { ascending: false }).limit(1);
+    const indicators = rows?.[0]?.indicators;
+    const summary = indicators && typeof indicators === "object" && "structure" in indicators ? (indicators as { structure?: PairStructureSummary }).structure ?? null : null;
+    return { summary };
   });

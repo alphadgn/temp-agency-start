@@ -237,7 +237,12 @@ export async function readMarketSignal(id: string, pair: string, now: number): P
         const c = f.candles15;
         const atr = atrWilder(c, 14);
         if (!oiNow || !oiThen || c.length < 16 || atr === null) return reading(null, null, KF, { note: "not enough 15-minute history" });
-        return reading(liquidationProxy(oiThen.close, oiNow.close, Math.abs(c.at(-1)!.c - c.at(-2)!.c), atr), oiNow.t, `${KF} open interest + 15 m candles`, { note: "spread condition not checked" });
+        const { cascadeWithSpread } = await import("@/domain/liquidation-clusters");
+        const { loadSpreadHistory } = await import("@/lib/market-structure.server");
+        const spreadHistory = await loadSpreadHistory(pair).catch(() => [] as number[]);
+        const spreadPct = spreadHistory[0] ?? null;
+        const flag = cascadeWithSpread({ oiThen: oiThen.close, oiNow: oiNow.close, ret15mAbs: Math.abs(c.at(-1)!.c - c.at(-2)!.c), atr15m: atr, spreadPct, spreadHistory });
+        return reading(flag, oiNow.t, `${KF} open interest + 15 m candles + stored spread`, flag === null ? { note: "spread history is shorter than 5 samples" } : {});
       }
       case "gex":
       case "gamma_flip_distance": {
@@ -271,8 +276,13 @@ export async function readMarketSignal(id: string, pair: string, now: number): P
         const rv = Math.sqrt(lr.reduce((s, x) => s + (x - m) ** 2, 0) / (lr.length - 1)) * Math.sqrt(8760) * 100;
         return reading(atm.iv! - rv, o.at, `${DB} ATM mark IV + ${KO} 7 d realised`);
       }
-      case "spoof_guard":
-        return reading(null, null, "Kraken L2 WebSocket", { note: "needs a live order-book stream the server cannot hold open" });
+      case "spoof_guard": {
+        const { spoofGuardValue } = await import("@/domain/book-structure");
+        const { loadDepthSnapshots } = await import("@/lib/market-structure.server");
+        const snapshots = await loadDepthSnapshots(pair).catch(() => []);
+        const value = spoofGuardValue(snapshots);
+        return reading(value, Date.now(), "Kraken Depth snapshots", value === null ? { note: "needs a second Depth snapshot" } : {});
+      }
       default:
         return reading(null, null, "none", { note: `${id}: unknown signal` });
     }
