@@ -40,6 +40,11 @@ export function canUseControls(role: StaffRole | null): boolean {
   return role === "super_admin";
 }
 
+/** Rule Books in the admin console. Super admin only. Holders, support and admin do not see them. */
+export function canReadRuleBooks(role: StaffRole | null): boolean {
+  return role === "super_admin";
+}
+
 export function grantProblem(role: string): string | null {
   if (role === "super_admin") return "super_admin cannot be granted.";
   if (!(GRANTABLE_ROLES as readonly string[]).includes(role)) return "Unknown role.";

@@ -13,7 +13,11 @@ import {
 } from "@/domain/scan-checklist";
 import type { FlagSeverity } from "@/domain/flag-log";
 import { WATCH_BY_ASSET } from "@/domain/scan-watchlist";
-import { filterAdmittedScanAssets, findingKeyForAsset, isFindingBlockedFromThinkTank } from "@/domain/muse-qc";
+import {
+  filterAdmittedScanAssets,
+  findingKeyForAsset,
+  isFindingBlockedFromThinkTank,
+} from "@/domain/muse-qc";
 
 export { filterAdmittedScanAssets, findingKeyForAsset, isFindingBlockedFromThinkTank };
 
@@ -141,6 +145,7 @@ export interface ScanListRow {
     confluence?: import("@/domain/market-confluence").Confluence;
     overlays?: import("@/domain/market-overlays").MarketOverlays;
     analysis?: import("@/domain/review-suite").PairAnalysis | null;
+    researcher?: import("@/domain/researcher-packet").ResearcherPacket;
   };
 }
 

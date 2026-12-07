@@ -3415,12 +3415,14 @@ export type Database = {
           deep_check: Json | null
           fact_check_status: string
           id: string
+          indicator_readings: NonNullable<Json>
           pair: string
           qc_recheck_fails: number
           qc_status: string
           researcher_status: string
           run_id: string
           setup: boolean
+          setup_report: NonNullable<Json>
         }
         ComputedFields: never
         Insert: {
@@ -3431,12 +3433,14 @@ export type Database = {
           deep_check?: Json | null
           fact_check_status: string
           id?: string
+          indicator_readings?: NonNullable<Json>
           pair: string
           qc_recheck_fails?: number
           qc_status: string
           researcher_status: string
           run_id: string
           setup?: boolean
+          setup_report?: NonNullable<Json>
         }
         Update: {
           asset?: string
@@ -3446,12 +3450,14 @@ export type Database = {
           deep_check?: Json | null
           fact_check_status?: string
           id?: string
+          indicator_readings?: NonNullable<Json>
           pair?: string
           qc_recheck_fails?: number
           qc_status?: string
           researcher_status?: string
           run_id?: string
           setup?: boolean
+          setup_report?: NonNullable<Json>
         }
         Relationships: []
       }
