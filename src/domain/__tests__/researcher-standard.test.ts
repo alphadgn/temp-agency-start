@@ -3,15 +3,19 @@ import { describe, expect, it } from "vitest";
 import type { Bar } from "@/domain/market-conditions";
 import { piCycle, tdSequential } from "@/domain/researcher-indicators";
 import {
+  applyResearcherGate,
   buildResearcherPacket,
+  decideResearcherVerdict,
   readingIntegrityProblem,
   type IndicatorField,
+  type ResearcherVerdictInput,
 } from "@/domain/researcher-packet";
 import { parseBtcDominance, parseFearGreed, parseStablecoinPage } from "@/domain/researcher-public";
 import {
   RESEARCHER_GROUPS,
   RESEARCHER_INDICATORS,
   RESEARCHER_INTEGRITY_RULES,
+  RESEARCHER_MISSION_BAR,
   SETUP_REPORT_ITEMS,
   perCycleIndicatorIds,
   perSetupIndicatorIds,
@@ -63,7 +67,7 @@ function packet(overrides: Partial<Parameters<typeof buildResearcherPacket>[0]> 
 }
 
 describe("researcher reporting standard", () => {
-  it("keeps five groups, a 21-item report and the integrity rules", () => {
+  it("keeps five groups, the report items and the integrity rules", () => {
     expect(RESEARCHER_GROUPS.map((group) => group.title)).toEqual([
       "Trend & Momentum",
       "Derivatives Positioning",
@@ -71,15 +75,31 @@ describe("researcher reporting standard", () => {
       "Sentiment & Market Cycle",
       "Capital Flows & External Confirmation",
     ]);
-    expect(SETUP_REPORT_ITEMS).toHaveLength(21);
+    expect(SETUP_REPORT_ITEMS).toHaveLength(24);
+    expect(SETUP_REPORT_ITEMS.slice(0, 21).map((item) => item.n)).toEqual(
+      Array.from({ length: 21 }, (_, index) => index + 1),
+    );
+    expect(SETUP_REPORT_ITEMS.map((item) => item.id).slice(21)).toEqual([
+      "thesis",
+      "position_sizing",
+      "scenarios",
+    ]);
+    expect(RESEARCHER_MISSION_BAR).toEqual(["target", "stop", "invalidation"]);
     expect(RESEARCHER_INTEGRITY_RULES.some((rule) => rule.includes("No qualifying setup"))).toBe(
       true,
     );
+    expect(RESEARCHER_INTEGRITY_RULES.some((rule) => rule.includes("verdict is FAIL"))).toBe(true);
     const prompt = researcherPrompt();
     expect(prompt).toContain("value, source, timestamp, and interpretation");
     expect(prompt).toContain("3 to 4 minutes");
     expect(prompt).toContain("No qualifying setup");
     expect(prompt).toContain("do not constitute authorisation");
+    expect(prompt).toContain("Where available and when justified do not apply");
+    expect(prompt).toContain("INCOMPLETE");
+    expect(prompt).toContain("PASS or FAIL");
+    expect(prompt).toContain("recommendation");
+    expect(prompt).toContain("f4940721-3489-4889-9422-51ae88d821fd");
+    expect(prompt.toLowerCase()).not.toContain("when justified,");
     for (const group of RESEARCHER_GROUPS) expect(prompt).toContain(group.title);
   });
 
@@ -101,10 +121,13 @@ describe("researcher reporting standard", () => {
 
   it("records the four fields and refuses to check an unread feed", () => {
     const result = packet();
-    expect(result.report).toHaveLength(21);
+    expect(result.report).toHaveLength(24);
     expect(result.qualifyingSetup).toBe(false);
+    expect(result.verdict).toBeNull();
+    expect(result.disposition).toBe("no_setup");
     expect(result.report[14]?.text).toContain("No qualifying setup");
-    expect(result.report[16]?.text).toContain("No stop is justified");
+    expect(result.report[16]?.text).toContain("left blank");
+    expect(result.report[16]?.text.toLowerCase()).not.toContain("justified");
     expect(result.fields).toHaveLength(RESEARCHER_INDICATORS.length);
     for (const field of result.fields) {
       expect(field.source.length).toBeGreaterThan(0);
@@ -170,6 +193,114 @@ describe("researcher reporting standard", () => {
       cadence: "per_setup",
     };
     expect(readingIntegrityProblem(forged)).toMatch(/Coinglass/);
+  });
+
+  it("fails an incomplete setup and keeps it off the pass path", () => {
+    const result = packet({
+      setup: true,
+      lean: "long",
+      entryIdea: "Pullback toward the 20-period EMA near 319",
+      invalidation: 300,
+      target: 340,
+      makerRatio: 2,
+      takerRatio: 1.5,
+      reason: "Price above a rising EMA20/EMA50.",
+      positionSizing: null,
+    });
+    expect(result.qualifyingSetup).toBe(true);
+    expect(result.verdict).toBe("fail");
+    expect(result.incomplete).toBe(true);
+    expect(result.disposition).toBe("fail");
+    expect(result.failReasons.join(" ")).toMatch(/position sizing was not available/);
+    expect(result.failReasons.join(" ")).toMatch(
+      /open interest and recent changes was not available/,
+    );
+    expect(result.fields.find((field) => field.id === "open_interest_change")?.value).toBeNull();
+    expect(result.report[9]?.text).toContain("Left blank");
+    expect(result.report[17]?.text).toContain("340");
+    expect(result.report[22]?.text).toContain("Left blank");
+    expect(result.report.map((item) => item.text).join("\n")).not.toMatch(
+      /open interest change is \d/i,
+    );
+    const gated = applyResearcherGate(
+      { setup: true, lean: "long" as const, reason: "Price above a rising EMA20/EMA50." },
+      result,
+    );
+    expect(gated.setup).toBe(false);
+    expect(gated.lean).toBe("no_trade");
+    expect(gated.reason.startsWith("FAIL:")).toBe(true);
+  });
+
+  it("gives every complete setup a pass or a merit fail, with no undecided verdict", () => {
+    const reliable = new Set([
+      "volume",
+      "order_book_depth",
+      "open_interest",
+      "open_interest_change",
+      "funding_rate",
+      "global_long_short",
+      "spot_cvd",
+      "futures_cvd",
+      "liquidation_projection",
+    ]);
+    const base: ResearcherVerdictInput = {
+      candidate: true,
+      lean: "long",
+      price: 100,
+      atr: 2,
+      confluenceScore: 4,
+      confluenceDirection: "bullish",
+      entry: "Pullback toward 98",
+      invalidation: 95,
+      stop: 95,
+      target: 112,
+      rewardRisk: "maker 2.00",
+      thesis: "Price is above a rising average and RSI is not overbought.",
+      positionSizing: "1 unit supplied with the setup.",
+      scenarios: "Mission bar. Target 112. Stop 95. Invalidation 95.",
+      reliable,
+    };
+    expect(decideResearcherVerdict(base)).toMatchObject({
+      verdict: "pass",
+      incomplete: false,
+      disposition: "recommendation",
+      failReasons: [],
+    });
+    expect(decideResearcherVerdict({ ...base, target: null }).failReasons).toContain("no target");
+    expect(decideResearcherVerdict({ ...base, stop: 99 }).failReasons).toContain(
+      "stop inside the noise",
+    );
+    expect(decideResearcherVerdict({ ...base, confluenceScore: 0 }).failReasons).toContain(
+      "no confluence",
+    );
+    expect(
+      decideResearcherVerdict({ ...base, confluenceDirection: "neutral", confluenceScore: 2 })
+        .failReasons,
+    ).toContain("no confluence");
+    expect(decideResearcherVerdict({ ...base, price: 90 }).failReasons).toContain(
+      "price already through the level",
+    );
+    expect(decideResearcherVerdict({ ...base, price: 112 }).failReasons).toContain(
+      "price already through the level",
+    );
+    const missing = decideResearcherVerdict({
+      ...base,
+      reliable: new Set([...reliable].filter((id) => id !== "open_interest_change")),
+    });
+    expect(missing.verdict).toBe("fail");
+    expect(missing.incomplete).toBe(true);
+    expect(missing.disposition).not.toBe("recommendation");
+    expect(decideResearcherVerdict({ ...base, candidate: false }).verdict).toBeNull();
+    const passed = decideResearcherVerdict(base);
+    expect(
+      applyResearcherGate(
+        { setup: true, lean: "long" as const, reason: "held" },
+        {
+          verdict: passed.verdict,
+          failReasons: passed.failReasons,
+        },
+      ).setup,
+    ).toBe(true);
   });
 });
 

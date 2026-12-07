@@ -1,15 +1,28 @@
 import type { ResearcherPacket } from "@/domain/researcher-packet";
 
-/** Four fields per indicator, plus the 21-item report. Informational only. */
+/** Indicator readings plus the setup report. A FAIL stays visible. Informational only. */
 export function ResearcherReadings({ packet }: { packet: ResearcherPacket | null | undefined }) {
   if (!packet) return null;
   const checked = packet.fields.filter((field) => field.checked);
   const missed = packet.fields.filter((field) => !field.checked);
+  const headline =
+    packet.verdict === "pass"
+      ? "PASS · recommendation"
+      : packet.verdict === "fail"
+        ? packet.incomplete
+          ? "FAIL · incomplete"
+          : "FAIL"
+        : "No qualifying setup";
   return (
     <div className="mt-3 border-t-2 border-line pt-2">
-      <p className="stencil text-xs font-bold">
-        Researcher · {packet.qualifyingSetup ? "setup" : "No qualifying setup"}
-      </p>
+      <p className="stencil text-xs font-bold">Researcher · {headline}</p>
+      {packet.verdict === "fail" && packet.failReasons.length > 0 && (
+        <ul className="mt-1 list-disc space-y-1 pl-4 font-mono text-[11px]">
+          {packet.failReasons.map((reason) => (
+            <li key={reason}>{reason}</li>
+          ))}
+        </ul>
+      )}
       <p className="mt-1 font-mono text-[11px] text-ink-muted">{packet.standardId}</p>
       <ol className="mt-2 list-decimal space-y-1 pl-4 font-mono text-[11px]">
         {packet.report.map((item) => (

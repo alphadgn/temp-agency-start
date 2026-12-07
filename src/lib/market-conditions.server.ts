@@ -4,6 +4,7 @@ import { marketOverlays } from "@/domain/market-overlays";
 import { runSlot } from "@/domain/market-conditions";
 import { projectLiquidationClusters } from "@/domain/liquidation-clusters";
 import {
+  applyResearcherGate,
   buildResearcherPacket,
   type ResearcherCycleInput,
   type ResearcherPacket,
@@ -234,8 +235,9 @@ function publish(
     failurePatterns,
   });
   const packetResearch = researcherPacketFor(reading, checklist, research);
+  const gated = applyResearcherGate(checklist, packetResearch);
   return {
-    checklist,
+    checklist: gated,
     packet: packetRow(
       reading,
       "passed",
@@ -262,19 +264,31 @@ function packetRow(
   return {
     asset: reading.asset,
     pair: reading.altname,
-    researcher_status: researcher,
+    researcher_status:
+      researcher === "blocked" ? "blocked" : research.verdict === "fail" ? "failed" : researcher,
     fact_check_status: fact,
     qc_status: qc,
     qc_recheck_fails: fails,
     base_passed: reading.checklist?.basePassed ?? false,
-    setup: false,
+    setup: research.verdict === "pass",
     checklist: reading.checklist
-      ? { checks: reading.checklist.checks, reason: reading.checklist.reason, researcher: research }
+      ? {
+          checks: reading.checklist.checks,
+          reason:
+            research.verdict === "fail"
+              ? `FAIL: ${research.failReasons.join(" ")}`
+              : reading.checklist.reason,
+          researcher: research,
+        }
       : { error: reading.error, researcher: research },
     indicator_readings: research.fields,
     setup_report: {
       standardId: research.standardId,
       qualifyingSetup: research.qualifyingSetup,
+      verdict: research.verdict,
+      incomplete: research.incomplete,
+      failReasons: research.failReasons,
+      disposition: research.disposition,
       items: research.report,
     },
     deep_check: grade,

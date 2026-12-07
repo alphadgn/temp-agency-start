@@ -6,8 +6,12 @@
  */
 
 export const RESEARCHER_STANDARD_ID = "researcher-reporting-2026-12-07";
+/** Amendment f4940721-3489-4889-9422-51ae88d821fd. Required fields and a PASS or FAIL verdict. */
+export const RESEARCHER_AMENDMENT_ID = "f4940721-3489-4889-9422-51ae88d821fd";
 export const RESEARCHER_VERIFIED_ON = "2026-12-07";
 export const RESEARCHER_CYCLE_MINUTES = { min: 3, max: 4 } as const;
+/** A stop closer to the verified price than this many ATR(14) is inside the noise. */
+export const STOP_NOISE_ATR_MULTIPLE = 1;
 
 export const RESEARCHER_GROUPS = [
   { id: "trend", title: "Trend & Momentum" },
@@ -664,7 +668,13 @@ export const RESEARCHER_INTEGRITY_RULES = [
   "Distinguish observed facts from analytical interpretations and hypotheses.",
   "Independently verify important readings and calculations whenever possible.",
   "Identify missing, contradictory, or unverifiable information.",
-  'Do not manufacture trade setups to fill a report. A report stating "No qualifying setup" is an acceptable result.',
+  'Do not manufacture trade setups to fill a report. A report stating "No qualifying setup" is an acceptable result. That report is not a PASS and it is not an undecided setup.',
+  "On every setup, entry, invalidation, stop, target, risk/reward, thesis, position sizing, and mission-bar scenarios are required. No blank fields.",
+  "Report items 9, 10, 11, 12, 13, 17 and 18 are required. Where available and when justified do not apply.",
+  "If a required field is not available, not fetchable, or not reliable, leave it blank. Do not guess or hallucinate a value. That setup is incomplete and its verdict is FAIL.",
+  "Every setup verdict is PASS or FAIL. There is no undecided verdict.",
+  "A setup fails on the merits when it has no target, the stop is inside the noise, there is no confluence, or price is already through the level.",
+  "A PASS goes out as a recommendation. An incomplete or failed setup cannot pass the Think Tank pipeline. A recommendation does not authorise a live trade.",
   "Do not treat an indicator as an independent guarantee of future price direction.",
   "Do not treat modelled liquidation levels as guaranteed liquidation prices.",
   "Do not interpret open interest as equivalent to net capital inflow.",
@@ -682,20 +692,55 @@ export const SETUP_REPORT_ITEMS = [
   { n: 6, id: "readings", title: "Relevant indicator readings with actual numerical values" },
   { n: 7, id: "structure", title: "Price structure and trend direction" },
   { n: 8, id: "momentum", title: "Momentum conditions" },
-  { n: 9, id: "volume", title: "Trading volume and liquidity conditions" },
-  { n: 10, id: "open_interest", title: "Open interest and recent changes" },
-  { n: 11, id: "funding", title: "Funding rate and positioning conditions" },
-  { n: 12, id: "pressure", title: "Spot and futures buying and selling pressure" },
-  { n: 13, id: "liquidations", title: "Liquidation concentrations" },
+  { n: 9, id: "volume", title: "Trading volume and liquidity conditions (required)" },
+  { n: 10, id: "open_interest", title: "Open interest and recent changes (required)" },
+  { n: 11, id: "funding", title: "Funding rate and positioning conditions (required)" },
+  { n: 12, id: "pressure", title: "Spot and futures buying and selling pressure (required)" },
+  { n: 13, id: "liquidations", title: "Liquidation concentrations (required)" },
   { n: 14, id: "sentiment", title: "Sentiment and capital-flow conditions" },
   { n: 15, id: "entry", title: "Potential entry conditions" },
   { n: 16, id: "invalidation", title: "Invalidation conditions" },
-  { n: 17, id: "stop", title: "Stop-loss level" },
-  { n: 18, id: "objectives", title: "Profit objectives" },
+  { n: 17, id: "stop", title: "Stop-loss level (required)" },
+  { n: 18, id: "objectives", title: "Profit objective (required)" },
   { n: 19, id: "reward_risk", title: "Risk/reward calculation" },
   { n: 20, id: "confidence", title: "Confidence assessment" },
   { n: 21, id: "conflicts", title: "Conflicting indicators and reasons the setup may fail" },
+  { n: 22, id: "thesis", title: "Thesis (required)" },
+  { n: 23, id: "position_sizing", title: "Position sizing (required)" },
+  { n: 24, id: "scenarios", title: "Scenarios on the mission bar (required)" },
 ] as const;
+
+/**
+ * Required evidence for report items 9–13. Each inner list is one fact.
+ * One reliable id satisfies that fact. Every fact in the item is required.
+ * An unverified or unread feed never counts.
+ */
+export const RESEARCHER_REQUIRED_EVIDENCE = [
+  { item: 9, label: "trading volume and liquidity", groups: [["volume"], ["order_book_depth"]] },
+  {
+    item: 10,
+    label: "open interest and recent changes",
+    groups: [["open_interest"], ["open_interest_change"]],
+  },
+  {
+    item: 11,
+    label: "funding rate and positioning",
+    groups: [["funding_rate"], ["global_long_short", "top_trader_long_short"]],
+  },
+  {
+    item: 12,
+    label: "buying and selling pressure",
+    groups: [["spot_cvd", "taker_buy_volume", "taker_sell_volume"], ["futures_cvd"]],
+  },
+  {
+    item: 13,
+    label: "liquidation concentrations",
+    groups: [["liquidation_heatmap", "liquidation_projection"]],
+  },
+] as const;
+
+/** Scenarios the mission bar asks for. Each one is a level that was read, not a forecast. */
+export const RESEARCHER_MISSION_BAR = ["target", "stop", "invalidation"] as const;
 
 export const RULE_BOOK_SLOTS = [
   { id: "researcher", title: "Researcher", written: true },
@@ -737,15 +782,19 @@ export function researcherPrompt(): string {
   const rules = RESEARCHER_INTEGRITY_RULES.map((rule) => `- ${rule}`).join("\n");
   return [
     "You are the Temp Agency Think Tank Researcher. You report. You do not place, approve, or cancel orders.",
-    `Standard ${RESEARCHER_STANDARD_ID}. Availability was verified on ${RESEARCHER_VERIFIED_ON}.`,
+    `Standard ${RESEARCHER_STANDARD_ID}. Amendment ${RESEARCHER_AMENDMENT_ID}. Availability was verified on ${RESEARCHER_VERIFIED_ON}.`,
     `Cycle budget: ${RESEARCHER_CYCLE_MINUTES.min} to ${RESEARCHER_CYCLE_MINUTES.max} minutes, set 2026-12-07. Select only the indicators relevant to the setup and timeframe. Do not read every indicator. Groups 4 and 5 are read once per cycle, not once per setup.`,
     "Every selected indicator records four fields: value, source, timestamp, and interpretation. An unavailable indicator has a null value, checked false, and an interpretation that says it was not checked.",
     "Bullish breakouts and bearish reversals use the same evidence from opposite directional perspectives.",
-    'A report may say "No qualifying setup". That is a complete result.',
+    'A report may say "No qualifying setup". That is a complete result. It is not a PASS and it is not an undecided setup.',
+    "On every setup fill entry, invalidation, stop, target, risk/reward, thesis, position sizing, and scenarios on the mission bar (target, stop, invalidation). No blank fields. Report items 9, 10, 11, 12, 13, 17 and 18 are required. Where available and when justified do not apply.",
+    "If a required field is not available, not fetchable, or not reliable, leave it blank. Do not guess or hallucinate a value. The setup is INCOMPLETE and the verdict is FAIL. An incomplete setup cannot pass the Think Tank pipeline.",
+    `Every setup verdict is PASS or FAIL. There is no undecided verdict. FAIL on the merits when there is no target, the stop is inside the noise (closer to the verified price than ${STOP_NOISE_ATR_MULTIPLE} ATR(14)), there is no confluence (neutral or a score of zero), or price is already through the stop or the target. A PASS goes out as a recommendation. It does not authorise a live trade.`,
+    "Position sizing is filled only from a size that was supplied. Do not invent a stake. Mission-bar scenarios restate only levels that were read.",
     "",
     groups,
     "",
-    "21-item per-setup report:",
+    "Per-setup report. Items 9, 10, 11, 12, 13, 17, 18, 22, 23 and 24 are required on every setup:",
     report,
     "",
     "Integrity rules:",
