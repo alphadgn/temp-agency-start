@@ -298,6 +298,8 @@ export interface StoredStrategy {
   readonly autoExitAgreedAt: string | null;
   /** A Back 2 the Future paper copy: it can never trade real funds. */
   readonly paperOnly?: boolean;
+  /** Confluence filters. Null until a new strategy is saved or the holder confirms. */
+  readonly analysisFilters?: Readonly<Record<string, boolean>> | null;
 }
 
 function readRules(params: unknown): StrategyRule[] {
@@ -320,6 +322,7 @@ export const listStrategies = createServerFn({ method: "GET" })
       .order("created_at", { ascending: false });
     if (error) throw new Error(error.message);
     const { strategyDisplayName, strategyFingerprint, strategyLabel } = await import("@/domain/strategy-names");
+    const { readAnalysisFilters } = await import("@/domain/analysis-filters");
     return (data ?? []).map((r) => ({
       id: r.id,
       name: strategyDisplayName(r.name),
@@ -338,7 +341,25 @@ export const listStrategies = createServerFn({ method: "GET" })
       hedge: strategyKindOf(r.kind) === "hedge_point" ? readHedgeParams((r.params as { hedge?: unknown } | null)?.hedge) : null,
       autoExitAgreedAt: r.auto_exit_agreed_at,
       paperOnly: Boolean((r.params as { paper_only?: unknown } | null)?.paper_only),
+      analysisFilters: readAnalysisFilters(r.params),
     }));
+  });
+
+/** Saves confluence weights only. Confirm is required the first time on an existing strategy. */
+export const setAnalysisFilters = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((data: unknown) =>
+    z.object({
+      id: z.string().uuid(),
+      filters: z.record(z.string(), z.boolean()),
+      confirm: z.boolean().default(false),
+    }).parse(data),
+  )
+  .handler(async ({ data, context }): Promise<{ ok: true } | { ok: false; reason: string }> => {
+    const { requireHolder } = await import("@/lib/holder-policy.server");
+    await requireHolder(context.userId);
+    const { saveAnalysisFilters } = await import("@/lib/strategy-store.server");
+    return saveAnalysisFilters(context.userId, data.id, data.filters, data.confirm);
   });
 
 export const saveStrategy = createServerFn({ method: "POST" })
@@ -496,7 +517,7 @@ export const saveShortStrategy = createServerFn({ method: "POST" })
         source: "house",
         kind: "short",
         raw_text: SHORT_THEME,
-        params: { rules: [], short: parsed.data } as never,
+        params: (await import("@/domain/analysis-filters")).withDefaultAnalysisFilters({ rules: [], short: parsed.data }) as never,
         armed: false,
         mode: "live",
       })
@@ -864,7 +885,7 @@ export const savePullbackStrategy = createServerFn({ method: "POST" })
         source: "house",
         kind: "pullback",
         raw_text: PULLBACK_THEME,
-        params: { rules, pullback: data.params, caps: data.caps } as never,
+        params: (await import("@/domain/analysis-filters")).withDefaultAnalysisFilters({ rules, pullback: data.params, caps: data.caps }) as never,
         armed: false,
         mode: "live",
       })

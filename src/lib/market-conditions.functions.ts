@@ -10,7 +10,7 @@ export interface MarketConditionRow {
   readonly confidence: "low" | "medium" | "high";
   readonly entryIdea: string | null;
   readonly invalidation: number | null;
-  readonly indicators: { rsi14: number | null; ema20: number | null; ema50: number | null; trend: string; volumeRatio: number | null; confluence?: import("@/domain/market-confluence").Confluence; overlays?: import("@/domain/market-overlays").MarketOverlays; pair?: string; name?: string; unavailable?: boolean; checklist?: { setup?: boolean; basePassed?: boolean; checks?: { id: string; label: string; state: "pass" | "fail" | "na"; detail: string }[] } };
+  readonly indicators: { rsi14: number | null; ema20: number | null; ema50: number | null; trend: string; volumeRatio: number | null; confluence?: import("@/domain/market-confluence").Confluence; overlays?: import("@/domain/market-overlays").MarketOverlays; analysis?: import("@/domain/review-suite").PairAnalysis | null; pair?: string; name?: string; unavailable?: boolean; checklist?: { setup?: boolean; basePassed?: boolean; checks?: { id: string; label: string; state: "pass" | "fail" | "na"; detail: string }[] } };
   readonly reason: string;
 }
 

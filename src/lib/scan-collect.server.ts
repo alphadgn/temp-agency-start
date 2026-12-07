@@ -36,6 +36,7 @@ export interface PairReading {
   readonly input: ChecklistInput | null;
   readonly checklist: ScanChecklist | null;
   readonly bookQuoteUsd: number | null;
+  readonly book: { bids: { price: number; qty: number }[]; asks: { price: number; qty: number }[] } | null;
   readonly futuresState: "recorded" | "na" | "unavailable";
 }
 
@@ -148,17 +149,13 @@ export async function collectScan(
             : futuresState,
       };
       const checklist = evaluateChecklist(input);
-      let bookQuoteUsd: number | null = null;
-      if (checklist.basePassed) {
-        const depth = await read(
-          `${KRAKEN}/Depth?pair=${row.pair.altname}&count=${SCAN_CHECKLIST.deepCheck.depthLevels}`,
-        );
-        const book = depth.json ? parseDepth(depth.json) : null;
-        bookQuoteUsd = book
-          ? thinnerBookQuoteUsd(book, SCAN_CHECKLIST.deepCheck.depthLevels)
+      const depth = await read(`${KRAKEN}/Depth?pair=${row.pair.altname}&count=100`);
+      const parsedBook = depth.json ? parseDepth(depth.json) : null;
+      const bookQuoteUsd =
+        checklist.basePassed && parsedBook
+          ? thinnerBookQuoteUsd(parsedBook, SCAN_CHECKLIST.deepCheck.depthLevels)
           : null;
-        if (depth.error) errors.push(`${row.pair.altname} book: ${depth.error}`);
-      }
+      if (depth.error) errors.push(`${row.pair.altname} book: ${depth.error}`);
       await emit({
         asset: row.pair.asset,
         altname: row.pair.altname,
@@ -169,6 +166,7 @@ export async function collectScan(
         input,
         checklist,
         bookQuoteUsd,
+        book: parsedBook,
         futuresState,
       });
     } catch (error) {
@@ -201,6 +199,7 @@ function unavailable(pair: WatchPair, pairKey: string | null, error: string): Pa
     input: null,
     checklist: null,
     bookQuoteUsd: null,
+    book: null,
     futuresState: pair.futuresSymbol ? "unavailable" : "na",
   };
 }

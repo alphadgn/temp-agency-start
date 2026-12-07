@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { withDefaultAnalysisFilters } from "@/domain/analysis-filters";
 import { strategyRuleSchema, type StrategyRule } from "@/domain/strategy";
 
 /**
@@ -34,7 +35,7 @@ export async function insertUserStrategy(userId: string, input: UserStrategyInpu
       source: data.source,
       raw_csv: data.rawCsv,
       raw_text: data.rawText,
-      params: { rules: data.rules, category: data.category } as never,
+      params: withDefaultAnalysisFilters({ rules: data.rules, category: data.category }) as never,
       armed: false,
       mode: "live",
     })
@@ -178,6 +179,35 @@ export async function saveSignalFilters(
   if (upd) throw new Error(upd.message);
   await appendStrategyUpdated(userId, id, row.name, { signal_filters: { from: [before], to: [after] } }, "holder changed signal filters");
   return { ok: true, changed: ["signal_filters"] };
+}
+
+/**
+ * Confluence filters for Think Tank scoring. This does not write signal_filters
+ * and does not arm, place, or change an order. An existing strategy needs confirm.
+ */
+export async function saveAnalysisFilters(
+  userId: string,
+  id: string,
+  next: Record<string, boolean>,
+  confirm: boolean,
+): Promise<{ ok: true } | { ok: false; reason: string }> {
+  const { nextAnalysisFilters, readAnalysisFilters } = await import("@/domain/analysis-filters");
+  const db = (await import("@/integrations/supabase/client.server")).supabaseAdmin;
+  const { data: row, error } = await db.from("strategies").select("params,name").eq("id", id).eq("user_id", userId).maybeSingle();
+  if (error) throw new Error(error.message);
+  if (!row) return { ok: false, reason: "That strategy is not yours or no longer exists." };
+  const current = readAnalysisFilters(row.params);
+  const decided = nextAnalysisFilters({ current, next, confirm });
+  if (!decided.ok) return decided;
+  const params = (row.params ?? {}) as Record<string, unknown>;
+  const { error: upd } = await db
+    .from("strategies")
+    .update({ params: { ...params, analysis_filters: decided.value } as never })
+    .eq("id", id)
+    .eq("user_id", userId);
+  if (upd) throw new Error(upd.message);
+  await appendStrategyUpdated(userId, id, row.name, { analysis_filters: { from: [JSON.stringify(current)], to: [JSON.stringify(decided.value)] } }, "holder confirmed confluence filters");
+  return { ok: true };
 }
 
 function readRules(params: unknown): StrategyRule[] {

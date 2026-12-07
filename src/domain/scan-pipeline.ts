@@ -140,6 +140,7 @@ export interface ScanListRow {
   readonly indicators: ScanChecklist["indicators"] & {
     confluence?: import("@/domain/market-confluence").Confluence;
     overlays?: import("@/domain/market-overlays").MarketOverlays;
+    analysis?: import("@/domain/review-suite").PairAnalysis | null;
   };
 }
 
