@@ -2,7 +2,7 @@ import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 
-import { WALLET_CHAINS, routeFor, isHandoff, leverageCeiling, modesForType, LIVE_MAX_LEVERAGE, PERPS_VENUE_LABEL, type LiveMode, type WalletChain, type WalletTradingType } from "@/domain/live-route";
+import { WALLET_CHAINS, routeFor, isHandoff, leverageCeiling, modesForType, LIVE_MAX_LEVERAGE, type LiveMode, type WalletChain, type WalletTradingType } from "@/domain/live-route";
 import { Button } from "@/components/ui/button";
 import { readLiveRouteContext, setTradingCountry, submitLiveRoute } from "@/lib/live-route.functions";
 import { robinhoodStatus } from "@/lib/venues.functions";
@@ -16,10 +16,10 @@ const MODES: { id: LiveMode; label: string; note: string }[] = [
 ];
 const TYPES: { id: WalletTradingType; label: string; status: string; tone: string; note: string }[] = [
   { id: "spot", label: "Spot", status: "AVAILABLE", tone: "text-on", note: "Wallet swaps through a DEX aggregator, more pairs across 4 chains." },
-  { id: "margin", label: "Margin", status: "AVAILABLE", tone: "text-on", note: "Borrow against collateral on Ethereum, Base, Arbitrum." },
+  { id: "margin", label: "Margin", status: "NOT WIRED", tone: "text-destructive", note: "No wallet margin order path. A route check can be saved; no borrow is sent." },
   { id: "options", label: "Options", status: "SENT TO ROBINHOOD", tone: "text-primary", note: "Stock, ETF and index options. Needs your Robinhood options approval." },
   { id: "futures", label: "Futures", status: "SENT TO KRAKEN", tone: "text-primary", note: "Kraken Derivatives US crypto and CME futures." },
-  { id: "perpetuals", label: "Perpetuals", status: "BLOCKED FOR US USERS", tone: "text-destructive", note: `${PERPS_VENUE_LABEL}. Wallet perps are blocked for US users and territories.` },
+  { id: "perpetuals", label: "Perpetuals", status: "NOT WIRED", tone: "text-destructive", note: "No perpetuals order path. Wallet perps stay blocked. A route check can be saved; no order is sent." },
 ];
 
 const btn = (on: boolean) => `h-auto min-h-11 w-full min-w-0 flex-col items-start justify-start whitespace-normal break-words border-2 border-foreground px-3 py-2 text-left text-sm ${on ? "bg-foreground text-background" : "bg-card"}`;
@@ -95,7 +95,7 @@ export function LiveRoutePanel() {
           <select aria-label="Venue trading type" value={type ?? "spot"} onChange={(e) => { setType(e.target.value as WalletTradingType); setResult(null); }} className="mt-1 block w-full border-2 border-foreground bg-background px-2 py-2">
             {TYPES.filter((t) => modesForType(t.id).includes(mode)).map((t) => <option key={t.id} value={t.id}>{t.label}</option>)}
           </select>
-          {type === "perpetuals" && <span className="mt-1 block font-mono text-xs">{PERPS_VENUE_LABEL}</span>}
+          {type === "perpetuals" && <span className="mt-1 block font-mono text-xs">No perpetuals order path is wired. A route check can be saved; no order is sent.</span>}
         </label>
       )}
 
@@ -147,19 +147,11 @@ export function LiveRoutePanel() {
         </div>
       )}
 
-      <div className="mt-4 grid gap-4 sm:grid-cols-2">
-        <div>
-          <h3 className="stencil text-xs">Saved setups</h3>
-          {(ctx.data?.recent ?? []).length === 0 ? <p className="text-sm">None yet.</p> : (
-            <ul className="break-words text-xs">{ctx.data?.recent.map((s) => <li key={s.id} className="stencil">{s.created_at.slice(0, 16)} · {s.route} · {s.leverage}x · {s.allowed ? "allowed" : "blocked"} · {s.placed ? "placed" : "not placed"}</li>)}</ul>
-          )}
-        </div>
-        <div>
-          <h3 className="stencil text-xs">Live Leaderboard (Live XP)</h3>
-          {(ctx.data?.leaderboard ?? []).length === 0 ? <p className="text-sm">No live trades placed yet.</p> : (
-            <ol className="break-words text-xs">{ctx.data?.leaderboard.map((b) => <li key={b.token_id} className="stencil">TEMP #{b.token_id} · {b.live_xp} XP · {b.placed_trades} trades</li>)}</ol>
-          )}
-        </div>
+      <div className="mt-4">
+        <h3 className="stencil text-xs">Saved setups</h3>
+        {(ctx.data?.recent ?? []).length === 0 ? <p className="text-sm">None yet.</p> : (
+          <ul className="break-words text-xs">{ctx.data?.recent.map((s) => <li key={s.id} className="stencil">{s.created_at.slice(0, 16)} · {s.route} · {s.leverage}x · {s.allowed ? "allowed" : "blocked"} · {s.placed ? "placed" : "not placed"}</li>)}</ul>
+        )}
       </div>
     </section>
   );

@@ -2,6 +2,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { useState, type ReactNode } from "react";
 
+import { liveTradingStatusCopy } from "@/domain/live-status-copy";
 import {
   DESK_PATH_COPY,
   LIVE_OFF_NOTE,
@@ -748,7 +749,7 @@ export function StrategyStepFlow({
                 </button>
               </div>
               <p className="mt-2 font-mono text-[11px] text-ink-muted">
-                {LIVE_OFF_NOTE} {paperAllowed ? PAPER_ARM_NOTE : paperReason}
+                {liveTradingStatusCopy(LIVE_OFF_NOTE)} {paperAllowed ? PAPER_ARM_NOTE : paperReason}
               </p>
               {paperChosen && paperAllowed && (
                 <div className="mt-3">

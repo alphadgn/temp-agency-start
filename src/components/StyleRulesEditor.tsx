@@ -1,4 +1,5 @@
 import { WALLET_CHAINS, MARGIN_CHAINS, leverageCeiling, type LiveMode, type WalletChain } from "@/domain/live-route";
+import { liveTradingStatusCopy } from "@/domain/live-status-copy";
 import { STYLE_MODES, styleRoute, styleRulesProblem, venueLabel, type StyleRules } from "@/domain/style-rules";
 
 const MODE_LABEL: Record<LiveMode, string> = { kraken: "Kraken trading", robinhood: "Robinhood trading", wallet: "User strategy (your wallet)" };
@@ -83,7 +84,7 @@ export function StyleRulesEditor({ rules, onChange, country }: { rules: StyleRul
         </label>
       )}
       <p className={issue ? "font-mono text-xs text-tie" : "font-mono text-xs text-ink-muted"}>
-        {issue ?? "These rules save with this hire. Live trading is off: nothing is placed."}
+        {issue ?? `These rules save with this hire and do not place an order. ${liveTradingStatusCopy("Live trading is off.")}`}
       </p>
     </div>
   );
