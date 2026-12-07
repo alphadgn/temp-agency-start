@@ -1727,106 +1727,6 @@ export type Database = {
         }
         Relationships: []
       }
-      book_depth_snapshots: {
-        Row: {
-          asset: string
-          captured_at: string
-          id: string
-          mid: number | null
-          pair: string
-          payload: NonNullable<Json>
-        }
-        ComputedFields: never
-        Insert: {
-          asset: string
-          captured_at?: string
-          id?: string
-          mid?: number | null
-          pair: string
-          payload?: NonNullable<Json>
-        }
-        Update: {
-          asset?: string
-          captured_at?: string
-          id?: string
-          mid?: number | null
-          pair?: string
-          payload?: NonNullable<Json>
-        }
-        Relationships: []
-      }
-      cme_gaps: {
-        Row: {
-          fill_status: string
-          high: number
-          id: string
-          low: number
-          open_date: string
-          updated_at: string
-        }
-        ComputedFields: never
-        Insert: {
-          fill_status: string
-          high: number
-          id: string
-          low: number
-          open_date: string
-          updated_at?: string
-        }
-        Update: {
-          fill_status?: string
-          high?: number
-          id?: string
-          low?: number
-          open_date?: string
-          updated_at?: string
-        }
-        Relationships: []
-      }
-      cot_readings: {
-        Row: {
-          asset: string
-          net_managed: number
-          open_interest: number | null
-          report_date: string
-        }
-        ComputedFields: never
-        Insert: {
-          asset: string
-          net_managed: number
-          open_interest?: number | null
-          report_date: string
-        }
-        Update: {
-          asset?: string
-          net_managed?: number
-          open_interest?: number | null
-          report_date?: string
-        }
-        Relationships: []
-      }
-      pair_spread_history: {
-        Row: {
-          asset: string
-          captured_at: string
-          id: string
-          spread_pct: number
-        }
-        ComputedFields: never
-        Insert: {
-          asset: string
-          captured_at?: string
-          id?: string
-          spread_pct: number
-        }
-        Update: {
-          asset?: string
-          captured_at?: string
-          id?: string
-          spread_pct?: number
-        }
-        Relationships: []
-      }
       market_data_snapshots: {
         Row: {
           ask: number | null
@@ -2683,31 +2583,6 @@ export type Database = {
           trading_country?: string | null
           trading_state?: string
           trading_state_changed_at?: string
-        }
-        Relationships: []
-      }
-      promotion_benchmark_months: {
-        Row: {
-          created_at: string
-          negative_count: number
-          period_index: number
-          period_start: string
-          positive_count: number
-        }
-        ComputedFields: never
-        Insert: {
-          created_at?: string
-          negative_count?: number
-          period_index: number
-          period_start: string
-          positive_count?: number
-        }
-        Update: {
-          created_at?: string
-          negative_count?: number
-          period_index?: number
-          period_start?: string
-          positive_count?: number
         }
         Relationships: []
       }
