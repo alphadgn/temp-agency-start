@@ -4,7 +4,9 @@
  * Wallet mode picks a chain, then a trading type. Options hand off to
  * Robinhood, futures hand off to Kraken; wallet perps are blocked for US users.
  */
+import { closePoints, nyDay } from "@/domain/holder-policy";
 import type { TradingState } from "@/domain/kill-switch";
+import { samePair } from "@/domain/kraken";
 
 export type LiveMode = "kraken" | "robinhood" | "wallet";
 export type WalletChain = "robinhood_chain" | "ethereum" | "base" | "arbitrum";
@@ -88,7 +90,119 @@ export function evaluateLiveRoute(r: LiveRouteRequest): LiveRouteDecision {
   return { route, allowed: reasons.length === 0, reasons };
 }
 
-/** Setup/placement earns no points; only qualifying account closes score. */
-export function liveXpFor(_placed: boolean): number {
-  return 0;
+/** A recorded live close already attributed to the TEMP that placed it. Net is after fees. */
+export interface AttributedLiveClose {
+  readonly id: string;
+  readonly tokenId: number;
+  readonly userId: string;
+  readonly netUsd: number;
+  readonly closedAtMs: number;
+  readonly forced: boolean;
+  readonly holder: boolean;
+}
+
+/** One closed live position. Fills supply the net; this row supplies the TEMP. */
+export interface LivePositionForXp {
+  readonly id: string;
+  readonly tokenId: number;
+  readonly userId: string;
+  readonly pair: string;
+  readonly symbol: string;
+  readonly openedAtMs: number;
+  readonly closedAtMs: number;
+  readonly closeReason: string | null;
+}
+
+/** One live fill whose realised USD is already net of entry and exit fees. */
+export interface LiveFillForXp {
+  readonly tokenId: number;
+  readonly userId: string;
+  readonly symbol: string;
+  readonly filledAtMs: number;
+  readonly realisedUsd: number;
+}
+
+const FILL_MATCH_TOLERANCE_MS = 5 * 60_000;
+
+/** Zero-holdings liquidation never scores. A stop, target, or max-hold exit is not forced. */
+export function isForcedLiveClose(reason: string | null): boolean {
+  return !!reason && /zero[- ]holdings|liquidat/i.test(reason);
+}
+
+function marketsMatch(position: LivePositionForXp, symbol: string): boolean {
+  return samePair(position.symbol, symbol) || samePair(position.pair, symbol);
+}
+
+/**
+ * Attribute each fill's fee-net realised USD to the one position it closed.
+ * A fill that matches two positions is left out, so the same dollars cannot score twice.
+ * A position with no matched fill is omitted: its net after fees is not known.
+ */
+export function attributedLiveCloses(
+  positions: readonly LivePositionForXp[],
+  fills: readonly LiveFillForXp[],
+): AttributedLiveClose[] {
+  const assigned = new Map<string, number>();
+  for (const fill of fills) {
+    if (!Number.isFinite(fill.realisedUsd) || !Number.isFinite(fill.filledAtMs)) continue;
+    const matches = positions.filter(
+      (position) =>
+        position.userId === fill.userId &&
+        position.tokenId === fill.tokenId &&
+        marketsMatch(position, fill.symbol) &&
+        position.openedAtMs <= fill.filledAtMs + FILL_MATCH_TOLERANCE_MS &&
+        position.closedAtMs >= fill.filledAtMs - FILL_MATCH_TOLERANCE_MS,
+    );
+    if (matches.length !== 1) continue;
+    const id = matches[0]!.id;
+    assigned.set(id, (assigned.get(id) ?? 0) + fill.realisedUsd);
+  }
+  const closes: AttributedLiveClose[] = [];
+  for (const position of positions) {
+    const netUsd = assigned.get(position.id);
+    if (netUsd === undefined || !Number.isFinite(netUsd) || !Number.isFinite(position.closedAtMs)) continue;
+    closes.push({
+      id: position.id,
+      tokenId: position.tokenId,
+      userId: position.userId,
+      netUsd,
+      closedAtMs: position.closedAtMs,
+      forced: isForcedLiveClose(position.closeReason),
+      holder: true,
+    });
+  }
+  return closes;
+}
+
+/** Points for each close. The 20-a-day cap is per holder per New York day, same as the account boards. */
+export function liveClosePoints(closes: readonly AttributedLiveClose[]): Map<string, number> {
+  const ordered = [...closes].sort((a, b) => a.closedAtMs - b.closedAtMs || a.id.localeCompare(b.id));
+  const daily = new Map<string, number>();
+  const points = new Map<string, number>();
+  for (const close of ordered) {
+    const key = `${close.userId}|${nyDay(close.closedAtMs)}`;
+    const count = daily.get(key) ?? 0;
+    const award = closePoints({
+      netUsd: close.netUsd,
+      dailyCount: count,
+      forced: close.forced,
+      holder: close.holder,
+    });
+    points.set(close.id, award);
+    if (award > 0) daily.set(key, count + 1);
+  }
+  return points;
+}
+
+/**
+ * Live XP for one TEMP from its qualifying live closes.
+ * Setup and placement are not closes and score nothing.
+ */
+export function liveXpFor(closes: readonly AttributedLiveClose[], tokenId: number): number {
+  const points = liveClosePoints(closes);
+  let total = 0;
+  for (const close of closes) {
+    if (close.tokenId === tokenId) total += points.get(close.id) ?? 0;
+  }
+  return total;
 }

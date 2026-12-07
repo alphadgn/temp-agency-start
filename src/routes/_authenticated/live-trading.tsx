@@ -1,5 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 
+import { LiveRoutePanel } from "@/components/LiveRoutePanel";
 import { LiveTradingScreen } from "@/components/LiveTradingScreen";
 
 export const Route = createFileRoute("/_authenticated/live-trading")({
@@ -24,5 +25,12 @@ export const Route = createFileRoute("/_authenticated/live-trading")({
 });
 
 function LiveTradingRoute() {
-  return <LiveTradingScreen />;
+  return (
+    <>
+      <LiveTradingScreen />
+      <div className="mx-auto max-w-3xl px-4 pb-8 sm:max-w-5xl">
+        <LiveRoutePanel />
+      </div>
+    </>
+  );
 }

@@ -69,8 +69,7 @@ describe("holder strategy account validation", () => {
     ).toBe(false);
   });
   it("never awards points for setup or placement", () => {
-    expect(liveXpFor(true)).toBe(0);
-    expect(liveXpFor(false)).toBe(0);
+    expect(liveXpFor([], 1)).toBe(0);
   });
   it("keeps Kraken and Robinhood labels off MCP and unlocks every path", () => {
     expect(VENUE_PATHS.find((v) => v.id === "kraken")?.label).toBe("Kraken");
