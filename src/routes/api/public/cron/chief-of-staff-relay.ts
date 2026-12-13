@@ -1,9 +1,11 @@
 import { createFileRoute } from "@tanstack/react-router";
 
 /**
- * Four-times-daily Chief of Staff relay schedule (00:00, 06:00, 12:00, 18:00 UTC).
- * Authenticated with the managed cron secret before reading or replying on /api/public/grok-relay-mcp.
- * Research only: never places trades, changes strategies, or reads holder records.
+ * Bell-anchored listener. London and New York wakes are `48,50 6,7 * * *` and
+ * `18,20 13,14 * * *` UTC so both daylight-saving offsets are covered. The
+ * handler runs the relay only in the two minutes before a scan, and runs the
+ * scan only in the ten minutes before the bell. It does not run every minute.
+ * Research only: never places trades or changes an armed strategy. The relay poll does not read holder records.
  */
 export const Route = createFileRoute("/api/public/cron/chief-of-staff-relay")({
   server: {
@@ -26,6 +28,20 @@ export const Route = createFileRoute("/api/public/cron/chief-of-staff-relay")({
 
         const url = new URL(request.url);
         const origin = `${url.protocol}//${url.host}`;
+        const { bellWakeKind } = await import("@/domain/bell-scans");
+        const kind = bellWakeKind(Date.now());
+        if (kind === "pipeline") {
+          const { runThinkTankCycleIfDue } = await import("@/lib/think-tank-cycle.server");
+          const cycle = await runThinkTankCycleIfDue(Date.now());
+          try {
+            const { logSystemEvent } = await import("@/lib/admin.server");
+            await logSystemEvent("cron:bell-scan", cycle.errors.length === 0 && cycle.status !== "failed", `${cycle.slot} ${cycle.status}`);
+          } catch {
+            // health log never blocks the scan
+          }
+          return Response.json({ kind, ...cycle });
+        }
+        if (kind !== "listener") return Response.json({ kind, ran: false });
         const { pollChiefOfStaffRelay } = await import("@/lib/chief-of-staff-relay-poll.server");
         const result = await pollChiefOfStaffRelay({ thread, origin });
         const ok = result.failed === 0 && !result.skippedReason;

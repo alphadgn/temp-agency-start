@@ -3,6 +3,7 @@ import { confluence } from "@/domain/market-confluence";
 import { marketOverlays } from "@/domain/market-overlays";
 import { runSlot } from "@/domain/market-conditions";
 import { projectLiquidationClusters } from "@/domain/liquidation-clusters";
+import { housePositionSizing } from "@/domain/house-sizing";
 import {
   applyResearcherGate,
   buildResearcherPacket,
@@ -321,6 +322,8 @@ function researcherPacketFor(
     takerRatio: checklist?.takerRatio ?? null,
     setup: checklist?.setup ?? false,
     reason: checklist?.reason ?? reading.error ?? "No qualifying setup",
+    positionSizing: housePositionSizing(research.observedAt),
+    coinglassVerified: false,
     cycle: research.cycle,
   });
 }

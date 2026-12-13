@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from "vitest";
 import { dispatchMuseCycleWebhook, runThinkTankCycleIfDue, type ThinkTankCycleIO } from "@/lib/think-tank-cycle.server";
 import { thinkTankCycleSlot } from "@/domain/muse-qc";
 
-const now = Date.parse("2026-11-07T05:55:00.000Z");
+const now = Date.parse("2026-11-07T07:50:30.000Z");
 
 function io(partial: Partial<ThinkTankCycleIO> = {}): ThinkTankCycleIO & { calls: string[] } {
   const calls: string[] = [];
@@ -39,7 +39,7 @@ describe("think tank cycle", () => {
   it("runs once per slot and does not run the scan again", async () => {
     const port = io();
     const first = await runThinkTankCycleIfDue(now, port);
-    expect(first).toMatchObject({ ran: true, slot: thinkTankCycleSlot(now).slotKey, status: "awaiting_muse", webhookSent: true });
+    expect(first).toMatchObject({ ran: true, slot: thinkTankCycleSlot(now).slotKey, status: "completed", webhookSent: true });
     expect(port.calls.filter((call) => call === "market")).toHaveLength(1);
     const second = await runThinkTankCycleIfDue(now, io({
       async findCycle() {
@@ -74,7 +74,7 @@ describe("think tank cycle", () => {
       },
     });
     const cycle = await runThinkTankCycleIfDue(now, port);
-    expect(cycle.status).toBe("awaiting_muse");
+    expect(cycle.status).toBe("completed");
     expect(cycle.webhookSent).toBe(false);
   });
 });

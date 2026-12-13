@@ -742,12 +742,34 @@ export const RESEARCHER_REQUIRED_EVIDENCE = [
 /** Scenarios the mission bar asks for. Each one is a level that was read, not a forecast. */
 export const RESEARCHER_MISSION_BAR = ["target", "stop", "invalidation"] as const;
 
+/**
+ * Coinglass-dependent packet items. They stay n/a until TheRon verifies a key.
+ * n/a does not pass or fail a setup and is never shown as checked.
+ * Legacy id `senior_technical_analyst` is Senior Technical Analyst 1.
+ */
+export const COINGLASS_KEY_VERIFIED = false;
+
+export const COINGLASS_NA_UNTIL_VERIFIED = [
+  "open_interest_change",
+  "global_long_short",
+  "top_trader_long_short",
+  "spot_cvd",
+  "futures_cvd",
+  "taker_buy_volume",
+  "taker_sell_volume",
+] as const;
+
+export function notApplicableIndicatorIds(verified = COINGLASS_KEY_VERIFIED): ReadonlySet<string> {
+  return verified ? new Set() : new Set(COINGLASS_NA_UNTIL_VERIFIED);
+}
+
 export const RULE_BOOK_SLOTS = [
   { id: "researcher", title: "Researcher", written: true },
-  { id: "fact_checker", title: "Fact Checker", written: false },
-  { id: "qc", title: "QC", written: false },
-  { id: "chief_of_staff", title: "Chief of Staff", written: false },
-  { id: "senior_technical_analyst", title: "Senior Technical Analyst", written: false },
+  { id: "fact_checker", title: "Fact Checker", written: true },
+  { id: "qc", title: "QC", written: true },
+  { id: "chief_of_staff", title: "Chief of Staff", written: true },
+  { id: "senior_technical_analyst", title: "Senior Technical Analyst 1", written: true },
+  { id: "senior_technical_advisor", title: "Senior Technical Advisor", written: true },
 ] as const;
 
 export function researcherIndicator(id: string): ResearcherIndicator | undefined {
@@ -789,6 +811,7 @@ export function researcherPrompt(): string {
     'A report may say "No qualifying setup". That is a complete result. It is not a PASS and it is not an undecided setup.',
     "On every setup fill entry, invalidation, stop, target, risk/reward, thesis, position sizing, and scenarios on the mission bar (target, stop, invalidation). No blank fields. Report items 9, 10, 11, 12, 13, 17 and 18 are required. Where available and when justified do not apply.",
     "If a required field is not available, not fetchable, or not reliable, leave it blank. Do not guess or hallucinate a value. The setup is INCOMPLETE and the verdict is FAIL. An incomplete setup cannot pass the Think Tank pipeline.",
+    "Open interest change, global and top-trader long/short, and spot or futures CVD and taker volumes are n/a until the Coinglass key is verified. An n/a item is not checked and it neither passes nor fails the setup. When the key is verified those items are required like the rest.",
     `Every setup verdict is PASS or FAIL. There is no undecided verdict. FAIL on the merits when there is no target, the stop is inside the noise (closer to the verified price than ${STOP_NOISE_ATR_MULTIPLE} ATR(14)), there is no confluence (neutral or a score of zero), or price is already through the stop or the target. A PASS goes out as a recommendation. It does not authorise a live trade.`,
     "Position sizing is filled only from a size that was supplied. Do not invent a stake. Mission-bar scenarios restate only levels that were read.",
     "",

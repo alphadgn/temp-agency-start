@@ -24,6 +24,7 @@ import {
   RESEARCHER_STANDARD_ID,
   STOP_NOISE_ATR_MULTIPLE,
   SETUP_REPORT_ITEMS,
+  notApplicableIndicatorIds,
   researcherIndicator,
   type IndicatorCadence,
   type ResearcherGroupId,
@@ -39,7 +40,7 @@ export interface IndicatorField {
   readonly source: string;
   readonly observedAt: string | null;
   readonly interpretation: string;
-  readonly availability: "available" | "unavailable";
+  readonly availability: "available" | "unavailable" | "not_applicable";
   readonly checked: boolean;
   readonly kind: "observation" | "estimate";
   readonly cadence: IndicatorCadence;
@@ -86,8 +87,10 @@ export interface ResearcherPacketInput {
   readonly stop?: number | null;
   /** Observed thesis. When omitted, a non-empty scan reason is the thesis. */
   readonly thesis?: string | null;
-  /** Supplied size only. Never invented. */
+  /** Supplied size only. The scan path supplies the house-default stake. */
   readonly positionSizing?: string | null;
+  /** When false, Coinglass-dependent items 10–12 stay n/a. */
+  readonly coinglassVerified?: boolean;
   /** Supplied scenarios. When omitted, the mission bar restates levels that were read. */
   readonly scenarios?: string | null;
   readonly cycle: ResearcherCycleInput | null;
@@ -110,6 +113,8 @@ export interface ResearcherVerdictInput {
   readonly scenarios: string | null;
   /** Indicator ids with a checked value from a verified feed. */
   readonly reliable: ReadonlySet<string>;
+  /** Ids that are n/a and must not pass or fail the setup. */
+  readonly notApplicable?: ReadonlySet<string>;
 }
 
 export interface ResearcherVerdict {
@@ -143,7 +148,9 @@ export function readingIntegrityProblem(field: IndicatorField): string | null {
   const spec = researcherIndicator(field.id);
   if (spec?.feed === "coinglass" && field.checked) return "Coinglass indicator was marked checked";
   if (spec && !spec.verified && field.checked) return "unverified indicator was marked checked";
-  if (field.availability === "unavailable") {
+  if (field.availability === "not_applicable") {
+    if (field.value !== null || field.checked) return "n/a indicator carried a value or was marked checked";
+  } else if (field.availability === "unavailable") {
     if (field.value !== null || field.checked)
       return "unavailable indicator carried a value or was marked checked";
   } else if (field.value === null || !field.checked || !field.observedAt) {
@@ -163,7 +170,7 @@ export function readingIntegrityProblem(field: IndicatorField): string | null {
 
 export function buildResearcherPacket(input: ResearcherPacketInput): ResearcherPacket {
   const at = input.observedAt;
-  const fields = [...setupFields(input, at), ...cycleFields(input, at), ...uncheckedFields(at)];
+  const fields = [...setupFields(input, at), ...cycleFields(input, at), ...uncheckedFields(at, input.coinglassVerified ?? false)];
   for (const field of fields) {
     const problem = readingIntegrityProblem(field);
     if (problem) throw new Error(`${field.id}: ${problem}`);
@@ -182,6 +189,7 @@ export function buildResearcherPacket(input: ResearcherPacketInput): ResearcherP
     confluenceDirection: read.direction,
     ...trade,
     reliable: reliableIds(fields),
+    notApplicable: notApplicableIndicatorIds(input.coinglassVerified ?? false),
   });
   const report = buildReport(input, fields, qualifyingSetup, trade, verdict);
   if (
@@ -221,8 +229,11 @@ export function decideResearcherVerdict(input: ResearcherVerdictInput): Research
   if (!input.positionSizing) incomplete.push("position sizing was not available");
   if (!input.scenarios) incomplete.push("scenarios were not available");
   if (input.price === null) incomplete.push("verified price was not available");
+  const na = input.notApplicable ?? notApplicableIndicatorIds(false);
   for (const item of RESEARCHER_REQUIRED_EVIDENCE) {
-    const filled = item.groups.every((group) => group.some((id) => input.reliable.has(id)));
+    const groups = item.groups.filter((group) => !group.every((id) => na.has(id)));
+    if (groups.length === 0) continue;
+    const filled = groups.every((group) => group.some((id) => input.reliable.has(id)));
     if (!filled) incomplete.push(`${item.label} was not available`);
   }
   if (input.stop !== null && input.price !== null) {
@@ -298,15 +309,23 @@ function cycleFields(input: ResearcherPacketInput, at: string): IndicatorField[]
   ];
 }
 
-function uncheckedFields(at: string): IndicatorField[] {
-  return RESEARCHER_INDICATORS.filter((item) => !item.verified).map((item) =>
-    unavailable(
+function uncheckedFields(at: string, coinglassVerified: boolean): IndicatorField[] {
+  const na = notApplicableIndicatorIds(coinglassVerified);
+  return RESEARCHER_INDICATORS.filter((item) => !item.verified).map((item) => {
+    if (na.has(item.id)) {
+      return notApplicable(
+        item.id,
+        at,
+        "n/a. Not applicable until the Coinglass key is verified. Not checked.",
+      );
+    }
+    return unavailable(
       item.id,
       at,
       item.unavailableReason ?? "Unavailable. Not checked.",
       item.feed === "coinglass" ? "Coinglass" : "not read",
-    ),
-  );
+    );
+  });
 }
 
 function rsiField(closes: readonly number[], haveBars: boolean, at: string): IndicatorField {
@@ -854,10 +873,13 @@ function buildReport(
     .join("; ");
   const noSetup = "No qualifying setup";
   const reliable = reliableIds(fields);
+  const na = notApplicableIndicatorIds(input.coinglassVerified ?? false);
   const requiredLine = (itemNo: number, cited: string) => {
     const spec = RESEARCHER_REQUIRED_EVIDENCE.find((item) => item.item === itemNo);
     if (!qualifyingSetup || !spec) return cited;
-    const missing = spec.groups.some((group) => !group.some((id) => reliable.has(id)));
+    const groups = spec.groups.filter((group) => !group.every((id) => na.has(id)));
+    if (groups.length === 0) return `${cited} n/a. Not checked.`;
+    const missing = groups.some((group) => !group.some((id) => reliable.has(id)));
     return missing ? `${cited} ${spec.label} was not available. Left blank.` : cited;
   };
   const levelLine = (value: number | null, label: string) => {
@@ -997,13 +1019,17 @@ function unavailable(
   return make(id, observedAt, null, source, interpretation, "unavailable", false, "observation");
 }
 
+function notApplicable(id: string, observedAt: string, interpretation: string): IndicatorField {
+  return make(id, observedAt, null, "n/a", interpretation, "not_applicable", false, "observation");
+}
+
 function make(
   id: string,
   observedAt: string,
   value: number | string | null,
   source: string,
   interpretation: string,
-  availability: "available" | "unavailable",
+  availability: "available" | "unavailable" | "not_applicable",
   checked: boolean,
   kind: "observation" | "estimate",
 ): IndicatorField {

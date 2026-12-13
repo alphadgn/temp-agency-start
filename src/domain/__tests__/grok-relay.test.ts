@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
   CHIEF_OF_STAFF_POLL_CRON,
+  LONDON_BELL_WAKE_CRON,
+  NEW_YORK_BELL_WAKE_CRON,
   isPositiveGrokReport,
   selectUnansweredMuseGuidance,
   sendChiefOfStaffReplySchema,
@@ -10,10 +12,17 @@ import { thinkTankCycleSlot } from "@/domain/muse-qc";
 
 const report = { status: "awaiting_muse", chiefCompleted: true, passedSetups: 1, sentBack: 0, stricken: 0, baselineDelta: null, winRate: null };
 describe("Grok relay rules", () => {
-  it("has exactly four report boundaries per day", () => {
-    const slots = new Set(Array.from({ length: 24 }, (_, hour) => thinkTankCycleSlot(Date.parse(`2026-11-28T${String(hour).padStart(2,"0")}:00:00Z`)).slotKey));
-    expect([...slots]).toEqual(["2026-11-28T00:00:00.000Z", "2026-11-28T06:00:00.000Z", "2026-11-28T12:00:00.000Z", "2026-11-28T18:00:00.000Z"]);
-    expect(CHIEF_OF_STAFF_POLL_CRON).toBe("0 0,6,12,18 * * *");
+  it("anchors the cycle to the London and New York bells", () => {
+    const london = thinkTankCycleSlot(Date.parse("2026-11-28T07:50:00.000Z"));
+    const ny = thinkTankCycleSlot(Date.parse("2026-11-28T14:20:00.000Z"));
+    expect(london.bell).toBe("london");
+    expect(london.open).toBe(true);
+    expect(ny.bell).toBe("new_york");
+    expect(ny.open).toBe(true);
+    expect(london.slotKey).not.toBe(ny.slotKey);
+    expect(CHIEF_OF_STAFF_POLL_CRON).toBe(LONDON_BELL_WAKE_CRON);
+    expect(NEW_YORK_BELL_WAKE_CRON).toBe("18,20 13,14 * * *");
+    expect(LONDON_BELL_WAKE_CRON).not.toBe("0 0,6,12,18 * * *");
   });
   it("does not accept an unapproved Muse request", () => {
     const input = { body: "Research", request_id: "e250616f-3fcd-4445-8b33-758e434a3380", approval_note: "Send it" };

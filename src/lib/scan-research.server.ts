@@ -3,6 +3,7 @@ import {
   findingKeyForAsset,
   isFindingBlockedFromThinkTank as findingBlocked,
 } from "@/domain/muse-qc";
+import type { RawSetup } from "@/domain/pipeline-run";
 
 /**
  * Think Tank packets and Chief of Staff flags for the top-20 scan.
@@ -166,4 +167,75 @@ export async function writeScanFlags(flags: readonly ScanFlag[]): Promise<void> 
     });
     if (error && !/duplicate|unique/i.test(error.message)) throw new Error(error.message);
   }
+}
+
+function reportItems(value: unknown): { n: number; text: string }[] {
+  if (!value || typeof value !== "object") return [];
+  const items = (value as { items?: unknown }).items;
+  if (!Array.isArray(items)) return [];
+  return items.flatMap((item) => {
+    if (!item || typeof item !== "object") return [];
+    const row = item as { n?: unknown; text?: unknown };
+    return typeof row.n === "number" && typeof row.text === "string" ? [{ n: row.n, text: row.text }] : [];
+  });
+}
+
+function itemText(items: readonly { n: number; text: string }[], n: number): string | null {
+  const text = items.find((item) => item.n === n)?.text?.trim() ?? "";
+  if (!text || /not available|left blank|no qualifying setup/i.test(text)) return null;
+  return text;
+}
+
+function firstNumber(text: string | null): number | null {
+  if (!text) return null;
+  const match = text.match(/-?\d+(?:\.\d+)?/);
+  if (!match) return null;
+  const value = Number(match[0]);
+  return Number.isFinite(value) ? value : null;
+}
+
+/** Stored scan packets for one bell. Missing fields stay null. Nothing is invented. */
+export async function readSlotSetups(slot: string): Promise<RawSetup[]> {
+  const query = await db("scan_research_packets");
+  const { data, error } = await query()
+    .select("asset,pair,setup,setup_report,checklist")
+    .eq("run_id", slot)
+    .limit(40);
+  if (error) throw new Error(error.message);
+  return (data ?? []).flatMap((row) => {
+    const asset = String(row["asset"] ?? "").trim();
+    if (!asset) return [];
+    const report = row["setup_report"];
+    const verdictRaw = report && typeof report === "object" ? (report as { verdict?: unknown }).verdict : null;
+    const verdict = verdictRaw === "pass" || verdictRaw === "fail" ? verdictRaw : null;
+    const items = reportItems(report);
+    const checklist = row["checklist"];
+    const price = checklist && typeof checklist === "object" && typeof (checklist as { price?: unknown }).price === "number"
+      ? (checklist as { price: number }).price
+      : null;
+    return [{
+      findingKey: findingKeyForAsset(asset),
+      asset,
+      title: `${asset} ${String(row["pair"] ?? "")}`.trim(),
+      timeframe: "4h",
+      candidate: row["setup"] === true && verdict !== null,
+      researcherVerdict: verdict,
+      price,
+      independentPrice: null,
+      independentSource: null,
+      entry: itemText(items, 15),
+      invalidation: firstNumber(itemText(items, 16)),
+      stop: firstNumber(itemText(items, 17)),
+      target: firstNumber(itemText(items, 18)),
+      rewardRisk: itemText(items, 19),
+      thesis: itemText(items, 22),
+      positionSizing: itemText(items, 23),
+      scenarios: itemText(items, 24),
+      confluenceScore: null,
+      higherTimeframeAgrees: null,
+      atr: null,
+      rationale: itemText(items, 20) ?? "",
+      payload: report ?? {},
+    }];
+  });
 }

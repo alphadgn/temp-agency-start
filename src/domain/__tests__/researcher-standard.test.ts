@@ -212,11 +212,13 @@ describe("researcher reporting standard", () => {
     expect(result.incomplete).toBe(true);
     expect(result.disposition).toBe("fail");
     expect(result.failReasons.join(" ")).toMatch(/position sizing was not available/);
-    expect(result.failReasons.join(" ")).toMatch(
-      /open interest and recent changes was not available/,
-    );
-    expect(result.fields.find((field) => field.id === "open_interest_change")?.value).toBeNull();
-    expect(result.report[9]?.text).toContain("Left blank");
+    expect(result.failReasons.join(" ")).not.toMatch(/open interest and recent changes was not available/);
+    const change = result.fields.find((field) => field.id === "open_interest_change");
+    expect(change?.value).toBeNull();
+    expect(change?.checked).toBe(false);
+    expect(change?.availability).toBe("not_applicable");
+    expect(result.fields.find((field) => field.id === "spot_cvd")?.availability).toBe("not_applicable");
+    expect(result.fields.find((field) => field.id === "global_long_short")?.checked).toBe(false);
     expect(result.report[17]?.text).toContain("340");
     expect(result.report[22]?.text).toContain("Left blank");
     expect(result.report.map((item) => item.text).join("\n")).not.toMatch(
@@ -283,13 +285,25 @@ describe("researcher reporting standard", () => {
     expect(decideResearcherVerdict({ ...base, price: 112 }).failReasons).toContain(
       "price already through the level",
     );
-    const missing = decideResearcherVerdict({
+    const missingChange = decideResearcherVerdict({
       ...base,
       reliable: new Set([...reliable].filter((id) => id !== "open_interest_change")),
     });
-    expect(missing.verdict).toBe("fail");
-    expect(missing.incomplete).toBe(true);
-    expect(missing.disposition).not.toBe("recommendation");
+    expect(missingChange.verdict).toBe("pass");
+    expect(missingChange.failReasons.join(" ")).not.toMatch(/open interest/);
+    const missingInterest = decideResearcherVerdict({
+      ...base,
+      reliable: new Set([...reliable].filter((id) => id !== "open_interest")),
+    });
+    expect(missingInterest.verdict).toBe("fail");
+    expect(missingInterest.incomplete).toBe(true);
+    const verifiedKey = decideResearcherVerdict({
+      ...base,
+      notApplicable: new Set(),
+      reliable: new Set([...reliable].filter((id) => id !== "open_interest_change")),
+    });
+    expect(verifiedKey.verdict).toBe("fail");
+    expect(verifiedKey.incomplete).toBe(true);
     expect(decideResearcherVerdict({ ...base, candidate: false }).verdict).toBeNull();
     const passed = decideResearcherVerdict(base);
     expect(

@@ -1,15 +1,33 @@
 /**
- * Chief pass filing. A pass files a paper setup immediately.
- * The holder is not an approval step. The file cannot be armed.
+ * Chief pass filing. A pass files immediately for paper and live presentation.
+ * The holder is not an approval step. The file cannot be armed and the
+ * execution mode stays paper, so the row cannot place an order.
  */
+
+export type ImprovementSeat = "senior_technical_analyst_1" | "senior_technical_advisor";
+
+/** Analyst 1 routes up to the Advisor. The Advisor routes back to the Chief only. */
+export function improvementRoute(seat: ImprovementSeat): "advisor" | "chief" {
+  return seat === "senior_technical_analyst_1" ? "advisor" : "chief";
+}
 
 export interface FiledSetup {
   readonly findingKey: string;
   readonly title: string;
-  readonly setup: { readonly rationale: string; readonly payload: unknown; readonly armed: false; readonly mode: "paper"; readonly paperOnly: true };
+  readonly setup: {
+    readonly rationale: string;
+    readonly payload: unknown;
+    readonly armed: false;
+    readonly mode: "paper";
+    readonly paperOnly: true;
+    readonly books: readonly ["paper", "live"];
+  };
   readonly armed: false;
   readonly mode: "paper";
   readonly paperOnly: true;
+  readonly books: readonly ["paper", "live"];
+  readonly offerPaper: true;
+  readonly offerLive: true;
 }
 
 export function chiefPassFiling(input: { readonly findingKey: string; readonly title: string; readonly rationale: string; readonly payload: unknown }): {
@@ -22,16 +40,26 @@ export function chiefPassFiling(input: { readonly findingKey: string; readonly t
   return {
     status: "filed",
     holderApprovalRequired: false,
-    summary: "Filed on the Chief pass. No holder approval.",
+    summary: "Filed on the Chief pass for paper and live presentation. No holder approval. Not armed.",
     file: {
       findingKey: input.findingKey,
       title: input.title,
       armed: false,
       mode: "paper",
       paperOnly: true,
-      setup: { rationale: input.rationale, payload: input.payload, armed: false, mode: "paper", paperOnly: true },
+      books: ["paper", "live"],
+      offerPaper: true,
+      offerLive: true,
+      setup: {
+        rationale: input.rationale,
+        payload: input.payload,
+        armed: false,
+        mode: "paper",
+        paperOnly: true,
+        books: ["paper", "live"],
+      },
     },
-    museCopy: { status: "muse_review", title: `Muse review: ${input.title}`.slice(0, 200) },
+    museCopy: { status: "muse_review", title: `Senior Technical Advisor review: ${input.title}`.slice(0, 200) },
   };
 }
 

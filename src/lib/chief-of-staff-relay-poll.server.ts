@@ -105,7 +105,7 @@ async function callMcpTool<T>(
 }
 
 /**
- * Scheduled Chief of Staff relay poller (00:00, 06:00, 12:00, 18:00 UTC).
+ * Chief of Staff relay poller. Woken in the two minutes before a bell scan, and after an approved enqueue. It does not run during the scan.
  * Calls read_messages on /api/public/grok-relay-mcp for thread "main",
  * checks for unanswered Muse guidance, and posts research-only replies via send_message.
  */

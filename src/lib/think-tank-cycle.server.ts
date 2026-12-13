@@ -1,12 +1,11 @@
 /**
- * Four Think Tank reports daily, opened 5 minutes before the 6-hour boundary.
- * Research, fact-check, QC and Chief of Staff record against public reads.
- * Muse is handed the same slot over /mcp/think-tank. No order is placed.
+ * Two Think Tank scans a day, opened 10 minutes before the London and New
+ * York bells. The pipeline finishes before the bell. No order is placed.
  */
 import { createHmac } from "node:crypto";
-import { runSlot } from "@/domain/market-conditions";
 
-import { emptyStages, preMuseStages, scoreShadowIndicators, shadowInputsFromConditions, thinkTankCycleSlot, type IndicatorShadowInput } from "@/domain/muse-qc";
+import { executePipeline, type RawSetup } from "@/domain/pipeline-run";
+import { emptyStages, scoreShadowIndicators, shadowInputsFromConditions, thinkTankCycleSlot, type IndicatorShadowInput } from "@/domain/muse-qc";
 
 export interface CycleRunResult {
   readonly ran: boolean;
@@ -23,6 +22,9 @@ export interface ThinkTankCycleIO {
   runMarket(now: number, slot: string): Promise<{ ran: boolean; errors: string[]; complete: boolean }>;
   indicatorRows(slot: string): Promise<readonly { price: number | null; spreadPct: number | null }[]>;
   dispatch(payload: Record<string, unknown>): Promise<{ sent: boolean }>;
+  readSetups?(slot: string): Promise<readonly RawSetup[]>;
+  fileOfferings?(rows: readonly { findingKey: string; title: string; rationale: string; payload: unknown; timeframe: string }[], bell: string, at: string): Promise<void>;
+  recordLearning?(input: { cycleId: string; passed: number; failed: number; at: string }): Promise<void>;
 }
 
 export async function dispatchMuseCycleWebhook(
@@ -62,6 +64,29 @@ async function defaultIo(): Promise<ThinkTankCycleIO> {
       return { ran: result.ran, errors: result.errors, complete: result.complete };
     },
     indicatorRows: (slot) => store.indicatorRowsForSlot(slot),
+    async readSetups(slot) {
+      const { readSlotSetups } = await import("@/lib/scan-research.server");
+      return readSlotSetups(slot);
+    },
+    async fileOfferings(rows, bell, at) {
+      const { filePassedSetup } = await import("@/lib/career-strategy-file.server");
+      for (const row of rows) {
+        await filePassedSetup({
+          recommendationId: "",
+          findingKey: row.findingKey,
+          title: row.title,
+          rationale: row.rationale,
+          payload: row.payload,
+          timeframe: row.timeframe,
+          bell,
+          nowIso: at,
+        });
+      }
+    },
+    async recordLearning(input) {
+      const { recordCycleLearning } = await import("@/lib/learning-records.server");
+      await recordCycleLearning(input);
+    },
     async dispatch(payload) {
       const { publishPositiveGrokReport } = await import("@/lib/grok-report-publisher.server");
       const id = payload["cycle_id"];
@@ -72,7 +97,8 @@ async function defaultIo(): Promise<ThinkTankCycleIO> {
 
 export async function runThinkTankCycleIfDue(now = Date.now(), io?: ThinkTankCycleIO): Promise<CycleRunResult> {
   const slot = thinkTankCycleSlot(now);
-  const sourceSlot = runSlot(Date.parse(slot.scheduledFor));
+  if (!slot.open) return { ran: false, slot: slot.slotKey, status: "not_due", errors: [], webhookSent: false };
+  const sourceSlot = slot.slotKey;
   const port = io ?? (await defaultIo());
   const existing = await port.findCycle(slot.slotKey);
   if (existing) return { ran: false, slot: slot.slotKey, status: existing.status, errors: [], webhookSent: false };
@@ -88,7 +114,7 @@ export async function runThinkTankCycleIfDue(now = Date.now(), io?: ThinkTankCyc
     passed_count: 0,
     sent_back_count: 0,
     stricken_count: 0,
-    report_summary: `Think Tank ${slot.slotKey} is running.`,
+    report_summary: `Think Tank ${slot.bell} scan ${slot.slotKey} is running.`,
   });
   if ("duplicate" in inserted) {
     return { ran: false, slot: slot.slotKey, status: "running", errors: [], webhookSent: false };
@@ -99,34 +125,38 @@ export async function runThinkTankCycleIfDue(now = Date.now(), io?: ThinkTankCyc
     const rows = await port.indicatorRows(sourceSlot);
     const samples: IndicatorShadowInput[] = shadowInputsFromConditions(rows);
     const scorecard = scoreShadowIndicators(samples, 0, at);
-    const stages = preMuseStages(at, {
-      research: "Research read the public 4-hour scan.",
-      fact_check: "Fact-check compared the blocking gates.",
-      qc: "QC recorded the re-check. A flag does not pause a strategy.",
-      chief_of_staff: "Chief of Staff finished the deep check.",
-    });
+    const setups = port.readSetups ? await port.readSetups(sourceSlot) : [];
     const failed = !market.complete && !market.ran && market.errors.length > 0;
+    const pipeline = executePipeline({ at, marketFailed: failed, setups });
     const summary = failed
-      ? "The research cycle failed before the Muse handoff."
-      : "Chief of Staff finished. Muse QC is ready on /mcp/think-tank.";
+      ? "The research cycle failed. Every stage has a verdict."
+      : `Chief of Staff finished before the ${slot.bell} bell. ${pipeline.passed} filed. Senior Technical Analyst 1 routes to the Senior Technical Advisor.`;
     await port.updateCycle(inserted.id, {
-      status: failed ? "failed" : "awaiting_muse",
-      stages,
+      status: failed ? "failed" : "completed",
+      stages: pipeline.stages,
       raw_source_refs: sourceRefs(sourceSlot),
       live_indicator_scorecard: scorecard,
       report_summary: summary,
-      completed_at: failed ? at : null,
+      passed_count: pipeline.passed,
+      completed_at: at,
     });
+    if (!failed && port.fileOfferings && pipeline.filings.length) {
+      await port.fileOfferings(pipeline.filings, slot.bell, at);
+    }
+    if (port.recordLearning) {
+      await port.recordLearning({ cycleId: inserted.id, passed: pipeline.passed, failed: pipeline.failed, at });
+    }
     if (failed) return { ran: true, slot: slot.slotKey, status: "failed", errors: market.errors, webhookSent: false };
     const webhook = await port.dispatch({
-      event: "think_tank_awaiting_muse",
+      event: "think_tank_cycle_completed",
       slot_key: slot.slotKey,
       scheduled_for: slot.scheduledFor,
       cycle_id: inserted.id,
+      bell: slot.bell,
       mcp_path: "/mcp/think-tank",
     });
     if (webhook.sent) await port.updateCycle(inserted.id, { muse_notified_at: new Date().toISOString() });
-    return { ran: true, slot: slot.slotKey, status: "awaiting_muse", errors: market.errors, webhookSent: webhook.sent };
+    return { ran: true, slot: slot.slotKey, status: "completed", errors: market.errors, webhookSent: webhook.sent };
   } catch (error) {
     const message = error instanceof Error ? error.message : "The cycle did not finish.";
     await port.updateCycle(inserted.id, { status: "failed", report_summary: message, completed_at: new Date().toISOString() }).catch(() => undefined);

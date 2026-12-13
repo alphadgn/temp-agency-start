@@ -216,7 +216,7 @@ describe("directive notify backfill", () => {
     expect(rule).toContain("There is no delete status.");
     expect(rule).toContain("The Chief's relay tools do not have `update_directive_status`");
     expect(spec).toContain("the chief executioner inside Grokbot");
-    expect(spec).toContain("She does not write code herself.");
+    expect(spec).toContain("He does not write code himself.");
     expect(spec).not.toContain("The Chief stays text-only by design.");
   });
 
@@ -230,7 +230,8 @@ describe("directive notify backfill", () => {
     expect(reconcile).not.toContain("backfillUnnotifiedDirectives");
     expect(reconcile).not.toContain("scheduleDirectiveWebhook");
     expect(scheduled).toContain("pollChiefOfStaffRelay");
-    expect(scheduled).toContain("00:00, 06:00, 12:00, 18:00 UTC");
+    expect(scheduled).toContain("48,50 6,7 * * *");
+    expect(scheduled).not.toContain("00:00, 06:00, 12:00, 18:00 UTC");
     expect(poller).toContain("backfillUnnotifiedDirectives");
     expect(service).toContain("if (row.inserted) scheduleDirectiveWebhook(row)");
     expect(webhook).toContain("DIRECTIVE_WEBHOOK_URL");

@@ -82,7 +82,7 @@ export function MarketConditionsList({
       </div>
       {rows.length === 0 ? (
         <p className="mt-3 border-2 border-line bg-bg-sunk p-3 text-sm">
-          No reading yet. The first one arrives with the next 4-hour run.
+          No reading yet. The first one arrives with the next opening-bell scan.
         </p>
       ) : visible.length === 0 ? (
         <p className="mt-3 border-2 border-line bg-bg-sunk p-3 text-sm">

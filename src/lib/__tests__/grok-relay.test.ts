@@ -547,7 +547,9 @@ describe("isolated research relay", () => {
     expect(posts).toEqual([pending.request_id]);
     const scheduled = readFileSync(new URL("../../routes/api/public/cron/chief-of-staff-relay.ts", import.meta.url), "utf8");
     expect(scheduled).toContain("pollChiefOfStaffRelay");
-    expect(scheduled).toContain("00:00, 06:00, 12:00, 18:00 UTC");
+    expect(scheduled).toContain("48,50 6,7 * * *");
+    expect(scheduled).toContain("18,20 13,14 * * *");
+    expect(scheduled).not.toContain("00:00, 06:00, 12:00, 18:00 UTC");
     expect(scheduled).not.toContain("maxPerRun");
     vi.unstubAllGlobals();
     vi.unstubAllEnvs();

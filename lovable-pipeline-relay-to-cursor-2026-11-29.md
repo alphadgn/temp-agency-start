@@ -2,7 +2,7 @@
 
 ## Role correction — Chief as chief executioner
 
-The Chief of Staff is the chief executioner inside Grokbot. She directs Grokbot, and Grokbot executes. She does not write code herself. Execution runs through Grokbot/Cursor. A directive she issues with `send_message` (`sender: chief_of_staff`, `kind: implementation_directive`, a new `request_id`) writes one `implementation_directives` row. That row is the command. It does not require a Muse relay message or a human gate. She never claims implementation until Grokbot has completed and verified it. She owns stale rows. When she directs a close, Grokbot calls `update_directive_status` on the holder MCP. Duplicates close as `failed`. There is no delete status. Her relay tools do not receive `update_directive_status`. The sections below that describe the 2026-11-29 build keep their history. Where they state her current role, this correction replaces research-only acknowledgement.
+The Chief of Staff is the chief executioner inside Grokbot. She directs Grokbot, and Grokbot executes. He does not write code himself. Execution runs through Grokbot/Cursor. A directive she issues with `send_message` (`sender: chief_of_staff`, `kind: implementation_directive`, a new `request_id`) writes one `implementation_directives` row. That row is the command. It does not require a Muse relay message or a human gate. She never claims implementation until Grokbot has completed and verified it. She owns stale rows. When she directs a close, Grokbot calls `update_directive_status` on the holder MCP. Duplicates close as `failed`. There is no delete status. Her relay tools do not receive `update_directive_status`. The sections below that describe the 2026-11-29 build keep their history. Where they state her current role, this correction replaces research-only acknowledgement.
 
 ## 0. WHY THIS EXISTS — THE DIAGNOSIS (READ FIRST)
 
@@ -28,7 +28,7 @@ A closed, automatic loop: **Muse → relay → outbox → Cursor (via the holder
 ### 0.4 Hard rules for this build (do not break them)
 
 - **House rules for the relay stay in force** (`src/lib/mcp/grok-relay/AGENTS.md`): relay tools stay behind the route's independent bearer check. A Muse `send_message` with an explicit approval attestation claims a unique `request_id` and calls xAI. A Chief `implementation_directive` claims a `request_id`, writes one outbox row, and does not call xAI. Relay message records stay immutable. Duplicate retries return the stored result, never a duplicate research call.
-- **The Chief is the chief executioner inside Grokbot.** She directs by writing one outbox row. She does not write code herself. Execution runs through Grokbot/Cursor. Her relay tools do not include `update_directive_status`.
+- **The Chief is the chief executioner inside Grokbot.** She directs by writing one outbox row. He does not write code himself. Execution runs through Grokbot/Cursor. Her relay tools do not include `update_directive_status`.
 - **Research guidance flow is untouched.** The Chief keeps reviewing Think Tank setups exactly as today. Muse implementation directives stay a separate lane beside that research. A Chief command is a third lane on the same outbox.
 - **Muse approval still gates Muse directives.** An implementation directive from Muse enters the outbox only as an approved Muse message (`approved=true`, `approval_note`, unique `request_id`). A Chief directive does not pass through Muse or a human gate. Her directive is sufficient authority to act.
 - **Trading boundaries unchanged.** Nothing here places, approves, or cancels trades, changes trading state, or touches credentials.
@@ -79,7 +79,7 @@ When an approved Muse message with the implementation-directive marker is stored
 
 ### 1.4 The Chief's role
 
-`GROK_RESEARCH_INSTRUCTIONS` (`src/domain/grok-relay.ts`) states the chief-executioner role. She directs Grokbot and Grokbot executes. She does not write code herself. Execution runs through Grokbot/Cursor. She never claims implementation until Grokbot has completed and verified it.
+`GROK_RESEARCH_INSTRUCTIONS` (`src/domain/grok-relay.ts`) states the chief-executioner role. She directs Grokbot and Grokbot executes. He does not write code himself. Execution runs through Grokbot/Cursor. She never claims implementation until Grokbot has completed and verified it.
 
 When a Muse message is an implementation directive, she still acknowledges receipt, states the outbox id and status, and states that implementation is done by Grokbot through the outbox. She does not claim code was written, filed, amended, or deployed, and she does not claim a build result she did not observe. That reply is the audit trail in the thread. The outbox row is the source of truth for status.
 

@@ -2,14 +2,16 @@ import { readFileSync } from "node:fs";
 
 import { describe, expect, it } from "vitest";
 
-import { chiefAmendmentProblem, chiefPassFiling, museCopyDecision } from "../career-filing";
+import { chiefAmendmentProblem, chiefPassFiling, improvementRoute, museCopyDecision } from "../career-filing";
 
 describe("chief pass filing", () => {
   it("files a paper setup and does not wait for a holder", () => {
     const filing = chiefPassFiling({ findingKey: "top20:BTC", title: "BTC dip", rationale: "Public marks only.", payload: { pair: "BTC" } });
     expect(filing.status).toBe("filed");
     expect(filing.holderApprovalRequired).toBe(false);
-    expect(filing.file).toMatchObject({ armed: false, mode: "paper", paperOnly: true });
+    expect(filing.file).toMatchObject({ armed: false, mode: "paper", paperOnly: true, books: ["paper", "live"], offerLive: true });
+    expect(improvementRoute("senior_technical_analyst_1")).toBe("advisor");
+    expect(improvementRoute("senior_technical_advisor")).toBe("chief");
     expect(filing.museCopy.status).toBe("muse_review");
   });
 

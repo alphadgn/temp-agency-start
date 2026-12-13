@@ -1,6 +1,9 @@
 import { z } from "zod";
 
-export const CHIEF_OF_STAFF_POLL_CRON = "0 0,6,12,18 * * *";
+/** Listener wakes at the minute before each bell scan. The other hour is the other daylight-saving offset and the handler ignores it. */
+export const LONDON_BELL_WAKE_CRON = "48,50 6,7 * * *";
+export const NEW_YORK_BELL_WAKE_CRON = "18,20 13,14 * * *";
+export const CHIEF_OF_STAFF_POLL_CRON = LONDON_BELL_WAKE_CRON;
 
 export const relayThread = z.string().trim().min(1).max(80).default("main");
 export const sendGrokMessageSchema = z.object({
