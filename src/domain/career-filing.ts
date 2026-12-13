@@ -1,15 +1,27 @@
 /**
- * Chief pass filing. A pass files a paper setup immediately.
- * The holder is not an approval step. The file cannot be armed.
+ * Chief pass filing. A pass is offered immediately for both the paper book
+ * and the live presentation. The file cannot be armed and places no order.
+ * The holder is not an approval step.
  */
 
 export interface FiledSetup {
   readonly findingKey: string;
   readonly title: string;
-  readonly setup: { readonly rationale: string; readonly payload: unknown; readonly armed: false; readonly mode: "paper"; readonly paperOnly: true };
+  readonly setup: {
+    readonly rationale: string;
+    readonly payload: unknown;
+    readonly armed: false;
+    readonly mode: "paper";
+    readonly paperOnly: true;
+    readonly offeredBooks: "paper_and_live";
+    readonly placesOrders: false;
+  };
   readonly armed: false;
   readonly mode: "paper";
   readonly paperOnly: true;
+  readonly offeredBooks: "paper_and_live";
+  readonly placesOrders: false;
+  readonly listing: "current";
 }
 
 export function chiefPassFiling(input: { readonly findingKey: string; readonly title: string; readonly rationale: string; readonly payload: unknown }): {
@@ -29,9 +41,20 @@ export function chiefPassFiling(input: { readonly findingKey: string; readonly t
       armed: false,
       mode: "paper",
       paperOnly: true,
-      setup: { rationale: input.rationale, payload: input.payload, armed: false, mode: "paper", paperOnly: true },
+      offeredBooks: "paper_and_live",
+      placesOrders: false,
+      listing: "current",
+      setup: {
+        rationale: input.rationale,
+        payload: input.payload,
+        armed: false,
+        mode: "paper",
+        paperOnly: true,
+        offeredBooks: "paper_and_live",
+        placesOrders: false,
+      },
     },
-    museCopy: { status: "muse_review", title: `Muse review: ${input.title}`.slice(0, 200) },
+    museCopy: { status: "muse_review", title: `Senior Technical Advisor review: ${input.title}`.slice(0, 200) },
   };
 }
 

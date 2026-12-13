@@ -23,6 +23,7 @@ import {
   factCheckScan,
   gradeDeepCheck,
   qcScan,
+  qcVerdict,
   scanListRowFromStored,
   visibleScanRows,
 } from "@/domain/scan-pipeline";
@@ -256,7 +257,14 @@ describe("checklist gates", () => {
           : check,
       ),
     };
-    expect(factCheckScan(base, tampered).status).toBe("blocked");
+    const corrected = factCheckScan(base, tampered);
+    expect(corrected.status).toBe("passed");
+    expect(corrected.corrections.some((item) => item.id === "spread")).toBe(true);
+    expect(corrected.checklist.checks.find((check) => check.id === "spread")?.state).toBe(
+      claimed.checks.find((check) => check.id === "spread")?.state,
+    );
+    expect(factCheckScan(base, { ...claimed, checks: [] }).status).toBe("dropped");
+    expect(qcVerdict(corrected.checklist).status).toBe(claimed.setup ? "passed" : "failed");
     expect(factCheckScan(base, claimed).status).toBe("passed");
     expect(qcScan({ status: "blocked", reasons: ["spread"] }, 0)).toEqual({
       status: "failed_recheck",

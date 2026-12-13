@@ -21,9 +21,18 @@ import {
 
 export { filterAdmittedScanAssets, findingKeyForAsset, isFindingBlockedFromThinkTank };
 
+export interface FactCorrection {
+  readonly id: string;
+  readonly recorded: string;
+  readonly corrected: string;
+  readonly source: string;
+}
+
 export interface FactCheck {
-  readonly status: "passed" | "blocked";
+  readonly status: "passed" | "dropped";
   readonly reasons: readonly string[];
+  readonly corrections: readonly FactCorrection[];
+  readonly checklist: ScanChecklist;
 }
 
 export interface QcResult {
@@ -41,21 +50,55 @@ export interface DeepGrade {
 
 const BLOCKING = ["base", "spread", "reward_risk"] as const;
 
-/** Recomputes the checklist from the same inputs and compares the blocking gates. */
+/**
+ * Recomputes every gate from the stored public evidence. A present value that
+ * does not match is replaced and the correction is recorded. A missing packet
+ * is dropped. There is no send-back verdict.
+ */
 export function factCheckScan(input: ChecklistInput, claimed: ScanChecklist): FactCheck {
+  if (!claimed.checks.length) {
+    return {
+      status: "dropped",
+      reasons: ["The evidence packet is missing."],
+      corrections: [],
+      checklist: claimed,
+    };
+  }
   const fresh = evaluateChecklist(input);
+  const corrections: FactCorrection[] = [];
+  const checks = claimed.checks.map((check) => {
+    const next = fresh.checks.find((item) => item.id === check.id);
+    if (!next || next.state === check.state) return check;
+    corrections.push({
+      id: check.id,
+      recorded: String(check.state),
+      corrected: String(next.state),
+      source: "recomputed from the stored public evidence",
+    });
+    return next;
+  });
+  return {
+    status: "passed",
+    reasons: [],
+    corrections,
+    checklist: {
+      ...fresh,
+      checks,
+      reason: corrections.length
+        ? `Fact Checker corrected ${corrections.map((item) => item.id).join(", ")}.`
+        : fresh.reason,
+    },
+  };
+}
+
+/** QC judges the fact-checked setup. It does not correct or fill a value. */
+export function qcVerdict(checklist: ScanChecklist): { readonly status: "passed" | "failed"; readonly reasons: readonly string[] } {
   const reasons: string[] = [];
   for (const id of BLOCKING) {
-    const recorded = claimed.checks.find((check) => check.id === id)?.state;
-    const recomputed = fresh.checks.find((check) => check.id === id)?.state;
-    if (recorded !== recomputed)
-      reasons.push(
-        `${id} recorded ${recorded ?? "missing"}, recomputed ${recomputed ?? "missing"}.`,
-      );
+    const state = checklist.checks.find((check) => check.id === id)?.state;
+    if (state !== "pass") reasons.push(`${id} is ${state ?? "missing"}`);
   }
-  if (fresh.setup !== claimed.setup)
-    reasons.push("The setup bit does not match the recomputed gates.");
-  return { status: reasons.length ? "blocked" : "passed", reasons };
+  return { status: reasons.length ? "failed" : "passed", reasons };
 }
 
 /**
@@ -63,7 +106,7 @@ export function factCheckScan(input: ChecklistInput, claimed: ScanChecklist): Fa
  * retires the setup. Retirement sticks: callers pass the previous status.
  */
 export function qcScan(
-  fact: FactCheck,
+  fact: { readonly status: string; readonly reasons: readonly string[] },
   previousFails: number,
   previousStatus: QcResult["status"] | null = null,
 ): QcResult {

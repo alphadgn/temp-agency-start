@@ -216,7 +216,7 @@ describe("directive notify backfill", () => {
     expect(rule).toContain("There is no delete status.");
     expect(rule).toContain("The Chief's relay tools do not have `update_directive_status`");
     expect(spec).toContain("the chief executioner inside Grokbot");
-    expect(spec).toContain("She does not write code herself.");
+    expect(spec).toContain("He does not write code himself.");
     expect(spec).not.toContain("The Chief stays text-only by design.");
   });
 

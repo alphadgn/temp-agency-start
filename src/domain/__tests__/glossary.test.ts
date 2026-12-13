@@ -60,9 +60,8 @@ describe("trading glossary", () => {
       expect(term?.sources, name).toEqual([]);
       expect(term?.body.includes("Calc:"), name).toBe(false);
     }
-    expect(findTerm(g, "Senior Technical Analyst")!.def).toContain(
-      "Senior Technical Analysis Advisor & Chief of Staff Liaison",
-    );
+    expect(findTerm(g, "Senior Technical Analyst")!.def).toContain("Senior Technical Analyst 1");
+    expect(findTerm(g, "Senior Technical Analyst")!.def).toContain("Senior Technical Advisor");
     expect(findTerm(g, "Lead Technical Analyst")!.def).toContain("promotion target");
     expect(findTerm(g, "Where each applies")!.def).toContain(
       "Both hierarchies stay relevant and separate",

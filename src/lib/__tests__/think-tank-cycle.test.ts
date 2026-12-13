@@ -39,18 +39,18 @@ describe("think tank cycle", () => {
   it("runs once per slot and does not run the scan again", async () => {
     const port = io();
     const first = await runThinkTankCycleIfDue(now, port);
-    expect(first).toMatchObject({ ran: true, slot: thinkTankCycleSlot(now).slotKey, status: "awaiting_muse", webhookSent: true });
+    expect(first).toMatchObject({ ran: true, slot: thinkTankCycleSlot(now).slotKey, status: "completed", webhookSent: true });
     expect(port.calls.filter((call) => call === "market")).toHaveLength(1);
     const second = await runThinkTankCycleIfDue(now, io({
       async findCycle() {
-        return { id: "cycle-1", status: "awaiting_muse" };
+        return { id: "cycle-1", status: "completed" };
       },
       async runMarket() {
         throw new Error("should not scan again");
       },
     }));
     expect(second.ran).toBe(false);
-    expect(second.status).toBe("awaiting_muse");
+    expect(second.status).toBe("completed");
     const idle = await runThinkTankCycleIfDue(Date.parse("2026-11-07T12:00:00.000Z"), io({
       async runMarket() {
         throw new Error("should not scan outside a bell window");
@@ -80,7 +80,7 @@ describe("think tank cycle", () => {
       },
     });
     const cycle = await runThinkTankCycleIfDue(now, port);
-    expect(cycle.status).toBe("awaiting_muse");
+    expect(cycle.status).toBe("completed");
     expect(cycle.webhookSent).toBe(false);
   });
 });

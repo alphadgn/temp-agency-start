@@ -68,7 +68,13 @@ function stageMap(value: unknown): StageMap {
     const status = stage["status"];
     base[id] = {
       status:
-        status === "running" || status === "completed" || status === "failed" || status === "awaiting"
+        status === "running" ||
+        status === "completed" ||
+        status === "failed" ||
+        status === "awaiting" ||
+        status === "returned_for_revision" ||
+        status === "blocked" ||
+        status === "not_applicable"
           ? status
           : "pending",
       started_at: typeof stage["started_at"] === "string" ? stage["started_at"] : null,

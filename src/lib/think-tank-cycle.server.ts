@@ -106,18 +106,34 @@ export async function runThinkTankCycleIfDue(now = Date.now(), io?: ThinkTankCyc
     const rows = await port.indicatorRows(sourceSlot);
     const samples: IndicatorShadowInput[] = shadowInputsFromConditions(rows);
     const scorecard = scoreShadowIndicators(samples, 0, at);
-    const stages = preMuseStages(at, {
-      research: "Research read the public bell scan.",
-      fact_check: "Fact-check compared the blocking gates.",
-      qc: "QC recorded the re-check. A flag does not pause a strategy.",
-      chief_of_staff: "Chief of Staff finished the deep check.",
-    });
     const failed = !market.complete && !market.ran && market.errors.length > 0;
+    const stages = preMuseStages(at, failed
+      ? {
+          research: "Researcher did not finish. Forced verdict: failed.",
+          fact_check: "Fact Checker had no packet. Forced verdict: not applicable.",
+          qc: "QC had no verified setup. Forced verdict: not applicable.",
+          chief_of_staff: "Chief of Staff forced a verdict: failed. The cycle does not end undecided.",
+          senior_technical_analyst_1: "Senior Technical Analyst 1 did not hold the cycle. Forced verdict: not applicable.",
+        }
+      : {
+          research: "Researcher built the packets from the bell scan.",
+          fact_check: "Fact Checker recomputed the stored evidence and corrected present values that did not match.",
+          qc: "QC judged PASS or FAIL. QC did not correct a value.",
+          chief_of_staff: "Chief of Staff passed or failed every setup. A pass is offered now.",
+          senior_technical_analyst_1: "Senior Technical Analyst 1 reviewed in parallel. Improvements route only to the Senior Technical Advisor.",
+        });
+    if (failed) {
+      stages.research = { ...stages.research, status: "failed" };
+      stages.fact_check = { ...stages.fact_check, status: "not_applicable" };
+      stages.qc = { ...stages.qc, status: "not_applicable" };
+      stages.chief_of_staff = { ...stages.chief_of_staff, status: "failed" };
+      stages.senior_technical_analyst_1 = { ...stages.senior_technical_analyst_1, status: "not_applicable" };
+    }
     const summary = failed
-      ? "The research cycle failed before the bell."
-      : "Chief of Staff finished. The external advisor reviews after the bell on /mcp/think-tank.";
+      ? "The research cycle failed before the bell. Every stage has a verdict."
+      : "Chief of Staff finished. Passing setups are offered now. The Senior Technical Advisor reviews after the bell.";
     await port.updateCycle(inserted.id, {
-      status: failed ? "failed" : "awaiting_muse",
+      status: failed ? "failed" : "completed",
       stages,
       raw_source_refs: sourceRefs(sourceSlot),
       live_indicator_scorecard: scorecard,
@@ -126,14 +142,14 @@ export async function runThinkTankCycleIfDue(now = Date.now(), io?: ThinkTankCyc
     });
     if (failed) return { ran: true, slot: slot.slotKey, status: "failed", errors: market.errors, webhookSent: false };
     const webhook = await port.dispatch({
-      event: "think_tank_awaiting_muse",
+      event: "think_tank_offered",
       slot_key: slot.slotKey,
       scheduled_for: slot.scheduledFor,
       cycle_id: inserted.id,
       mcp_path: "/mcp/think-tank",
     });
     if (webhook.sent) await port.updateCycle(inserted.id, { muse_notified_at: new Date().toISOString() });
-    return { ran: true, slot: slot.slotKey, status: "awaiting_muse", errors: market.errors, webhookSent: webhook.sent };
+    return { ran: true, slot: slot.slotKey, status: "completed", errors: market.errors, webhookSent: webhook.sent };
   } catch (error) {
     const message = error instanceof Error ? error.message : "The cycle did not finish.";
     await port.updateCycle(inserted.id, { status: "failed", report_summary: message, completed_at: new Date().toISOString() }).catch(() => undefined);

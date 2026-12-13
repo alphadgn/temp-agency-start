@@ -129,6 +129,17 @@ export function scanInProgress(now: number): boolean {
   return activeScan(now) !== null;
 }
 
+/** The bell after the scan in progress, which is when the current offering leaves the front view. */
+export function offeringUntil(now: number): number {
+  const active = activeScan(now);
+  const after = active ? active.bellMs : now;
+  const upcoming = sessionsNear(Math.max(now, after))
+    .map((session) => session.bellMs)
+    .filter((bell) => bell > after)
+    .sort((a, b) => a - b);
+  return upcoming[0] ?? after + 6 * 60 * 60 * 1000;
+}
+
 export function nextScan(now: number): BellSession {
   const upcoming = sessionsNear(now)
     .filter((session) => session.scanStartMs > now)

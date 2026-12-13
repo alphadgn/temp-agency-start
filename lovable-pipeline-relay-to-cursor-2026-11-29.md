@@ -2,7 +2,7 @@
 
 ## Role correction — Chief as chief executioner
 
-The Chief of Staff is the chief executioner inside Grokbot. She directs Grokbot, and Grokbot executes. She does not write code herself. Execution runs through Grokbot/Cursor. A directive she issues with `send_message` (`sender: chief_of_staff`, `kind: implementation_directive`, a new `request_id`) writes one `implementation_directives` row. That row is the command. It does not require a Muse relay message or a human gate. She never claims implementation until Grokbot has completed and verified it. She owns stale rows. When she directs a close, Grokbot calls `update_directive_status` on the holder MCP. Duplicates close as `failed`. There is no delete status. Her relay tools do not receive `update_directive_status`. The sections below that describe the 2026-11-29 build keep their history. Where they state her current role, this correction replaces research-only acknowledgement.
+The Chief of Staff is the chief executioner inside Grokbot. He directs Grokbot, and Grokbot executes. He does not write code himself. Execution runs through Grokbot/Cursor. A directive he issues with `send_message` (`sender: chief_of_staff`, `kind: implementation_directive`, a new `request_id`) writes one `implementation_directives` row. That row is the command. It does not require a Muse relay message or a human gate. He never claims implementation until Grokbot has completed and verified it. He owns stale rows. When he directs a close, Grokbot calls `update_directive_status` on the holder MCP. Duplicates close as `failed`. There is no delete status. His relay tools do not receive `update_directive_status`. The sections below that describe the 2026-11-29 build keep their history. Where they state his current role, this correction replaces research-only acknowledgement.
 
 ## 0. WHY THIS EXISTS — THE DIAGNOSIS (READ FIRST)
 
@@ -12,7 +12,7 @@ On 2026-11-29 TheRon asked why approved updates sent through the Grok relay neve
 
 1. Muse sends an approved message to the relay (`send_message`, `approved=true`, `approval_note`, unique `request_id`) on thread `"main"`. It is stored as a row in `grok_relay_messages` (`src/lib/grok-relay-store.server.ts`; columns `id, thread, sender, body, kind, request_id, reply_to, cycle_id, approval_note, created_at`). Duplicate `request_id` values are rejected by the unique constraint (error `23505` returns the stored row).
 2. The Chief of Staff poller (`src/lib/chief-of-staff-relay-poll.server.ts`, run by `POST /api/public/cron/chief-of-staff-relay` at `0 0,6,12,18 * * *` UTC) reads unanswered Muse messages via `read_messages`, calls xAI (`src/lib/grok-reply.server.ts`: `POST https://api.x.ai/v1/chat/completions`, model `GROK_RELAY_MODEL || "grok-4.7"`, 45s timeout, `max_tokens` 3000), and posts the text reply back to the thread with `send_message` (`sender: "chief_of_staff"`, `reply_to` = the Muse message id). Then it stops. `maxPerRun` is 5. Its cursor is stored in `service_config` under `chief_of_staff_relay_last_id:<thread>`.
-3. On 2026-11-29 the Chief's instructions were research-only acknowledgement, with no execution tools. That role is replaced. `GROK_RESEARCH_INSTRUCTIONS` now makes her the chief executioner inside Grokbot: she directs, Grokbot executes, she does not write code herself, and she never claims implementation until Grokbot has completed and verified it. She still never places, approves or cancels trades, changes trading state, or accesses credentials.
+3. On 2026-11-29 the Chief's instructions were research-only acknowledgement, with no execution tools. That role is replaced. `GROK_RESEARCH_INSTRUCTIONS` now makes him the chief executioner inside Grokbot: he directs, Grokbot executes, he does not write code himself, and he never claims implementation until Grokbot has completed and verified it. He still never places, approves or cancels trades, changes trading state, or accesses credentials.
 4. That is the whole pipeline. Nothing in the app reads a Chief reply or a Muse directive and sends it to Cursor, writes a file, opens a task, calls a webhook, or touches the repo.
 
 ### 0.2 The three concrete gaps
@@ -28,9 +28,9 @@ A closed, automatic loop: **Muse → relay → outbox → Cursor (via the holder
 ### 0.4 Hard rules for this build (do not break them)
 
 - **House rules for the relay stay in force** (`src/lib/mcp/grok-relay/AGENTS.md`): relay tools stay behind the route's independent bearer check. A Muse `send_message` with an explicit approval attestation claims a unique `request_id` and calls xAI. A Chief `implementation_directive` claims a `request_id`, writes one outbox row, and does not call xAI. Relay message records stay immutable. Duplicate retries return the stored result, never a duplicate research call.
-- **The Chief is the chief executioner inside Grokbot.** She directs by writing one outbox row. She does not write code herself. Execution runs through Grokbot/Cursor. Her relay tools do not include `update_directive_status`.
+- **The Chief is the chief executioner inside Grokbot.** He directs by writing one outbox row. He does not write code himself. Execution runs through Grokbot/Cursor. His relay tools do not include `update_directive_status`.
 - **Research guidance flow is untouched.** The Chief keeps reviewing Think Tank setups exactly as today. Muse implementation directives stay a separate lane beside that research. A Chief command is a third lane on the same outbox.
-- **Muse approval still gates Muse directives.** An implementation directive from Muse enters the outbox only as an approved Muse message (`approved=true`, `approval_note`, unique `request_id`). A Chief directive does not pass through Muse or a human gate. Her directive is sufficient authority to act.
+- **Muse approval still gates Muse directives.** An implementation directive from Muse enters the outbox only as an approved Muse message (`approved=true`, `approval_note`, unique `request_id`). A Chief directive does not pass through Muse or a human gate. His directive is sufficient authority to act.
 - **Trading boundaries unchanged.** Nothing here places, approves, or cancels trades, changes trading state, or touches credentials.
 - **No new manual step.** If any step in the finished loop needs a person to re-send, re-paste, re-explain, or manually check a directive, that step is not done.
 
@@ -79,11 +79,11 @@ When an approved Muse message with the implementation-directive marker is stored
 
 ### 1.4 The Chief's role
 
-`GROK_RESEARCH_INSTRUCTIONS` (`src/domain/grok-relay.ts`) states the chief-executioner role. She directs Grokbot and Grokbot executes. She does not write code herself. Execution runs through Grokbot/Cursor. She never claims implementation until Grokbot has completed and verified it.
+`GROK_RESEARCH_INSTRUCTIONS` (`src/domain/grok-relay.ts`) states the chief-executioner role. He directs Grokbot and Grokbot executes. He does not write code himself. Execution runs through Grokbot/Cursor. He never claims implementation until Grokbot has completed and verified it.
 
-When a Muse message is an implementation directive, she still acknowledges receipt, states the outbox id and status, and states that implementation is done by Grokbot through the outbox. She does not claim code was written, filed, amended, or deployed, and she does not claim a build result she did not observe. That reply is the audit trail in the thread. The outbox row is the source of truth for status.
+When a Muse message is an implementation directive, he still acknowledges receipt, states the outbox id and status, and states that implementation is done by Grokbot through the outbox. He does not claim code was written, filed, amended, or deployed, and he does not claim a build result he did not observe. That reply is the audit trail in the thread. The outbox row is the source of truth for status.
 
-A command she issues herself is `send_message` with `sender: chief_of_staff`, `kind: implementation_directive`, and a new `request_id`. The relay row is stored as kind `message` because the relay kind check has no directive value. The outbox row is the command.
+A command he issues himself is `send_message` with `sender: chief_of_staff`, `kind: implementation_directive`, and a new `request_id`. The relay row is stored as kind `message` because the relay kind check has no directive value. The outbox row is the command.
 
 ### 1.5 The reader — expose the outbox on the holder MCP server
 

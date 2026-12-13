@@ -7,10 +7,15 @@ import { chiefAmendmentProblem, chiefPassFiling } from "@/domain/career-filing";
 type DbError = { message: string; code?: string } | null;
 type Result = { data: unknown; error: DbError };
 
+interface Filter extends Promise<Result> {
+  eq(column: string, value: string): Filter;
+  neq(column: string, value: string): Filter;
+}
+
 interface Table {
   insert(values: Record<string, unknown>): { select(columns: string): Promise<Result> };
-  update(values: Record<string, unknown>): { eq(column: string, value: string): Promise<Result> };
-  delete(): { eq(column: string, value: string): { eq(column: string, value: string): Promise<Result> } };
+  update(values: Record<string, unknown>): Filter;
+  delete(): Filter;
   select(columns: string): { order(column: string, options: { ascending: boolean }): { limit(count: number): Promise<Result> } };
 }
 
@@ -25,10 +30,17 @@ export async function filePassedSetup(input: {
   readonly title: string;
   readonly rationale: string;
   readonly payload: unknown;
+  readonly timeframeUntil?: string;
 }): Promise<void> {
   const filing = chiefPassFiling(input);
   const client = await db();
-  const { error } = await client.from("think_tank_strategy_files").insert({
+  const now = new Date().toISOString();
+  await client.from("think_tank_strategy_files").update({
+    listing: "archive",
+    archived_at: now,
+    age_stamp: now,
+  }).eq("listing", "current").neq("finding_key", filing.file.findingKey);
+  const row = {
     finding_key: filing.file.findingKey,
     recommendation_id: input.recommendationId,
     title: filing.file.title,
@@ -36,8 +48,60 @@ export async function filePassedSetup(input: {
     armed: false,
     mode: "paper",
     paper_only: true,
+    offered_books: "paper_and_live",
+    places_orders: false,
+    listing: "current",
+    presented_at: now,
+    timeframe_until: input.timeframeUntil ?? null,
+    archived_at: null,
+    age_stamp: null,
+  };
+  const { error } = await client.from("think_tank_strategy_files").insert(row).select("id");
+  if (error?.code === "23505") {
+    const updated = await client.from("think_tank_strategy_files").update(row).eq("finding_key", filing.file.findingKey);
+    if (updated.error) throw new Error(updated.error.message);
+    return;
+  }
+  if (error) throw new Error(error.message);
+}
+
+/** Chief pass offering. Paper execution stays unarmed. Both books are the presentation. */
+export async function offerPassedSetup(input: {
+  readonly findingKey: string;
+  readonly title: string;
+  readonly rationale: string;
+  readonly payload: unknown;
+  readonly timeframeUntil: string;
+  readonly corrections: readonly { id: string; recorded: string; corrected: string; source: string }[];
+}): Promise<void> {
+  const client = await db();
+  const { data, error } = await client.from("think_tank_recommendations").insert({
+    finding_key: input.findingKey,
+    kind: "qc_verdict",
+    status: "filed",
+    title: input.title,
+    rationale: input.rationale,
+    payload: input.payload ?? {},
+    fail_count: 0,
+    blocked_from_reentry: false,
   }).select("id");
-  if (error && error.code !== "23505") throw new Error(error.message);
+  if (error) throw new Error(error.message);
+  const recommendationId = Array.isArray(data) && data[0] && typeof data[0] === "object" && typeof (data[0] as { id?: unknown }).id === "string"
+    ? (data[0] as { id: string }).id
+    : "";
+  await filePassedSetup({ ...input, recommendationId });
+  if (input.corrections.length === 0 || !recommendationId) return;
+  const note = await client.from("think_tank_recommendations").insert({
+    finding_key: input.findingKey,
+    kind: "recommendation",
+    status: "pending",
+    title: `Senior Technical Analyst 1: ${input.title}`.slice(0, 200),
+    rationale: "Improvements route only to the Senior Technical Advisor.",
+    payload: { route: "senior_technical_advisor", corrections: input.corrections },
+    fail_count: 0,
+    blocked_from_reentry: false,
+  }).select("id");
+  if (note.error) throw new Error(note.error.message);
 }
 
 export async function closeMuseReviewCopy(findingKey: string): Promise<void> {

@@ -470,6 +470,13 @@
       "when": 1796685600000,
       "tag": "0066_researcher_indicator_readings",
       "breakpoints": true
+    },
+    {
+      "idx": 67,
+      "version": "7",
+      "when": 1796700000000,
+      "tag": "0067_strategy_file_offering",
+      "breakpoints": true
     }
   ]
 }

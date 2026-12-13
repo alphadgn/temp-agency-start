@@ -11,7 +11,9 @@ import {
   type ResearcherPacket,
 } from "@/domain/researcher-packet";
 import { buildPairAnalysis, type PairAnalysis } from "@/domain/review-suite";
-import { applyQc, factCheckScan, gradeDeepCheck, qcScan } from "@/domain/scan-pipeline";
+import { factCheckScan, gradeDeepCheck, qcVerdict } from "@/domain/scan-pipeline";
+import { findingKeyForAsset } from "@/domain/muse-qc";
+import { offeringUntil } from "@/domain/bell-scan";
 import type { ScanChecklist } from "@/domain/scan-checklist";
 import { SCAN_CHECKLIST } from "@/domain/scan-checklist-config";
 import { thinnerBookQuoteUsd } from "@/domain/kraken-public";
@@ -157,6 +159,17 @@ export async function runMarketConditions(
           : Promise.resolve(null),
       ]);
       for (const failure of side) if (typeof failure === "string") errors.push(failure);
+      if (published.chiefPass && checklist) {
+        const { offerPassedSetup } = await import("@/lib/career-strategy-file.server");
+        await offerPassedSetup({
+          findingKey: findingKeyForAsset(reading.asset),
+          title: `${reading.asset} ${checklist.lean}`.slice(0, 200),
+          rationale: checklist.reason,
+          payload: published.research,
+          timeframeUntil: new Date(offeringUntil(opts.nowFn?.() ?? now)).toISOString(),
+          corrections: published.corrections,
+        }).catch((error: unknown) => errors.push(messageOf(error)));
+      }
     },
   });
   errors.push(...collected.errors);
@@ -215,11 +228,24 @@ function publish(
         severity: null,
         pausesStrategy: false as const,
       },
+      chiefPass: false,
+      corrections: [],
     };
   }
   const fact = factCheckScan(reading.input, reading.checklist);
-  const qc = qcScan(fact, previous?.recheckFails ?? 0, previous?.status ?? null);
-  const checklist = applyQc(reading.checklist, qc);
+  const checked = fact.status === "dropped" ? reading.checklist : fact.checklist;
+  const qc = fact.status === "dropped"
+    ? { status: "failed" as const, reasons: fact.reasons }
+    : qcVerdict(checked);
+  const checklist = qc.status === "passed"
+    ? checked
+    : {
+        ...checked,
+        setup: false as const,
+        lean: "no_trade" as const,
+        entryIdea: null,
+        reason: `FAIL: ${qc.reasons.join(" ")}`,
+      };
   const alignment = (id: "alignment_1h" | "alignment_1d") =>
     reading.checklist?.checks.find((check) => check.id === id)?.state ?? "na";
   const grade = gradeDeepCheck({
@@ -247,14 +273,21 @@ function publish(
     packet: packetRow(
       reading,
       "passed",
-      fact.status === "passed" ? "passed" : "blocked",
+      fact.status === "passed" ? "passed" : "dropped",
       qc.status,
-      qc.recheckFails,
+      previous?.recheckFails ?? 0,
       grade,
       packetResearch,
     ),
     research: packetResearch,
     grade,
+    chiefPass:
+      packetResearch.verdict === "pass" &&
+      fact.status === "passed" &&
+      qc.status === "passed" &&
+      grade.ran &&
+      grade.problems.length === 0,
+    corrections: fact.status === "passed" ? fact.corrections : [],
   };
 }
 

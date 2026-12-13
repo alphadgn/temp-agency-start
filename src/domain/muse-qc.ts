@@ -12,7 +12,19 @@ export const THINK_TANK_LEAD_MS = SCAN_LEAD_MS;
 export const THINK_TANK_REPORT_MIN_TEMPS = 10;
 export const STRIKE_LIMIT = 2;
 
-export const THINK_TANK_STAGES = ["research", "fact_check", "qc", "chief_of_staff", "muse"] as const;
+export const THINK_TANK_STAGES = ["research", "fact_check", "qc", "chief_of_staff", "senior_technical_analyst_1", "muse"] as const;
+
+export const STAGE_STATUSES = [
+  "pending",
+  "running",
+  "completed",
+  "returned_for_revision",
+  "blocked",
+  "failed",
+  "not_applicable",
+  "awaiting",
+] as const;
+export type StageStatus = (typeof STAGE_STATUSES)[number];
 export type ThinkTankStageId = (typeof THINK_TANK_STAGES)[number];
 
 export const RECOMMENDATION_KINDS = [
@@ -57,7 +69,7 @@ export function asJson(value: unknown): JsonValue {
 }
 
 export interface StageRecord {
-  readonly status: "pending" | "running" | "completed" | "failed" | "awaiting";
+  readonly status: StageStatus;
   readonly started_at: string | null;
   readonly completed_at: string | null;
   readonly summary: string;
@@ -104,11 +116,12 @@ export interface IndicatorShadowInput {
 }
 
 const STAGE_LABEL: Record<ThinkTankStageId, string> = {
-  research: "Research",
-  fact_check: "Fact-check",
+  research: "Researcher",
+  fact_check: "Fact Checker",
   qc: "QC",
   chief_of_staff: "Chief of Staff",
-  muse: "Muse",
+  senior_technical_analyst_1: "Senior Technical Analyst 1",
+  muse: "Senior Technical Advisor",
 };
 
 export function stageLabel(id: ThinkTankStageId): string {
@@ -125,6 +138,7 @@ export function emptyStages(): StageMap {
     fact_check: blankStage(),
     qc: blankStage(),
     chief_of_staff: blankStage(),
+    senior_technical_analyst_1: blankStage(),
     muse: blankStage(),
   };
 }
@@ -344,11 +358,18 @@ export function preMuseStages(at: string, summaries: Partial<Record<Exclude<Thin
       metrics: {},
     };
   }
-  stages.muse = {
-    status: "awaiting",
+  stages.senior_technical_analyst_1 = {
+    status: "completed",
     started_at: at,
+    completed_at: at,
+    summary: summaries.senior_technical_analyst_1 ?? "Senior Technical Analyst 1 reviewed in parallel. Improvements route only to the Senior Technical Advisor. The offering was not held.",
+    metrics: {},
+  };
+  stages.muse = {
+    status: "pending",
+    started_at: null,
     completed_at: null,
-    summary: "Waiting for Muse independent QC.",
+    summary: "Senior Technical Advisor reviews after the bell and does not gate the offering.",
     metrics: {},
   };
   return stages;

@@ -102,7 +102,7 @@ function ThinkTankReportsPage() {
               <p className="font-mono text-xs text-ink-muted">{cycle.scheduledFor} · {cycle.status}</p>
               <h2 className="mt-1 text-lg">{cycle.slotKey}</h2>
               {cycle.reportSummary ? <p className="mt-1 text-sm">{cycle.reportSummary}</p> : null}
-              <ol className="mt-3 grid gap-2 sm:grid-cols-5">
+              <ol className="mt-3 grid gap-2 sm:grid-cols-3">
                 {THINK_TANK_STAGES.map((stage, index) => {
                   const record = cycle.stages?.[stage];
                   return (
