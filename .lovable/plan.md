@@ -71,14 +71,14 @@ P1 (block live):
 8. Paper qualification cannot complete (45 days supplied, 12 months required).
 9. Backtest settings and Playbook entries can reach live under existing Automatic authority without forward paper proof.
 
-P2: reject link acts on page load (mail scanners can reject); relay accepts its token in the URL; two trigger functions callable by the anonymous role; Automatic stored in two places (`profiles.automatic`, `unified_trading_configs.execution_mode`); paper guard test checks only top-level imports; stale balance fallback counts as fresh; tournament lease not fenced.
+P2: reject link acts on load (mail scanners can reject); relay accepts its token in the URL; two trigger functions callable by the anonymous role; Automatic stored in two places (`profiles.automatic`, `unified_trading_configs.execution_mode`); paper guard test checks only top-level imports; stale balance fallback counts as fresh.
 
 ## 5. Docs versus code
 
 - "One paper execution path": there are two, plus unused V14.
 - "Pause cancels": only Stop cancels.
 - "Every order passes confirmCore": Robinhood MCP equity and protective exits do not.
-- "Approval links are HMAC and never act on GET": random hashed tokens; reject acts on load.
+- "Approval links never act on GET": reject acts on load.
 - Docs retire the 4/day schedule; it is still the only relay schedule.
 
 ## 6. Target architecture
@@ -93,19 +93,19 @@ Limits: xAI quota belongs to the xAI account, Lovable AI to the workspace, venue
 
 ## 7. Roadmap
 
-Phase 0, repair (no behaviour change): fix migration history, apply 0067, close stuck cycles, revoke anonymous execute, reject needs a click. Accept: a bell slot files an offering. Files: `drizzle/migrations`, `reject/$token.tsx`, `relay-mcp.server.ts`.
+Phase 0, repair: fix migration history, apply 0067, close stuck cycles, revoke anonymous execute, reject needs a click. Accept: a bell slot files an offering. Files: `drizzle/migrations`, `reject/$token.tsx`, `relay-mcp.server.ts`.
 
-Phase 1, risk engine hardening: gate fails closed on read errors, counts pending entries, atomic reservation, re-read before send, unknown-send recovery, stop on partial fill. Accept: a test per item; one gate row per order. Files: `safety-gate.server.ts`, `approval.functions.ts`, `positions.server.ts`, `cron/reconcile-orders.ts`.
+Phase 1, risk engine: gate fails closed, counts pending entries, atomic reservation, re-read before send, unknown-send recovery, stop on partial fill. Accept: a test per item; one gate row per order. Files: `safety-gate.server.ts`, `approval.functions.ts`, `positions.server.ts`, `cron/reconcile-orders.ts`.
 
 Phase 2, canonical trade idea: table, type, adapters from desks, scans and Playbook; dedup tests. Files: new `domain/trade-idea.ts`, migration, `desk-run.server.ts`, `market-conditions.server.ts`, `playbook.server.ts`.
 
-Phase 3, scans: own twice-daily schedule with configurable windows and timezone, run ledger, retry, missed-run catch-up, alert; real disconfirming Fact Checker; per-reading provenance and staleness rejection; expiry recorded. Files: new cron route, `think-tank-cycle.server.ts`, `scan-pipeline.ts`, `researcher-packet.ts`, `bell-offering.server.ts`.
+Phase 3, scans: own twice-daily schedule (configurable windows, timezone), run ledger, retry, missed-run catch-up, alert; disconfirming Fact Checker; per-reading provenance, stale data rejected; expiry recorded. Files: new cron route, `think-tank-cycle.server.ts`, `scan-pipeline.ts`, `researcher-packet.ts`, `bell-offering.server.ts`.
 
 Phase 4, paper: one ledger decision (finish V14 or retire it), partial fills, tier fees on exits, fenced leases. Files: `paper.server.ts`, `paper-tournament.server.ts`, V14 migration.
 
-Phase 5, uploaded history: trade or bar file import with timezone, symbol, duplicate and outlier checks, provenance hash, walk-forward on full history; fix the 45 day reader; staged gate. Files: new `history-import` domain and server files, `suggestion-history.server.ts`, `back2future.server.ts`.
+Phase 5, uploaded history: file import with timezone, symbol, duplicate and outlier checks, provenance hash, walk-forward on full history; fix the 45 day reader; staged gate. Files: new `history-import` domain and server files, `suggestion-history.server.ts`, `back2future.server.ts`.
 
-Phase 6, venues: separate Kraken and Robinhood onboarding screens; Robinhood MCP through `confirmCore` with its own balances, reconcile and exits; Kraken unlock or MCP decision; capped live trial. Files: `live-sections.ts`, `robinhood-mcp-equity.server.ts`, `reconcile-venues.server.ts`, `robinhood-exits.server.ts`, `LiveTradingScreen.tsx`.
+Phase 6, venues: separate onboarding screens; Robinhood MCP through `confirmCore` with its own balances, reconcile and exits; Kraken unlock or MCP; capped live trial. Files: `live-sections.ts`, `robinhood-mcp-equity.server.ts`, `reconcile-venues.server.ts`, `robinhood-exits.server.ts`, `LiveTradingScreen.tsx`.
 
 Phase 7, navigation: regroup existing screens into the six areas; Automatic and kill switch owned by Risk; no redesign. Files: `lib/sections.ts`, `TopNav`, `TradingControl.tsx`.
 
@@ -114,9 +114,9 @@ Test plan per phase: a unit test per rule, the existing kill switch, paper guard
 ## 8. Decisions needed, in order
 
 1. Approve Phase 0 repairs.
-2. Keep the bell times (London 07:50, New York 09:20) or name two windows and a timezone; keep or retire the 4/day relay and 4h scan.
+2. Keep the bell times or name two windows and a timezone; keep or retire the 4/day relay and 4h scan.
 3. Paper ledger: finish V14 or keep the current two.
 4. Upload format: trade list, price bars, or both.
-5. Kraken: stay on direct API or move to an MCP (then what `KRAKEN_MCP_URL` points to), and when to unlock.
-6. Robinhood: sign in through the hosted authorisation screen when Phase 6 starts; equities, crypto or both.
+5. Kraken: direct API or an MCP (then what `KRAKEN_MCP_URL` points to), and when to unlock.
+6. Robinhood: sign in on its hosted screen at Phase 6; equities, crypto or both.
 7. Live trial caps (per trade, daily, total).
