@@ -1740,37 +1740,6 @@ export type Database = {
         }
         Relationships: []
       }
-      temp_live_close_xp: {
-        Row: {
-          closed_at: string
-          live_xp: number
-          net_usd: number
-          ny_day: string
-          position_id: string
-          recorded_at: string
-          token_id: number
-        }
-        ComputedFields: never
-        Insert: {
-          closed_at: string
-          live_xp: number
-          net_usd: number
-          ny_day: string
-          position_id: string
-          recorded_at?: string
-          token_id: number
-        }
-        Update: {
-          closed_at?: string
-          live_xp?: number
-          net_usd?: number
-          ny_day?: string
-          position_id?: string
-          recorded_at?: string
-          token_id?: number
-        }
-        Relationships: []
-      }
       mail_test_limits: {
         Row: {
           key_hash: string
@@ -3794,6 +3763,71 @@ export type Database = {
           id?: string
           ok?: boolean
           source?: string
+        }
+        Relationships: []
+      }
+      temp_live_close_scores: {
+        Row: {
+          closed_at: string
+          forced: boolean
+          live_xp: number
+          net_usd: number
+          position_id: string
+          recorded_at: string
+          token_id: number
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          closed_at: string
+          forced: boolean
+          live_xp: number
+          net_usd: number
+          position_id: string
+          recorded_at?: string
+          token_id: number
+          user_id: string
+        }
+        Update: {
+          closed_at?: string
+          forced?: boolean
+          live_xp?: number
+          net_usd?: number
+          position_id?: string
+          recorded_at?: string
+          token_id?: number
+          user_id?: string
+        }
+        Relationships: []
+      }
+      temp_live_close_xp: {
+        Row: {
+          closed_at: string
+          live_xp: number
+          net_usd: number
+          ny_day: string
+          position_id: string
+          recorded_at: string
+          token_id: number
+        }
+        ComputedFields: never
+        Insert: {
+          closed_at: string
+          live_xp: number
+          net_usd: number
+          ny_day: string
+          position_id: string
+          recorded_at?: string
+          token_id: number
+        }
+        Update: {
+          closed_at?: string
+          live_xp?: number
+          net_usd?: number
+          ny_day?: string
+          position_id?: string
+          recorded_at?: string
+          token_id?: number
         }
         Relationships: []
       }
