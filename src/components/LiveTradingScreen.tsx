@@ -5,6 +5,7 @@ import { useServerFn } from "@tanstack/react-start";
 
 import { DisarmEverything } from "@/components/DisarmEverything";
 import { SectionTabs } from "@/components/SectionTabs";
+import { VenueSurface } from "@/components/VenueSurface";
 import { RobinhoodPanel } from "@/components/RobinhoodPanel";
 import { KrakenPanel } from "@/components/KrakenPanel";
 import { HolderBalanceConfirmation } from "@/components/HolderBalanceConfirmation";
@@ -18,7 +19,7 @@ import type { UnifiedDashboardSnapshot } from "@/lib/unified-config.server";
 import { cn } from "@/lib/utils";
 
 const money = (value: number | null) =>
-  value === null ? "Not loaded" : `$${value.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+  `$${(value ?? 0).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
 const toNum = (value: string): number | null => {
   const trimmed = value.trim();
@@ -67,9 +68,6 @@ export function LiveTradingScreen() {
       <p className="mt-2 max-w-3xl text-sm text-ink-muted">
         Manage trading environment, providers, capital, execution, risk limits, agent authorization, and live activation from one place.
       </p>
-      <div className="mt-4 border-2 border-amber bg-amber/40 p-3 text-sm" role="note">
-        Mocked preview. Sample account figures only, so the layout can be reviewed. Nothing here is a live balance or an order.
-      </div>
       {dash.isLoading ? <p className="mt-6 font-mono text-xs">Loading live trading configuration…</p> : null}
       {dash.isError || (!dash.isLoading && !dash.data) ? (
         <p className="mt-6 font-mono text-xs" role="alert">Could not load live trading configuration.</p>
@@ -109,11 +107,8 @@ function Configurator({
   const sections = snap.sections;
   const signature = JSON.stringify(sections);
   const [environment, setEnvironment] = useState(sections.environmentChoice);
-  const [envOpen, setEnvOpen] = useState(false);
   const [provider, setProvider] = useState<LiveProviderChoice>(sections.providerChoice);
-  const [providerOpen, setProviderOpen] = useState(false);
   const [sizing, setSizing] = useState<SizingMethod>(sections.sizingMethod);
-  const [sizingOpen, setSizingOpen] = useState(false);
   const [maxAllocated, setMaxAllocated] = useState(sections.maxAllocatedCapitalUsd?.toString() ?? "");
   const [reserve, setReserve] = useState(sections.reserveBalanceUsd?.toString() ?? "");
   const [perTrade, setPerTrade] = useState(sections.perTradeAmountUsd?.toString() ?? "");
@@ -252,15 +247,12 @@ function Configurator({
   const buyingPower = onKraken ? snap.balances.krakenFreeCashUsd : snap.balances.robinhoodFreeCashUsd;
   const accountBalance = onKraken ? snap.balances.krakenTotalUsd : null;
 
-  const choiceButton = (selected: boolean, locked: boolean, label: string, detail: string, onPick: () => void) => (
+  const choiceButton = (selected: boolean, label: string, detail: string, onPick: () => void) => (
     <button
       type="button"
-      disabled={locked || (!selected && environment !== null && false)}
+      aria-pressed={selected}
       onClick={onPick}
-      className={cn(
-        "min-h-11 w-full rounded-2xl border-2 p-3 text-left",
-        locked ? "cursor-not-allowed border-line bg-sunk text-ink-muted opacity-60" : selected ? "border-lime bg-lime/20" : "border-line bg-paper opacity-50",
-      )}
+      className={cn("min-h-11 w-full rounded-2xl border-2 p-3 text-left", selected ? "border-lime bg-lime/20" : "border-line bg-paper")}
     >
       <span className="block font-semibold">{label}</span>
       <span className="mt-1 block text-xs text-ink-muted">{detail}</span>
@@ -274,50 +266,36 @@ function Configurator({
       ) : null}
 
       <section className="panel" aria-label="Trading environment">
-        <div className="flex items-center justify-between gap-3">
-          <h2 className="text-lg">Paper or Live</h2>
-          <button type="button" className="min-h-11 text-sm font-semibold text-amber underline" onClick={() => setEnvOpen(true)}>Change</button>
-        </div>
-        <p className="mt-1 text-sm text-ink-muted">Paper is the default. PAPER mode is strictly isolated: fills simulate at live quotes and never touch live venue order endpoints.</p>
+        <h2 className="text-lg">Paper or Live</h2>
+        <p className="mt-1 text-sm text-ink-muted">Paper is the default. PAPER mode is strictly isolated: fills simulate at live quotes and never touch live venue order endpoints. A change takes effect only after Save configuration.</p>
         <div className="mt-3 grid gap-3 sm:grid-cols-2">
-          {choiceButton(environment === "paper" && !envOpen || (envOpen && environment === "paper"), !envOpen && environment !== "paper", "Paper", "Simulated fills. No live order.", () => { if (envOpen || environment === "paper") { setEnvironment("paper"); setEnvOpen(false); } })}
-          <button
-            type="button"
-            disabled={!envOpen && environment !== "live"}
-            onClick={() => { setEnvironment("live"); setEnvOpen(false); }}
-            className={cn("min-h-11 w-full rounded-2xl border-2 p-3 text-left", environment === "live" ? "border-lime bg-lime/20" : "border-line bg-paper opacity-50")}
-          >
-            <span className="block font-semibold">Live</span>
-            <span className="mt-1 block text-xs text-ink-muted">Real funds only after the 12-check activation.</span>
-          </button>
+          {choiceButton(environment === "paper", "Paper", "Simulated fills. No live order.", () => setEnvironment("paper"))}
+          {choiceButton(environment === "live", "Live", "Real funds only after the 12-check activation.", () => setEnvironment("live"))}
         </div>
       </section>
 
       <section className="panel" aria-label="Trading providers">
-        <div className="flex items-center justify-between gap-3">
-          <h2 className="text-lg">Select a provider</h2>
-          <button type="button" className="min-h-11 text-sm font-semibold text-amber underline" onClick={() => setProviderOpen(true)}>Change</button>
-        </div>
+        <h2 className="text-lg">Select a provider</h2>
         <p className="mt-1 text-sm text-ink-muted">Choose Robinhood Agentic or Kraken. Live orders go only to the selected provider; an order for the other one is refused. Kalshi cannot be selected.</p>
         {providerUnsaved ? <p className="mt-2 border-2 border-amber p-2 text-sm" role="status">{providerName} is selected but not saved. Press Save configuration to keep it.</p> : null}
         <div className="mt-3 grid gap-3">
-          <div id="robinhood" className={cn("rounded-2xl border-2 p-4", !onKraken ? "border-lime bg-lime/15" : "border-line")}>
+          <VenueSurface venue="robinhood" as="div" id="robinhood" className={cn("rounded-2xl border-line p-4", !onKraken ? "border-4" : "border-2")}>
             <div className="flex items-start justify-between gap-3">
               <div>
                 <p className="text-xs text-ink-muted">OAuth 2.1 PKCE · MCP</p>
                 <h3 className="text-base font-bold">Robinhood Agentic MCP</h3>
                 <p className="mt-1 text-sm">{snap.balances.robinhoodAgenticConnected ? `Connected. ${snap.balances.robinhoodAgenticAccount ?? "Account authorized."}` : "Not connected."}</p>
-                <p className="text-sm text-ink-muted">Buying power loads from the account. Missing balances stay blank.</p>
+                <p className="text-sm text-ink-muted">Buying power loads from the account. A balance that could not be read shows $0.00.</p>
               </div>
-              <span className={cn("stencil rounded-full px-2 py-1 text-[10px]", !onKraken ? "bg-lime" : "border border-line")}>{!onKraken ? "Selected" : "Off"}</span>
+              <span className={cn("stencil shrink-0 rounded-full border-2 border-line px-2 py-1 text-[10px]", !onKraken ? "bg-ink text-paper" : "")}>{!onKraken ? "Selected" : "Off"}</span>
             </div>
             {onKraken && robinhood.clickable ? (
-              <button type="button" className="stencil mt-3 mr-3 min-h-11 border-2 border-line px-3" onClick={() => { setProvider("robinhood_mcp"); setProviderOpen(false); }}>Use Robinhood Agentic</button>
+              <button type="button" className="stencil mt-3 mr-3 min-h-11 border-2 border-line px-3" onClick={() => setProvider("robinhood_mcp")}>Use Robinhood Agentic</button>
             ) : null}
             <button type="button" className="mt-3 min-h-11 text-sm underline" onClick={() => setShowConnect((value) => !value)}>{showConnect ? "Hide connection" : "Connection"}</button>
             {showConnect ? <div className="mt-3"><RobinhoodPanel /></div> : null}
-          </div>
-          <div id="kraken" className={cn("rounded-2xl border-2 p-4", onKraken ? "border-lime bg-lime/15" : "border-line")}>
+          </VenueSurface>
+          <VenueSurface venue="kraken" as="div" id="kraken" className={cn("rounded-2xl border-line p-4", onKraken ? "border-4" : "border-2")}>
             <div className="flex items-start justify-between gap-3">
               <div className="min-w-0">
                 <p className="text-xs text-ink-muted">API key · spot · limit orders</p>
@@ -329,9 +307,9 @@ function Configurator({
                       ? `Connected. ${snap.balances.krakenAccountLabel ?? "Key saved."}`
                       : `Connected, but the key is not confirmed able to trade. ${snap.balances.krakenAccountLabel ?? ""}`}
                 </p>
-                <p className="text-sm text-ink-muted">{kraken.reason} Free cash: {snap.balances.krakenFreeCashUsd === null ? "not read" : money(snap.balances.krakenFreeCashUsd)}.</p>
+                <p className="text-sm text-ink-muted">{kraken.reason} Free cash: {money(snap.balances.krakenFreeCashUsd)}.</p>
               </div>
-              <span className={cn("stencil shrink-0 rounded-full px-2 py-1 text-[10px]", onKraken ? "bg-lime" : "border border-line")}>{onKraken ? "Selected" : "Off"}</span>
+              <span className={cn("stencil shrink-0 rounded-full border-2 border-line px-2 py-1 text-[10px]", onKraken ? "bg-ink text-paper" : "")}>{onKraken ? "Selected" : "Off"}</span>
             </div>
             <ul className="mt-3 space-y-2" aria-label="Kraken connection methods">
               {KRAKEN_CONNECTION_METHODS.map((method) => (
@@ -342,7 +320,7 @@ function Configurator({
               ))}
             </ul>
             {!onKraken && kraken.clickable ? (
-              <button type="button" className="stencil mt-3 mr-3 min-h-11 border-2 border-line px-3" onClick={() => { setProvider("kraken"); setProviderOpen(false); }}>Use Kraken</button>
+              <button type="button" className="stencil mt-3 mr-3 min-h-11 border-2 border-line px-3" onClick={() => setProvider("kraken")}>Use Kraken</button>
             ) : null}
             <button type="button" className="mt-3 min-h-11 text-sm underline" onClick={() => setShowKrakenConnect((value) => !value)}>{showKrakenConnect ? "Hide connection" : "Connection"}</button>
             {showKrakenConnect ? (
@@ -351,20 +329,25 @@ function Configurator({
                 <HolderBalanceConfirmation venue="kraken" />
               </div>
             ) : null}
-          </div>
-          <div className="rounded-2xl border-2 border-line bg-sunk p-4 opacity-60" aria-disabled="true">
-            <h3 className="text-base font-bold text-ink-muted">Kalshi</h3>
-            <p className="mt-1 text-sm text-ink-muted">{kalshi.reason} Greyed out and unclickable.</p>
-          </div>
+          </VenueSurface>
+          <VenueSurface venue="kalshi" as="div" className="rounded-2xl border-2 border-line p-4" >
+            <div className="flex items-start justify-between gap-3" aria-disabled="true">
+              <div className="min-w-0">
+                <h3 className="text-base font-bold">Kalshi</h3>
+                <p className="mt-1 text-sm">{kalshi.reason} It cannot be selected here.</p>
+              </div>
+              <span className="stencil shrink-0 rounded-full border-2 border-line px-2 py-1 text-[10px]">Locked</span>
+            </div>
+          </VenueSurface>
         </div>
       </section>
 
       <section className="panel" aria-label="Capital allocation">
         <p className="stencil text-xs text-ink-muted">Section 1</p>
         <h2 className="text-lg">Capital Allocation</h2>
-        <p className="mt-1 text-sm text-ink-muted">Balances come from the selected provider ({providerName}). A missing figure stays blank.</p>
+        <p className="mt-1 text-sm text-ink-muted">Balances come from the selected provider ({providerName}). A figure that could not be read shows $0.00.</p>
         <dl className="mt-3 grid gap-3 sm:grid-cols-2">
-          <div className="rounded-2xl border-2 border-line p-3"><dt className="text-xs text-ink-muted">Account balance</dt><dd className="mt-1 font-semibold">{accountBalance !== null ? money(accountBalance) : buyingPower === null ? "Not loaded" : "Not loaded separately"}</dd></div>
+          <div className="rounded-2xl border-2 border-line p-3"><dt className="text-xs text-ink-muted">Account balance</dt><dd className="mt-1 font-semibold">{money(accountBalance)}</dd></div>
           <div className="rounded-2xl border-2 border-line p-3"><dt className="text-xs text-ink-muted">Buying power</dt><dd className="mt-1 font-semibold">{money(buyingPower)}</dd></div>
         </dl>
         <div className="mt-3 overflow-x-auto">
@@ -413,17 +396,14 @@ function Configurator({
             </li>
           ))}
         </ul>
-        <div className="mt-4 flex items-center justify-between">
-          <h3 className="text-base">Position sizing method</h3>
-          <button type="button" className="min-h-11 text-sm font-semibold text-amber underline" onClick={() => setSizingOpen(true)}>Change</button>
-        </div>
+        <h3 className="mt-4 text-base">Position sizing method</h3>
         <div className="mt-2 grid gap-2">
           {([
             ["fixed_dollar", "Fixed dollar, using Per Trade Amount in USD"],
             ["fixed_quantity", "Fixed asset quantity"],
             ["percent_capital", "Percent of allocated capital"],
           ] as const).map(([id, label]) => (
-            <button key={id} type="button" disabled={!sizingOpen && sizing !== id} onClick={() => { setSizing(id); setSizingOpen(false); }} className={cn("min-h-11 rounded-2xl border-2 px-3 text-left", sizing === id ? "border-lime" : "border-line opacity-50")}>{label}</button>
+            <button key={id} type="button" aria-pressed={sizing === id} onClick={() => setSizing(id)} className={cn("min-h-11 rounded-2xl border-2 px-3 text-left", sizing === id ? "border-lime bg-lime/20" : "border-line")}>{label}</button>
           ))}
         </div>
         {sizing === "fixed_quantity" ? <div className="mt-3"><Field label="Fixed asset quantity"><input className={inputClass} inputMode="decimal" value={quantity} onChange={(event) => setQuantity(event.target.value)} /></Field></div> : null}

@@ -1,35 +1,23 @@
 import { createFileRoute, redirect } from "@tanstack/react-router";
 
-import { strategyRedirectTarget } from "@/domain/strategy-sources";
-import { listStrategies, type StoredStrategy } from "@/lib/strategy.functions";
-import { STRATEGIES_KEY, armedStrategy } from "@/lib/strategies";
+import { StrategyChooserPage } from "@/components/StrategyChooserPage";
+import { RouteError } from "@/components/RouteStates";
+import { legacyStrategyPage } from "@/domain/strategy-sources";
 
 /**
- * /strategy is a menu, not a page: old links and deep links land on a
- * venue/category page. An old ?tab= wins; otherwise the armed strategy's
- * page; otherwise Kraken (API) · Crypto. A slow or failed read never holds the
- * holder here.
+ * /strategy shows the asset class bar and nothing else until a class is
+ * picked (`?asset=`); the pick then reveals that class's venues. An old
+ * ?tab= link still goes straight to its venue/category page.
  */
 export const Route = createFileRoute("/_authenticated/strategy/")({
-  beforeLoad: async ({ context, location }) => {
-    const tab = (location.search as Record<string, unknown>)["tab"];
-    let armed: StoredStrategy | null = null;
-    if (typeof tab !== "string") {
-      try {
-        const list = await Promise.race([
-          context.queryClient.fetchQuery({
-            queryKey: STRATEGIES_KEY,
-            queryFn: () => listStrategies(),
-            staleTime: 30_000,
-          }),
-          new Promise<null>((resolve) => setTimeout(() => resolve(null), 2_500)),
-        ]);
-        armed = armedStrategy(list ?? undefined);
-      } catch {
-        armed = null;
-      }
-    }
-    const page = strategyRedirectTarget(tab, armed);
+  validateSearch: (search: Record<string, unknown>): { tab?: string; asset?: string } => ({
+    ...(typeof search["tab"] === "string" ? { tab: search["tab"] } : {}),
+    ...(typeof search["asset"] === "string" ? { asset: search["asset"] } : {}),
+  }),
+  beforeLoad: ({ search, location }) => {
+    if (typeof search.tab !== "string") return;
+    const page = legacyStrategyPage(search.tab);
+    if (!page) return;
     const hash = page.hash ?? (location.hash || undefined);
     throw redirect({
       to: "/strategy/$venue/$category",
@@ -38,4 +26,21 @@ export const Route = createFileRoute("/_authenticated/strategy/")({
       replace: true,
     });
   },
+  head: () => ({
+    meta: [
+      { title: "Strategy: TEMP Agency" },
+      { name: "description", content: "Pick an asset class to see the venues and strategies your TEMPs can trade it with." },
+      { property: "og:title", content: "Strategy: TEMP Agency" },
+      { property: "og:description", content: "Pick an asset class, then a venue, then a strategy. Nothing trades until a strategy is armed." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary_large_image" },
+    ],
+  }),
+  component: StrategyIndexRoute,
+  errorComponent: RouteError,
 });
+
+function StrategyIndexRoute() {
+  const { asset } = Route.useSearch();
+  return <StrategyChooserPage asset={asset ?? ""} />;
+}

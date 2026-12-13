@@ -15,6 +15,8 @@ import { EntryScorePanel } from "@/components/EntryScorePanel";
 import { PaperTournamentPanel } from "@/components/PaperTournamentPanel";
 import { PlaybookPanel } from "@/components/PlaybookPanel";
 import { PredictionMarketsOptIn } from "@/components/PredictionMarketsOptIn";
+import { AssetClassBar } from "@/components/AssetClassBar";
+import { assetClassOfCategory } from "@/domain/asset-classes";
 import { StrategyDropdownSelector } from "@/components/StrategyDropdownSelector";
 import { strategyViews, selectedStrategyView } from "@/domain/strategy-views";
 import { useStrategies } from "@/lib/strategies";
@@ -48,6 +50,7 @@ export function StrategyPairPage({ venueId, categoryId, selectedId = "", anchor 
       <h1 className="text-2xl">
         Strategy: {venue.label} · {category.label}
       </h1>
+      <AssetClassBar selected={assetClassOfCategory(category.id)?.id ?? null} venueId={venue.id} />
       {sources.length === 0 ? (
         <NotOffered venueId={venue.id} categoryId={category.id} />
       ) : (
