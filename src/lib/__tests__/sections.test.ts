@@ -12,7 +12,7 @@ describe("current menu destination", () => {
   });
   it("keeps nested strategy pages in Agency", () => {
     expect(menuDestinationFor("/strategy/kraken/crypto")).toBe("/dashboard");
-    expect(menuDestinationFor("/risk-review/")).toBe("/dashboard");
+    expect(menuDestinationFor("/strategy/signals")).toBe("/dashboard");
   });
   it("maps personnel, profile and admin detail pages", () => {
     expect(menuDestinationFor("/temps/25")).toBe("/hire");
@@ -23,11 +23,10 @@ describe("current menu destination", () => {
     expect(menuDestinationFor("/")).toBeNull();
     expect(menuDestinationFor("/jobs-other")).toBeNull();
   });
-  it("shows Daily risk review & updates tab only to admin and super_admin", () => {
-    expect(visibleTabs("agency", null).some((t) => t.to === "/risk-review")).toBe(false);
-    expect(visibleTabs("agency", "support").some((t) => t.to === "/risk-review")).toBe(false);
-    expect(visibleTabs("agency", "admin").some((t) => t.to === "/risk-review")).toBe(true);
-    expect(visibleTabs("agency", "super_admin").some((t) => t.to === "/risk-review")).toBe(true);
+  it("has no Daily risk review & updates tab for any role", () => {
+    for (const role of [null, "support", "admin", "super_admin"] as const) {
+      expect(visibleTabs("agency", role).some((t) => t.to === "/risk-review" || /risk review/i.test(t.label))).toBe(false);
+    }
   });
   it("places the Hires tab between Your TEMPs and Collection and maps /hires to TEMPs", () => {
     expect(SECTIONS.temps.tabs.map((t) => t.label)).toEqual(["Your TEMPs", "Hires", "Collection"]);

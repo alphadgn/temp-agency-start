@@ -54,7 +54,6 @@ export const SECTIONS: Record<
       { label: "My desk", to: "/dashboard" },
       { label: "Live Trading Settings", to: "/live-trading" },
       { label: "Strategy", to: "/strategy", menu: "strategy-sources" },
-      { label: "Daily risk review & updates", to: "/risk-review", adminOnly: true },
       { label: "The Floor", to: "/floor" },
       { label: "Agency Settings", to: "/agency" },
     ],

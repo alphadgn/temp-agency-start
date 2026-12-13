@@ -103,3 +103,9 @@ Decisions recorded: bell times stay (London 07:50, New York 09:20 local); paper 
 - [x] Remove rejected recommendations from the Risk Review page (immutable audit retained)
 - [x] Market update notifications scroll to Current Market Conditions and highlight until dismissed or another selected
 - [ ] Verify rejection and notification flows in the holder's real signed-in page (restored session redirects to wallet connection; domain tests and isolated phone/desktop focus checks passed)
+
+### NFA trade signal data (2026-12-13)
+- [x] Remove the Daily risk review & updates tab; `/risk-review` redirects to Strategy > NFA trade signal data
+- [x] NFA trade signal data in the Strategy menu, holders of 1+ TEMP, Think Tank market reviews plus OptiTrade/TradingView "Coming soon"
+- [x] Owner answer: keep the risk settings editor and daily review for admins, moved to Admin > Risk settings & daily review
+- [ ] Signed-in check of both screens (needs the owner's wallet session)

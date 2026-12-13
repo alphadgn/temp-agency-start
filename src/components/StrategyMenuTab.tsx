@@ -6,6 +6,7 @@ import { useEffect, useRef, useState } from "react";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { strategyMenu, strategyPageOf, strategyTabLabel, type MenuCategory, type MenuVenue } from "@/domain/strategy-sources";
+import { SIGNALS_LABEL, SIGNALS_PATH } from "@/domain/signal-access";
 import { venueTabClass } from "@/lib/venue-style";
 import { cn } from "@/lib/utils";
 
@@ -47,6 +48,18 @@ function CategoryLink({ v, c, here }: { v: MenuVenue; c: MenuCategory; here: boo
   );
 }
 
+/** Fifth entry: market reviews and incoming signals, neutral ink (no venue). */
+function SignalsLink({ here }: { here: boolean }) {
+  return (
+    <DropdownMenuItem asChild className="rounded-none p-0 focus:bg-transparent">
+      <Link to="/strategy/signals" aria-current={here ? "page" : undefined} className={cn(ITEM, "mb-0", venueTabClass(null))}>
+        {SIGNALS_LABEL}
+        <Dot on={here} />
+      </Link>
+    </DropdownMenuItem>
+  );
+}
+
 /**
  * The Strategy tab opens a menu of venues; each venue opens its categories
  * (a flyout on wider screens, an in-place list with a Back row on phones).
@@ -73,6 +86,7 @@ export function StrategyMenuTab({ className, idleClassName }: { className: strin
   }, [drill, open, isMobile]);
 
   const drilled = menu.find((v) => v.id === drill) ?? null;
+  const onSignals = path.replace(/\/+$/, "") === SIGNALS_PATH;
 
   return (
     <DropdownMenu
@@ -128,7 +142,7 @@ export function StrategyMenuTab({ className, idleClassName }: { className: strin
                   </span>
                 </span>
               </DropdownMenuItem>
-            ))
+            )).concat(<SignalsLink key="signals" here={onSignals} />)
           )
         ) : (
           menu.map((v) => (
@@ -153,7 +167,7 @@ export function StrategyMenuTab({ className, idleClassName }: { className: strin
                 </DropdownMenuPrimitive.SubContent>
               </DropdownMenuPrimitive.Portal>
             </DropdownMenuPrimitive.Sub>
-          ))
+          )).concat(<SignalsLink key="signals" here={onSignals} />)
         )}
       </DropdownMenuContent>
     </DropdownMenu>

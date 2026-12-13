@@ -31,7 +31,6 @@ import { KrakenMinimumBanner } from "@/components/KrakenMinimumBanner";
 import { myTemps } from "@/lib/chain.functions";
 import { pnlBook } from "@/domain/pnl";
 import { PnlChart } from "@/components/PnlChart";
-import { canAccessDailyRiskReview } from "@/domain/admin";
 import { getStaffStatus } from "@/lib/admin.functions";
 import { useAuth } from "@/lib/auth";
 
@@ -217,13 +216,6 @@ function Dashboard() {
   return (
     <main className="mx-auto max-w-6xl px-4 py-6">
       <SectionTabs section="agency" />
-      {canAccessDailyRiskReview(staff?.role ?? null) && (
-        <div className="mb-2 flex justify-end">
-          <Link to="/risk-review" className="stencil border-2 border-line bg-paper px-3 py-1">
-            Risk review
-          </Link>
-        </div>
-      )}
       <ExitAlertBanner alerts={alerts} />
       <KrakenMinimumBanner />
 

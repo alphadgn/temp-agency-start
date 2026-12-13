@@ -20,24 +20,8 @@ export const readMarketConditions = createServerFn({ method: "GET" })
   .handler(async ({ context }): Promise<{ rows: MarketConditionRow[] }> => {
     const { requireAdminRole } = await import("@/lib/admin.server");
     await requireAdminRole(context.supabase, context.userId);
-    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const { data: last } = await supabaseAdmin.from("market_conditions").select("run_id").order("created_at", { ascending: false }).limit(1);
-    const runId = last?.[0]?.run_id;
-    if (!runId) return { rows: [] };
-    const { data } = await supabaseAdmin.from("market_conditions").select("*").eq("run_id", runId).order("asset");
-    return {
-      rows: (data ?? []).map((r) => ({
-        asset: r.asset,
-        createdAt: r.created_at,
-        price: r.price === null ? null : Number(r.price),
-        lean: r.lean as MarketConditionRow["lean"],
-        confidence: r.confidence as MarketConditionRow["confidence"],
-        entryIdea: r.entry_idea,
-        invalidation: r.invalidation === null ? null : Number(r.invalidation),
-        indicators: r.indicators as unknown as MarketConditionRow["indicators"],
-        reason: r.reason,
-      })),
-    };
+    const { latestMarketConditionRows } = await import("@/lib/market-conditions.server");
+    return { rows: await latestMarketConditionRows() };
   });
 
 /** Manual run for the preview demo; refused if the last run is under 15 minutes old. */

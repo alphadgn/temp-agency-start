@@ -50,7 +50,9 @@ import { Route as RejectTokenRouteImport } from './routes/reject/$token'
 import { Route as TutorialLiveRouteImport } from './routes/tutorial.live'
 import { Route as TutorialPaperRouteImport } from './routes/tutorial.paper'
 import { Route as DotlovableOauthConsentRouteImport } from './routes/[.]lovable.oauth.consent'
+import { Route as AuthenticatedAdminRiskReviewRouteImport } from './routes/_authenticated/admin_.risk-review'
 import { Route as AuthenticatedStrategyIndexRouteImport } from './routes/_authenticated/strategy.index'
+import { Route as AuthenticatedStrategySignalsRouteImport } from './routes/_authenticated/strategy.signals'
 import { Route as AuthenticatedTempsIdRouteImport } from './routes/_authenticated/temps.$id'
 import { Route as ApiPublicGrokRelayMcpRouteImport } from './routes/api/public/grok-relay-mcp'
 import { Route as ApiPublicRelayMcpRouteImport } from './routes/api/public/relay-mcp'
@@ -275,10 +277,22 @@ const DotlovableOauthConsentRoute = DotlovableOauthConsentRouteImport.update({
   path: '/.lovable/oauth/consent',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AuthenticatedAdminRiskReviewRoute =
+  AuthenticatedAdminRiskReviewRouteImport.update({
+    id: '/admin_/risk-review',
+    path: '/admin/risk-review',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
 const AuthenticatedStrategyIndexRoute =
   AuthenticatedStrategyIndexRouteImport.update({
     id: '/strategy/',
     path: '/strategy/',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
+const AuthenticatedStrategySignalsRoute =
+  AuthenticatedStrategySignalsRouteImport.update({
+    id: '/strategy/signals',
+    path: '/strategy/signals',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
 const AuthenticatedTempsIdRoute = AuthenticatedTempsIdRouteImport.update({
@@ -393,6 +407,8 @@ export interface FileRoutesByFullPath {
   '/tutorial/live': typeof TutorialLiveRoute
   '/tutorial/paper': typeof TutorialPaperRoute
   '/.lovable/oauth/consent': typeof DotlovableOauthConsentRoute
+  '/admin/risk-review': typeof AuthenticatedAdminRiskReviewRoute
+  '/strategy/signals': typeof AuthenticatedStrategySignalsRoute
   '/temps/$id': typeof AuthenticatedTempsIdRoute
   '/api/public/grok-relay-mcp': typeof ApiPublicGrokRelayMcpRoute
   '/api/public/relay-mcp': typeof ApiPublicRelayMcpRoute
@@ -449,6 +465,8 @@ export interface FileRoutesByTo {
   '/tutorial/live': typeof TutorialLiveRoute
   '/tutorial/paper': typeof TutorialPaperRoute
   '/.lovable/oauth/consent': typeof DotlovableOauthConsentRoute
+  '/admin/risk-review': typeof AuthenticatedAdminRiskReviewRoute
+  '/strategy/signals': typeof AuthenticatedStrategySignalsRoute
   '/temps/$id': typeof AuthenticatedTempsIdRoute
   '/api/public/grok-relay-mcp': typeof ApiPublicGrokRelayMcpRoute
   '/api/public/relay-mcp': typeof ApiPublicRelayMcpRoute
@@ -507,6 +525,8 @@ export interface FileRoutesById {
   '/tutorial/live': typeof TutorialLiveRoute
   '/tutorial/paper': typeof TutorialPaperRoute
   '/.lovable/oauth/consent': typeof DotlovableOauthConsentRoute
+  '/_authenticated/admin_/risk-review': typeof AuthenticatedAdminRiskReviewRoute
+  '/_authenticated/strategy/signals': typeof AuthenticatedStrategySignalsRoute
   '/_authenticated/temps/$id': typeof AuthenticatedTempsIdRoute
   '/api/public/grok-relay-mcp': typeof ApiPublicGrokRelayMcpRoute
   '/api/public/relay-mcp': typeof ApiPublicRelayMcpRoute
@@ -565,6 +585,8 @@ export interface FileRouteTypes {
     | '/tutorial/live'
     | '/tutorial/paper'
     | '/.lovable/oauth/consent'
+    | '/admin/risk-review'
+    | '/strategy/signals'
     | '/temps/$id'
     | '/api/public/grok-relay-mcp'
     | '/api/public/relay-mcp'
@@ -621,6 +643,8 @@ export interface FileRouteTypes {
     | '/tutorial/live'
     | '/tutorial/paper'
     | '/.lovable/oauth/consent'
+    | '/admin/risk-review'
+    | '/strategy/signals'
     | '/temps/$id'
     | '/api/public/grok-relay-mcp'
     | '/api/public/relay-mcp'
@@ -678,6 +702,8 @@ export interface FileRouteTypes {
     | '/tutorial/live'
     | '/tutorial/paper'
     | '/.lovable/oauth/consent'
+    | '/_authenticated/admin_/risk-review'
+    | '/_authenticated/strategy/signals'
     | '/_authenticated/temps/$id'
     | '/api/public/grok-relay-mcp'
     | '/api/public/relay-mcp'
@@ -1013,11 +1039,25 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof DotlovableOauthConsentRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/_authenticated/admin_/risk-review': {
+      id: '/_authenticated/admin_/risk-review'
+      path: '/admin/risk-review'
+      fullPath: '/admin/risk-review'
+      preLoaderRoute: typeof AuthenticatedAdminRiskReviewRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/strategy/': {
       id: '/_authenticated/strategy/'
       path: '/strategy'
       fullPath: '/strategy/'
       preLoaderRoute: typeof AuthenticatedStrategyIndexRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/strategy/signals': {
+      id: '/_authenticated/strategy/signals'
+      path: '/strategy/signals'
+      fullPath: '/strategy/signals'
+      preLoaderRoute: typeof AuthenticatedStrategySignalsRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/temps/$id': {
@@ -1138,6 +1178,8 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedTradesRoute: typeof AuthenticatedTradesRoute
   AuthenticatedTrainingRoute: typeof AuthenticatedTrainingRoute
   AuthenticatedWalletRoute: typeof AuthenticatedWalletRoute
+  AuthenticatedAdminRiskReviewRoute: typeof AuthenticatedAdminRiskReviewRoute
+  AuthenticatedStrategySignalsRoute: typeof AuthenticatedStrategySignalsRoute
   AuthenticatedTempsIdRoute: typeof AuthenticatedTempsIdRoute
   AuthenticatedStrategyIndexRoute: typeof AuthenticatedStrategyIndexRoute
   AuthenticatedStrategyVenueCategoryRoute: typeof AuthenticatedStrategyVenueCategoryRoute
@@ -1168,6 +1210,8 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedTradesRoute: AuthenticatedTradesRoute,
   AuthenticatedTrainingRoute: AuthenticatedTrainingRoute,
   AuthenticatedWalletRoute: AuthenticatedWalletRoute,
+  AuthenticatedAdminRiskReviewRoute: AuthenticatedAdminRiskReviewRoute,
+  AuthenticatedStrategySignalsRoute: AuthenticatedStrategySignalsRoute,
   AuthenticatedTempsIdRoute: AuthenticatedTempsIdRoute,
   AuthenticatedStrategyIndexRoute: AuthenticatedStrategyIndexRoute,
   AuthenticatedStrategyVenueCategoryRoute:

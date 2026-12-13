@@ -23,7 +23,7 @@ const STARTERS = [
   "Why is my desk not trading?",
   "What is the kill switch?",
 ];
-const INTERNAL_PATHS = new Set(["/", "/how-it-works", "/risk", "/track-record", "/dashboard", "/live-trading", "/strategy", ...strategyPagePaths(), "/risk-review", "/floor", "/agency", "/hire", "/collection", "/jobs", "/training", "/employment-record", "/trades", "/performance", "/competition", "/profile"]);
+const INTERNAL_PATHS = new Set(["/", "/how-it-works", "/risk", "/track-record", "/dashboard", "/live-trading", "/strategy", ...strategyPagePaths(), "/strategy/signals", "/floor", "/agency", "/hire", "/collection", "/jobs", "/training", "/employment-record", "/trades", "/performance", "/competition", "/profile"]);
 let tabMessages: UIMessage[] = [];
 
 function HelpDeskChat({ close, visible, onUnread, onCount }: { close: () => void; visible: boolean; onUnread: () => void; onCount: (n: number) => void }) {
