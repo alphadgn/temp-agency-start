@@ -22,13 +22,13 @@ F functional, P partial, M missing, W miswired.
 | A. Paper scheduling | F | `cron/run-desks.ts`, `agent-schedule.server.ts`, `claim_desk_run`; tournament ticks from `cron/reconcile-orders.ts` | Lease expiry under two workers |
 | A. Fees, spread, slippage | P | `paper.server.ts` ask plus bps; exits fixed 10 bps (`positions.server.ts`); tournament walks the book | Compare to venue fee tier |
 | A. Partial fills, freshness | P | Fills are all-or-nothing; closed bars, 15 min signal age, depth stamped with local time | Stale feed test |
-| A. Isolated ledger | P | `positions.mode`, `paper_accounts`; `account_trades` has 0 rows | Cash conservation check |
+| A. Isolated ledger | P | `positions.mode`, `paper_accounts`; V14 `account_trades` empty | Cash conservation |
 | B. Kraken onboarding | F | `kraken-credentials.server.ts`, AES-GCM, RLS on, no browser grants (queried) | Scope probe with a real key |
 | B. Kraken entries | W | `confirmCore` reaches `live-sections.ts:299` "Kraken is locked" | - |
-| B. Kraken exits, reconcile | P | `kraken-exits.server.ts`, `reconcile-venues.server.ts`; partial fills wait for full fill before a stop | Real fill |
+| B. Kraken exits, reconcile | P | `kraken-exits.server.ts`, `reconcile-venues.server.ts`; no stop until fully filled | Real fill |
 | B. Kraken MCP/CLI | M | Direct signed REST only | - |
 | B. Robinhood direct crypto | P | `robinhood-api.server.ts` to `confirmCore`; exits are stubs (`robinhood-exits.server.ts`) | Real key |
-| B. Robinhood hosted MCP OAuth | F | `robinhood-mcp-auth.server.ts`, PKCE, encrypted tokens | Real sign-in; tool names are pattern-matched, not confirmed |
+| B. Robinhood hosted MCP OAuth | F | `robinhood-mcp-auth.server.ts`, PKCE, encrypted tokens | Real sign-in; tool names unconfirmed |
 | B. Robinhood MCP orders | W | `robinhood-mcp-equity.server.ts` skips `confirmCore`; funds from crypto key; no reconcile; panel unmounted | All of it |
 | B. Kill switch | P | `trading-state.server.ts`; Stop cancels, Pause does not; exits keep running | Stop during a send |
 | C. Rule upload (CSV/XLSX) | F | `strategy.functions.ts` `saveStrategy`, saved unarmed | - |
@@ -79,24 +79,11 @@ P2: reject link acts on page load (mail scanners can reject); relay accepts its 
 - "Pause cancels": only Stop cancels.
 - "Every order passes confirmCore": Robinhood MCP equity and protective exits do not.
 - "Approval links are HMAC and never act on GET": random hashed tokens; reject acts on load.
-- "Four reports a day" is retired in docs but the 4/day schedule is the only one that exists.
+- Docs retire the 4/day schedule; it is still the only relay schedule.
 
 ## 6. Target architecture
 
-```text
- Sources: desk rules | uploaded history | swarm scan | playbook/tournament
-                 \        |         |        /
-                  v       v         v       v
-              trade_ideas (one typed, persisted contract)
-                          |
-             validation stage (evidence, freshness, QC)
-                          |
-          one risk and authority engine (confirmCore + gate)
-                 /                         \
-        paper executor              live router (per venue adapter)
-                 \                         /
-                  one journal (fills, gate decisions)
-```
+Keep the flow in section 3, with one change: every source (desk rules, uploaded history, swarm scans, Playbook, tournament) writes a `trade_ideas` row first; ideas pass one validation stage, then the single risk and authority engine (`confirmCore` plus the gate), then the paper executor or the per-venue live router, and land in one journal.
 
 `trade_ideas`: id; source_type; source_ref; venue; instrument; direction; strategy_id and version; timeframe; order_type; entry price or range; stop; targets; risk_reward; sizing inputs; evidence (source, timestamp, indicator, value, timeframe, calculation); fee and slippage assumptions; confidence with stated meaning; validation results; invalidation; expires_at; state (candidate, incomplete, rejected, validated, proposed, expired, executed); content_hash; supersedes_id. Unique on (source_type, instrument, direction, strategy version, content_hash, window) so a repeat scan never duplicates. Append-only state events. Ideas never carry authority.
 
@@ -106,9 +93,9 @@ Limits: xAI quota belongs to the xAI account, Lovable AI to the workspace, venue
 
 ## 7. Roadmap
 
-Phase 0, repair (no behaviour change): fix migration history, apply 0067, close stuck cycles, revoke anonymous execute, reject needs a click. Accept: tables exist, a bell slot files an offering. Files: `drizzle/migrations`, `reject/$token.tsx`, `relay-mcp.server.ts`.
+Phase 0, repair (no behaviour change): fix migration history, apply 0067, close stuck cycles, revoke anonymous execute, reject needs a click. Accept: a bell slot files an offering. Files: `drizzle/migrations`, `reject/$token.tsx`, `relay-mcp.server.ts`.
 
-Phase 1, risk engine hardening: gate fails closed on read errors, counts pending entries, atomic reservation, re-read before send, unknown-send recovery, stop on partial fill. Accept: tests for each; gate decision row per order. Files: `safety-gate.server.ts`, `approval.functions.ts`, `positions.server.ts`, `cron/reconcile-orders.ts`.
+Phase 1, risk engine hardening: gate fails closed on read errors, counts pending entries, atomic reservation, re-read before send, unknown-send recovery, stop on partial fill. Accept: a test per item; one gate row per order. Files: `safety-gate.server.ts`, `approval.functions.ts`, `positions.server.ts`, `cron/reconcile-orders.ts`.
 
 Phase 2, canonical trade idea: table, type, adapters from desks, scans and Playbook; dedup tests. Files: new `domain/trade-idea.ts`, migration, `desk-run.server.ts`, `market-conditions.server.ts`, `playbook.server.ts`.
 
