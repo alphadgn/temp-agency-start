@@ -30,12 +30,11 @@ export const Route = createFileRoute("/api/public/cron/chief-of-staff-relay")({
         const now = Date.now();
         const { relayShouldYieldToScan } = await import("@/domain/bell-scans");
         if (relayShouldYieldToScan(now)) {
-          const { runThinkTankCycleIfDue } = await import("@/lib/think-tank-cycle.server");
-          const cycle = await runThinkTankCycleIfDue(now);
+          const { wakeBellScan } = await import("@/lib/bell-run.server");
+          const cycle = { queued: await wakeBellScan(now, "relay_recovery") };
           return Response.json({ ...cycle, skippedReason: "bell scan window", thread });
         }
-        const { runThinkTankCycleIfDue } = await import("@/lib/think-tank-cycle.server");
-        await runThinkTankCycleIfDue(now);
+
         const { pollChiefOfStaffRelay } = await import("@/lib/chief-of-staff-relay-poll.server");
         const result = await pollChiefOfStaffRelay({ thread, origin });
         const ok = result.failed === 0 && !result.skippedReason;

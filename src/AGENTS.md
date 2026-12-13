@@ -125,3 +125,10 @@
 - All live Kraken partial buys activate protection through `canProtectEntryFill`; incremental fills top up the existing capped protective-stop path, independent of strategy kind.
 - Ambiguous sends stay reserved and are reconciled by exact unique holder/venue app references through `order-recovery.server.ts`; bounded history absence never means no order and never authorizes a resend.
 - Risk and committed-funds reads request exact counts and refuse truncated/uncounted results; a capped subset must never pass as complete exposure.
+
+## Canonical ideas, bell work and V14 credit
+
+- Canonical trade observations use `trade-idea.ts` plus `recordTradeIdea`; proposal capture is atomic in `capture_proposal_trade_idea`, while scan/Playbook adapters write before presenting or entering. Missing evidence remains incomplete and a row never carries trading authority.
+- Bell work uses `wakeBellScan`/`runBellScanAttempt`, the private atomic attempt claim and bounded batches; separate schedules retain local bell times and existing desk wakes recover progress, so a partial scan never becomes a completed handoff.
+- Scan Fact Checker uses actual public ticker/depth and closed-bar provenance through `disconfirmScan`; stale or contrary evidence blocks presentation, and packet persistence precedes durable progress.
+- V14 paper proceeds are credited only by `v14_credit_paper_close` to the original epoch/week; the V14-only close adapter delegates once and legacy paper closers stay in place until a verified cutover, preventing duplicate credit or orphaned exits.

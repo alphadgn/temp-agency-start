@@ -27,10 +27,29 @@ Decisions recorded: bell times stay (London 07:50, New York 09:20 local); paper 
 - [x] Bridge listed as a second connection method, unavailable until a reachable address and token are saved and verified
 - [ ] Holder check on the real signed-in screen and a first capped live Kraken order (needs the owner's wallet session and explicit permission; nothing was activated or ordered)
 
-### Phases 2 to 7 (not started)
-- [ ] 2 Canonical trade idea table and adapters
-- [ ] 3 Own twice-daily scan schedule, run ledger, retry, disconfirming Fact Checker, provenance, expiry
-- [ ] 4 Paper: cut over to the V14 ledger (fix `v14_close_trade` cash return first), partial fills, tier fees on exits
+### Phase 2, canonical trade idea foundation
+- [x] Owner-read/server-write `trade_ideas`, client-safe contract, stable fingerprints and state checks; ideas never grant authority (0071)
+- [x] All new desk proposals (including CSV-derived rules and paper shorts) captured atomically before proposal insertion, without approval tokens; absent exit evidence stays incomplete (0072, 0073)
+- [x] Market scan and Playbook adapters persist real observations before presentation or entry
+- [x] Deduplication, owner separation, missing values, failures and expiry regression tests
+- [ ] Finish all-source authoritative validation/lifecycle linking, independent tournament and uploaded-history adapters (not an order-authority switch; upload processing belongs to Phase 5)
+
+### Phase 3, bell scans
+- [x] Separate London/New York managed schedules: four UTC callbacks daily, timezone-filtered to two research slots; existing desk wakes provide recovery without a new polling job
+- [x] Private atomic attempt claim, unique open attempt, abandoned-worker recovery and bounded three-asset batches; incomplete scans never hand off to Muse
+- [x] One-hour catch-up window; expired running bell cycles marked failed with retained observations and admin notices
+- [x] Distinct ticker/depth observations, actual closed-candle timestamps, stale/future data rejection, contrary book/stop/trend checks; mandatory packet persistence and expired/stricken offering refusal
+- [x] New endpoint denies anonymous callers; timing and recovery tests pass; scheduled metadata verified
+- [ ] Publish and verify both real scheduled bell deliveries (the new target is not deployed yet); end-to-end batch completion and actual paper credit still untested
+
+### Phase 4, V14 paper
+- [x] Corrected the earlier audit finding: the installed `credit_account_paper_close` trigger already returned cash, so no second credit was added
+- [x] Bind credits exactly once to the original holder epoch or research week, including archived original balances; missing/ambiguous balances fail the close (0072)
+- [x] Added and tested an owner-scoped V14-only close adapter; real close price and known fee required, one atomic closer, no extra balance update
+- [ ] Cut over new paper writers/readers to V14 after reconciling legacy open/pending positions; partial fills, tier-fee exits and fenced leases remain. The current desk/tournament ledgers are deliberately untouched
+
+### Phases 5 to 7 (remaining)
+
 - [ ] 5 Uploaded history: trade lists and price bars, validation, walk-forward on full history, staged gate
 - [ ] 6 Venues: separate onboarding, Robinhood MCP through confirmCore with reconcile and exits, Kraken unlock, capped live trial
 - [ ] 7 Navigation regrouped into six areas

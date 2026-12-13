@@ -512,6 +512,13 @@
       "when": 1797204343633,
       "tag": "0072_capture_desk_trade_ideas_and_bind_paper_credits",
       "breakpoints": true
+    },
+    {
+      "idx": 73,
+      "version": "7",
+      "when": 1797204602922,
+      "tag": "0073_claim_bell_scan_attempt_and_short_direction",
+      "breakpoints": true
     }
   ]
 }

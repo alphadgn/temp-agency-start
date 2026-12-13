@@ -44,10 +44,13 @@ export async function recordBellOffering(input: {
   readonly payload: unknown;
   readonly nowIso: string;
 }): Promise<void> {
+  const { loadBlockedFindingKeys } = await import("@/lib/scan-research.server");
+  if ((await loadBlockedFindingKeys()).has(input.findingKey)) throw new Error("A stricken finding cannot be offered again.");
   const filing = chiefPassFiling(input);
   const session = sessionOf(input.slotKey);
   const bellAt = bellAtOf(input.slotKey);
   const window = offeringWindow(session, bellAt);
+  if (Date.parse(input.nowIso) >= Date.parse(window.end)) throw new Error("The offering window has ended.");
   const presentation = offeringVisibility(Date.parse(input.nowIso), window);
   const client = await db();
   await client
@@ -149,7 +152,7 @@ export async function listBellOfferings(limit = 40): Promise<OfferingView[]> {
   const client = await db();
   const { data, error } = await client
     .from("think_tank_offerings")
-    .select("finding_key,slot_key,title,presentation,offered_at,places_orders")
+    .select("finding_key,slot_key,title,presentation,offered_at,places_orders,timeframe_start,timeframe_end")
     .limit(limit);
   if (error) return [];
   const rows = Array.isArray(data) ? data : [];
@@ -159,7 +162,9 @@ export async function listBellOfferings(limit = 40): Promise<OfferingView[]> {
     const findingKey = typeof record["finding_key"] === "string" ? record["finding_key"] : "";
     const slotKey = typeof record["slot_key"] === "string" ? record["slot_key"] : "";
     const title = typeof record["title"] === "string" ? record["title"] : "";
-    const presentation = record["presentation"] === "archive" ? "archive" : "current";
+    const presentation = record["presentation"] === "archive" ? "archive" : offeringVisibility(Date.now(), {
+      start: String(record["timeframe_start"] ?? ""), end: String(record["timeframe_end"] ?? ""),
+    });
     const offeredAt = typeof record["offered_at"] === "string" ? record["offered_at"] : "";
     if (!findingKey || !slotKey || !title) return [];
     return [{ findingKey, slotKey, title, presentation, offeredAt, placesOrders: false as const }];

@@ -138,6 +138,10 @@ export async function runMarketConditions(
           await recordTradeIdea(idea, now);
         }
       }
+      const checklist = published.checklist;
+      // Persist the mandatory packet before counting this asset as durable progress.
+      await writeScanPackets([{ ...published.packet, run_id: runId, setup: checklist?.setup ?? false,
+        checklist: analysis ? { ...(published.packet.checklist as object), analysis } : published.packet.checklist }]);
       const { error } = await supabaseAdmin
         .from("market_conditions")
         .upsert([marketRow(runId, reading, published.checklist, analysis, published.research)], {
@@ -165,18 +169,7 @@ export async function runMarketConditions(
           nowIso: new Date((opts.nowFn ?? Date.now)()).toISOString(),
         }).catch((error: unknown) => errors.push(messageOf(error)));
       }
-      const checklist = published.checklist;
       const side = await Promise.all([
-        writeScanPackets([
-          {
-            ...published.packet,
-            run_id: runId,
-            setup: checklist?.setup ?? false,
-            checklist: analysis
-              ? { ...(published.packet.checklist as object), analysis }
-              : published.packet.checklist,
-          },
-        ]).catch(messageOf),
         checklist
           ? refreshScanSnapshots([snapshotOf(runId, reading, checklist)]).catch(messageOf)
           : Promise.resolve(null),

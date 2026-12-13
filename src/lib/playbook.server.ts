@@ -184,6 +184,10 @@ export async function matchPlaybook(db: Db, userId: string, now = Date.now()): P
         if (now - s.t > 15 * 60_000) continue;
         const r = matchConditions(conditions, { at: s.t, asset: e.asset, signalFired: true, features: s.features });
         if (!r.match) continue;
+        const { playbookIdea } = await import("@/domain/trade-idea-adapters");
+        const { recordTradeIdea } = await import("@/lib/trade-idea.server");
+        await recordTradeIdea(playbookIdea({ userId, entryId: e.id, venue: e.venue, asset: e.asset,
+          signalAt: iso(s.t), observedPrice: s.limit, why: r.why, conditions: s.features }), now);
         const opened = await openSpotEntry(ctx, c, cfg as SpotConfig, s, e.id);
         await record(s.t, r.why, s.features, opened.id, opened.reason, `${s.limit}`);
       }
@@ -194,6 +198,12 @@ export async function matchPlaybook(db: Db, userId: string, now = Date.now()): P
         gate: async (x) => {
           if (x.asset !== e.asset) return { take: false, why: [] };
           const r = matchConditions(conditions, { at: x.at, asset: x.asset, signalFired: true, features: x.features });
+          if (r.match) {
+            const { playbookIdea } = await import("@/domain/trade-idea-adapters");
+            const { recordTradeIdea } = await import("@/lib/trade-idea.server");
+            await recordTradeIdea(playbookIdea({ userId, entryId: e.id, venue: e.venue, asset: x.ticker,
+              signalAt: iso(x.at), observedPrice: null, why: r.why, conditions: x.features }), now);
+          }
           return { take: r.match, why: r.why };
         },
         // One signal row per market: the millisecond offset keeps two tickers of one scan apart.

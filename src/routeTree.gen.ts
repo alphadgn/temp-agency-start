@@ -57,6 +57,7 @@ import { Route as ApiPublicRelayMcpRouteImport } from './routes/api/public/relay
 import { Route as ApiRobinhoodMcpCallbackRouteImport } from './routes/api/robinhood-mcp/callback'
 import { Route as AuthenticatedStrategyVenueIndexRouteImport } from './routes/_authenticated/strategy.$venue.index'
 import { Route as AuthenticatedStrategyVenueCategoryRouteImport } from './routes/_authenticated/strategy.$venue.$category'
+import { Route as ApiPublicCronBellScansRouteImport } from './routes/api/public/cron/bell-scans'
 import { Route as ApiPublicCronChiefOfStaffRelayRouteImport } from './routes/api/public/cron/chief-of-staff-relay'
 import { Route as ApiPublicCronPaperTournamentRouteImport } from './routes/api/public/cron/paper-tournament'
 import { Route as ApiPublicCronReconcileOrdersRouteImport } from './routes/api/public/cron/reconcile-orders'
@@ -312,6 +313,11 @@ const AuthenticatedStrategyVenueCategoryRoute =
     path: '/strategy/$venue/$category',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
+const ApiPublicCronBellScansRoute = ApiPublicCronBellScansRouteImport.update({
+  id: '/api/public/cron/bell-scans',
+  path: '/api/public/cron/bell-scans',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiPublicCronChiefOfStaffRelayRoute =
   ApiPublicCronChiefOfStaffRelayRouteImport.update({
     id: '/api/public/cron/chief-of-staff-relay',
@@ -393,6 +399,7 @@ export interface FileRoutesByFullPath {
   '/api/robinhood-mcp/callback': typeof ApiRobinhoodMcpCallbackRoute
   '/strategy/': typeof AuthenticatedStrategyIndexRoute
   '/strategy/$venue/$category': typeof AuthenticatedStrategyVenueCategoryRoute
+  '/api/public/cron/bell-scans': typeof ApiPublicCronBellScansRoute
   '/api/public/cron/chief-of-staff-relay': typeof ApiPublicCronChiefOfStaffRelayRoute
   '/api/public/cron/paper-tournament': typeof ApiPublicCronPaperTournamentRoute
   '/api/public/cron/reconcile-orders': typeof ApiPublicCronReconcileOrdersRoute
@@ -448,6 +455,7 @@ export interface FileRoutesByTo {
   '/api/robinhood-mcp/callback': typeof ApiRobinhoodMcpCallbackRoute
   '/strategy': typeof AuthenticatedStrategyIndexRoute
   '/strategy/$venue/$category': typeof AuthenticatedStrategyVenueCategoryRoute
+  '/api/public/cron/bell-scans': typeof ApiPublicCronBellScansRoute
   '/api/public/cron/chief-of-staff-relay': typeof ApiPublicCronChiefOfStaffRelayRoute
   '/api/public/cron/paper-tournament': typeof ApiPublicCronPaperTournamentRoute
   '/api/public/cron/reconcile-orders': typeof ApiPublicCronReconcileOrdersRoute
@@ -505,6 +513,7 @@ export interface FileRoutesById {
   '/api/robinhood-mcp/callback': typeof ApiRobinhoodMcpCallbackRoute
   '/_authenticated/strategy/': typeof AuthenticatedStrategyIndexRoute
   '/_authenticated/strategy/$venue/$category': typeof AuthenticatedStrategyVenueCategoryRoute
+  '/api/public/cron/bell-scans': typeof ApiPublicCronBellScansRoute
   '/api/public/cron/chief-of-staff-relay': typeof ApiPublicCronChiefOfStaffRelayRoute
   '/api/public/cron/paper-tournament': typeof ApiPublicCronPaperTournamentRoute
   '/api/public/cron/reconcile-orders': typeof ApiPublicCronReconcileOrdersRoute
@@ -562,6 +571,7 @@ export interface FileRouteTypes {
     | '/api/robinhood-mcp/callback'
     | '/strategy/'
     | '/strategy/$venue/$category'
+    | '/api/public/cron/bell-scans'
     | '/api/public/cron/chief-of-staff-relay'
     | '/api/public/cron/paper-tournament'
     | '/api/public/cron/reconcile-orders'
@@ -617,6 +627,7 @@ export interface FileRouteTypes {
     | '/api/robinhood-mcp/callback'
     | '/strategy'
     | '/strategy/$venue/$category'
+    | '/api/public/cron/bell-scans'
     | '/api/public/cron/chief-of-staff-relay'
     | '/api/public/cron/paper-tournament'
     | '/api/public/cron/reconcile-orders'
@@ -673,6 +684,7 @@ export interface FileRouteTypes {
     | '/api/robinhood-mcp/callback'
     | '/_authenticated/strategy/'
     | '/_authenticated/strategy/$venue/$category'
+    | '/api/public/cron/bell-scans'
     | '/api/public/cron/chief-of-staff-relay'
     | '/api/public/cron/paper-tournament'
     | '/api/public/cron/reconcile-orders'
@@ -703,6 +715,7 @@ export interface RootRouteChildren {
   ApiPublicGrokRelayMcpRoute: typeof ApiPublicGrokRelayMcpRoute
   ApiPublicRelayMcpRoute: typeof ApiPublicRelayMcpRoute
   ApiRobinhoodMcpCallbackRoute: typeof ApiRobinhoodMcpCallbackRoute
+  ApiPublicCronBellScansRoute: typeof ApiPublicCronBellScansRoute
   ApiPublicCronChiefOfStaffRelayRoute: typeof ApiPublicCronChiefOfStaffRelayRoute
   ApiPublicCronPaperTournamentRoute: typeof ApiPublicCronPaperTournamentRoute
   ApiPublicCronReconcileOrdersRoute: typeof ApiPublicCronReconcileOrdersRoute
@@ -1049,6 +1062,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedStrategyVenueCategoryRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/api/public/cron/bell-scans': {
+      id: '/api/public/cron/bell-scans'
+      path: '/api/public/cron/bell-scans'
+      fullPath: '/api/public/cron/bell-scans'
+      preLoaderRoute: typeof ApiPublicCronBellScansRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/cron/chief-of-staff-relay': {
       id: '/api/public/cron/chief-of-staff-relay'
       path: '/api/public/cron/chief-of-staff-relay'
@@ -1190,6 +1210,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPublicGrokRelayMcpRoute: ApiPublicGrokRelayMcpRoute,
   ApiPublicRelayMcpRoute: ApiPublicRelayMcpRoute,
   ApiRobinhoodMcpCallbackRoute: ApiRobinhoodMcpCallbackRoute,
+  ApiPublicCronBellScansRoute: ApiPublicCronBellScansRoute,
   ApiPublicCronChiefOfStaffRelayRoute: ApiPublicCronChiefOfStaffRelayRoute,
   ApiPublicCronPaperTournamentRoute: ApiPublicCronPaperTournamentRoute,
   ApiPublicCronReconcileOrdersRoute: ApiPublicCronReconcileOrdersRoute,

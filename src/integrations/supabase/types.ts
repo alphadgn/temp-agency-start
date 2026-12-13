@@ -4749,6 +4749,10 @@ export type Database = {
         Args: { _assignment_id: string; _strategy_id: string; _user_id: string }
         Returns: boolean
       }
+      claim_bell_scan_attempt: {
+        Args: { p_slot: string; p_trigger: string }
+        Returns: string
+      }
       claim_desk_run: {
         Args: { _token: string; _user_id: string }
         Returns: boolean
