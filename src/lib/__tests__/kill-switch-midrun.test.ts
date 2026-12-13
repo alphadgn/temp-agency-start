@@ -125,8 +125,8 @@ describe("kill switch mid-run: every desk loop checks before each order", () => 
 
   it("confirmCore re-reads the switch immediately before the Kraken, Robinhood and prediction-market order calls", () => {
     const lines = src("approval.functions.ts");
-    const check = lines.findIndex((l, i) => i > 600 && /if \(!\(await isRunning\(proposal\.user_id\)\)\)/.test(l));
     const kraken = lines.findIndex((l) => /return placeKrakenOrder\(proposal/.test(l));
+    const check = lines.map((l, i) => i < kraken && /if \(!\(await isRunning\(proposal\.user_id\)\)\)/.test(l) ? i : -1).reduce((a, b) => Math.max(a, b), -1);
     const rh = lines.findIndex((l) => /return placeRobinhoodOrder\(proposal/.test(l));
     const poly = lines.findIndex((l, i) => i > check && /await placeLimitBuy\(\{/.test(l));
     expect(check).toBeGreaterThan(0);

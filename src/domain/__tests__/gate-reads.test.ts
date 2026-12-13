@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { gateReadFailures, preflightWithReads } from "@/domain/gate-reads";
+import { completeGateReadError, gateReadFailures, preflightWithReads } from "@/domain/gate-reads";
 
 const clean = { profile: null, wallet: null, armedStrategy: null, openPositions: null, todayProposals: null, todayClosedPositions: null };
 
@@ -19,4 +19,10 @@ describe("safety gate record reads", () => {
     expect(result.detail).toContain("open positions");
     expect(result.detail).toContain("no order was sent");
   });
+});
+
+it("refuses truncated or uncounted account risk reads", () => {
+  expect(completeGateReadError({ error: null, data: [1], count: 2 })).toBeInstanceOf(Error);
+  expect(completeGateReadError({ error: null, data: [], count: null })).toBeInstanceOf(Error);
+  expect(completeGateReadError({ error: null, data: [1], count: 1 })).toBeNull();
 });

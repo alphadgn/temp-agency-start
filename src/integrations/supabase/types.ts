@@ -1993,6 +1993,25 @@ export type Database = {
         }
         Relationships: []
       }
+      order_decision_leases: {
+        Row: {
+          expires_at: string
+          token: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          expires_at: string
+          token: string
+          user_id: string
+        }
+        Update: {
+          expires_at?: string
+          token?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       owner_points_ledger: {
         Row: {
           at: string
@@ -4587,6 +4606,10 @@ export type Database = {
         Returns: boolean
       }
       claim_mail_test: { Args: { p_key_hash: string }; Returns: boolean }
+      claim_order_decision: {
+        Args: { p_token: string; p_user_id: string }
+        Returns: boolean
+      }
       claim_robinhood_mcp_refresh: {
         Args: { p_user_id: string }
         Returns: boolean
@@ -4690,6 +4713,14 @@ export type Database = {
       }
       record_directive_notify: {
         Args: { p_at: string; p_request_id: string; p_sent: boolean }
+        Returns: undefined
+      }
+      refresh_order_decision: {
+        Args: { p_token: string; p_user_id: string }
+        Returns: boolean
+      }
+      release_order_decision: {
+        Args: { p_token: string; p_user_id: string }
         Returns: undefined
       }
       stop_live: { Args: { _audit: Json; _user_id: string }; Returns: boolean }

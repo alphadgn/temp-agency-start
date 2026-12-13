@@ -1,3 +1,4 @@
+import { committedExposure, COMMITTED_ENTRY_STATES } from "@/domain/order-exposure";
 import { evaluateSafetyGate, type GateStepResult, type SafetyGateVerdict } from "@/domain/safety-gate";
 import type { TradingProvider } from "@/domain/unified-config";
 import { LIVE_ROUTE_ACTIVE } from "@/domain/live-route";
@@ -92,6 +93,7 @@ export async function runSafetyGateForOrder(
     openPosRes,
     todayProposalsRes,
     todayClosedPosRes,
+    committedEntriesRes,
   ] = await Promise.all([
     loadUnifiedConfig(params.userId),
     loadLiveSections(params.userId),
@@ -108,24 +110,26 @@ export async function runSafetyGateForOrder(
       .maybeSingle(),
     db
       .from("positions")
-      .select("temp_id,strategy_id,symbol,remaining_qty,entry_price")
+      .select("proposal_id,temp_id,strategy_id,symbol,remaining_qty,entry_price", { count: "exact" })
       .eq("user_id", params.userId)
       .eq("mode", params.environment)
       .eq("status", "open"),
     db
       .from("proposals")
-      .select("limit_cents,size,state")
+      .select("id,limit_cents,size,state", { count: "exact" })
       .eq("user_id", params.userId)
       .eq("mode", params.environment)
-      .in("state", ["placed", "placing", "approved"])
-      .gte("created_at", todayStart.toISOString()),
+      .in("state", [...COMMITTED_ENTRY_STATES, "filled"])
+      .gte("decided_at", todayStart.toISOString()),
     db
       .from("positions")
-      .select("realised_usd")
+      .select("realised_usd", { count: "exact" })
       .eq("user_id", params.userId)
       .eq("mode", params.environment)
       .eq("status", "closed")
       .gte("closed_at", todayStart.toISOString()),
+    db.from("proposals").select("id,temp_id,strategy_id,symbol,pair,state,size,filled_size,limit_cents", { count: "exact" })
+      .eq("user_id", params.userId).eq("mode", params.environment).in("state", [...COMMITTED_ENTRY_STATES]),
   ]);
 
   // Provider connectivity & live balance (never fabricated).
@@ -183,15 +187,15 @@ export async function runSafetyGateForOrder(
   }
 
   // A record that could not be read is unknown, not empty: the gate refuses.
-  const { gateReadFailures, preflightWithReads } = await import("@/domain/gate-reads");
+  const { completeGateReadError, gateReadFailures, preflightWithReads } = await import("@/domain/gate-reads");
   const preflight = preflightWithReads(
     gateReadFailures({
       profile: profileRes.error,
       wallet: walletRes.error,
       armedStrategy: armedStratRes.error,
-      openPositions: openPosRes.error,
-      todayProposals: todayProposalsRes.error,
-      todayClosedPositions: todayClosedPosRes.error,
+      openPositions: completeGateReadError(openPosRes),
+      todayProposals: completeGateReadError(todayProposalsRes) ?? completeGateReadError(committedEntriesRes),
+      todayClosedPositions: completeGateReadError(todayClosedPosRes),
     }),
     params.preflightOk ?? true,
     params.preflightDetail ??
@@ -202,21 +206,15 @@ export async function runSafetyGateForOrder(
 
   // Open exposures & daily loss.
   const openPositions = openPosRes.data ?? [];
-  let totalAllocatedExposureUsd = 0;
-  let agentExposureUsd = 0;
-  let strategyExposureUsd = 0;
-  let assetExposureUsd = 0;
   const baseAsset = params.symbol.toUpperCase().replace(/[-/].*$/, "");
-  for (const pos of openPositions) {
-    const posUsd = Math.max(0, Number(pos.remaining_qty) * Number(pos.entry_price));
-    totalAllocatedExposureUsd += posUsd;
-    if (params.tempId !== null && pos.temp_id === params.tempId) agentExposureUsd += posUsd;
-    if (armedStratRes.data && pos.strategy_id === armedStratRes.data.id) strategyExposureUsd += posUsd;
-    if (pos.symbol.toUpperCase().replace(/[-/].*$/, "") === baseAsset) assetExposureUsd += posUsd;
-  }
+  const exposure = committedExposure(openPositions, committedEntriesRes.data ?? [], {
+    proposalId: params.proposalId ?? null, tempId: params.tempId,
+    strategyId: armedStratRes.data?.id ?? null, symbol: params.symbol,
+  });
 
   let dailyExposureUsd = 0;
   for (const pr of todayProposalsRes.data ?? []) {
+    if (pr.id === params.proposalId) continue;
     dailyExposureUsd += (Number(pr.limit_cents) * Number(pr.size)) / 100;
   }
 
@@ -287,12 +285,8 @@ export async function runSafetyGateForOrder(
     ownershipVerified: (walletRes.data?.length ?? 0) > 0,
     equityUsd,
     freeCashUsd,
-    openPositionsCount: openPositions.length,
-    totalAllocatedExposureUsd,
-    agentExposureUsd,
-    strategyExposureUsd,
+    ...exposure,
     dailyExposureUsd,
-    assetExposureUsd,
     dailyLossUsd,
     currentDrawdownPct,
     worstCaseLossUsd,
@@ -314,7 +308,7 @@ export async function runSafetyGateForOrder(
       freeCashUsd,
       sections: {
         ...storedSections,
-        tradesToday: (todayProposalsRes.data ?? []).length,
+        tradesToday: (todayProposalsRes.data ?? []).filter((pr) => pr.id !== params.proposalId).length,
         quotedSlippagePct: null,
         brokerApprovalKnown: false,
       },

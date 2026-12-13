@@ -218,6 +218,22 @@ export async function listOpenOrders(key: RobinhoodKey | null): Promise<import("
   return out;
 }
 
+/** Bounded discovery across terminal/open states. Missing from this window remains unknown. */
+export async function listRecoveryOrders(key: RobinhoodKey | null): Promise<import("@/domain/venue-stop").RobinhoodOpenOrder[]> {
+  const { parseRobinhoodOrders } = await import("@/domain/venue-stop");
+  const rows = new Map<string, import("@/domain/venue-stop").RobinhoodOpenOrder>();
+  for (const state of ["open", "partially_filled", "filled", "canceled", "failed"]) {
+    let path: string | null = `/api/v1/crypto/trading/orders/?state=${state}`;
+    for (let page = 0; page < 10 && path; page++) {
+      const parsed = parseRobinhoodOrders(await call(key, "GET", path));
+      for (const row of parsed.rows) rows.set(row.id, row);
+      const next = parsed.next ? new URL(parsed.next, ROBINHOOD_BASE) : null;
+      path = next ? next.pathname + next.search : null;
+    }
+  }
+  return [...rows.values()];
+}
+
 /** The pairs Robinhood lists for trading, optionally filtered by symbol. */
 export async function getTradingPairs(key: RobinhoodKey | null, symbols: readonly string[] = []): Promise<RhTradingPair[]> {
   const q = symbols.map((s) => `symbol=${encodeURIComponent(s.toUpperCase())}`).join("&");

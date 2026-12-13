@@ -1,3 +1,4 @@
+import { EntryCheckRefused } from "@/lib/order-decision.server";
 import { isHaltedWrite, isTradingHalted } from "@/domain/kill-switch";
 import type { RhOrder } from "@/domain/robinhood";
 import type { RobinhoodKey } from "@/lib/robinhood-api.server";
@@ -91,6 +92,7 @@ export async function executeRobinhoodProposal(p: RhExecProposal, deps: RhExecDe
     }
     return { kind: "placed", orderId: order.id, detail };
   } catch (err) {
+    if (err instanceof EntryCheckRefused) return { kind: "stopped", headline: "Final order check refused", detail: err.message };
     if (isTradingHalted(err)) {
       return { kind: "stopped", headline: "Approved, but trading was paused", detail: "Trading was paused or stopped before the order left, so no order was sent to Robinhood." };
     }

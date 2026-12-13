@@ -7,6 +7,7 @@ import { capBreach, concentrationBreach, slippageAgainst, startOfUtcDay } from "
 import { slippageBps, strategyRuleSchema, type StrategyRule } from "@/domain/strategy";
 import { assetOf } from "@/domain/rule-check";
 import { isHaltedWrite, isTradingHalted } from "@/domain/kill-switch";
+import { EntryCheckRefused, guardFinalEntryCheck, withOrderDecisionLease } from "@/lib/order-decision.server";
 import { DEFAULT_TAKER_RATE, feeForFill } from "@/domain/fees";
 
 /**
@@ -235,13 +236,14 @@ async function robinhoodAskCents(p: ProposalRow): Promise<number | null> {
  */
 async function capsFor(p: ProposalRow, now: number) {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-  const { data: others } = await supabaseAdmin
+  const { data: others, error, count } = await supabaseAdmin
     .from("proposals")
-    .select("id,state,decided_at,limit_cents,size,symbol,bucket")
+    .select("id,state,decided_at,limit_cents,size,symbol,bucket", { count: "exact" })
     .eq("user_id", p.user_id)
     .eq("mode", "live");
+  if (error || count === null || count > (others?.length ?? 0)) throw new EntryCheckRefused("Open order records could not be completely read. No order was sent.");
   // Resting size is committed capital even though it is not owned yet.
-  const live = ["approved", "placing", "placed", "resting"];
+  const live = ["approved", "placing", "placed", "resting", "unknown"];
   const dayStart = startOfUtcDay(now);
   const rows = (others ?? []).filter((o) => live.includes(o.state) && o.id !== p.id);
   const spentRows = (others ?? []).filter((o) => [...live, "filled"].includes(o.state) && o.id !== p.id);
@@ -525,10 +527,32 @@ async function decisionTimeRuleFailure(
   return null;
 }
 
-async function confirmCore(
+async function confirmCore(proposal: ProposalRow | null, now: number, via: "link" | "app" | "auto"): Promise<DecisionResult> {
+  if (!proposal) return confirmLeased(proposal, now, via, async () => {});
+  const { supabaseAdmin: db } = await import("@/integrations/supabase/client.server");
+  const rpc = async (name: "claim_order_decision" | "refresh_order_decision", token: string) => {
+    const { data, error } = await db.rpc(name, { p_user_id: proposal.user_id, p_token: token });
+    if (error) throw new EntryCheckRefused("Account order lock could not be read. No order was sent.");
+    return data === true;
+  };
+  try {
+    return await withOrderDecisionLease({
+      claim: (token) => rpc("claim_order_decision", token),
+      refresh: (token) => rpc("refresh_order_decision", token),
+      release: async (token) => { await db.rpc("release_order_decision", { p_user_id: proposal.user_id, p_token: token }); },
+    }, () => ({ state: "already_decided", headline: "Another order is being checked", detail: "This proposal stays waiting. No order was sent.", ...shapeOf(proposal), liveCents: null }),
+    (assertLease) => confirmLeased(proposal, now, via, assertLease));
+  } catch (err) {
+    if (!(err instanceof EntryCheckRefused)) throw err;
+    return { state: "already_decided", headline: "Order check unavailable", detail: err.message, ...shapeOf(proposal), liveCents: null };
+  }
+}
+
+async function confirmLeased(
   proposal: ProposalRow | null,
   now: number,
   via: "link" | "app" | "auto",
+  assertLease: () => Promise<void>,
 ): Promise<DecisionResult> {
   {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
@@ -899,6 +923,35 @@ async function confirmCore(
       };
     };
 
+    const beforeSend = () => guardFinalEntryCheck(async () => {
+      await assertLease();
+      const currentEligibility = await holderEntryProblem(proposal.user_id, "live");
+      if (currentEligibility) throw new EntryCheckRefused(currentEligibility);
+      const freshRule = await ruleForProposal(proposal);
+      if (!freshRule) throw new EntryCheckRefused("The armed strategy changed. No order was sent.");
+      const quote = await livePrice(proposal);
+      if (quote === null || slippageAgainst(proposal.limit_cents, quote, slippageBps(freshRule)).breached) {
+        throw new EntryCheckRefused("The final venue quote is unavailable or outside your slippage limit. No order was sent.");
+      }
+      const currentCaps = await capsFor(proposal, Date.now());
+      const ruleFailure = await decisionTimeRuleFailure(proposal, freshRule, quote, currentCaps);
+      const capFailure = capBreach({ rule: freshRule, costCents, openPositions: currentCaps.openPositions, spentTodayCents: currentCaps.spentTodayCents });
+      const currentFunds = await readVenueFunds(supabaseAdmin, proposal.user_id, venueOf(proposal), proposal.id);
+      const fundsFailure = checkVenueFunds(currentFunds, requiredCents);
+      if (ruleFailure || capFailure || fundsFailure) throw new EntryCheckRefused(ruleFailure ?? capFailure?.detail ?? fundsFailure?.detail ?? "Risk check refused the order");
+      const { runSafetyGateForOrder } = await import("@/lib/safety-gate.server");
+      const { verdict } = await runSafetyGateForOrder({
+        userId: proposal.user_id, proposalId: proposal.id, tempId: proposal.temp_id, environment: "live",
+        provider: venueOf(proposal), symbol: proposal.symbol ?? proposal.pair ?? proposal.question,
+        side: "buy", qty: proposal.size, priceUsd: proposal.limit_cents / 100, stakeUsd: costCents / 100,
+        dryRun: false, authoritySatisfied: via !== "auto" || (await (await import("@/lib/trading-state.server")).readTradingControl(proposal.user_id)).automatic,
+        preflightOk: true, preflightDetail: "Final quote, account risk and funds rechecked before send",
+      });
+      if (!verdict.passed) throw new EntryCheckRefused(verdict.rejectionReason ?? "Final safety check refused the order");
+      await assertLease();
+      await switchGate(proposal.user_id)();
+    });
+
     if (!(await isRunning(proposal.user_id))) {
       return stop(
         "Approved, but trading was paused",
@@ -906,10 +959,10 @@ async function confirmCore(
       );
     }
     if (venueOf(proposal) === "kraken") {
-      return placeKrakenOrder(proposal, shape, liveCents, stop);
+      return placeKrakenOrder(proposal, shape, liveCents, stop, beforeSend);
     }
     if (venueOf(proposal) === "robinhood") {
-      return placeRobinhoodOrder(proposal, shape, liveCents, stop);
+      return placeRobinhoodOrder(proposal, shape, liveCents, stop, beforeSend);
     }
     if (!proposal.token_id) {
       return stop(
@@ -948,9 +1001,10 @@ async function confirmCore(
         shares: proposal.size,
         signatureType: stored.signatureType,
         funderAddress: stored.funderAddress,
-        beforeSend: switchGate(proposal.user_id),
+        beforeSend,
       });
     } catch (err) {
+      if (err instanceof EntryCheckRefused) return stop("Final order check refused", err.message);
       if (isTradingHalted(err)) {
         return stop("Approved, but trading was paused", "Trading was paused or stopped before the order left, so no order was sent.");
       }
@@ -1124,6 +1178,7 @@ async function placeKrakenOrder(
   shape: ReturnType<typeof shapeOf>,
   liveCents: number,
   stop: (headline: string, detail: string) => Promise<DecisionResult>,
+  beforeSend: () => Promise<void>,
 ): Promise<DecisionResult> {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
   const { loadKraken } = await import("@/lib/kraken-credentials.server");
@@ -1156,6 +1211,12 @@ async function placeKrakenOrder(
     postOnly: proposal.entry_order === "limit_post_only",
   };
 
+  // Persist the app reference before AddOrder: a timeout must still be discoverable.
+  if (proposal.userref === null) {
+    const saved = await supabaseAdmin.from("proposals").update({ userref: req.userref }).eq("user_id", proposal.user_id).eq("id", proposal.id);
+    if (saved.error) return stop("Order reference could not be saved", "No order was sent because its recovery reference could not be saved.");
+  }
+
   const pre = await preflightOrder(req, account.key);
   if (!pre.ok) return stop("The venue's own check refused this order", `Nothing was sent. Kraken said: ${pre.detail}`);
 
@@ -1163,7 +1224,7 @@ async function placeKrakenOrder(
 
   try {
     // Kill switch: re-read inside placeSpotOrder, after the pre-check and immediately before AddOrder.
-    const placed = await placeSpotOrder(req, account.key, switchGate(proposal.user_id));
+    const placed = await placeSpotOrder(req, account.key, beforeSend);
     const placedWrite = await supabaseAdmin
       .from("proposals")
       .update({
@@ -1195,6 +1256,7 @@ async function placeKrakenOrder(
       liveCents,
     };
   } catch (err) {
+    if (err instanceof EntryCheckRefused) return stop("Final order check refused", err.message);
     if (isTradingHalted(err)) {
       return stop("Approved, but trading was paused", "Trading was paused or stopped after Kraken's pre-check and before AddOrder, so no order was sent.");
     }
@@ -1222,6 +1284,7 @@ async function placeRobinhoodOrder(
   shape: ReturnType<typeof shapeOf>,
   liveCents: number,
   stop: (headline: string, detail: string) => Promise<DecisionResult>,
+  beforeSend: () => Promise<void>,
 ): Promise<DecisionResult> {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
   const { loadRobinhood } = await import("@/lib/robinhood-credentials.server");
@@ -1232,7 +1295,7 @@ async function placeRobinhoodOrder(
     loadAccount: loadRobinhood,
     placeLimitBuy,
     captureFills: captureRobinhoodFills,
-    beforeSend: switchGate(proposal.user_id),
+    beforeSend,
     cancelOrder: async (key, orderId) => {
       const { cancelOrder } = await import("@/lib/robinhood-api.server");
       await cancelOrder(key, orderId);

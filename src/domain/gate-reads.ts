@@ -37,3 +37,10 @@ export function preflightWithReads(
     detail: `Account records could not be read (${failures.join(", ")}). Exposure and losses are unknown, so no order was sent.`,
   };
 }
+
+/** A capped read is incomplete, not a complete account with less exposure. */
+export function completeGateReadError(result: { error: unknown; data: readonly unknown[] | null; count: number | null }): unknown {
+  if (result.error) return result.error;
+  if (result.count === null || result.count > (result.data?.length ?? 0)) return new Error("Account risk read is incomplete");
+  return null;
+}

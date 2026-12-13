@@ -484,6 +484,13 @@
       "when": 1797165277834,
       "tag": "0068_revoke_trigger_function_execute",
       "breakpoints": true
+    },
+    {
+      "idx": 69,
+      "version": "7",
+      "when": 1797169070771,
+      "tag": "0069_serialize_holder_order_decisions",
+      "breakpoints": true
     }
   ]
 }

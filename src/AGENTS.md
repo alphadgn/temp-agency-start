@@ -118,3 +118,9 @@
 - `autoDecide` is wrapped in `createServerOnlyFn` because its exported helper must never make the approval decision graph reachable from the browser.
 - Emailed approve and reject pages only read in their loaders (`reviewProposal`, `reviewRejection`); the decision is a POST from a click: link scanners open every URL.
 - The safety gate treats an unreadable account record as unknown, not empty (`gateReadFailures`/`preflightWithReads` in `src/domain/gate-reads.ts`): a failed read refuses the order.
+
+- Shared proposal sends use `withOrderDecisionLease` and service-only `order_decision_leases` across workers; the lease spans risk reads through placement and is refreshed at the final send gate, so competing approvals cannot allocate the same capacity.
+- `committedExposure` counts approved, placing, placed, resting and ambiguous entries, subtracting a filled portion only when linked to an open position; final shared sends re-read rule, quote, eligibility, caps, funds and safety state.
+- All live Kraken partial buys activate protection through `canProtectEntryFill`; incremental fills top up the existing capped protective-stop path, independent of strategy kind.
+- Ambiguous sends stay reserved and are reconciled by exact unique holder/venue app references through `order-recovery.server.ts`; bounded history absence never means no order and never authorizes a resend.
+- Risk and committed-funds reads request exact counts and refuse truncated/uncounted results; a capped subset must never pass as complete exposure.

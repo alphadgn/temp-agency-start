@@ -73,14 +73,18 @@ export async function reconcileRobinhoodOrders(
 /** Every open live Kraken and Robinhood order for one holder. */
 export async function reconcileVenueOrdersFor(userId: string): Promise<VenueReconciliation> {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-  const { data: rows } = await supabaseAdmin
+  const { data: rows, error } = await supabaseAdmin
     .from("proposals")
     .select("*")
     .eq("user_id", userId)
     .eq("mode", "live")
     .in("venue", ["kraken", "robinhood"])
-    .in("state", ["placed", "resting"]);
+    .in("state", ["placed", "resting", "unknown", "placing"]);
+  if (error) throw new Error(error.message);
   let all = (rows ?? []) as Record<string, unknown>[];
+  const { rediscoverVenueOrders } = await import("@/lib/order-recovery.server");
+  const recoveryNotes: string[] = [];
+  try { await rediscoverVenueOrders(userId, all); } catch { recoveryNotes.push("Venue order rediscovery is incomplete; unmatched sends remain unknown and are never resent."); }
   // Post-only limit entries past their cancel-after time: cancel, log "missed" or keep the partial fill.
   const expiredNotes: string[] = [];
   const due = all.filter((r) => r["venue"] === "kraken" && r["entry_order"] === "limit_post_only" && typeof r["cancel_after_at"] === "string" && Date.parse(r["cancel_after_at"] as string) <= Date.now());
@@ -99,6 +103,6 @@ export async function reconcileVenueOrdersFor(userId: string): Promise<VenueReco
     resting: k.resting + r.resting,
     cancelled: k.cancelled + r.cancelled,
     unreadable: k.unreadable + r.unreadable,
-    notes: [...expiredNotes, ...k.notes, ...r.notes],
+    notes: [...recoveryNotes, ...expiredNotes, ...k.notes, ...r.notes],
   };
 }

@@ -30,17 +30,19 @@ export interface VenueFunds {
 }
 
 /** States in which an order still has a claim on cash. */
-const OPEN_STATES = ["pending", "approved", "placing", "placed", "resting"];
+const OPEN_STATES = ["pending", "approved", "placing", "placed", "resting", "unknown"];
 
 async function committedCents(supabase: DB, userId: string, venue: FundsVenue, excludeProposalId?: string): Promise<number> {
   // Kraken already subtracts resting orders from free cash (hold_trade), so
   // only orders not yet at the venue are counted there.
-  const states = venue !== "polymarket" ? ["pending", "approved", "placing"] : OPEN_STATES;
-  const { data } = await supabase
+  const states = venue !== "polymarket" ? ["pending", "approved", "placing", "unknown"] : OPEN_STATES;
+  const { data, error, count } = await supabase
     .from("proposals")
-    .select("id,state,limit_cents,size,filled_size")
+    .select("id,state,limit_cents,size,filled_size", { count: "exact" })
     .eq("user_id", userId)
-    .eq("venue", venue);
+    .eq("venue", venue)
+    .eq("mode", "live");
+  if (error || count === null || count > (data?.length ?? 0)) throw new Error("Committed venue funds could not be read completely");
   let cents = 0;
   for (const p of data ?? []) {
     if (excludeProposalId !== undefined && p.id === excludeProposalId) continue;

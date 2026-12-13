@@ -1,3 +1,4 @@
+import { EntryCheckRefused } from "@/lib/order-decision.server";
 import { describe, expect, it, vi } from "vitest";
 import { readFileSync } from "node:fs";
 import { chooseSpotVenue, robinhoodGate, sizeRobinhoodOrder, robinhoodSymbolForAsset } from "@/domain/robinhood";
@@ -121,6 +122,14 @@ describe("proposal -> confirm -> adapter", () => {
     const d = deps({ loadAccount: async () => ({ key: { apiKey: "k", privateKeyB64: "x" }, allowlist: ["ETH-USD"] }) });
     expect((await executeRobinhoodProposal(proposal, d)).kind).toBe("stopped");
     expect(d.placeLimitBuy).not.toHaveBeenCalled();
+  });
+  it("final risk refusal sends no order and is not an ambiguous venue outcome", async () => {
+    const send = vi.fn();
+    const d = deps({ beforeSend: async () => { throw new EntryCheckRefused("Risk changed"); },
+      placeLimitBuy: vi.fn(async (_key, _req, check) => { await check(); send(); throw new Error("must not reach send"); }) });
+    expect((await executeRobinhoodProposal(proposal, d)).kind).toBe("stopped");
+    expect(send).not.toHaveBeenCalled();
+    expect(d.calls).not.toContain("unknown");
   });
   it("marks unknown when Robinhood errors", async () => {
     const d = deps({ placeLimitBuy: vi.fn(async () => { throw new Error("boom"); }) });

@@ -1,7 +1,7 @@
 # Implementation Roadmap
 
 ## Architecture audit plan (approved 2026-12-13, see .lovable/plan/architecture-and-implementation-audit-temp-agency-2026-12-13.md)
-Decisions recorded: bell times stay (London 07:50, New York 09:20 local); paper moves to one ledger (V14) after a verified cutover; uploads accept trade lists and price bars. Kraken: owner wants two separately offered options, (1) the holder trades their own wallet and (2) the holder trades autonomously; how these map to the direct key and an MCP is unclear, discuss before writing any Kraken code. Open: Robinhood sign-in and asset classes, live trial caps.
+Decisions recorded: bell times stay (London 07:50, New York 09:20 local); paper moves to one ledger (V14) after a verified cutover; uploads accept trade lists and price bars. Autonomous exchange trading is confirmed; omit the standalone wallet-trading route. Direct and MCP/CLI are separate connection options, never separate safety permissions. The owner supplied https://www.kraken.com/c. Official Kraken docs identify a local stdio CLI/MCP, not a hosted endpoint; the owner confirmed Kraken CLI/MCP is installed. The owner confirmed an HTTPS bridge exists; its actual URL and contract have not been supplied. Open: Robinhood sign-in and asset classes, live trial caps.
 
 ### Phase 0, repair
 - [x] Apply pending database changes 0065 to 0067 (bell scan tables now exist) and revoke browser execute on two trigger functions (0068)
@@ -12,11 +12,14 @@ Decisions recorded: bell times stay (London 07:50, New York 09:20 local); paper 
 - [ ] Migration snapshot chain still broken at 0059 (history tool offers no repair; new migrations apply normally)
 
 ### Phase 1, risk engine
-- [x] Safety gate refuses when positions, orders, losses, strategy, wallet or live setting cannot be read (2 tests)
-- [ ] Count pending entries in exposure and concurrency; atomic reservation across simultaneous approvals
-- [ ] Re-read risk state immediately before send
-- [ ] Rediscover orders whose send result is unknown
-- [ ] Place a stop on a partially filled Kraken buy
+- [x] Safety gate refuses unreadable or truncated positions, orders and losses; shared live funds reservations exclude paper and reserve unknown sends.
+- [x] Safety milestone: 133 regression tests passed; build OK; homepage renders; unauthenticated reconciliation denied; private lease RLS and server-only grants confirmed. No live orders, activation or publish performed.
+- [x] Count pending and ambiguous entries in all exposure scopes; serialize holder approvals with a private durable lease (migration 0069)
+- [ ] Connect Kraken CLI/MCP: owner supplied https://www.kraken.com/c; official docs at https://docs.kraken.com/home/mcp describe local stdio. Installation and existence of an HTTPS bridge confirmed by owner; waiting for the actual bridge URL/contract; do not invent or mark a connection working.
+- [x] Re-read quote, armed rule, holder eligibility, caps, funds, Automatic authority and safety gate immediately before shared venue sends
+- [x] Include ambiguous sends in cron/manual reconciliation; rediscover exact Kraken userrefs and Robinhood client order IDs across bounded open/closed histories; never resend unmatched orders
+- [ ] Full-history recovery acceptance on real exchange accounts (requires connected credentials and explicit live test permission)
+- [x] Protect every live Kraken partial buy and grow protection as further fills arrive (existing stop retry/alert behavior retained)
 
 ### Phases 2 to 7 (not started)
 - [ ] 2 Canonical trade idea table and adapters

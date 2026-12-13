@@ -1,3 +1,4 @@
+import { canProtectEntryFill } from "@/domain/entry-fill-protection";
 import { decideExit, decideRuleExit, decideShortExit, isRuleExitParams, trailingLive, type RuleExitParams, capSellQty, positionExitPlan, ruleExitParamsOf, type PositionState } from "@/domain/exits";
 import { readPullbackParams } from "@/domain/pullback";
 import type { Candle } from "@/domain/indicators";
@@ -101,8 +102,8 @@ export async function activateFilled(userId: string): Promise<string[]> {
     const qty = Number(prop.filled_size ?? 0);
     if (!(qty > 0) || prop.avg_fill_cents === null) continue;
     const hedge = isHedgeExitParams(p.params) ? p.params : null;
-    // Wait for the whole buy before protecting it; The Hedge Point protects a partial fill immediately.
-    if (prop.state !== "filled" && !(hedge && prop.state === "resting")) continue;
+    // Every live Kraken partial buy needs protection, not just The Hedge Point.
+    if (!canProtectEntryFill({ mode: p.mode, venue: p.venue, state: prop.state, filledQty: qty, hedge: Boolean(hedge) })) continue;
     const entry = Number(prop.avg_fill_cents) / 100;
     // A rule's stop and take-profit follow the real fill, not the limit price.
     const plan = isRuleExitParams(p.params) ? positionExitPlan(p.params, entry) : null;
@@ -134,7 +135,7 @@ export async function activateFilled(userId: string): Promise<string[]> {
 }
 
 /**
- * The Hedge Point opens on a partial fill; as more of the buy fills, the
+ * Live Kraken and Hedge Point entries open on partial fills; as more fills, the
  * position grows and the native stop is replaced to cover all of it at once.
  */
 async function topUpPartialFills(userId: string): Promise<string[]> {
@@ -142,7 +143,7 @@ async function topUpPartialFills(userId: string): Promise<string[]> {
   const notes: string[] = [];
   const { data: open } = await d.from("positions").select("*").eq("user_id", userId).eq("status", "open").eq("mode", "live");
   for (const p of (open ?? []) as unknown as Row[]) {
-    if (!isHedgeExitParams(p.params) || !p.proposal_id) continue;
+    if (!p.proposal_id || (p.venue !== "kraken" && !isHedgeExitParams(p.params))) continue;
     const { data: prop } = await d.from("proposals").select("state,filled_size").eq("id", p.proposal_id).maybeSingle();
     if (!prop) continue;
     const step = partialFillStep({ filledQty: Number(prop.filled_size ?? 0), protectedQty: Number(p.opened_qty) });

@@ -79,7 +79,7 @@ export const Route = createFileRoute("/api/public/cron/reconcile-orders")({
           .select("user_id")
           .eq("mode", "live")
           .in("venue", ["kraken", "robinhood"])
-          .in("state", ["placed", "resting"])
+          .in("state", ["placed", "resting", "unknown", "placing"])
           .limit(5000);
         const { holdersWithPositions, managePositionsFor } = await import("@/lib/positions.server");
         const positionHolders = await holdersWithPositions();
