@@ -6,7 +6,7 @@
  */
 import type { StaffRole } from "@/domain/admin";
 import { activeBellScan } from "@/domain/bell-scans";
-import { advisorAfterBell, forceAnalystVerdict } from "@/domain/pipeline-roles";
+import { advisorAfterBell } from "@/domain/pipeline-roles";
 
 export const THINK_TANK_REPORT_MIN_TEMPS = 10;
 export const STRIKE_LIMIT = 2;
@@ -357,29 +357,28 @@ export function scoreShadowIndicators(
   return checked.scorecard;
 }
 
+/**
+ * A stage becomes completed only when `ran` is true. A summary string is not a run.
+ * The Advisor stays not applicable until the external review actually lands.
+ */
 export function preMuseStages(
   at: string,
-  summaries: Partial<Record<Exclude<ThinkTankStageId, "muse">, string>>,
-  options: { readonly analystStalled?: boolean } = {},
+  outcomes: Partial<Record<Exclude<ThinkTankStageId, "muse">, { readonly ran: boolean; readonly status: StageStatus; readonly summary: string }>>,
 ): StageMap {
   const stages = emptyStages();
-  for (const id of ["research", "fact_check", "qc", "chief_of_staff"] as const) {
+  for (const id of ["research", "fact_check", "qc", "chief_of_staff", "senior_technical_analyst_1"] as const) {
+    const outcome = outcomes[id];
+    const ran = outcome?.ran === true;
+    const status = ran ? (outcome?.status ?? "pending") : "pending";
+    const finished = ran && (status === "completed" || status === "failed" || status === "not_applicable" || status === "blocked");
     stages[id] = {
-      status: "completed",
-      started_at: at,
-      completed_at: at,
-      summary: summaries[id] ?? "",
-      metrics: {},
+      status: status === "completed" && !ran ? "pending" : status,
+      started_at: ran ? at : null,
+      completed_at: finished ? at : null,
+      summary: outcome?.summary ?? "",
+      metrics: id === "senior_technical_analyst_1" ? { holdsOffering: 0, holdsBell: 0 } : {},
     };
   }
-  const analyst = forceAnalystVerdict(options.analystStalled === true);
-  stages.senior_technical_analyst_1 = {
-    status: analyst.status,
-    started_at: at,
-    completed_at: at,
-    summary: summaries.senior_technical_analyst_1 ?? analyst.summary,
-    metrics: { holdsOffering: 0, holdsBell: 0 },
-  };
   const advisor = advisorAfterBell();
   stages.muse = {
     status: advisor.status,

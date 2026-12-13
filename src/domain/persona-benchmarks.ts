@@ -44,6 +44,36 @@ export interface PersonaGrowth {
 
 const EMPTY_COUNTS = Object.fromEntries(PERSONA_AXES.map((axis) => [axis.id, 0])) as Record<PersonaAxisId, number>;
 
+export interface CycleEvidenceInput {
+  readonly researchRan: boolean;
+  readonly setupCleared: boolean;
+  readonly sizingApplied: boolean;
+  readonly chiefPassed: boolean;
+  readonly onTime: boolean;
+  readonly factRan: boolean;
+  readonly analystReviewed: boolean;
+  readonly qcRan: boolean;
+  readonly closedTradeSeen: boolean;
+}
+
+/**
+ * One evidence row per event that actually happened. Axis order is A1–A9.
+ * A cycle that did not run writes nothing for that axis. No scores.
+ */
+export function personaEvidenceFromCycle(events: CycleEvidenceInput, at: string): PersonaEvidence[] {
+  const rows: PersonaEvidence[] = [];
+  if (events.closedTradeSeen) rows.push({ axis: "A1", at });
+  if (events.setupCleared) rows.push({ axis: "A2", at });
+  if (events.sizingApplied) rows.push({ axis: "A3", at });
+  if (events.chiefPassed) rows.push({ axis: "A4", at });
+  if (events.onTime) rows.push({ axis: "A5", at });
+  if (events.factRan) rows.push({ axis: "A6", at });
+  if (events.researchRan) rows.push({ axis: "A7", at });
+  if (events.analystReviewed) rows.push({ axis: "A8", at });
+  if (events.qcRan) rows.push({ axis: "A9", at });
+  return rows;
+}
+
 /** Counts of stored evidence. A score on the input is ignored. */
 export function buildPersonaGrowth(evidence: readonly PersonaEvidence[], now: number): PersonaGrowth {
   return {

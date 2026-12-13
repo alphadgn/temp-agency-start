@@ -1,10 +1,11 @@
 /**
  * Chief-pass offerings as application data. Paper and live are both unarmed
- * presentations. places_orders stays false. A newer offering archives the
- * previous current row. Nothing here places an order or edits a strategy file.
+ * presentations. places_orders stays false. A new bell archives every prior
+ * current offering. Nothing here places an order or edits a strategy file.
  */
-import { offeringVisibility, offeringWindow, type BellSession } from "@/domain/bell-scans";
+import { filedOfferingWindow, offeringAgeStamp, offeringVisibility, presentOffering, type BellSession } from "@/domain/bell-scans";
 import { chiefPassFiling } from "@/domain/career-filing";
+import { mergeOfferingAmendment } from "@/domain/bell-pipeline";
 import { learningRecord, nextLearningVersion } from "@/domain/learning-records";
 
 type DbError = { message: string; code?: string } | null;
@@ -13,6 +14,7 @@ type Result = { data: unknown; error: DbError };
 interface Filter {
   eq(column: string, value: string): Filter & Promise<Result>;
   select(columns: string): Filter;
+  order(column: string, options: { ascending: boolean }): Filter;
   limit(count: number): Promise<Result>;
 }
 
@@ -36,6 +38,11 @@ function bellAtOf(slotKey: string): string {
   return at || new Date(0).toISOString();
 }
 
+function rowsOf(data: unknown): Record<string, unknown>[] {
+  if (!Array.isArray(data)) return [];
+  return data.flatMap((row) => (row && typeof row === "object" ? [row as Record<string, unknown>] : []));
+}
+
 export async function recordBellOffering(input: {
   readonly findingKey: string;
   readonly slotKey: string;
@@ -47,14 +54,30 @@ export async function recordBellOffering(input: {
   const filing = chiefPassFiling(input);
   const session = sessionOf(input.slotKey);
   const bellAt = bellAtOf(input.slotKey);
-  const window = offeringWindow(session, bellAt);
+  const window = filedOfferingWindow(input.nowIso, session, bellAt);
   const presentation = offeringVisibility(Date.parse(input.nowIso), window);
   const client = await db();
-  await client
+  const prior = await client
     .from("think_tank_offerings")
-    .update({ presentation: "archive", archived_at: input.nowIso })
-    .eq("finding_key", input.findingKey)
-    .eq("presentation", "current");
+    .select("id,slot_key,offered_at")
+    .eq("presentation", "current")
+    .limit(200);
+  if (prior.error) throw new Error(prior.error.message);
+  for (const row of rowsOf(prior.data)) {
+    const id = typeof row["id"] === "string" ? row["id"] : "";
+    const slotKey = typeof row["slot_key"] === "string" ? row["slot_key"] : "";
+    const offeredAt = typeof row["offered_at"] === "string" ? row["offered_at"] : input.nowIso;
+    if (!id || slotKey === input.slotKey) continue;
+    const archived = await client
+      .from("think_tank_offerings")
+      .update({
+        presentation: "archive",
+        archived_at: input.nowIso,
+        age_stamp: offeringAgeStamp(offeredAt, input.nowIso),
+      })
+      .eq("id", id);
+    if (archived.error) throw new Error(archived.error.message);
+  }
   const { error } = await client
     .from("think_tank_offerings")
     .insert({
@@ -75,6 +98,8 @@ export async function recordBellOffering(input: {
       places_orders: false,
       presentation,
       offered_at: input.nowIso,
+      archived_at: presentation === "archive" ? input.nowIso : null,
+      age_stamp: presentation === "archive" ? offeringAgeStamp(input.nowIso, input.nowIso) : null,
       timeframe_start: window.start,
       timeframe_end: window.end,
     })
@@ -91,18 +116,9 @@ export async function applyRuntimeAmendment(input: {
   const note = input.note.trim();
   if (!note) throw new Error("The amendment note is missing.");
   const client = await db();
-  const existing = await client
-    .from("learning_records")
-    .select("version")
-    .eq("finding_key", input.findingKey)
-    .limit(50);
-  const versions = Array.isArray(existing.data)
-    ? existing.data.flatMap((row) => {
-        if (!row || typeof row !== "object") return [];
-        const version = (row as { version?: unknown }).version;
-        return typeof version === "number" ? [version] : [];
-      })
-    : [];
+  const existing = await client.from("learning_records").select("version").eq("finding_key", input.findingKey).limit(50);
+  if (existing.error) throw new Error(existing.error.message);
+  const versions = rowsOf(existing.data).flatMap((row) => (typeof row["version"] === "number" ? [row["version"]] : []));
   const record = learningRecord({
     role: input.role,
     layer: "durable",
@@ -123,17 +139,33 @@ export async function applyRuntimeAmendment(input: {
     })
     .select("id");
   if (learned.error) throw new Error(learned.error.message);
-  const updated = await client
+  const current = await client
     .from("think_tank_offerings")
-    .update({
-      payload: { amendment: note, at: input.nowIso, placesOrders: false, paperArmed: false, liveArmed: false },
-      paper_armed: false,
-      live_armed: false,
-      places_orders: false,
-    })
+    .select("id,payload")
     .eq("finding_key", input.findingKey)
-    .eq("presentation", "current");
-  if (updated.error) throw new Error(updated.error.message);
+    .eq("presentation", "current")
+    .limit(20);
+  if (current.error) throw new Error(current.error.message);
+  for (const row of rowsOf(current.data)) {
+    const id = typeof row["id"] === "string" ? row["id"] : "";
+    if (!id) continue;
+    const payload = mergeOfferingAmendment(row["payload"], {
+      version: record.version,
+      note,
+      at: input.nowIso,
+      role: input.role,
+    });
+    const updated = await client
+      .from("think_tank_offerings")
+      .update({
+        payload,
+        paper_armed: false,
+        live_armed: false,
+        places_orders: false,
+      })
+      .eq("id", id);
+    if (updated.error) throw new Error(updated.error.message);
+  }
 }
 
 export interface OfferingView {
@@ -143,25 +175,36 @@ export interface OfferingView {
   readonly presentation: "current" | "archive";
   readonly offeredAt: string;
   readonly placesOrders: false;
+  readonly ageStamp: string | null;
 }
 
-export async function listBellOfferings(limit = 40): Promise<OfferingView[]> {
+export async function listBellOfferings(limit = 40, now = Date.now()): Promise<OfferingView[]> {
   const client = await db();
   const { data, error } = await client
     .from("think_tank_offerings")
-    .select("finding_key,slot_key,title,presentation,offered_at,places_orders")
+    .select("finding_key,slot_key,title,presentation,offered_at,places_orders,timeframe_end,archived_at,age_stamp")
+    .order("offered_at", { ascending: false })
     .limit(limit);
   if (error) return [];
-  const rows = Array.isArray(data) ? data : [];
-  return rows.flatMap((row) => {
-    if (!row || typeof row !== "object") return [];
-    const record = row as Record<string, unknown>;
+  return rowsOf(data).flatMap((record) => {
     const findingKey = typeof record["finding_key"] === "string" ? record["finding_key"] : "";
     const slotKey = typeof record["slot_key"] === "string" ? record["slot_key"] : "";
     const title = typeof record["title"] === "string" ? record["title"] : "";
-    const presentation = record["presentation"] === "archive" ? "archive" : "current";
     const offeredAt = typeof record["offered_at"] === "string" ? record["offered_at"] : "";
+    const timeframeEnd = typeof record["timeframe_end"] === "string" ? record["timeframe_end"] : "";
+    const archivedAt = typeof record["archived_at"] === "string" ? record["archived_at"] : null;
+    const storedStamp = typeof record["age_stamp"] === "string" ? record["age_stamp"] : null;
     if (!findingKey || !slotKey || !title) return [];
-    return [{ findingKey, slotKey, title, presentation, offeredAt, placesOrders: false as const }];
+    const shown = presentOffering(
+      {
+        presentation: record["presentation"] === "archive" ? "archive" : "current",
+        offeredAt,
+        timeframeEnd,
+        archivedAt,
+        ageStamp: storedStamp,
+      },
+      now,
+    );
+    return [{ findingKey, slotKey, title, presentation: shown.presentation, offeredAt, placesOrders: false as const, ageStamp: shown.ageStamp }];
   });
 }
