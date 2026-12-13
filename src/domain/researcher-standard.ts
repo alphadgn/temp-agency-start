@@ -715,6 +715,27 @@ export const SETUP_REPORT_ITEMS = [
  * One reliable id satisfies that fact. Every fact in the item is required.
  * An unverified or unread feed never counts.
  */
+/** False until TheRon provides a Coinglass key and a read of it is verified. This is not the key. */
+export const COINGLASS_KEY_VERIFIED = false;
+
+/** Report items 10–12 pieces that are not applicable until that key is verified. */
+export const NOT_APPLICABLE_UNTIL_COINGLASS = [
+  "open_interest_change",
+  "global_long_short",
+  "top_trader_long_short",
+  "spot_cvd",
+  "futures_cvd",
+  "taker_buy_volume",
+  "taker_sell_volume",
+] as const;
+
+export function indicatorApplicability(id: string): "required" | "not_applicable" {
+  if (!COINGLASS_KEY_VERIFIED && (NOT_APPLICABLE_UNTIL_COINGLASS as readonly string[]).includes(id)) {
+    return "not_applicable";
+  }
+  return "required";
+}
+
 export const RESEARCHER_REQUIRED_EVIDENCE = [
   { item: 9, label: "trading volume and liquidity", groups: [["volume"], ["order_book_depth"]] },
   {
@@ -789,6 +810,7 @@ export function researcherPrompt(): string {
     'A report may say "No qualifying setup". That is a complete result. It is not a PASS and it is not an undecided setup.',
     "On every setup fill entry, invalidation, stop, target, risk/reward, thesis, position sizing, and scenarios on the mission bar (target, stop, invalidation). No blank fields. Report items 9, 10, 11, 12, 13, 17 and 18 are required. Where available and when justified do not apply.",
     "If a required field is not available, not fetchable, or not reliable, leave it blank. Do not guess or hallucinate a value. The setup is INCOMPLETE and the verdict is FAIL. An incomplete setup cannot pass the Think Tank pipeline.",
+    "Until the Coinglass key is verified, open-interest change, global and top-trader long/short, and spot/futures CVD and taker volumes are not applicable. They do not pass or fail a setup and are not shown as checked. Position sizing on the scan comes from the house balanced preset.",
     `Every setup verdict is PASS or FAIL. There is no undecided verdict. FAIL on the merits when there is no target, the stop is inside the noise (closer to the verified price than ${STOP_NOISE_ATR_MULTIPLE} ATR(14)), there is no confluence (neutral or a score of zero), or price is already through the stop or the target. A PASS goes out as a recommendation. It does not authorise a live trade.`,
     "Position sizing is filled only from a size that was supplied. Do not invent a stake. Mission-bar scenarios restate only levels that were read.",
     "",

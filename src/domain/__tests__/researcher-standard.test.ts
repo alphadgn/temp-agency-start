@@ -6,6 +6,7 @@ import {
   applyResearcherGate,
   buildResearcherPacket,
   decideResearcherVerdict,
+  houseDefaultPositionSizing,
   readingIntegrityProblem,
   type IndicatorField,
   type ResearcherVerdictInput,
@@ -195,6 +196,14 @@ describe("researcher reporting standard", () => {
     expect(readingIntegrityProblem(forged)).toMatch(/Coinglass/);
   });
 
+  it("supplies the house balanced preset as position sizing and does not place an order", () => {
+    const text = houseDefaultPositionSizing("2026-12-13T07:50:00.000Z");
+    expect(text).toContain("25 USD per trade");
+    expect(text).toContain("daily cap 60 USD");
+    expect(text).toContain("does not place an order");
+    expect(text).toContain("2026-12-13T07:50:00.000Z");
+  });
+
   it("fails an incomplete setup and keeps it off the pass path", () => {
     const result = packet({
       setup: true,
@@ -212,11 +221,15 @@ describe("researcher reporting standard", () => {
     expect(result.incomplete).toBe(true);
     expect(result.disposition).toBe("fail");
     expect(result.failReasons.join(" ")).toMatch(/position sizing was not available/);
-    expect(result.failReasons.join(" ")).toMatch(
-      /open interest and recent changes was not available/,
-    );
-    expect(result.fields.find((field) => field.id === "open_interest_change")?.value).toBeNull();
-    expect(result.report[9]?.text).toContain("Left blank");
+    expect(result.failReasons.join(" ")).not.toMatch(/open interest and recent changes was not available/);
+    const change = result.fields.find((field) => field.id === "open_interest_change");
+    expect(change?.value).toBeNull();
+    expect(change?.checked).toBe(false);
+    expect(change?.availability).toBe("not_applicable");
+    expect(result.report[9]?.text).toContain("Not applicable");
+    expect(result.report[9]?.text).toContain("Not checked");
+    expect(result.fields.find((field) => field.id === "spot_cvd")?.availability).toBe("not_applicable");
+    expect(result.fields.find((field) => field.id === "global_long_short")?.checked).toBe(false);
     expect(result.report[17]?.text).toContain("340");
     expect(result.report[22]?.text).toContain("Left blank");
     expect(result.report.map((item) => item.text).join("\n")).not.toMatch(
@@ -283,9 +296,14 @@ describe("researcher reporting standard", () => {
     expect(decideResearcherVerdict({ ...base, price: 112 }).failReasons).toContain(
       "price already through the level",
     );
+    const withoutChange = decideResearcherVerdict({
+      ...base,
+      reliable: new Set([...reliable].filter((id) => id !== "open_interest_change" && id !== "spot_cvd" && id !== "global_long_short")),
+    });
+    expect(withoutChange.verdict).toBe("pass");
     const missing = decideResearcherVerdict({
       ...base,
-      reliable: new Set([...reliable].filter((id) => id !== "open_interest_change")),
+      reliable: new Set([...reliable].filter((id) => id !== "open_interest")),
     });
     expect(missing.verdict).toBe("fail");
     expect(missing.incomplete).toBe(true);

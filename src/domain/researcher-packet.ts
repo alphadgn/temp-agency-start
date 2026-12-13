@@ -19,6 +19,7 @@ import {
 } from "@/domain/researcher-indicators";
 import type { DominanceRead, FearGreedRead, StablecoinCapRead } from "@/domain/researcher-public";
 import {
+  indicatorApplicability,
   RESEARCHER_INDICATORS,
   RESEARCHER_REQUIRED_EVIDENCE,
   RESEARCHER_STANDARD_ID,
@@ -30,6 +31,7 @@ import {
 } from "@/domain/researcher-standard";
 import type { FuturesSnapshot } from "@/domain/scan-checklist";
 import { macd } from "@/domain/scan-indicators";
+import { defaultLimits } from "@/domain/presets";
 
 export interface IndicatorField {
   readonly id: string;
@@ -39,7 +41,7 @@ export interface IndicatorField {
   readonly source: string;
   readonly observedAt: string | null;
   readonly interpretation: string;
-  readonly availability: "available" | "unavailable";
+  readonly availability: "available" | "unavailable" | "not_applicable";
   readonly checked: boolean;
   readonly kind: "observation" | "estimate";
   readonly cadence: IndicatorCadence;
@@ -143,9 +145,9 @@ export function readingIntegrityProblem(field: IndicatorField): string | null {
   const spec = researcherIndicator(field.id);
   if (spec?.feed === "coinglass" && field.checked) return "Coinglass indicator was marked checked";
   if (spec && !spec.verified && field.checked) return "unverified indicator was marked checked";
-  if (field.availability === "unavailable") {
+  if (field.availability === "unavailable" || field.availability === "not_applicable") {
     if (field.value !== null || field.checked)
-      return "unavailable indicator carried a value or was marked checked";
+      return "an unchecked indicator carried a value or was marked checked";
   } else if (field.value === null || !field.checked || !field.observedAt) {
     return "available indicator needs a value, a timestamp and checked true";
   }
@@ -222,7 +224,11 @@ export function decideResearcherVerdict(input: ResearcherVerdictInput): Research
   if (!input.scenarios) incomplete.push("scenarios were not available");
   if (input.price === null) incomplete.push("verified price was not available");
   for (const item of RESEARCHER_REQUIRED_EVIDENCE) {
-    const filled = item.groups.every((group) => group.some((id) => input.reliable.has(id)));
+    const groups = item.groups.filter((group) =>
+      group.some((id) => indicatorApplicability(id) !== "not_applicable"),
+    );
+    if (groups.length === 0) continue;
+    const filled = groups.every((group) => group.some((id) => input.reliable.has(id)));
     if (!filled) incomplete.push(`${item.label} was not available`);
   }
   if (input.stop !== null && input.price !== null) {
@@ -300,12 +306,14 @@ function cycleFields(input: ResearcherPacketInput, at: string): IndicatorField[]
 
 function uncheckedFields(at: string): IndicatorField[] {
   return RESEARCHER_INDICATORS.filter((item) => !item.verified).map((item) =>
-    unavailable(
-      item.id,
-      at,
-      item.unavailableReason ?? "Unavailable. Not checked.",
-      item.feed === "coinglass" ? "Coinglass" : "not read",
-    ),
+    indicatorApplicability(item.id) === "not_applicable"
+      ? notApplicable(item.id, at)
+      : unavailable(
+          item.id,
+          at,
+          item.unavailableReason ?? "Unavailable. Not checked.",
+          item.feed === "coinglass" ? "Coinglass" : "not read",
+        ),
   );
 }
 
@@ -857,7 +865,11 @@ function buildReport(
   const requiredLine = (itemNo: number, cited: string) => {
     const spec = RESEARCHER_REQUIRED_EVIDENCE.find((item) => item.item === itemNo);
     if (!qualifyingSetup || !spec) return cited;
-    const missing = spec.groups.some((group) => !group.some((id) => reliable.has(id)));
+    const groups = spec.groups.filter((group) =>
+      group.some((id) => indicatorApplicability(id) !== "not_applicable"),
+    );
+    if (groups.length === 0) return cited;
+    const missing = groups.some((group) => !group.some((id) => reliable.has(id)));
     return missing ? `${cited} ${spec.label} was not available. Left blank.` : cited;
   };
   const levelLine = (value: number | null, label: string) => {
@@ -988,6 +1000,12 @@ function estimate(
   return make(id, observedAt, value, source, interpretation, "available", true, "estimate");
 }
 
+/** House balanced preset. A supplied size, not an invented per-setup stake. Research packets only. */
+export function houseDefaultPositionSizing(observedAt: string): string {
+  const limits = defaultLimits("balanced");
+  return `House default balanced preset: ${limits.stakeUsd} USD per trade, daily cap ${limits.dailyCapUsd} USD. Source: house preset balanced. Timestamp: ${observedAt}. Research packet only. This does not place an order.`;
+}
+
 function unavailable(
   id: string,
   observedAt: string,
@@ -997,13 +1015,26 @@ function unavailable(
   return make(id, observedAt, null, source, interpretation, "unavailable", false, "observation");
 }
 
+function notApplicable(id: string, observedAt: string): IndicatorField {
+  return make(
+    id,
+    observedAt,
+    null,
+    "not applicable",
+    "Not applicable until the Coinglass key is verified. Not checked.",
+    "not_applicable",
+    false,
+    "observation",
+  );
+}
+
 function make(
   id: string,
   observedAt: string,
   value: number | string | null,
   source: string,
   interpretation: string,
-  availability: "available" | "unavailable",
+  availability: "available" | "unavailable" | "not_applicable",
   checked: boolean,
   kind: "observation" | "estimate",
 ): IndicatorField {

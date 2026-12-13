@@ -7,6 +7,7 @@ import { projectLiquidationClusters } from "@/domain/liquidation-clusters";
 import {
   applyResearcherGate,
   buildResearcherPacket,
+  houseDefaultPositionSizing,
   type ResearcherCycleInput,
   type ResearcherPacket,
 } from "@/domain/researcher-packet";
@@ -360,6 +361,7 @@ function researcherPacketFor(
     takerRatio: checklist?.takerRatio ?? null,
     setup: checklist?.setup ?? false,
     reason: checklist?.reason ?? reading.error ?? "No qualifying setup",
+    positionSizing: houseDefaultPositionSizing(research.observedAt),
     cycle: research.cycle,
   });
 }
