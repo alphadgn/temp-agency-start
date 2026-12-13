@@ -1,16 +1,26 @@
 /**
- * Muse Think Tank QC. Pure rules for the 5-minute-prior 6-hour report cycle,
- * the 2-strike exclusion, the shadow live-indicator scorecard, and who
- * may read cycle reports. Nothing here places an order or opens a trade.
+ * Think Tank QC. Two bell-anchored scans a day. The scan starts 10 minutes
+ * before the London or New York bell. The 2-strike exclusion, the shadow
+ * live-indicator scorecard, and report access stay here. Nothing here places
+ * an order or opens a trade. `muse` remains the legacy id of the Senior
+ * Technical Advisor.
  */
 import type { StaffRole } from "@/domain/admin";
+import { activeBellScan, BELL_LEAD_MS } from "@/domain/bell-scans";
 
 export const THINK_TANK_REPORT_EVERY_MS = 6 * 60 * 60 * 1000;
-export const THINK_TANK_LEAD_MS = 5 * 60 * 1000;
+export const THINK_TANK_LEAD_MS = BELL_LEAD_MS;
 export const THINK_TANK_REPORT_MIN_TEMPS = 10;
 export const STRIKE_LIMIT = 2;
 
-export const THINK_TANK_STAGES = ["research", "fact_check", "qc", "chief_of_staff", "muse"] as const;
+export const THINK_TANK_STAGES = [
+  "research",
+  "fact_check",
+  "qc",
+  "chief_of_staff",
+  "senior_technical_analyst_1",
+  "muse",
+] as const;
 export type ThinkTankStageId = (typeof THINK_TANK_STAGES)[number];
 
 export const RECOMMENDATION_KINDS = [
@@ -55,7 +65,15 @@ export function asJson(value: unknown): JsonValue {
 }
 
 export interface StageRecord {
-  readonly status: "pending" | "running" | "completed" | "failed" | "awaiting";
+  readonly status:
+    | "pending"
+    | "running"
+    | "completed"
+    | "returned_for_revision"
+    | "blocked"
+    | "failed"
+    | "not_applicable"
+    | "awaiting";
   readonly started_at: string | null;
   readonly completed_at: string | null;
   readonly summary: string;
@@ -68,7 +86,7 @@ export interface ThinkTankSlot {
   readonly slotKey: string;
   readonly scheduledFor: string;
   readonly triggerAt: string;
-  readonly leadMinutes: 5;
+  readonly leadMinutes: 10;
 }
 
 export interface SendBackResult {
@@ -102,11 +120,12 @@ export interface IndicatorShadowInput {
 }
 
 const STAGE_LABEL: Record<ThinkTankStageId, string> = {
-  research: "Research",
-  fact_check: "Fact-check",
+  research: "Researcher",
+  fact_check: "Fact Checker",
   qc: "QC",
   chief_of_staff: "Chief of Staff",
-  muse: "Muse",
+  senior_technical_analyst_1: "Senior Technical Analyst 1",
+  muse: "Senior Technical Advisor",
 };
 
 export function stageLabel(id: ThinkTankStageId): string {
@@ -123,22 +142,19 @@ export function emptyStages(): StageMap {
     fact_check: blankStage(),
     qc: blankStage(),
     chief_of_staff: blankStage(),
+    senior_technical_analyst_1: blankStage(),
     muse: blankStage(),
   };
 }
 
-/** Four report boundaries daily, independent of the public market scan cadence. */
+/** The bell whose scan has started. Presentation is the bell. The lead is 10 minutes. */
 export function thinkTankCycleSlot(now: number): ThinkTankSlot {
-  const currentBoundary = Math.floor(now / THINK_TANK_REPORT_EVERY_MS) * THINK_TANK_REPORT_EVERY_MS;
-  const nextBoundary = currentBoundary + THINK_TANK_REPORT_EVERY_MS;
-  const nextTrigger = nextBoundary - THINK_TANK_LEAD_MS;
-  const boundary = now >= nextTrigger ? nextBoundary : currentBoundary;
-  const triggerAt = boundary - THINK_TANK_LEAD_MS;
+  const scan = activeBellScan(now);
   return {
-    slotKey: new Date(boundary).toISOString(),
-    scheduledFor: new Date(boundary).toISOString(),
-    triggerAt: new Date(triggerAt).toISOString(),
-    leadMinutes: 5,
+    slotKey: scan.bellAt,
+    scheduledFor: scan.presentationAt,
+    triggerAt: scan.scanStartsAt,
+    leadMinutes: 10,
   };
 }
 
@@ -337,7 +353,7 @@ export function scoreShadowIndicators(
 
 export function preMuseStages(at: string, summaries: Partial<Record<Exclude<ThinkTankStageId, "muse">, string>>): StageMap {
   const stages = emptyStages();
-  for (const id of ["research", "fact_check", "qc", "chief_of_staff"] as const) {
+  for (const id of ["research", "fact_check", "qc", "chief_of_staff", "senior_technical_analyst_1"] as const) {
     stages[id] = {
       status: "completed",
       started_at: at,
@@ -347,10 +363,10 @@ export function preMuseStages(at: string, summaries: Partial<Record<Exclude<Thin
     };
   }
   stages.muse = {
-    status: "awaiting",
+    status: "pending",
     started_at: at,
     completed_at: null,
-    summary: "Waiting for Muse independent QC.",
+    summary: "Waiting for the Senior Technical Advisor.",
     metrics: {},
   };
   return stages;

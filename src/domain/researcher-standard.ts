@@ -715,6 +715,25 @@ export const SETUP_REPORT_ITEMS = [
  * One reliable id satisfies that fact. Every fact in the item is required.
  * An unverified or unread feed never counts.
  */
+/**
+ * Coinglass items 10–12 that stay n/a until a verified key is supplied:
+ * open-interest change, global and top-trader long/short, spot and futures
+ * CVD, and taker volumes. n/a neither passes nor fails and is never checked.
+ */
+export const COINGLASS_GATE_NA = [
+  "open_interest_change",
+  "global_long_short",
+  "top_trader_long_short",
+  "spot_cvd",
+  "taker_buy_volume",
+  "taker_sell_volume",
+  "futures_cvd",
+] as const;
+
+export function coinglassGateWaived(id: string, coinglassVerified: boolean): boolean {
+  return !coinglassVerified && (COINGLASS_GATE_NA as readonly string[]).includes(id);
+}
+
 export const RESEARCHER_REQUIRED_EVIDENCE = [
   { item: 9, label: "trading volume and liquidity", groups: [["volume"], ["order_book_depth"]] },
   {
@@ -744,10 +763,11 @@ export const RESEARCHER_MISSION_BAR = ["target", "stop", "invalidation"] as cons
 
 export const RULE_BOOK_SLOTS = [
   { id: "researcher", title: "Researcher", written: true },
-  { id: "fact_checker", title: "Fact Checker", written: false },
-  { id: "qc", title: "QC", written: false },
-  { id: "chief_of_staff", title: "Chief of Staff", written: false },
-  { id: "senior_technical_analyst", title: "Senior Technical Analyst", written: false },
+  { id: "fact_checker", title: "Fact Checker", written: true },
+  { id: "qc", title: "QC", written: true },
+  { id: "chief_of_staff", title: "Chief of Staff", written: true },
+  { id: "senior_technical_analyst_1", title: "Senior Technical Analyst 1", written: true },
+  { id: "senior_technical_advisor", title: "Senior Technical Advisor", written: true },
 ] as const;
 
 export function researcherIndicator(id: string): ResearcherIndicator | undefined {
@@ -790,7 +810,8 @@ export function researcherPrompt(): string {
     "On every setup fill entry, invalidation, stop, target, risk/reward, thesis, position sizing, and scenarios on the mission bar (target, stop, invalidation). No blank fields. Report items 9, 10, 11, 12, 13, 17 and 18 are required. Where available and when justified do not apply.",
     "If a required field is not available, not fetchable, or not reliable, leave it blank. Do not guess or hallucinate a value. The setup is INCOMPLETE and the verdict is FAIL. An incomplete setup cannot pass the Think Tank pipeline.",
     `Every setup verdict is PASS or FAIL. There is no undecided verdict. FAIL on the merits when there is no target, the stop is inside the noise (closer to the verified price than ${STOP_NOISE_ATR_MULTIPLE} ATR(14)), there is no confluence (neutral or a score of zero), or price is already through the stop or the target. A PASS goes out as a recommendation. It does not authorise a live trade.`,
-    "Position sizing is filled only from a size that was supplied. Do not invent a stake. Mission-bar scenarios restate only levels that were read.",
+    "Position sizing is the house-default stake supplied by the scan. Do not invent a different stake. Mission-bar scenarios restate only levels that were read.",
+    "Open-interest change, global and top-trader long/short, and spot or futures CVD and taker volumes read n/a until the Coinglass key is verified. n/a neither passes nor fails a setup and is never shown as checked. When the key is verified those readings are required like the rest.",
     "",
     groups,
     "",

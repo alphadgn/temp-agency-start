@@ -19,6 +19,7 @@ import {
 } from "@/domain/researcher-indicators";
 import type { DominanceRead, FearGreedRead, StablecoinCapRead } from "@/domain/researcher-public";
 import {
+  COINGLASS_GATE_NA,
   RESEARCHER_INDICATORS,
   RESEARCHER_REQUIRED_EVIDENCE,
   RESEARCHER_STANDARD_ID,
@@ -90,6 +91,8 @@ export interface ResearcherPacketInput {
   readonly positionSizing?: string | null;
   /** Supplied scenarios. When omitted, the mission bar restates levels that were read. */
   readonly scenarios?: string | null;
+  /** When true, Coinglass items 10–12 are required. Unverified keys stay n/a. */
+  readonly coinglassVerified?: boolean;
   readonly cycle: ResearcherCycleInput | null;
 }
 
@@ -110,6 +113,8 @@ export interface ResearcherVerdictInput {
   readonly scenarios: string | null;
   /** Indicator ids with a checked value from a verified feed. */
   readonly reliable: ReadonlySet<string>;
+  /** Coinglass items 10–12 are required only after the key is verified. */
+  readonly coinglassVerified?: boolean;
 }
 
 export interface ResearcherVerdict {
@@ -163,7 +168,8 @@ export function readingIntegrityProblem(field: IndicatorField): string | null {
 
 export function buildResearcherPacket(input: ResearcherPacketInput): ResearcherPacket {
   const at = input.observedAt;
-  const fields = [...setupFields(input, at), ...cycleFields(input, at), ...uncheckedFields(at)];
+  const coinglassVerified = input.coinglassVerified === true;
+  const fields = [...setupFields(input, at), ...cycleFields(input, at), ...uncheckedFields(at, coinglassVerified)];
   for (const field of fields) {
     const problem = readingIntegrityProblem(field);
     if (problem) throw new Error(`${field.id}: ${problem}`);
@@ -182,6 +188,7 @@ export function buildResearcherPacket(input: ResearcherPacketInput): ResearcherP
     confluenceDirection: read.direction,
     ...trade,
     reliable: reliableIds(fields),
+    coinglassVerified,
   });
   const report = buildReport(input, fields, qualifyingSetup, trade, verdict);
   if (
@@ -221,8 +228,13 @@ export function decideResearcherVerdict(input: ResearcherVerdictInput): Research
   if (!input.positionSizing) incomplete.push("position sizing was not available");
   if (!input.scenarios) incomplete.push("scenarios were not available");
   if (input.price === null) incomplete.push("verified price was not available");
+  const coinglassVerified = input.coinglassVerified === true;
   for (const item of RESEARCHER_REQUIRED_EVIDENCE) {
-    const filled = item.groups.every((group) => group.some((id) => input.reliable.has(id)));
+    const groups = item.groups.filter(
+      (group) => coinglassVerified || !group.every((id) => (COINGLASS_GATE_NA as readonly string[]).includes(id)),
+    );
+    if (groups.length === 0) continue;
+    const filled = groups.every((group) => group.some((id) => input.reliable.has(id)));
     if (!filled) incomplete.push(`${item.label} was not available`);
   }
   if (input.stop !== null && input.price !== null) {
@@ -298,15 +310,18 @@ function cycleFields(input: ResearcherPacketInput, at: string): IndicatorField[]
   ];
 }
 
-function uncheckedFields(at: string): IndicatorField[] {
-  return RESEARCHER_INDICATORS.filter((item) => !item.verified).map((item) =>
-    unavailable(
+function uncheckedFields(at: string, coinglassVerified: boolean): IndicatorField[] {
+  return RESEARCHER_INDICATORS.filter((item) => !item.verified).map((item) => {
+    const waived = !coinglassVerified && (COINGLASS_GATE_NA as readonly string[]).includes(item.id);
+    return unavailable(
       item.id,
       at,
-      item.unavailableReason ?? "Unavailable. Not checked.",
+      waived
+        ? "n/a. Not applicable until the Coinglass key is verified. Not checked."
+        : item.unavailableReason ?? "Unavailable. Not checked.",
       item.feed === "coinglass" ? "Coinglass" : "not read",
-    ),
-  );
+    );
+  });
 }
 
 function rsiField(closes: readonly number[], haveBars: boolean, at: string): IndicatorField {
@@ -857,8 +872,15 @@ function buildReport(
   const requiredLine = (itemNo: number, cited: string) => {
     const spec = RESEARCHER_REQUIRED_EVIDENCE.find((item) => item.item === itemNo);
     if (!qualifyingSetup || !spec) return cited;
-    const missing = spec.groups.some((group) => !group.some((id) => reliable.has(id)));
-    return missing ? `${cited} ${spec.label} was not available. Left blank.` : cited;
+    const coinglassVerified = input.coinglassVerified === true;
+    const groups = spec.groups.filter(
+      (group) => coinglassVerified || !group.every((id) => (COINGLASS_GATE_NA as readonly string[]).includes(id)),
+    );
+    const waived = groups.length !== spec.groups.length;
+    const missing = groups.some((group) => !group.some((id) => reliable.has(id)));
+    const na = waived ? " n/a until the Coinglass key is verified. Not checked." : "";
+    if (missing) return `${cited} ${spec.label} was not available. Left blank.${na}`;
+    return `${cited}${na}`;
   };
   const levelLine = (value: number | null, label: string) => {
     if (!qualifyingSetup) return `${noSetup}. ${label} left blank.`;

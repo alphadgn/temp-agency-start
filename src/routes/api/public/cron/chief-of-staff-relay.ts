@@ -1,9 +1,11 @@
 import { createFileRoute } from "@tanstack/react-router";
 
 /**
- * Four-times-daily Chief of Staff relay schedule (00:00, 06:00, 12:00, 18:00 UTC).
- * Authenticated with the managed cron secret before reading or replying on /api/public/grok-relay-mcp.
- * Research only: never places trades, changes strategies, or reads holder records.
+ * Chief of Staff listener. It wakes in the ten minutes before each bell scan
+ * and does not run during the scan. The four-times-daily UTC cycle is retired.
+ * Authenticated with the managed cron secret before reading or
+ * replying on /api/public/grok-relay-mcp. Research only: never places trades,
+ * changes strategies, or reads holder records.
  */
 export const Route = createFileRoute("/api/public/cron/chief-of-staff-relay")({
   server: {
@@ -26,6 +28,10 @@ export const Route = createFileRoute("/api/public/cron/chief-of-staff-relay")({
 
         const url = new URL(request.url);
         const origin = `${url.protocol}//${url.host}`;
+        const { listenerMayWake } = await import("@/domain/bell-scans");
+        if (!listenerMayWake(Date.now())) {
+          return Response.json({ skipped: true, reason: "listener waits until the pre-scan wake and stays idle during the scan" });
+        }
         const { pollChiefOfStaffRelay } = await import("@/lib/chief-of-staff-relay-poll.server");
         const result = await pollChiefOfStaffRelay({ thread, origin });
         const ok = result.failed === 0 && !result.skippedReason;

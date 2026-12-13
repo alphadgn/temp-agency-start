@@ -131,33 +131,43 @@ export const Route = createFileRoute("/api/public/cron/run-desks")({
           console.error("[category-health]", e instanceof Error ? e.message : e);
         }
 
-        // Think Tank cycle: 5 minutes before each 4-hour boundary, once per slot.
-        // Research through Chief of Staff, then Muse on /mcp/think-tank. Never places.
+        // Think Tank and market scans run only inside a bell window. The minute
+        // cron remains the live-trading heartbeat. Research does not start a scan
+        // on every tick. Never places.
+        let scanWindow = false;
         try {
-          const { runThinkTankCycleIfDue } = await import("@/lib/think-tank-cycle.server");
-          const cycle = await runThinkTankCycleIfDue(now);
-          if (cycle.ran || cycle.errors.length) {
-            const { logSystemEvent } = await import("@/lib/admin.server");
-            await logSystemEvent(
-              "think-tank-cycle",
-              cycle.errors.length === 0 && cycle.status !== "failed",
-              `${cycle.slot} ${cycle.status}`,
-            );
-          }
+          const { pipelineMayRun, verdictCatchUpDue } = await import("@/domain/bell-scans");
+          scanWindow = pipelineMayRun(now) || verdictCatchUpDue(now);
         } catch (e) {
-          console.error("[think-tank-cycle]", e instanceof Error ? e.message : e);
+          console.error("[bell-scan]", e instanceof Error ? e.message : e);
         }
-
-        // Current Market Conditions (NFA): once per 4-hour slot, public Kraken data, never places.
-        try {
-          const { runMarketConditions } = await import("@/lib/market-conditions.server");
-          const mc = await runMarketConditions(now);
-          if (mc.ran || mc.errors.length) {
-            const { logSystemEvent } = await import("@/lib/admin.server");
-            await logSystemEvent("market-conditions", mc.errors.length === 0, mc.errors.join("; ") || `slot ${mc.slot}`);
+        if (scanWindow) {
+          try {
+            const { runThinkTankCycleIfDue } = await import("@/lib/think-tank-cycle.server");
+            const cycle = await runThinkTankCycleIfDue(now);
+            if (cycle.ran || cycle.errors.length) {
+              const { logSystemEvent } = await import("@/lib/admin.server");
+              await logSystemEvent(
+                "think-tank-cycle",
+                cycle.errors.length === 0 && cycle.status !== "failed",
+                `${cycle.slot} ${cycle.status}`,
+              );
+            }
+          } catch (e) {
+            console.error("[think-tank-cycle]", e instanceof Error ? e.message : e);
           }
-        } catch (e) {
-          console.error("[market-conditions]", e instanceof Error ? e.message : e);
+
+          // Bell scan of public Kraken data. Never places.
+          try {
+            const { runMarketConditions } = await import("@/lib/market-conditions.server");
+            const mc = await runMarketConditions(now);
+            if (mc.ran || mc.errors.length) {
+              const { logSystemEvent } = await import("@/lib/admin.server");
+              await logSystemEvent("market-conditions", mc.errors.length === 0, mc.errors.join("; ") || `slot ${mc.slot}`);
+            }
+          } catch (e) {
+            console.error("[market-conditions]", e instanceof Error ? e.message : e);
+          }
         }
         // Collection Performance (public home): OpenSea floor, sales and volume
         // for the TEMP collection, at most every 10 minutes. Public market data

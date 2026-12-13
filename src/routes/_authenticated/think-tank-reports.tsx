@@ -2,6 +2,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 
+import { ageLabel } from "@/domain/offered-strategy";
 import { THINK_TANK_STAGES, stageLabel, validateLiveIndicatorScorecard, type LiveIndicatorScorecard, type StageMap } from "@/domain/muse-qc";
 import { listThinkTankReports } from "@/lib/think-tank-reports.functions";
 
@@ -9,7 +10,7 @@ export const Route = createFileRoute("/_authenticated/think-tank-reports")({
   head: () => ({
     meta: [
       { title: "Think Tank cycle reports: TEMP Agency" },
-      { name: "description", content: "Four-hour Think Tank cycle reports for staff and holders with at least 10 TEMP NFTs." },
+      { name: "description", content: "Bell-anchored Think Tank cycle reports for staff and holders with at least 10 TEMP NFTs." },
       { name: "robots", content: "noindex" },
     ],
   }),
@@ -81,6 +82,38 @@ function Scorecard({ value }: { value: unknown }) {
   );
 }
 
+interface CurrentOffer {
+  findingKey: string;
+  title: string;
+  offeredAt: string;
+  ageMs: number;
+  timeframeMinutes: number;
+}
+
+function CurrentOffers({ rows }: { rows: CurrentOffer[] }) {
+  return (
+    <section className="mt-4 border-2 border-line bg-bg-raised p-3">
+      <h2 className="text-lg">Current live strategy</h2>
+      <p className="mt-1 text-sm text-ink-muted">
+        The latest Chief pass inside its timeframe. The next bell moves the previous one to the
+        backtesting archive. Past the timeframe, it goes to the historical record. This view does
+        not place an order.
+      </p>
+      {rows.length === 0 ? (
+        <p className="mt-2 text-sm">No current offer.</p>
+      ) : (
+        <ul className="mt-2 space-y-2">
+          {rows.map((row) => (
+            <li key={row.findingKey} className="font-mono text-xs">
+              {row.title} · offered {row.offeredAt} · age {ageLabel(row.ageMs)} · {row.timeframeMinutes}m window
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+}
+
 function ThinkTankReportsPage() {
   const load = useServerFn(listThinkTankReports);
   const report = useQuery({ queryKey: ["think-tank-reports"], queryFn: () => load(), refetchInterval: 15_000 });
@@ -92,8 +125,12 @@ function ThinkTankReportsPage() {
     <main className="mx-auto max-w-6xl px-4 py-6">
       <h1 className="text-[clamp(1.5rem,7vw,1.875rem)]">Think Tank cycle reports</h1>
       <p className="mt-1 max-w-3xl text-sm text-ink-muted">
-        Each 4-hour update opens 5 minutes earlier. Research, Fact-check, QC, Chief of Staff, then Muse. Informational only.
+        Two scans a day, starting 10 minutes before the London and New York bells. Researcher, Fact
+        Checker, QC, Chief of Staff, then Senior Technical Analyst 1. The Senior Technical Advisor
+        reviews externally. A Chief pass is the current live strategy until the next one, or until
+        its timeframe ends. Informational only. Nothing here places an order.
       </p>
+      <CurrentOffers rows={(report.data?.current ?? []) as CurrentOffer[]} />
       <ul className="mt-6 space-y-4">
         {cycles.map((cycle) => {
           const verdicts = recommendations.filter((row) => row.cycleId === cycle.id);
@@ -102,7 +139,7 @@ function ThinkTankReportsPage() {
               <p className="font-mono text-xs text-ink-muted">{cycle.scheduledFor} · {cycle.status}</p>
               <h2 className="mt-1 text-lg">{cycle.slotKey}</h2>
               {cycle.reportSummary ? <p className="mt-1 text-sm">{cycle.reportSummary}</p> : null}
-              <ol className="mt-3 grid gap-2 sm:grid-cols-5">
+              <ol className="mt-3 grid gap-2 sm:grid-cols-3 lg:grid-cols-6">
                 {THINK_TANK_STAGES.map((stage, index) => {
                   const record = cycle.stages?.[stage];
                   return (

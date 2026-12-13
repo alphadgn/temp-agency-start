@@ -39,6 +39,8 @@ describe("trading glossary", () => {
     const names = [
       "Expert track",
       "Senior Technical Analyst",
+      "Senior Technical Analyst 1",
+      "Senior Technical Advisor",
       "Lead Technical Analyst",
       "Principal Technical Analyst",
       "Distinguished",

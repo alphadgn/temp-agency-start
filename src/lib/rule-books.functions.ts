@@ -22,6 +22,8 @@ export const adminRuleBooks = createServerFn({ method: "GET" })
       RULE_BOOK_SLOTS,
       researcherPrompt,
     } = await import("@/domain/researcher-standard");
+    const { ruleBookBody } = await import("@/domain/rule-book-copy");
+    const researcherBody = researcherPrompt();
     return {
       standardId: RESEARCHER_STANDARD_ID,
       verifiedOn: RESEARCHER_VERIFIED_ON,
@@ -29,7 +31,7 @@ export const adminRuleBooks = createServerFn({ method: "GET" })
         id: slot.id,
         title: slot.title,
         written: slot.written,
-        body: slot.written ? researcherPrompt() : null,
+        body: ruleBookBody(slot.id, researcherBody),
       })),
       indicators: RESEARCHER_INDICATORS.map((item) => ({
         id: item.id,

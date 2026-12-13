@@ -3,6 +3,7 @@
  * Informational only; nothing here can place an order. NO TRADE is a valid
  * result and is the answer whenever trend and momentum disagree.
  */
+import { activeBellScan } from "@/domain/bell-scans";
 import { ema, rsi, sma } from "@/domain/indicators";
 
 export { WATCHLIST } from "@/domain/scan-watchlist";
@@ -70,7 +71,7 @@ export function assess(bars: readonly Bar[]): Assessment {
   return { price, lean: "no_trade", confidence: "medium", entryIdea: null, invalidation: null, indicators, reason: `No trade: ${why}.` };
 }
 
-/** One run per 4-hour UTC slot. */
+/** One run per bell. The slot key is the bell instant, shared with the Think Tank cycle. */
 export function runSlot(now: number): string {
-  return new Date(Math.floor(now / RUN_EVERY_MS) * RUN_EVERY_MS).toISOString();
+  return activeBellScan(now).bellAt;
 }

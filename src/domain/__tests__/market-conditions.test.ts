@@ -13,7 +13,8 @@ describe("market conditions", () => {
     expect(new Set(WATCHLIST.map((w) => w.altname)).size).toBe(20);
   });
   it("one run per 4-hour slot", () => {
-    expect(runSlot(Date.UTC(2026, 10, 7, 5, 59))).toBe("2026-11-07T04:00:00.000Z");
+    expect(runSlot(Date.UTC(2026, 10, 7, 5, 59))).toBe("2026-11-06T14:30:00.000Z");
+    expect(runSlot(Date.UTC(2026, 10, 7, 7, 50))).toBe("2026-11-07T08:00:00.000Z");
   });
   it("too little data is NO TRADE", () => {
     expect(assess(bars([1, 2, 3])).lean).toBe("no_trade");

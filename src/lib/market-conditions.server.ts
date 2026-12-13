@@ -1,3 +1,4 @@
+import { housePositionSizing } from "@/domain/house-sizing";
 import { bookMid, fromKrakenBook } from "@/domain/book-depth";
 import { confluence } from "@/domain/market-confluence";
 import { marketOverlays } from "@/domain/market-overlays";
@@ -151,6 +152,30 @@ export async function runMarketConditions(
           : Promise.resolve(null),
       ]);
       for (const failure of side) if (typeof failure === "string") errors.push(failure);
+      const chiefPass =
+        published.research.verdict === "pass" &&
+        published.packet.fact_check_status === "passed" &&
+        published.packet.qc_status === "passed" &&
+        published.grade.problems.length === 0;
+      if (chiefPass) {
+        try {
+          const { filePassedSetup } = await import("@/lib/career-strategy-file.server");
+          const { findingKeyForAsset } = await import("@/domain/muse-qc");
+          const offeredAt = new Date((opts.nowFn ?? Date.now)()).toISOString();
+          await filePassedSetup({
+            recommendationId: null,
+            findingKey: findingKeyForAsset(reading.asset),
+            title: `${reading.asset} 4h`,
+            rationale: published.checklist?.reason ?? "Chief pass.",
+            payload: { timeframeMinutes: 240, bell: runId, verdict: "pass" },
+            timeframeMinutes: 240,
+            bellAt: runId,
+            offeredAt,
+          });
+        } catch (error) {
+          errors.push(messageOf(error));
+        }
+      }
     },
   });
   errors.push(...collected.errors);
@@ -236,8 +261,17 @@ function publish(
   });
   const packetResearch = researcherPacketFor(reading, checklist, research);
   const gated = applyResearcherGate(checklist, packetResearch);
+  const chiefFail = packetResearch.verdict === "pass" && grade.problems.length > 0;
+  const offered = chiefFail
+    ? {
+        ...gated,
+        setup: false,
+        lean: "no_trade" as const,
+        reason: `FAIL: Chief of Staff. ${grade.problems.join(" ")}`,
+      }
+    : gated;
   return {
-    checklist: gated,
+    checklist: offered,
     packet: packetRow(
       reading,
       "passed",
@@ -321,6 +355,7 @@ function researcherPacketFor(
     takerRatio: checklist?.takerRatio ?? null,
     setup: checklist?.setup ?? false,
     reason: checklist?.reason ?? reading.error ?? "No qualifying setup",
+    positionSizing: housePositionSizing(),
     cycle: research.cycle,
   });
 }

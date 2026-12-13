@@ -18,5 +18,7 @@ export const listThinkTankReports = createServerFn({ method: "GET" })
     await assertThinkTankReports(context.supabase, context.userId);
     const { listCycles, listRecommendations } = await import("@/lib/think-tank-store.server");
     const [cycles, recommendations] = await Promise.all([listCycles(24), listRecommendations(null, 200)]);
-    return { cycles, recommendations };
+    const { listCurrentPresentations } = await import("@/lib/career-strategy-file.server");
+    const current = await listCurrentPresentations().catch(() => []);
+    return { cycles, recommendations, current };
   });

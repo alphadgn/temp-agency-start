@@ -212,11 +212,14 @@ describe("researcher reporting standard", () => {
     expect(result.incomplete).toBe(true);
     expect(result.disposition).toBe("fail");
     expect(result.failReasons.join(" ")).toMatch(/position sizing was not available/);
-    expect(result.failReasons.join(" ")).toMatch(
-      /open interest and recent changes was not available/,
-    );
+    expect(result.failReasons.join(" ")).not.toMatch(/open interest and recent changes was not available/);
+    expect(result.fields.find((field) => field.id === "open_interest_change")?.interpretation).toMatch(/^n\/a/);
+    expect(result.fields.find((field) => field.id === "open_interest_change")?.checked).toBe(false);
+    expect(result.fields.find((field) => field.id === "spot_cvd")?.checked).toBe(false);
+    expect(result.fields.find((field) => field.id === "global_long_short")?.checked).toBe(false);
     expect(result.fields.find((field) => field.id === "open_interest_change")?.value).toBeNull();
-    expect(result.report[9]?.text).toContain("Left blank");
+    expect(result.report[9]?.text).toContain("n/a");
+    expect(result.report[9]?.text).not.toContain("Left blank");
     expect(result.report[17]?.text).toContain("340");
     expect(result.report[22]?.text).toContain("Left blank");
     expect(result.report.map((item) => item.text).join("\n")).not.toMatch(
@@ -283,8 +286,15 @@ describe("researcher reporting standard", () => {
     expect(decideResearcherVerdict({ ...base, price: 112 }).failReasons).toContain(
       "price already through the level",
     );
+    const waived = decideResearcherVerdict({
+      ...base,
+      coinglassVerified: false,
+      reliable: new Set([...reliable].filter((id) => id !== "open_interest_change" && id !== "global_long_short" && id !== "spot_cvd" && id !== "futures_cvd")),
+    });
+    expect(waived.verdict).toBe("pass");
     const missing = decideResearcherVerdict({
       ...base,
+      coinglassVerified: true,
       reliable: new Set([...reliable].filter((id) => id !== "open_interest_change")),
     });
     expect(missing.verdict).toBe("fail");
