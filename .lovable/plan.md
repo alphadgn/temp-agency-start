@@ -4,14 +4,14 @@ Audit only; nothing was changed. Evidence: source and read-only database queries
 
 ## 1. Executive summary
 
-Paper runs; live is not ready on either venue; historical-result uploads do not exist; the swarm is a rule pipeline, not five reasoning agents.
+Paper runs; live is not ready on either venue; history uploads do not exist; the swarm is rules, not five reasoning agents.
 
 - Paper: running (337 tournament trades stored) across two ledgers; a third (V14) is unused.
 - Kraken live: onboarding, signing, reconcile and exits exist, but code refuses every live entry. No Kraken MCP or CLI; the `KRAKEN_MCP_URL` secret is read by nothing.
 - Robinhood live: hosted Trading MCP sign-in exists; order panel mounted nowhere; 0 connections, 0 orders stored.
 - 15-Step Safety Gate: 0 decisions, 0 saved configurations. It has never judged a live order.
 - Twice-daily scan: coded (London 07:50, New York 09:20 local), but its tables were never created and 32 of 63 cycles are stuck "running".
-- No P0 (open path to an unauthorised live order) found. The P1 items block any live trial.
+- No P0 (open path to an unauthorised live order) found. The P1 items block live.
 
 ## 2. Capability matrix
 
@@ -60,7 +60,7 @@ F functional, P partial, M missing, W miswired.
 
 P0: none found.
 
-P1 (block live):
+P1:
 1. Gate reads fail open: `safety-gate.server.ts` ignores query errors on exposure and daily loss and omits pending entries, so two approvals can both pass.
 2. Robinhood MCP equity path skips `confirmCore`, accepts sells its table rejects (a sell can reach the broker unrecorded), and confirms no fill or cancel.
 3. Partially filled Kraken buys hold exposure with no stop until fully filled.
