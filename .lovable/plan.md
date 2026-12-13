@@ -1,0 +1,122 @@
+# Architecture and implementation audit: TEMP Agency
+
+Audit only; nothing was changed. Evidence: source and read-only database queries, 2026-12-13. No test was run and no venue was called, so "functional" means implemented in code, not runtime-certified.
+
+## 1. Executive summary
+
+Paper runs; live is not ready on either venue; history uploads do not exist; the swarm is rules, not five reasoning agents.
+
+- Paper: running (337 tournament trades stored) across two ledgers; a third (V14) is unused.
+- Kraken live: onboarding, signing, reconcile and exits exist, but code refuses every live entry. No Kraken MCP or CLI; the `KRAKEN_MCP_URL` secret is read by nothing.
+- Robinhood live: hosted Trading MCP sign-in exists; order panel mounted nowhere; 0 connections, 0 orders stored.
+- 15-Step Safety Gate: 0 decisions, 0 saved configurations. It has never judged a live order.
+- Twice-daily scan: coded (London 07:50, New York 09:20 local), but its tables were never created and 32 of 63 cycles are stuck "running".
+- No P0 (open path to an unauthorised live order) found. The P1 items block live.
+
+## 2. Capability matrix
+
+F functional, P partial, M missing, W miswired.
+
+| Capability | Status | Evidence | Runtime check still needed |
+|---|---|---|---|
+| A. Paper scheduling | F | `cron/run-desks.ts`, `agent-schedule.server.ts`; tournament via `cron/reconcile-orders.ts` | Two-worker lease expiry |
+| A. Fees, spread, slippage | P | `paper.server.ts` ask plus bps; exits fixed 10 bps; tournament walks the book | Compare to fee tier |
+| A. Partial fills, freshness | P | All-or-nothing fills; closed bars; depth stamped with local time | Stale feed test |
+| A. Isolated ledger | P | `positions.mode`, `paper_accounts`; V14 `account_trades` empty | Cash conservation |
+| B. Kraken onboarding | F | `kraken-credentials.server.ts`, AES-GCM, RLS on, no browser grants (queried) | Scope probe with a real key |
+| B. Kraken entries | W | `confirmCore` reaches `live-sections.ts:299` "Kraken is locked" | - |
+| B. Kraken exits, reconcile | P | `kraken-exits.server.ts`, `reconcile-venues.server.ts`; no stop until fully filled | Real fill |
+| B. Kraken MCP/CLI | M | Direct signed REST only | - |
+| B. Robinhood direct crypto | P | `robinhood-api.server.ts` to `confirmCore`; exits are stubs (`robinhood-exits.server.ts`) | Real key |
+| B. Robinhood hosted MCP OAuth | F | `robinhood-mcp-auth.server.ts`, PKCE, encrypted tokens | Real sign-in; tool names unconfirmed |
+| B. Robinhood MCP orders | W | `robinhood-mcp-equity.server.ts` skips `confirmCore`; funds from crypto key; no reconcile; panel unmounted | All of it |
+| B. Kill switch | P | `trading-state.server.ts`; exits keep running | Stop during a send |
+| C. Rule upload (CSV/XLSX) | F | `strategy.functions.ts` `saveStrategy`, saved unarmed | - |
+| C. Historical results upload | M | Schema is rules only (`domain/strategy.ts`) | - |
+| C. Walk-forward, holdout | W | QC needs 12 months; `suggestion-history.server.ts` supplies 45 days | - |
+| C. Versioning | P | `strategy_versions` immutable; RSI and signal filters bypass it | - |
+| D. Researcher | F | `market-conditions.server.ts`, 20 pairs, undirected | Feed freshness |
+| D. Fact Checker | P | `scan-pipeline.ts` recomputes the same inputs; `independent: null` | - |
+| D. QC, Chief, Advisor | P | Rule steps; only the relay Chief calls a model (xAI); Advisor is external | - |
+| D. Two daily scans | W | `bell-scans.ts` via the 5 min desk cron; migration 0067 not applied | Slot timing |
+| Canonical trade idea | M | Six shapes: `proposals`, `Intent`, packets, `playbook_signals`, candidates, `live_trade_setups` | - |
+| App MCP server | F | Read-only; no order tool | - |
+
+## 3. Data flow today
+
+```text
+ 5 min desk cron ---> desks ------------------> Intent -> adjudicate -> proposal
+   |                    ^                                                 |
+   +-> bell scan (2/day)|  1 min cron -> tournament (own ledger)          v
+   |    Researcher>Check>QC>Chief (rules)  -> packets, offerings X   confirmCore
+   +-> 4h market scan                                                15-step gate
+ 4/day Chief relay -> xAI reply -> directives outbox                      |
+ CSV rules -> strategies -> arm_strategy -----> desks          paper.server | venue
+ Robinhood MCP equity order -> own gate copy -> Robinhood  (bypasses confirmCore)
+ X = tables missing in database
+```
+
+## 4. Defects
+
+P0: none found.
+
+P1:
+1. Gate reads fail open: `safety-gate.server.ts` ignores query errors on exposure and daily loss and omits pending entries, so two approvals can both pass.
+2. Robinhood MCP equity path skips `confirmCore`, accepts sells its table rejects (a sell can reach the broker unrecorded), and confirms no fill or cancel.
+3. Partially filled Kraken buys hold exposure with no stop until fully filled.
+4. Orders with an unknown send result are never rediscovered (cron reads only placed/resting).
+5. Bell scan tables missing (`think_tank_offerings`, `learning_records`, `persona_benchmark_evidence`); migration history broken at 0059, 0065 to 0067 pending.
+6. Failed or stuck scan slots never retry (`think-tank-cycle.server.ts:78`).
+7. V14 `v14_close_trade` never returns cash.
+8. Paper qualification cannot complete (45 days supplied, 12 months required).
+9. Backtest settings and Playbook entries can reach live under existing Automatic authority with no forward paper proof.
+
+P2: reject link acts on load (mail scanners can reject); relay accepts its token in the URL; two trigger functions callable by the anonymous role; Automatic stored in two places (`profiles.automatic`, `unified_trading_configs.execution_mode`); paper guard test checks only top-level imports; stale balance fallback counts as fresh.
+
+## 5. Docs versus code
+
+- "One paper execution path": there are two, plus unused V14.
+- "Pause cancels": only Stop does.
+- "Every order passes confirmCore": Robinhood MCP equity does not.
+- "Approval links never act on GET": reject acts on load.
+- Docs retire the 4/day schedule; it is still the only relay schedule.
+
+## 6. Target architecture
+
+Keep the flow in section 3, with one change: every source (desk rules, uploaded history, swarm scans, Playbook, tournament) writes a `trade_ideas` row first; ideas pass one validation stage, then the single risk and authority engine (`confirmCore` plus the gate), then the paper executor or the per-venue live router, and land in one journal.
+
+`trade_ideas`: id; source_type; source_ref; venue; instrument; direction; strategy_id and version; timeframe; order_type; entry price or range; stop; targets; risk_reward; sizing inputs; evidence (source, timestamp, indicator, value, timeframe, calculation); fee and slippage assumptions; confidence with stated meaning; validation results; invalidation; expires_at; state (candidate, incomplete, rejected, validated, proposed, expired, executed); content_hash; supersedes_id. Unique on (source_type, instrument, direction, strategy version, content_hash, window) so a repeat scan never duplicates. Ideas never carry authority.
+
+Stages, enforced in one place: candidate, validated, paper qualified, out-of-sample, holder live review, capped live trial, monitoring and demotion. Win rate alone never passes.
+
+Limits: xAI quota belongs to the xAI account, Lovable AI to the workspace, venue rate limits to each venue account. The app does not use ChatGPT.
+
+## 7. Roadmap
+
+Phase 0, repair: fix migration history, apply 0067, close stuck cycles, revoke anonymous execute, reject needs a click. Accept: a bell slot files an offering. Files: `drizzle/migrations`, `reject/$token.tsx`, `relay-mcp.server.ts`.
+
+Phase 1, risk engine: gate fails closed, counts pending entries, atomic reservation, re-read before send, unknown-send recovery, stop on partial fill. Accept: a test per item; one gate row per order. Files: `safety-gate.server.ts`, `approval.functions.ts`, `positions.server.ts`, `cron/reconcile-orders.ts`.
+
+Phase 2, canonical trade idea: table, type, adapters from desks, scans and Playbook; dedup tests. Files: new `domain/trade-idea.ts`, migration, `desk-run.server.ts`, `market-conditions.server.ts`, `playbook.server.ts`.
+
+Phase 3, scans: own twice-daily schedule (configurable windows, timezone), run ledger, retry, missed-run catch-up, alert; disconfirming Fact Checker; per-reading provenance, stale data rejected; expiry recorded. Files: new cron route, `think-tank-cycle.server.ts`, `scan-pipeline.ts`, `researcher-packet.ts`, `bell-offering.server.ts`.
+
+Phase 4, paper: one ledger decision (finish V14 or retire it), partial fills, tier fees on exits, fenced leases. Files: `paper.server.ts`, `paper-tournament.server.ts`, V14 migration.
+
+Phase 5, uploaded history: file import with timezone, symbol, duplicate and outlier checks, provenance hash, walk-forward on full history; fix the 45 day reader; staged gate. Files: new `history-import` domain and server files, `suggestion-history.server.ts`, `back2future.server.ts`.
+
+Phase 6, venues: separate onboarding screens; Robinhood MCP through `confirmCore` with its own balances, reconcile and exits; Kraken unlock or MCP; capped live trial. Files: `live-sections.ts`, `robinhood-mcp-equity.server.ts`, `reconcile-venues.server.ts`, `robinhood-exits.server.ts`, `LiveTradingScreen.tsx`.
+
+Phase 7, navigation: regroup existing screens into the six areas; Automatic and kill switch owned by Risk; no redesign. Files: `lib/sections.ts`, `TopNav`, `TradingControl.tsx`.
+
+Test plan per phase: a unit test per rule, the existing safety suites, then a signed-in check.
+
+## 8. Decisions needed, in order
+
+1. Approve Phase 0.
+2. Keep the bell times or name two windows and a timezone; keep or retire the 4/day relay and 4h scan.
+3. Paper: finish V14 or keep two ledgers.
+4. Upload format: trade list, price bars, or both.
+5. Kraken: direct API or an MCP (then what `KRAKEN_MCP_URL` points to), and when to unlock.
+6. Robinhood: sign in on its hosted screen at Phase 6; equities, crypto or both.
+7. Live trial caps.
