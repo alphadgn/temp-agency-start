@@ -38,9 +38,52 @@ export function factCheckerOnDisagreement(input: {
   return { action: "correct", value: independent, source: input.independentSource.trim() };
 }
 
+/**
+ * Cross-venue noise. A wider gap is a wrong price. The Fact Checker replaces
+ * it with the independent reading and records that source. QC does not.
+ */
+export const FACT_PRICE_BAND = 0.005;
+
+export function factCheckIndependentPrice(input: {
+  readonly recorded: number | null;
+  readonly independent: number | null;
+  readonly independentSource: string | null;
+}): FactCheckDecision & { readonly correctedPrice: number | null } {
+  if (input.recorded === null || !Number.isFinite(input.recorded) || input.recorded <= 0) {
+    return { action: "unverified", value: null, source: null, correctedPrice: null };
+  }
+  const source = input.independentSource?.trim() ?? "";
+  if (input.independent === null || !Number.isFinite(input.independent) || input.independent <= 0 || source.length === 0) {
+    return { action: "unverified", value: null, source: null, correctedPrice: null };
+  }
+  const gap = Math.abs(input.independent - input.recorded) / input.recorded;
+  if (gap <= FACT_PRICE_BAND) return { action: "keep", value: null, source: null, correctedPrice: null };
+  const decision = factCheckerOnDisagreement({
+    recorded: String(input.recorded),
+    recomputedFromSameSource: String(input.recorded),
+    independent: String(input.independent),
+    independentSource: source,
+  });
+  return { ...decision, correctedPrice: decision.action === "correct" ? input.independent : null };
+}
+
 /** QC returns PASS or FAIL. It has no field for a corrected value. */
 export function qcVerdict(input: { readonly gateBroken: boolean }): { readonly verdict: "pass" | "fail" } {
   return { verdict: input.gateBroken ? "fail" : "pass" };
+}
+
+/**
+ * The offering gate. An unverified fact, a same-source block, or a QC miss
+ * is FAIL. QC still has no corrected-value field.
+ */
+export function qcGatesOffering(input: {
+  readonly fact: FactCheckDecision["action"];
+  readonly sameSourceBlocked: boolean;
+  readonly qcPassed: boolean;
+}): { readonly verdict: "pass" | "fail" } {
+  return qcVerdict({
+    gateBroken: input.fact === "unverified" || input.sameSourceBlocked || !input.qcPassed,
+  });
 }
 
 export function routeImprovement(

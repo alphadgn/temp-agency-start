@@ -498,6 +498,13 @@
       "when": 1797170442318,
       "tag": "0070_allow_kraken_live_provider",
       "breakpoints": true
+    },
+    {
+      "idx": 71,
+      "version": "7",
+      "when": 1797171000000,
+      "tag": "0071_offering_age_and_bell_schedule",
+      "breakpoints": true
     }
   ]
 }

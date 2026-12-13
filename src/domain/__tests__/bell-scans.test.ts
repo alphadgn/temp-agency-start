@@ -2,11 +2,16 @@ import { readFileSync } from "node:fs";
 
 import { describe, expect, it } from "vitest";
 
+import { assembleBellStages, emptyScanFacts, mergeOfferingAmendment, type ClearedSetup } from "@/domain/bell-pipeline";
 import {
   activeBellScan,
   bellsForEasternDate,
+  dueBellScan,
+  filedOfferingWindow,
+  offeringAgeStamp,
   offeringVisibility,
   offeringWindow,
+  presentOffering,
   relayShouldYieldToScan,
   SCANS_ON_WEEKENDS_AND_HOLIDAYS,
 } from "@/domain/bell-scans";
@@ -14,7 +19,9 @@ import { chiefPassFiling } from "@/domain/career-filing";
 import { HOUSE_RESEARCH_STAKE_USD, housePositionSizing } from "@/domain/house-sizing";
 import { learningGateProblem, learningRecord, nextLearningVersion } from "@/domain/learning-records";
 import { buildPersonaGrowth } from "@/domain/persona-benchmarks";
-import { advisorAfterBell, factCheckerOnDisagreement, forceAnalystVerdict, qcVerdict, routeImprovement } from "@/domain/pipeline-roles";
+import { closedTradeLearningBody, cycleVerdictLearningBody, learningForRole } from "@/domain/learning-records";
+import { personaEvidenceFromCycle } from "@/domain/persona-benchmarks";
+import { advisorAfterBell, factCheckIndependentPrice, factCheckerOnDisagreement, forceAnalystVerdict, qcGatesOffering, qcVerdict, routeImprovement } from "@/domain/pipeline-roles";
 import { thinkTankCycleSlot } from "@/domain/muse-qc";
 
 describe("bell-anchored scans", () => {
@@ -68,6 +75,20 @@ describe("bell-anchored scans", () => {
     const window = offeringWindow("london", "2026-12-14T08:00:00.000Z");
     expect(offeringVisibility(Date.parse(window.start), window)).toBe("current");
     expect(offeringVisibility(Date.parse(window.end), window)).toBe("archive");
+    const filedAt = "2026-12-14T07:50:00.000Z";
+    const filed = filedOfferingWindow(filedAt, "london", "2026-12-14T08:00:00.000Z");
+    expect(offeringVisibility(Date.parse(filedAt), filed)).toBe("current");
+    expect(offeringVisibility(Date.parse(filedAt), window)).toBe("archive");
+    expect(offeringAgeStamp(filedAt, "2026-12-14T14:30:00.000Z")).toBe("6h 40m");
+    expect(
+      presentOffering(
+        { presentation: "current", offeredAt: filedAt, timeframeEnd: "2026-12-14T14:30:00.000Z", archivedAt: null, ageStamp: null },
+        Date.parse("2026-12-14T14:30:00.000Z"),
+      ),
+    ).toEqual({ presentation: "archive", ageStamp: "6h 40m" });
+    expect(dueBellScan(Date.parse(filedAt))?.session).toBe("london");
+    expect(dueBellScan(Date.parse("2026-12-14T12:00:00.000Z"))).toBeNull();
+    expect(activeBellScan(Date.parse("2026-12-14T12:00:00.000Z")).session).toBe("london");
   });
 });
 
@@ -109,6 +130,17 @@ describe("pipeline roles and runtime data", () => {
     expect(qcVerdict({ gateBroken: true })).toEqual({ verdict: "fail" });
     expect(qcVerdict({ gateBroken: false })).toEqual({ verdict: "pass" });
     expect(JSON.stringify(qcVerdict({ gateBroken: true }))).not.toContain("correct");
+    expect(factCheckIndependentPrice({ recorded: 100, independent: null, independentSource: null }).action).toBe("unverified");
+    expect(factCheckIndependentPrice({ recorded: 100, independent: 100.2, independentSource: "Coinbase" }).action).toBe("keep");
+    expect(factCheckIndependentPrice({ recorded: 100, independent: 110, independentSource: "Coinbase Exchange BTC-USD ticker" })).toEqual({
+      action: "correct",
+      value: "110",
+      source: "Coinbase Exchange BTC-USD ticker",
+      correctedPrice: 110,
+    });
+    expect(qcGatesOffering({ fact: "unverified", sameSourceBlocked: false, qcPassed: true })).toEqual({ verdict: "fail" });
+    expect(qcGatesOffering({ fact: "correct", sameSourceBlocked: false, qcPassed: true })).toEqual({ verdict: "pass" });
+    expect(qcGatesOffering({ fact: "keep", sameSourceBlocked: false, qcPassed: false })).toEqual({ verdict: "fail" });
   });
 
   it("routes Analyst 1 up to the Advisor and does not let a stall hold the bell", () => {
@@ -155,5 +187,93 @@ describe("pipeline roles and runtime data", () => {
     expect(sql).toContain("runtime records are not deleted");
     const journal = readFileSync(new URL("../../../drizzle/migrations/meta/_journal.json", import.meta.url), "utf8");
     expect(journal).toContain("0067_bell_scan_runtime");
+    const schedule = readFileSync(new URL("../../../drizzle/migrations/0071_offering_age_and_bell_schedule.sql", import.meta.url), "utf8");
+    expect(schedule).toContain("ADD COLUMN IF NOT EXISTS age_stamp text");
+    expect(schedule).toContain("cron.unschedule('temp-agency-chief-of-staff-relay')");
+    expect(schedule).toContain("'20,50 6,7,13,14 * * *'");
+    expect(schedule).not.toContain("0 0,6,12,18 * * *");
+    expect(journal).toContain("0071_offering_age_and_bell_schedule");
+    const merged = mergeOfferingAmendment(
+      { rationale: "Public marks.", presentations: [{ mode: "paper" }], payload: { asset: "BTC" } },
+      { version: 1, note: "Tighten the stop", at: "2026-12-14T08:00:00.000Z", role: "chief_of_staff" },
+    );
+    expect(merged["rationale"]).toBe("Public marks.");
+    expect(merged["presentations"]).toEqual([{ mode: "paper" }]);
+    expect(merged["payload"]).toEqual({ asset: "BTC" });
+    const again = mergeOfferingAmendment(merged, { version: 2, note: "Leave the target", at: "2026-12-14T09:00:00.000Z", role: "chief_of_staff" });
+    expect(again["amendments"]).toHaveLength(2);
+    expect(again["rationale"]).toBe("Public marks.");
+    const quiet = assembleBellStages("2026-12-14T07:51:00.000Z", emptyScanFacts());
+    expect(quiet.chiefPass).toBe(false);
+    expect(quiet.stages.research.status).toBe("pending");
+    expect(quiet.stages.chief_of_staff.status).not.toBe("completed");
+    expect(quiet.stages.fact_check.completed_at).toBeNull();
+    const setup: ClearedSetup = {
+      findingKey: "top20:BTC",
+      title: "BTC long",
+      rationale: "Cleared.",
+      asset: "BTC",
+      pair: "XBTUSD",
+      price: 100,
+      stop: 96,
+      target: 110,
+    };
+    const passed = assembleBellStages("2026-12-14T07:51:00.000Z", {
+      ...emptyScanFacts(),
+      researchRan: true,
+      pairsRead: 1,
+      factChecked: 1,
+      qcChecked: 1,
+      cleared: [setup],
+    });
+    expect(passed.chiefPass).toBe(true);
+    expect(passed.stages.chief_of_staff.status).toBe("completed");
+    expect(passed.stages.chief_of_staff.summary).toContain("Chief pass");
+    expect(passed.stages.senior_technical_analyst_1.status).toBe("completed");
+    expect(passed.stages.muse.status).toBe("not_applicable");
+    expect(passed.stages.muse.completed_at).toBeNull();
+    const evidence = personaEvidenceFromCycle(
+      {
+        researchRan: true,
+        setupCleared: true,
+        sizingApplied: true,
+        chiefPassed: true,
+        onTime: true,
+        factRan: true,
+        analystReviewed: true,
+        qcRan: true,
+        closedTradeSeen: false,
+      },
+      "2026-12-14T07:51:00.000Z",
+    );
+    expect(evidence.map((row) => row.axis)).toEqual(["A2", "A3", "A4", "A5", "A6", "A7", "A8", "A9"]);
+    expect(personaEvidenceFromCycle(
+      { researchRan: false, setupCleared: false, sizingApplied: false, chiefPassed: false, onTime: false, factRan: false, analystReviewed: false, qcRan: false, closedTradeSeen: false },
+      "2026-12-14T07:51:00.000Z",
+    )).toEqual([]);
+    const learned = learningForRole(
+      [
+        learningRecord({ role: "qc", layer: "cycle", version: 2, body: "qc" }),
+        learningRecord({ role: "chief_of_staff", layer: "cycle", version: 2, body: "later" }),
+        learningRecord({ role: "chief_of_staff", layer: "durable", version: 1, body: "earlier" }),
+      ],
+      "chief_of_staff",
+    );
+    expect(learned.map((row) => row.version)).toEqual([1, 2]);
+    expect(closedTradeLearningBody([])).toBeNull();
+    expect(closedTradeLearningBody([{ mode: "paper", realisedUsd: 1.5 }, { mode: "live", realisedUsd: -2 }])).toContain("Paper count 1");
+    expect(cycleVerdictLearningBody({ slotKey: "london@2026-12-14T08:00:00.000Z", chiefPass: false, cleared: 0, qcFailed: 2 })).toContain("no pass");
+    const outcomes = readFileSync(new URL("../../lib/learning-outcomes.server.ts", import.meta.url), "utf8");
+    expect(outcomes).toContain('eq("status", "closed")');
+    expect(outcomes).toContain("order(\"closed_at\"");
+    expect(outcomes).not.toContain("positions.server");
+    expect(outcomes).not.toContain("placeSpotOrder");
+    expect(outcomes).not.toContain("user_id");
+    const scan = readFileSync(new URL("../../lib/market-conditions.server.ts", import.meta.url), "utf8");
+    expect(scan).not.toContain("recordBellOffering");
+    const cycle = readFileSync(new URL("../../lib/think-tank-cycle.server.ts", import.meta.url), "utf8");
+    expect(cycle).toContain("recordBellOffering");
+    expect(cycle).toContain("dueBellScan");
+    expect(cycle).toContain("chiefPass");
   });
 });
