@@ -10,10 +10,11 @@ import { thinkTankCycleSlot } from "@/domain/muse-qc";
 
 const report = { status: "awaiting_muse", chiefCompleted: true, passedSetups: 1, sentBack: 0, stricken: 0, baselineDelta: null, winRate: null };
 describe("Grok relay rules", () => {
-  it("has exactly four report boundaries per day", () => {
-    const slots = new Set(Array.from({ length: 24 }, (_, hour) => thinkTankCycleSlot(Date.parse(`2026-11-28T${String(hour).padStart(2,"0")}:00:00Z`)).slotKey));
-    expect([...slots]).toEqual(["2026-11-28T00:00:00.000Z", "2026-11-28T06:00:00.000Z", "2026-11-28T12:00:00.000Z", "2026-11-28T18:00:00.000Z"]);
-    expect(CHIEF_OF_STAFF_POLL_CRON).toBe("0 0,6,12,18 * * *");
+  it("has two bell scans per day and wakes the listener before them", () => {
+    const slots = new Set(Array.from({ length: 24 }, (_, hour) => thinkTankCycleSlot(Date.parse(`2026-11-28T${String(hour).padStart(2,"0")}:30:00Z`)).slotKey));
+    expect([...slots]).toEqual(["london:2026-11-28", "new_york:2026-11-28", "london:2026-11-29"]);
+    expect(CHIEF_OF_STAFF_POLL_CRON).toBe("bell-pre-scan");
+    expect(CHIEF_OF_STAFF_POLL_CRON).not.toBe("0 0,6,12,18 * * *");
   });
   it("does not accept an unapproved Muse request", () => {
     const input = { body: "Research", request_id: "e250616f-3fcd-4445-8b33-758e434a3380", approval_note: "Send it" };

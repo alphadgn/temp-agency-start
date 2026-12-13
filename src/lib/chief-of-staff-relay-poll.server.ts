@@ -105,9 +105,10 @@ async function callMcpTool<T>(
 }
 
 /**
- * Scheduled Chief of Staff relay poller (00:00, 06:00, 12:00, 18:00 UTC).
- * Calls read_messages on /api/public/grok-relay-mcp for thread "main",
- * checks for unanswered Muse guidance, and posts research-only replies via send_message.
+ * Chief of Staff relay poller. The schedule is the pre-scan listener wake,
+ * not a UTC quartet. Calls read_messages on /api/public/grok-relay-mcp for
+ * thread "main", checks for unanswered Muse guidance, and posts research-only
+ * replies via send_message. The one-minute reconciliation run does not call this.
  */
 export async function pollChiefOfStaffRelay(
   options: { thread?: string; origin?: string } = {},
@@ -135,7 +136,7 @@ export async function pollChiefOfStaffRelay(
   }
 
   let rpcId = 1;
-  // Escalation runs on the four-times-daily poll and the approved-enqueue wake.
+  // Escalation runs on the pre-scan listener wake and the approved-enqueue wake.
   // A single-request call does not repeat a stall notice. The one-minute
   // reconciliation run does not call this function.
   const escalateStale = (deps.maxPerRun ?? 5) > 1;

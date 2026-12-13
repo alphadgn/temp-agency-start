@@ -1,12 +1,13 @@
 /**
- * Four Think Tank reports daily, opened 5 minutes before the 6-hour boundary.
+ * Two Think Tank scans a day, opened 10 minutes before each session bell.
  * Research, fact-check, QC and Chief of Staff record against public reads.
- * Muse is handed the same slot over /mcp/think-tank. No order is placed.
+ * The external advisor is handed the same slot over /mcp/think-tank and does
+ * not gate the bell. No order is placed.
  */
 import { createHmac } from "node:crypto";
-import { runSlot } from "@/domain/market-conditions";
+import { activeScan } from "@/domain/bell-scan";
 
-import { emptyStages, preMuseStages, scoreShadowIndicators, shadowInputsFromConditions, thinkTankCycleSlot, type IndicatorShadowInput } from "@/domain/muse-qc";
+import { emptyStages, preMuseStages, scoreShadowIndicators, shadowInputsFromConditions, type IndicatorShadowInput } from "@/domain/muse-qc";
 
 export interface CycleRunResult {
   readonly ran: boolean;
@@ -71,8 +72,14 @@ async function defaultIo(): Promise<ThinkTankCycleIO> {
 }
 
 export async function runThinkTankCycleIfDue(now = Date.now(), io?: ThinkTankCycleIO): Promise<CycleRunResult> {
-  const slot = thinkTankCycleSlot(now);
-  const sourceSlot = runSlot(Date.parse(slot.scheduledFor));
+  const scan = activeScan(now);
+  if (!scan) return { ran: false, slot: "", status: "idle", errors: [], webhookSent: false };
+  const slot = {
+    slotKey: scan.slotKey,
+    scheduledFor: new Date(scan.bellMs).toISOString(),
+    triggerAt: new Date(scan.scanStartMs).toISOString(),
+  };
+  const sourceSlot = scan.slotKey;
   const port = io ?? (await defaultIo());
   const existing = await port.findCycle(slot.slotKey);
   if (existing) return { ran: false, slot: slot.slotKey, status: existing.status, errors: [], webhookSent: false };
@@ -100,15 +107,15 @@ export async function runThinkTankCycleIfDue(now = Date.now(), io?: ThinkTankCyc
     const samples: IndicatorShadowInput[] = shadowInputsFromConditions(rows);
     const scorecard = scoreShadowIndicators(samples, 0, at);
     const stages = preMuseStages(at, {
-      research: "Research read the public 4-hour scan.",
+      research: "Research read the public bell scan.",
       fact_check: "Fact-check compared the blocking gates.",
       qc: "QC recorded the re-check. A flag does not pause a strategy.",
       chief_of_staff: "Chief of Staff finished the deep check.",
     });
     const failed = !market.complete && !market.ran && market.errors.length > 0;
     const summary = failed
-      ? "The research cycle failed before the Muse handoff."
-      : "Chief of Staff finished. Muse QC is ready on /mcp/think-tank.";
+      ? "The research cycle failed before the bell."
+      : "Chief of Staff finished. The external advisor reviews after the bell on /mcp/think-tank.";
     await port.updateCycle(inserted.id, {
       status: failed ? "failed" : "awaiting_muse",
       stages,

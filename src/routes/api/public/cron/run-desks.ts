@@ -131,8 +131,20 @@ export const Route = createFileRoute("/api/public/cron/run-desks")({
           console.error("[category-health]", e instanceof Error ? e.message : e);
         }
 
-        // Think Tank cycle: 5 minutes before each 4-hour boundary, once per slot.
-        // Research through Chief of Staff, then Muse on /mcp/think-tank. Never places.
+        // Listener wake: five minutes before each bell scan, and never during the scan.
+        // The one-minute reconcile route stays the live-trading heartbeat.
+        try {
+          const { listenerWakeSession } = await import("@/domain/bell-scan");
+          if (listenerWakeSession(now)) {
+            const { pollChiefOfStaffRelay } = await import("@/lib/chief-of-staff-relay-poll.server");
+            await pollChiefOfStaffRelay({ thread: "main", origin });
+          }
+        } catch (e) {
+          console.error("[bell-listener]", e instanceof Error ? e.message : e);
+        }
+
+        // Think Tank cycle: the ten minutes before each session bell, once per slot.
+        // Research through Chief of Staff. The external advisor does not gate the bell. Never places.
         try {
           const { runThinkTankCycleIfDue } = await import("@/lib/think-tank-cycle.server");
           const cycle = await runThinkTankCycleIfDue(now);
@@ -148,7 +160,7 @@ export const Route = createFileRoute("/api/public/cron/run-desks")({
           console.error("[think-tank-cycle]", e instanceof Error ? e.message : e);
         }
 
-        // Current Market Conditions (NFA): once per 4-hour slot, public Kraken data, never places.
+        // Current Market Conditions (NFA): the same two bell scans, public Kraken data, never places.
         try {
           const { runMarketConditions } = await import("@/lib/market-conditions.server");
           const mc = await runMarketConditions(now);
