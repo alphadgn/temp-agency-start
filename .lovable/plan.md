@@ -7,11 +7,11 @@ Audit only; nothing was changed. Evidence: source and read-only database queries
 Paper runs; live is not ready on either venue; historical-result uploads do not exist; the swarm is a rule pipeline, not five reasoning agents.
 
 - Paper: running (337 tournament trades stored) across two ledgers; a third (V14) is unused.
-- Kraken live: key onboarding, signing, reconcile and exits exist, but every live Kraken entry is refused in code. No Kraken MCP or CLI exists; a `KRAKEN_MCP_URL` secret is set and nothing reads it.
-- Robinhood live: OAuth to the hosted Trading MCP exists, the order panel is mounted nowhere, 0 connections and 0 orders are stored.
-- 15-Step Safety Gate: 0 decisions and 0 saved configurations stored. It has never judged a live order.
-- Twice-daily scan: exists in code (London 07:50, New York 09:20 local), but its storage tables were never created and 32 of 63 cycles are stuck "running".
-- No P0 (an open path to an unauthorised live order) was found. The P1 items block any live trial.
+- Kraken live: onboarding, signing, reconcile and exits exist, but code refuses every live entry. No Kraken MCP or CLI; the `KRAKEN_MCP_URL` secret is read by nothing.
+- Robinhood live: hosted Trading MCP sign-in exists; order panel mounted nowhere; 0 connections, 0 orders stored.
+- 15-Step Safety Gate: 0 decisions, 0 saved configurations. It has never judged a live order.
+- Twice-daily scan: coded (London 07:50, New York 09:20 local), but its tables were never created and 32 of 63 cycles are stuck "running".
+- No P0 (open path to an unauthorised live order) found. The P1 items block any live trial.
 
 ## 2. Capability matrix
 
@@ -19,8 +19,8 @@ F functional, P partial, M missing, W miswired.
 
 | Capability | Status | Evidence | Runtime check still needed |
 |---|---|---|---|
-| A. Paper scheduling | F | `cron/run-desks.ts`, `agent-schedule.server.ts`, `claim_desk_run`; tournament ticks from `cron/reconcile-orders.ts` | Lease expiry under two workers |
-| A. Fees, spread, slippage | P | `paper.server.ts` ask plus bps; exits fixed 10 bps (`positions.server.ts`); tournament walks the book | Compare to venue fee tier |
+| A. Paper scheduling | F | `cron/run-desks.ts`, `agent-schedule.server.ts`; tournament via `cron/reconcile-orders.ts` | Two-worker lease expiry |
+| A. Fees, spread, slippage | P | `paper.server.ts` ask plus bps; exits fixed 10 bps; tournament walks the book | Compare to fee tier |
 | A. Partial fills, freshness | P | Fills are all-or-nothing; closed bars, 15 min signal age, depth stamped with local time | Stale feed test |
 | A. Isolated ledger | P | `positions.mode`, `paper_accounts`; V14 `account_trades` empty | Cash conservation |
 | B. Kraken onboarding | F | `kraken-credentials.server.ts`, AES-GCM, RLS on, no browser grants (queried) | Scope probe with a real key |
@@ -33,13 +33,13 @@ F functional, P partial, M missing, W miswired.
 | B. Kill switch | P | `trading-state.server.ts`; Stop cancels, Pause does not; exits keep running | Stop during a send |
 | C. Rule upload (CSV/XLSX) | F | `strategy.functions.ts` `saveStrategy`, saved unarmed | - |
 | C. Historical results upload | M | Schema is rules only (`domain/strategy.ts`) | - |
-| C. Walk-forward, holdout | W | QC needs 12 months; `suggestion-history.server.ts` supplies 45 days, so it can never pass | - |
+| C. Walk-forward, holdout | W | QC needs 12 months; `suggestion-history.server.ts` supplies 45 days | - |
 | C. Versioning | P | `strategy_versions` immutable; RSI and signal filters bypass it | - |
 | D. Researcher | F | `market-conditions.server.ts`, 20 pairs, no directive needed; 1,982 packets | Feed freshness |
 | D. Fact Checker | P | `scan-pipeline.ts` recomputes the same inputs; `independent: null` | - |
 | D. QC, Chief, Advisor | P | Rule steps; only the relay Chief calls a model (xAI); Advisor is external | - |
 | D. Two daily scans | W | `bell-scans.ts` via the 5 min desk cron; migration 0067 not applied | Slot timing |
-| Canonical trade idea | M | Six shapes: `proposals`, `Intent`, packets, `playbook_signals`, tournament candidates, `live_trade_setups` | - |
+| Canonical trade idea | M | Six shapes: `proposals`, `Intent`, packets, `playbook_signals`, candidates, `live_trade_setups` | - |
 | App MCP server | F | Read tools, admin-only directive status, no order tool | - |
 
 ## 3. Data flow today
@@ -61,11 +61,11 @@ F functional, P partial, M missing, W miswired.
 P0: none found.
 
 P1 (block live):
-1. Safety gate reads fail open: `safety-gate.server.ts` ignores query errors on exposure and daily loss and counts only open positions, so two approvals can both pass.
-2. Robinhood MCP equity path does not use `confirmCore`, accepts sells while its table allows only buys (a sell can reach the broker and fail to record), and has no fill or cancel confirmation.
+1. Gate reads fail open: `safety-gate.server.ts` ignores query errors on exposure and daily loss and omits pending entries, so two approvals can both pass.
+2. Robinhood MCP equity path skips `confirmCore`, accepts sells its table rejects (a sell can reach the broker unrecorded), and confirms no fill or cancel.
 3. Partially filled Kraken buys hold exposure with no stop until fully filled.
 4. Orders with an unknown send result are never rediscovered (cron reads only placed/resting).
-5. Bell scan storage missing: `think_tank_offerings`, `learning_records`, `persona_benchmark_evidence` do not exist; migration history is broken at 0059, 0065 to 0067 pending.
+5. Bell scan tables missing (`think_tank_offerings`, `learning_records`, `persona_benchmark_evidence`); migration history broken at 0059, 0065 to 0067 pending.
 6. Failed or stuck scan slots never retry (`think-tank-cycle.server.ts:78`).
 7. V14 `v14_close_trade` never returns cash; unsafe to cut over.
 8. Paper qualification cannot complete (45 days supplied, 12 months required).
