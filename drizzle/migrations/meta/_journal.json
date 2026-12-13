@@ -505,6 +505,13 @@
       "when": 1797202675959,
       "tag": "0071_trade_ideas_and_scan_run_attempts",
       "breakpoints": true
+    },
+    {
+      "idx": 72,
+      "version": "7",
+      "when": 1797204343633,
+      "tag": "0072_capture_desk_trade_ideas_and_bind_paper_credits",
+      "breakpoints": true
     }
   ]
 }

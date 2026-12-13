@@ -254,7 +254,7 @@ function publish(
   }
   const recomputed = factCheckScan(reading.input, reading.checklist);
   const contrary = disconfirmScan({ checklist: reading.checklist, now: Date.parse(research.observedAt),
- bookBid: reading.book?.bids[0]?.price ?? null, bookAsk: reading.book?.asks[0]?.price ?? null });
+    provenance: reading.provenance ?? null, bookBid: reading.book?.bids[0]?.price ?? null, bookAsk: reading.book?.asks[0]?.price ?? null });
   const fact = { status: recomputed.status === "passed" && contrary.status === "passed" ? "passed" as const : "blocked" as const,
     reasons: [...recomputed.reasons, ...contrary.reasons] };
   const independence = factCheckerOnDisagreement({
