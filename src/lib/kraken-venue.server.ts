@@ -5,7 +5,8 @@ import { loadKraken } from "@/lib/kraken-credentials.server";
 
 /**
  * Kraken behind the shared venue interface. Reads stay on the existing modules.
- * Live placement is locked in this configuration and never calls the exchange.
+ * This adapter never places: live Kraken orders go only through the shared
+ * decision step (confirmCore) and its safety gate, never from here.
  */
 export const krakenAdapter: VenueAdapter = {
   id: "kraken",
@@ -36,7 +37,7 @@ export const krakenAdapter: VenueAdapter = {
     return { cashUsd: book.freeCashUsd, totalUsd: book.totalUsd, complete: book.complete };
   },
   async placeOrder() {
-    throw new Error("Kraken is locked in this configuration. No exchange was contacted and no order was sent.");
+    throw new Error("Kraken orders are placed only through the approval path. No exchange was contacted and no order was sent.");
   },
   async orderStatus(userId, orderId) {
     const stored = await loadKraken(userId);

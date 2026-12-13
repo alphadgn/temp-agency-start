@@ -9,6 +9,9 @@ import {
   checklistPassed,
   isBuyOnlyStrategy,
   providerControlState,
+  providerVenue,
+  KRAKEN_CONNECTION_METHODS,
+  liveSectionsInputSchema,
   readyLiveGateFacts,
   strategyLoosenProblems,
   validateLiveSections,
@@ -110,11 +113,36 @@ describe("five-section live trading configuration", () => {
     ).length).toBeGreaterThanOrEqual(2);
   });
 
-  it("keeps Kraken and Kalshi locked and unclickable", () => {
-    expect(providerControlState("kraken")).toEqual({ locked: true, clickable: false, reason: expect.stringContaining("Kraken is locked") });
-    expect(providerControlState("kalshi").clickable).toBe(false);
+  it("lets Kraken and Robinhood be chosen and keeps Kalshi locked", () => {
+    expect(providerControlState("kraken")).toEqual({ locked: false, clickable: true, reason: expect.stringContaining("API key") });
+    expect(providerControlState("kalshi")).toMatchObject({ locked: true, clickable: false });
+    expect(providerVenue("kraken")).toBe("kraken");
+    expect(providerVenue("robinhood_mcp")).toBe("robinhood");
+    expect(liveSectionsInputSchema.shape.providerChoice.safeParse("kraken").success).toBe(true);
+    expect(liveSectionsInputSchema.shape.providerChoice.safeParse("kalshi").success).toBe(false);
+    expect(validateLiveSections({ ...readyLiveGateFacts(), providerChoice: "kraken" }, 5000)).toEqual([]);
     expect(providerControlState("robinhood").clickable).toBe(true);
     expect(providerControlState("kraken").reason.toLowerCase()).not.toContain("cli");
+  });
+
+  it("offers the direct Kraken key and keeps the bridge unavailable until it is set up", () => {
+    expect(KRAKEN_CONNECTION_METHODS.map((method) => [method.id, method.available])).toEqual([["direct", true], ["bridge", false]]);
+  });
+
+  it("names the chosen provider in the activation checklist", () => {
+    const base = {
+      providerConnected: false, accountSelected: false, eligible: true, eligibilityDetail: "Eligible.",
+      environmentChoice: "live" as const, liveRouteActive: true, buyingPowerUsd: 2000, sectionErrors: [],
+      strategyArmed: true, strategyPaperOnly: false, strategyName: "Re-entry", postedTemps: 1,
+      globalKillSwitch: false, tradingState: "running" as const,
+    };
+    const kraken = activationChecklist({ ...base, sections: readyLiveGateFacts({ providerChoice: "kraken", executionMode: "autonomous" }), brokerApprovalKnown: false });
+    expect(kraken.find((item) => item.id === "provider_auth")?.detail).toBe("Connect Kraken before live trading.");
+    expect(kraken.find((item) => item.id === "agent_auth")).toMatchObject({ ok: false, detail: "The Kraken key is not confirmed able to trade." });
+    const confirmed = activationChecklist({ ...base, providerConnected: true, accountSelected: true, sections: readyLiveGateFacts({ providerChoice: "kraken", executionMode: "autonomous" }), brokerApprovalKnown: true });
+    expect(checklistPassed(confirmed)).toBe(true);
+    const robinhood = activationChecklist({ ...base, sections: readyLiveGateFacts(), brokerApprovalKnown: false });
+    expect(robinhood.find((item) => item.id === "provider_auth")?.detail).toBe("Connect Robinhood Agentic before live trading.");
   });
 
   it("builds a 12-item activation checklist", () => {
@@ -170,6 +198,19 @@ describe("safety gate codes on the five-section limits", () => {
     expect(kraken.passed).toBe(false);
     expect(kraken.rejectionCode).toBe("PROVIDER_LOCKED");
 
+    const krakenChosen = readyLiveGateFacts({ providerChoice: "kraken" });
+    const krakenOk = evaluateSafetyGate(liveInput({ provider: "kraken", strategyVenue: "kraken", symbol: "BTC" }, krakenChosen));
+    expect(krakenOk.passed).toBe(true);
+    const robinhoodRefused = evaluateSafetyGate(liveInput({}, krakenChosen));
+    expect(robinhoodRefused.passed).toBe(false);
+    expect(robinhoodRefused.rejectionCode).toBe("PROVIDER_LOCKED");
+    expect(robinhoodRefused.rejectionReason).toContain("Robinhood is locked");
+
+    const autoNoKey = evaluateSafetyGate(liveInput({ provider: "kraken", strategyVenue: "kraken", symbol: "BTC" }, readyLiveGateFacts({ providerChoice: "kraken", executionMode: "autonomous", brokerApprovalKnown: false })));
+    expect(autoNoKey.rejectionCode).toBe("PERMISSION_DENIED");
+    const autoKey = evaluateSafetyGate(liveInput({ provider: "kraken", strategyVenue: "kraken", symbol: "BTC" }, readyLiveGateFacts({ providerChoice: "kraken", executionMode: "autonomous", brokerApprovalKnown: true })));
+    expect(autoKey.passed).toBe(true);
+
     const denied = evaluateSafetyGate(liveInput({}, readyLiveGateFacts({ permOpenPositions: false })));
     expect(denied.rejectionCode).toBe("PERMISSION_DENIED");
 
@@ -194,7 +235,7 @@ describe("safety gate codes on the five-section limits", () => {
     expect(adapter).toContain("side: req.side");
     const approval = readFileSync(new URL("../../lib/approval.functions.ts", import.meta.url), "utf8");
     expect(approval).toContain("runSafetyGateForOrder");
-    expect(kraken).toContain("Kraken is locked");
+    expect(kraken).toContain("only through the approval path");
     expect(kraken).not.toContain("placeSpotOrder");
   });
 });

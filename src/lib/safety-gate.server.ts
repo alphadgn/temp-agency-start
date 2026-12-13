@@ -310,7 +310,8 @@ export async function runSafetyGateForOrder(
         ...storedSections,
         tradesToday: (todayProposalsRes.data ?? []).filter((pr) => pr.id !== params.proposalId).length,
         quotedSlippagePct: null,
-        brokerApprovalKnown: false,
+        // Kraken has no separate broker approval: the key's trade permission is it.
+        brokerApprovalKnown: params.provider === "kraken" ? providerConnected && providerCanTrade : false,
       },
     }),
   });

@@ -21,6 +21,12 @@ Decisions recorded: bell times stay (London 07:50, New York 09:20 local); paper 
 - [ ] Full-history recovery acceptance on real exchange accounts (requires connected credentials and explicit live test permission)
 - [x] Protect every live Kraken partial buy and grow protection as further fills arrive (existing stop retry/alert behavior retained)
 
+### Kraken unlock (direct connection, bridge later)
+- [x] Kraken selectable as the live provider on Live Trading Settings; one provider at a time; the other venue's live orders refused by the safety gate; provider cannot change while live is on (migration 0070)
+- [x] Activation, balance confirmation and go-live use the chosen provider's venue; Kraken autonomous needs a key confirmed able to trade
+- [x] Bridge listed as a second connection method, unavailable until a reachable address and token are saved and verified
+- [ ] Holder check on the real signed-in screen and a first capped live Kraken order (needs the owner's wallet session and explicit permission; nothing was activated or ordered)
+
 ### Phases 2 to 7 (not started)
 - [ ] 2 Canonical trade idea table and adapters
 - [ ] 3 Own twice-daily scan schedule, run ledger, retry, disconfirming Fact Checker, provenance, expiry

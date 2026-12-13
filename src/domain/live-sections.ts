@@ -3,9 +3,46 @@ import { z } from "zod";
 /**
  * Five-section Live Trading Configuration.
  * Pure checks for capital, execution, risk, permissions, activation, and the
- * extra safety-gate failures those sections add. Kraken and Kalshi cannot be
- * selected. Strategy actions are never buy-only. Withdrawals stay locked.
+ * extra safety-gate failures those sections add. One provider is chosen:
+ * Robinhood Agentic or Kraken. Kalshi cannot be selected. A live order for a
+ * venue other than the chosen provider is refused. Strategy actions are never
+ * buy-only. Withdrawals stay locked.
  */
+
+/** The providers a holder may choose for live trading. */
+export const LIVE_PROVIDER_CHOICES = ["robinhood_mcp", "kraken"] as const;
+export type LiveProviderChoice = (typeof LIVE_PROVIDER_CHOICES)[number];
+
+export function liveProviderChoiceOf(value: unknown): LiveProviderChoice {
+  return value === "kraken" ? "kraken" : "robinhood_mcp";
+}
+
+/** The venue whose orders the chosen provider allows. */
+export function providerVenue(choice: LiveProviderChoice): "robinhood" | "kraken" {
+  return choice === "kraken" ? "kraken" : "robinhood";
+}
+
+export function providerLabel(choice: LiveProviderChoice): string {
+  return choice === "kraken" ? "Kraken" : "Robinhood Agentic";
+}
+
+/**
+ * How Kraken can be reached. A connection method is never a permission:
+ * every method ends at the same decision step and the same safety gate.
+ * The bridge stays unavailable until a reachable address is saved and its
+ * tools are verified.
+ */
+export interface KrakenConnectionMethod {
+  readonly id: "direct" | "bridge";
+  readonly label: string;
+  readonly available: boolean;
+  readonly detail: string;
+}
+
+export const KRAKEN_CONNECTION_METHODS: readonly KrakenConnectionMethod[] = [
+  { id: "direct", label: "Direct API key", available: true, detail: "Orders are signed with your saved Kraken key. The key cannot withdraw." },
+  { id: "bridge", label: "MCP / CLI bridge", available: false, detail: "Not set up. No reachable bridge address is saved, so nothing is sent this way." },
+];
 
 export const SIZING_METHODS = ["fixed_dollar", "fixed_quantity", "percent_capital"] as const;
 export type SizingMethod = (typeof SIZING_METHODS)[number];
@@ -47,7 +84,7 @@ export interface LiveTradingSections {
   readonly permExecuteStrategies: boolean;
   readonly withdrawalsLocked: true;
   readonly environmentChoice: "paper" | "live";
-  readonly providerChoice: "robinhood_mcp";
+  readonly providerChoice: LiveProviderChoice;
   readonly peakEquityUsd: number | null;
   readonly consecutiveLosses: number;
   readonly permissionsConfirmed: boolean;
@@ -121,7 +158,7 @@ export const liveSectionsInputSchema = z.object({
   permExecuteStrategies: z.boolean(),
   withdrawalsLocked: z.literal(true),
   environmentChoice: z.enum(["paper", "live"]),
-  providerChoice: z.literal("robinhood_mcp"),
+  providerChoice: z.enum(LIVE_PROVIDER_CHOICES),
   permissionsConfirmed: z.boolean(),
   maxLossPerTradeUsd: optionalPositive,
   maxDailyLossUsd: optionalPositive,
@@ -131,11 +168,11 @@ export const liveSectionsInputSchema = z.object({
 
 export type LiveSectionsInput = z.infer<typeof liveSectionsInputSchema>;
 
-/** Kraken and Kalshi stay locked. There is no Kraken CLI provider to select. */
+/** Robinhood Agentic and Kraken can be chosen. Kalshi stays locked. */
 export function providerControlState(id: string): { readonly locked: boolean; readonly clickable: boolean; readonly reason: string } {
   const key = id.toLowerCase();
   if (key === "kraken") {
-    return { locked: true, clickable: false, reason: "Kraken is locked in this configuration and cannot be selected." };
+    return { locked: false, clickable: true, reason: "Kraken trades through your saved API key." };
   }
   if (key === "kalshi") {
     return { locked: true, clickable: false, reason: "Kalshi is locked in this configuration and cannot be selected." };
@@ -213,7 +250,7 @@ export function validateLiveSections(
     errors.push("Strategy actions cannot be buy-only. Include sell, stop-loss, and take-profit.");
   }
   if (!input.orderTypes.some(orderTypeSupported)) {
-    errors.push("Choose a Robinhood-supported order type. Limit is the type this connection can send.");
+    errors.push("Choose a supported order type. Limit is the type this connection can send.");
   }
   if (input.sizingMethod === "fixed_dollar" && input.perTradeAmountUsd === null) {
     errors.push("Per Trade Amount in USD is required for fixed-dollar sizing.");
@@ -254,7 +291,9 @@ export function validateLiveSections(
     errors.push("Reserve balance cannot exceed the reported account equity.");
   }
   if (input.withdrawalsLocked !== true) errors.push("Withdrawals, external transfers, and funding stay locked.");
-  if (input.providerChoice !== "robinhood_mcp") errors.push("Robinhood Agentic is the only selectable provider.");
+  if (!(LIVE_PROVIDER_CHOICES as readonly string[]).includes(input.providerChoice)) {
+    errors.push("Choose Robinhood Agentic or Kraken as the provider.");
+  }
   return errors;
 }
 
@@ -296,8 +335,10 @@ export function liveSectionFailures(args: {
     if (!out[key]) out[key] = message;
   };
 
-  if (args.provider === "kraken") {
-    keep("provider", "Kraken is locked in this configuration and is not a live venue. No order was sent.");
+  const chosenVenue = providerVenue(sections.providerChoice);
+  if ((args.provider === "kraken" || args.provider === "robinhood") && args.provider !== chosenVenue) {
+    const other = args.provider === "kraken" ? "Kraken" : "Robinhood";
+    keep("provider", `${other} is locked: it is not the selected live provider (${providerLabel(sections.providerChoice)} is). No order was sent.`);
   }
   if (args.provider === "kalshi") {
     keep("provider", "Kalshi is locked in this configuration and is not a live venue. No order was sent.");
@@ -355,7 +396,11 @@ export function liveSectionFailures(args: {
     authority.push("Permission denied: closing a position is not granted.");
   }
   if (sections.executionMode === "autonomous" && !sections.brokerApprovalKnown) {
-    authority.push("Robinhood Trade Approvals are not confirmed. Autonomous mode does not override the broker.");
+    authority.push(
+      sections.providerChoice === "kraken"
+        ? "The Kraken key is not confirmed able to trade. Autonomous mode does not override the exchange."
+        : "Robinhood Trade Approvals are not confirmed. Autonomous mode does not override the broker.",
+    );
   }
   if (authority.length > 0) out.authority = authority.join(" ");
   return out;
@@ -425,9 +470,14 @@ export function activationChecklist(input: ActivationInput): readonly ChecklistI
     input.sections.consecutiveLosses >= input.sections.maxConsecutiveLosses;
   const safetyClear = !input.globalKillSwitch && input.tradingState !== "stopped" && !consecutiveLocked && input.sectionErrors.length === 0;
 
+  const name = providerLabel(input.sections.providerChoice);
+  const approvalGap =
+    input.sections.providerChoice === "kraken"
+      ? "The Kraken key is not confirmed able to trade."
+      : "Autonomous mode does not override Robinhood Trade Approvals.";
   return [
-    { id: "provider_auth", label: "Provider authenticated", ok: input.providerConnected, detail: input.providerConnected ? "Robinhood Agentic is connected." : "Connect Robinhood Agentic before live trading." },
-    { id: "account_selected", label: "Account selected", ok: input.accountSelected, detail: input.accountSelected ? "A Robinhood account is selected." : "No Robinhood account is selected." },
+    { id: "provider_auth", label: "Provider authenticated", ok: input.providerConnected, detail: input.providerConnected ? `${name} is connected.` : `Connect ${name} before live trading.` },
+    { id: "account_selected", label: "Account selected", ok: input.accountSelected, detail: input.accountSelected ? `A ${name} account is selected.` : `No ${name} account is selected.` },
     { id: "eligibility", label: "Eligibility confirmed", ok: input.eligible, detail: input.eligibilityDetail },
     { id: "live_enabled", label: "Live trading selected", ok: input.environmentChoice === "live" && input.liveRouteActive, detail: input.environmentChoice === "live" ? "Live is selected. Activation is still required." : "Paper is selected. Choose Live to continue the checklist." },
     { id: "buying_power", label: "Buying power available", ok: input.buyingPowerUsd !== null && input.buyingPowerUsd > 0, detail: input.buyingPowerUsd === null ? "Buying power has not been reported." : `Buying power $${input.buyingPowerUsd.toFixed(2)}.` },
@@ -435,7 +485,7 @@ export function activationChecklist(input: ActivationInput): readonly ChecklistI
     { id: "instruments", label: "Eligible instruments", ok: instrumentsReady, detail: instrumentsReady ? input.sections.approvedInstruments.join(", ") : "Add at least one approved instrument." },
     { id: "execution_prefs", label: "Execution preferences complete", ok: executionReady, detail: executionReady ? "Sizing, order type, and full strategy actions are set." : "Execution preferences are incomplete or buy-only." },
     { id: "risk_limits", label: "Risk limits valid", ok: riskReady, detail: riskReady ? "Account limits are saved and cannot be loosened by a strategy." : "Risk limits are missing or were loosened." },
-    { id: "agent_auth", label: "Agent authorization established", ok: agentReady, detail: agentReady ? "Permissions were saved. Withdrawals stay locked." : input.sections.executionMode === "autonomous" && !input.brokerApprovalKnown ? "Autonomous mode does not override Robinhood Trade Approvals." : "Save agent permissions. None are granted until you turn them on." },
+    { id: "agent_auth", label: "Agent authorization established", ok: agentReady, detail: agentReady ? "Permissions were saved. Withdrawals stay locked." : input.sections.executionMode === "autonomous" && !input.brokerApprovalKnown ? approvalGap : "Save agent permissions. None are granted until you turn them on." },
     { id: "strategy_valid", label: "Strategy valid", ok: strategyReady, detail: strategyReady ? `${input.strategyName ?? "Strategy"} is armed and a TEMP is posted.` : "Arm a live strategy and post a TEMP before activation." },
     { id: "safety_clear", label: "No unresolved safety restrictions", ok: safetyClear, detail: safetyClear ? "No kill switch, stop, or consecutive-loss lock is in force." : "A kill switch, stop, lockout, or invalid limit is still in force." },
   ];

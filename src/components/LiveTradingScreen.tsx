@@ -6,9 +6,11 @@ import { useServerFn } from "@tanstack/react-start";
 import { DisarmEverything } from "@/components/DisarmEverything";
 import { SectionTabs } from "@/components/SectionTabs";
 import { RobinhoodPanel } from "@/components/RobinhoodPanel";
+import { KrakenPanel } from "@/components/KrakenPanel";
+import { HolderBalanceConfirmation } from "@/components/HolderBalanceConfirmation";
 import { SafetyGateAuditPanel } from "@/components/SafetyGateAuditPanel";
 import { useConfirm } from "@/components/ConfirmDialog";
-import { checklistPassed, DISPLAY_ORDER_TYPES, FULL_STRATEGY_ACTIONS, orderTypeSupported, providerControlState, type LiveSectionsInput, type SizingMethod } from "@/domain/live-sections";
+import { checklistPassed, DISPLAY_ORDER_TYPES, FULL_STRATEGY_ACTIONS, KRAKEN_CONNECTION_METHODS, orderTypeSupported, providerControlState, providerLabel, type LiveProviderChoice, type LiveSectionsInput, type SizingMethod } from "@/domain/live-sections";
 import { activateLiveTrading, readUnifiedTradingDashboard, saveLiveTradingSections } from "@/lib/unified-config.functions";
 import { stopLive } from "@/lib/go-live.functions";
 import { setTradingState } from "@/lib/trading.functions";
@@ -108,7 +110,7 @@ function Configurator({
   const signature = JSON.stringify(sections);
   const [environment, setEnvironment] = useState(sections.environmentChoice);
   const [envOpen, setEnvOpen] = useState(false);
-  const [providerOn, setProviderOn] = useState(true);
+  const [provider, setProvider] = useState<LiveProviderChoice>(sections.providerChoice);
   const [providerOpen, setProviderOpen] = useState(false);
   const [sizing, setSizing] = useState<SizingMethod>(sections.sizingMethod);
   const [sizingOpen, setSizingOpen] = useState(false);
@@ -136,9 +138,11 @@ function Configurator({
   const [executeStrategies, setExecuteStrategies] = useState(sections.permExecuteStrategies);
   const [note, setNote] = useState<string | null>(null);
   const [showConnect, setShowConnect] = useState(false);
+  const [showKrakenConnect, setShowKrakenConnect] = useState(false);
 
   useEffect(() => {
     setEnvironment(sections.environmentChoice);
+    setProvider(sections.providerChoice);
     setSizing(sections.sizingMethod);
     setMaxAllocated(sections.maxAllocatedCapitalUsd?.toString() ?? "");
     setReserve(sections.reserveBalanceUsd?.toString() ?? "");
@@ -193,7 +197,7 @@ function Configurator({
       permExecuteStrategies: executeStrategies,
       withdrawalsLocked: true,
       environmentChoice: environment,
-      providerChoice: "robinhood_mcp",
+      providerChoice: provider,
       permissionsConfirmed: true,
       maxLossPerTradeUsd: numberOrNull(riskPerTrade),
       maxDailyLossUsd: numberOrNull(dailyLoss),
@@ -242,6 +246,11 @@ function Configurator({
   const kraken = providerControlState("kraken");
   const kalshi = providerControlState("kalshi");
   const robinhood = providerControlState("robinhood");
+  const onKraken = provider === "kraken";
+  const providerName = providerLabel(provider);
+  const providerUnsaved = provider !== sections.providerChoice;
+  const buyingPower = onKraken ? snap.balances.krakenFreeCashUsd : snap.balances.robinhoodFreeCashUsd;
+  const accountBalance = onKraken ? snap.balances.krakenTotalUsd : null;
 
   const choiceButton = (selected: boolean, locked: boolean, label: string, detail: string, onPick: () => void) => (
     <button
@@ -289,9 +298,10 @@ function Configurator({
           <h2 className="text-lg">Select a provider</h2>
           <button type="button" className="min-h-11 text-sm font-semibold text-amber underline" onClick={() => setProviderOpen(true)}>Change</button>
         </div>
-        <p className="mt-1 text-sm text-ink-muted">Once a provider is selected, the others stay unavailable. Kraken and Kalshi cannot be selected.</p>
+        <p className="mt-1 text-sm text-ink-muted">Choose Robinhood Agentic or Kraken. Live orders go only to the selected provider; an order for the other one is refused. Kalshi cannot be selected.</p>
+        {providerUnsaved ? <p className="mt-2 border-2 border-amber p-2 text-sm" role="status">{providerName} is selected but not saved. Press Save configuration to keep it.</p> : null}
         <div className="mt-3 grid gap-3">
-          <div id="robinhood" className={cn("rounded-2xl border-2 p-4", providerOn ? "border-lime bg-lime/15" : "border-line")}>
+          <div id="robinhood" className={cn("rounded-2xl border-2 p-4", !onKraken ? "border-lime bg-lime/15" : "border-line")}>
             <div className="flex items-start justify-between gap-3">
               <div>
                 <p className="text-xs text-ink-muted">OAuth 2.1 PKCE · MCP</p>
@@ -299,17 +309,48 @@ function Configurator({
                 <p className="mt-1 text-sm">{snap.balances.robinhoodAgenticConnected ? `Connected. ${snap.balances.robinhoodAgenticAccount ?? "Account authorized."}` : "Not connected."}</p>
                 <p className="text-sm text-ink-muted">Buying power loads from the account. Missing balances stay blank.</p>
               </div>
-              <span className="stencil rounded-full bg-lime px-2 py-1 text-[10px]">{providerOn ? "Active" : "Off"}</span>
+              <span className={cn("stencil rounded-full px-2 py-1 text-[10px]", !onKraken ? "bg-lime" : "border border-line")}>{!onKraken ? "Selected" : "Off"}</span>
             </div>
-            {(providerOpen || !providerOn) && robinhood.clickable ? (
-              <button type="button" className="stencil mt-3 min-h-11 border-2 border-line px-3" onClick={() => { setProviderOn(true); setProviderOpen(false); }}>Use Robinhood Agentic</button>
+            {onKraken && robinhood.clickable ? (
+              <button type="button" className="stencil mt-3 mr-3 min-h-11 border-2 border-line px-3" onClick={() => { setProvider("robinhood_mcp"); setProviderOpen(false); }}>Use Robinhood Agentic</button>
             ) : null}
             <button type="button" className="mt-3 min-h-11 text-sm underline" onClick={() => setShowConnect((value) => !value)}>{showConnect ? "Hide connection" : "Connection"}</button>
             {showConnect ? <div className="mt-3"><RobinhoodPanel /></div> : null}
           </div>
-          <div className="rounded-2xl border-2 border-line bg-sunk p-4 opacity-60" aria-disabled="true">
-            <h3 className="text-base font-bold text-ink-muted">Kraken</h3>
-            <p className="mt-1 text-sm text-ink-muted">{kraken.reason} Greyed out and unclickable.</p>
+          <div id="kraken" className={cn("rounded-2xl border-2 p-4", onKraken ? "border-lime bg-lime/15" : "border-line")}>
+            <div className="flex items-start justify-between gap-3">
+              <div className="min-w-0">
+                <p className="text-xs text-ink-muted">API key · spot · limit orders</p>
+                <h3 className="text-base font-bold">Kraken</h3>
+                <p className="mt-1 text-sm">
+                  {!snap.balances.krakenConnected
+                    ? "Not connected."
+                    : snap.balances.krakenCanTrade
+                      ? `Connected. ${snap.balances.krakenAccountLabel ?? "Key saved."}`
+                      : `Connected, but the key is not confirmed able to trade. ${snap.balances.krakenAccountLabel ?? ""}`}
+                </p>
+                <p className="text-sm text-ink-muted">{kraken.reason} Free cash: {snap.balances.krakenFreeCashUsd === null ? "not read" : money(snap.balances.krakenFreeCashUsd)}.</p>
+              </div>
+              <span className={cn("stencil shrink-0 rounded-full px-2 py-1 text-[10px]", onKraken ? "bg-lime" : "border border-line")}>{onKraken ? "Selected" : "Off"}</span>
+            </div>
+            <ul className="mt-3 space-y-2" aria-label="Kraken connection methods">
+              {KRAKEN_CONNECTION_METHODS.map((method) => (
+                <li key={method.id} className={cn("grid grid-cols-[minmax(0,1fr)_auto] items-start gap-3 border-2 p-2 text-sm", method.available ? "border-line" : "border-line-soft text-ink-muted")} aria-disabled={method.available ? undefined : true}>
+                  <span className="min-w-0"><span className="block font-semibold">{method.label}</span><span className="block text-xs text-ink-muted">{method.detail}</span></span>
+                  <span className="stencil shrink-0 rounded-full border border-line px-2 py-0.5 text-[10px]">{method.available ? "In use" : "Not set up"}</span>
+                </li>
+              ))}
+            </ul>
+            {!onKraken && kraken.clickable ? (
+              <button type="button" className="stencil mt-3 mr-3 min-h-11 border-2 border-line px-3" onClick={() => { setProvider("kraken"); setProviderOpen(false); }}>Use Kraken</button>
+            ) : null}
+            <button type="button" className="mt-3 min-h-11 text-sm underline" onClick={() => setShowKrakenConnect((value) => !value)}>{showKrakenConnect ? "Hide connection" : "Connection"}</button>
+            {showKrakenConnect ? (
+              <div className="mt-3 space-y-3">
+                <KrakenPanel />
+                <HolderBalanceConfirmation venue="kraken" />
+              </div>
+            ) : null}
           </div>
           <div className="rounded-2xl border-2 border-line bg-sunk p-4 opacity-60" aria-disabled="true">
             <h3 className="text-base font-bold text-ink-muted">Kalshi</h3>
@@ -321,10 +362,10 @@ function Configurator({
       <section className="panel" aria-label="Capital allocation">
         <p className="stencil text-xs text-ink-muted">Section 1</p>
         <h2 className="text-lg">Capital Allocation</h2>
-        <p className="mt-1 text-sm text-ink-muted">Balances come from the connected account. A missing figure stays blank.</p>
+        <p className="mt-1 text-sm text-ink-muted">Balances come from the selected provider ({providerName}). A missing figure stays blank.</p>
         <dl className="mt-3 grid gap-3 sm:grid-cols-2">
-          <div className="rounded-2xl border-2 border-line p-3"><dt className="text-xs text-ink-muted">Account balance</dt><dd className="mt-1 font-semibold">{snap.balances.robinhoodFreeCashUsd === null ? "Not loaded" : "Not loaded separately"}</dd></div>
-          <div className="rounded-2xl border-2 border-line p-3"><dt className="text-xs text-ink-muted">Buying power</dt><dd className="mt-1 font-semibold">{money(snap.balances.robinhoodFreeCashUsd)}</dd></div>
+          <div className="rounded-2xl border-2 border-line p-3"><dt className="text-xs text-ink-muted">Account balance</dt><dd className="mt-1 font-semibold">{accountBalance !== null ? money(accountBalance) : buyingPower === null ? "Not loaded" : "Not loaded separately"}</dd></div>
+          <div className="rounded-2xl border-2 border-line p-3"><dt className="text-xs text-ink-muted">Buying power</dt><dd className="mt-1 font-semibold">{money(buyingPower)}</dd></div>
         </dl>
         <div className="mt-3 overflow-x-auto">
           <table className="w-full text-left text-sm">
@@ -358,13 +399,13 @@ function Configurator({
         <p className="stencil text-xs text-ink-muted">Section 2</p>
         <h2 className="text-lg">Trade Execution Preferences</h2>
         <Field label="Approved trading instruments">
-          <input className={inputClass} value={instruments} placeholder="AAPL, MSFT, BTC" onChange={(event) => setInstruments(event.target.value)} />
+          <input className={inputClass} value={instruments} placeholder={onKraken ? "BTC, ETH, SOL" : "AAPL, MSFT, BTC"} onChange={(event) => setInstruments(event.target.value)} />
         </Field>
         <p className="mt-3 text-sm">Full strategy parameters. Buy, hold, DCA, sell, stop-loss, and take-profit stay available. Buy-only is refused.</p>
         <ul className="mt-2 flex flex-wrap gap-2">
           {FULL_STRATEGY_ACTIONS.map((action) => <li key={action} className="stencil rounded-full border border-line px-2 py-1 text-[11px]">{action.replaceAll("_", " ")}</li>)}
         </ul>
-        <p className="mt-3 text-sm">Robinhood-supported order types. Limit can be sent. Other types stay locked until Robinhood advertises them.</p>
+        <p className="mt-3 text-sm">Order types for {providerName}. Limit can be sent. Other types stay locked in this app.</p>
         <ul className="mt-2 flex flex-wrap gap-2">
           {DISPLAY_ORDER_TYPES.map((type) => (
             <li key={type} className={cn("rounded-full border px-2 py-1 text-xs", orderTypeSupported(type) ? "border-lime" : "border-line text-ink-muted opacity-60")} aria-disabled={orderTypeSupported(type) ? undefined : true}>
@@ -433,8 +474,17 @@ function Configurator({
           <button type="button" className={cn("min-h-11 rounded-2xl border-2 px-3 text-left", executionMode === "manual" ? "border-lime" : "border-line opacity-60")} onClick={() => setExecutionMode("manual")}>Manual Approval</button>
           <button type="button" className={cn("min-h-11 rounded-2xl border-2 px-3 text-left", executionMode === "autonomous" ? "border-lime" : "border-line opacity-60")} onClick={() => setExecutionMode("autonomous")}>Autonomous Execution</button>
         </div>
-        <p className="mt-3 text-sm">Robinhood Trade Approvals: <span className="stencil rounded-full border border-amber px-2 py-0.5 text-[11px]">{snap.brokerApprovalKnown ? "Confirmed" : "Not confirmed"}</span></p>
-        <p className="mt-1 text-sm text-ink-muted">Autonomous mode does not override Robinhood&apos;s account approval. Permissions are off until you turn them on.</p>
+        {onKraken ? (
+          <>
+            <p className="mt-3 text-sm">Kraken key able to trade: <span className="stencil rounded-full border border-amber px-2 py-0.5 text-[11px]">{snap.balances.krakenConnected && snap.balances.krakenCanTrade ? "Confirmed" : "Not confirmed"}</span></p>
+            <p className="mt-1 text-sm text-ink-muted">Autonomous mode places orders without asking, inside your caps and the 15-Step Safety Gate. It never overrides the exchange. Permissions are off until you turn them on.</p>
+          </>
+        ) : (
+          <>
+            <p className="mt-3 text-sm">Robinhood Trade Approvals: <span className="stencil rounded-full border border-amber px-2 py-0.5 text-[11px]">{snap.brokerApprovalKnown ? "Confirmed" : "Not confirmed"}</span></p>
+            <p className="mt-1 text-sm text-ink-muted">Autonomous mode does not override Robinhood&apos;s account approval. Permissions are off until you turn them on.</p>
+          </>
+        )}
         <ul className="mt-3 space-y-2">
           {([
             ["Open positions", openPos, setOpenPos],

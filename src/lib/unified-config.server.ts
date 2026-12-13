@@ -6,6 +6,7 @@ import type {
   OrderDuration,
   SizingMethod,
 } from "@/domain/live-sections";
+import { liveProviderChoiceOf } from "@/domain/live-sections";
 
 const DEFAULT_ACTIONS = ["buy", "hold", "dca", "sell", "stop_loss", "take_profit"] as const;
 const DEFAULT_ORDER_TYPES = ["limit"] as const;
@@ -138,7 +139,7 @@ export function sectionsFromRow(data: Record<string, unknown> | null): LiveTradi
     permExecuteStrategies: boolOf(data["perm_execute_strategies"]),
     withdrawalsLocked: true,
     environmentChoice: data["environment_choice"] === "live" ? "live" : "paper",
-    providerChoice: "robinhood_mcp",
+    providerChoice: liveProviderChoiceOf(data["provider_choice"]),
     peakEquityUsd: numOrNull(data["peak_equity_usd"]),
     consecutiveLosses: Math.max(0, numOrNull(data["consecutive_losses"]) ?? 0),
     permissionsConfirmed: boolOf(data["permissions_confirmed"]),
@@ -155,8 +156,19 @@ export async function saveLiveSectionsFor(
   userId: string,
   input: LiveSectionsInput,
 ): Promise<{ ok: boolean; errors: readonly string[]; sections: LiveTradingSections; detail: string }> {
-  const { validateLiveSections } = await import("@/domain/live-sections");
+  const { validateLiveSections, providerVenue, providerLabel } = await import("@/domain/live-sections");
   const current = await loadLiveSections(userId);
+  if (input.providerChoice !== current.providerChoice) {
+    // The provider decides which venue may receive live orders, so it never
+    // changes underneath a live account. Unknown live state counts as live.
+    const { supabaseAdmin: admin } = await import("@/integrations/supabase/client.server");
+    const { data: profile, error: profileError } = await admin.from("profiles").select("live_enabled").eq("id", userId).maybeSingle();
+    if (profileError || profile?.live_enabled === true) {
+      const detail = `Stop live trading before changing the provider from ${providerLabel(current.providerChoice)}.`;
+      return { ok: false, errors: [detail], sections: current, detail };
+    }
+  }
+  const venue = providerVenue(input.providerChoice);
   const candidate: LiveTradingSections = {
     ...current,
     ...input,
@@ -164,7 +176,7 @@ export async function saveLiveSectionsFor(
     pauseOnPeakDrawdown: true,
     pauseOnConsecutiveLosses: true,
     withdrawalsLocked: true,
-    providerChoice: "robinhood_mcp",
+    providerChoice: input.providerChoice,
     peakEquityUsd: current.peakEquityUsd,
     consecutiveLosses: current.consecutiveLosses,
   };
@@ -172,7 +184,7 @@ export async function saveLiveSectionsFor(
   try {
     const { supabaseAdmin: db } = await import("@/integrations/supabase/client.server");
     const { readVenueFunds } = await import("@/lib/funds.server");
-    const funds = await readVenueFunds(db, userId, "robinhood");
+    const funds = await readVenueFunds(db, userId, venue);
     if (funds?.connected) knownEquityUsd = funds.totalUsd ?? funds.availableUsd ?? null;
   } catch {
     knownEquityUsd = null;
@@ -184,10 +196,12 @@ export async function saveLiveSectionsFor(
   if (errors.length > 0) {
     return { ok: false, errors, sections: current, detail: errors[0] ?? "Configuration invalid." };
   }
+  // The peak belongs to one account: a new provider starts its own peak.
+  const priorPeak = input.providerChoice === current.providerChoice ? current.peakEquityUsd : null;
   const peakEquityUsd =
     knownEquityUsd !== null && knownEquityUsd > 0
-      ? Math.max(current.peakEquityUsd ?? 0, knownEquityUsd)
-      : current.peakEquityUsd;
+      ? Math.max(priorPeak ?? 0, knownEquityUsd)
+      : priorPeak;
   const { supabaseAdmin: db } = await import("@/integrations/supabase/client.server");
   const { error } = await db.from("unified_trading_configs").upsert(
     {
@@ -218,7 +232,7 @@ export async function saveLiveSectionsFor(
       perm_execute_strategies: input.permExecuteStrategies,
       withdrawals_locked: true,
       environment_choice: input.environmentChoice,
-      provider_choice: "robinhood_mcp",
+      provider_choice: input.providerChoice,
       peak_equity_usd: peakEquityUsd,
       permissions_confirmed: input.permissionsConfirmed,
       max_loss_per_trade_usd: input.maxLossPerTradeUsd,
@@ -523,7 +537,7 @@ export interface UnifiedDashboardSnapshot {
     readonly qty: number;
     readonly venue: string;
   }[];
-  readonly brokerApprovalKnown: false;
+  readonly brokerApprovalKnown: boolean;
 }
 
 export async function readUnifiedDashboardFor(userId: string): Promise<UnifiedDashboardSnapshot> {
@@ -650,6 +664,13 @@ export async function readUnifiedDashboardFor(userId: string): Promise<UnifiedDa
   const { holderEntryProblem } = await import("@/lib/holder-policy.server");
   const { LIVE_ROUTE_ACTIVE } = await import("@/domain/live-route");
   const { activationChecklist, strategyLoosenProblems, validateLiveSections } = await import("@/domain/live-sections");
+  const onKraken = sections.providerChoice === "kraken";
+  const providerBuyingPowerUsd = onKraken ? krakenFreeCashUsd : robinhoodFreeCashUsd;
+  const providerEquityUsd = onKraken ? krakenTotalUsd : robinhoodFreeCashUsd;
+  const providerConnected = onKraken ? Boolean(krakenCred?.key) : Boolean(rhMcp?.connected);
+  // Kraken has no separate broker approval: the key's own trade permission,
+  // probed when it was saved, is the exchange's authorization.
+  const brokerApprovalKnown = onKraken ? Boolean(krakenCred?.key && krakenCred.canTrade) : false;
   let eligible = true;
   let eligibilityDetail = "Holder eligibility confirmed.";
   try {
@@ -664,7 +685,7 @@ export async function readUnifiedDashboardFor(userId: string): Promise<UnifiedDa
   }
   const armedStrategy = strategies.find((s) => s.armed) ?? null;
   const sectionErrors = [
-    ...validateLiveSections(sections, robinhoodFreeCashUsd),
+    ...validateLiveSections(sections, providerEquityUsd),
     ...(armedStrategy
       ? strategyLoosenProblems(
           {
@@ -683,13 +704,13 @@ export async function readUnifiedDashboardFor(userId: string): Promise<UnifiedDa
       : []),
   ];
   const checklistInput: ActivationInput = {
-    providerConnected: Boolean(rhMcp?.connected),
-    accountSelected: Boolean(rhMcp?.connected),
+    providerConnected,
+    accountSelected: providerConnected,
     eligible,
     eligibilityDetail,
     environmentChoice: sections.environmentChoice,
     liveRouteActive: LIVE_ROUTE_ACTIVE,
-    buyingPowerUsd: robinhoodFreeCashUsd,
+    buyingPowerUsd: providerBuyingPowerUsd,
     sections,
     sectionErrors,
     strategyArmed: Boolean(armedStrategy),
@@ -698,7 +719,7 @@ export async function readUnifiedDashboardFor(userId: string): Promise<UnifiedDa
     postedTemps: agents.length,
     globalKillSwitch: appControlsRes.error ? true : appControlsRes.data?.active === true,
     tradingState: control.state,
-    brokerApprovalKnown: false,
+    brokerApprovalKnown,
   };
 
   return {
@@ -731,7 +752,7 @@ export async function readUnifiedDashboardFor(userId: string): Promise<UnifiedDa
       qty: Number(position.remaining_qty),
       venue: position.venue,
     })),
-    brokerApprovalKnown: false as const,
+    brokerApprovalKnown,
   };
 }
 
@@ -744,22 +765,26 @@ export async function activateLiveFor(
   if (pending.length > 0) {
     return { ok: false, detail: "Live trading stays off until every pre-flight check passes.", blockers: pending.map((item) => `${item.label}: ${item.detail}`) };
   }
+  const { providerVenue } = await import("@/domain/live-sections");
+  const venue = providerVenue(snap.sections.providerChoice);
   if (snap.sections.executionMode === "autonomous" && !snap.brokerApprovalKnown) {
-    return { ok: false, detail: "Autonomous mode does not override Robinhood Trade Approvals.", blockers: ["Robinhood Trade Approvals are not confirmed."] };
+    return venue === "kraken"
+      ? { ok: false, detail: "Autonomous mode does not override the exchange.", blockers: ["The Kraken key is not confirmed able to trade."] }
+      : { ok: false, detail: "Autonomous mode does not override Robinhood Trade Approvals.", blockers: ["Robinhood Trade Approvals are not confirmed."] };
   }
   const armed = snap.strategies.find((strategy) => strategy.armed);
   if (!armed) return { ok: false, detail: "No armed strategy.", blockers: ["Arm a strategy before activation."] };
   const { readGoLive } = await import("@/lib/go-live.server");
   const { requireBalanceConfirmation } = await import("@/lib/balance-gate.server");
-  const confirmationProblem = await requireBalanceConfirmation(userId, "robinhood");
+  const confirmationProblem = await requireBalanceConfirmation(userId, venue);
   if (confirmationProblem) return { ok: false, detail: confirmationProblem, blockers: [confirmationProblem] };
-  const ready = await readGoLive(userId, armed.id, "robinhood");
+  const ready = await readGoLive(userId, armed.id, venue);
   if (ready.blockers.length > 0) return { ok: false, detail: "Live trading was not changed.", blockers: ready.blockers };
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
   const { data: ok, error } = await supabaseAdmin.rpc("go_live", {
     _user_id: userId,
     _strategy_id: armed.id,
-    _venue: "robinhood",
+    _venue: venue,
     _auto_exit: ready.hasExits,
     _audit: { accepted: true, source: "live_trading_activation", acknowledgments: ready.acknowledgments, caps: ready.caps, strategyName: ready.strategyName } as never,
   });

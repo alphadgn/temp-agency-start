@@ -9,7 +9,7 @@ export const Route = createFileRoute("/_authenticated/live-trading")({
       {
         name: "description",
         content:
-          "Paper or live trading, Robinhood Agentic, capital, execution, risk, agent permissions, and the 12-check activation. Kraken and Kalshi stay locked.",
+          "Paper or live trading, Robinhood Agentic or Kraken, capital, execution, risk, agent permissions, and the 12-check activation.",
       },
       { property: "og:title", content: "Unified Live Trading Configuration: TEMP Agency" },
       {
