@@ -1,12 +1,14 @@
 /**
- * Muse Think Tank QC. Pure rules for the 5-minute-prior 6-hour report cycle,
- * the 2-strike exclusion, the shadow live-indicator scorecard, and who
- * may read cycle reports. Nothing here places an order or opens a trade.
+ * Muse Think Tank QC. The in-app cycle opens on the two bell scans
+ * (10 minutes before the London open and 10 minutes before 9:30am Eastern).
+ * The external advisor does not gate that window. Nothing here places an
+ * order or opens a trade.
  */
 import type { StaffRole } from "@/domain/admin";
+import { activeScan, nextScan, SCAN_LEAD_MS } from "@/domain/bell-scan";
 
 export const THINK_TANK_REPORT_EVERY_MS = 6 * 60 * 60 * 1000;
-export const THINK_TANK_LEAD_MS = 5 * 60 * 1000;
+export const THINK_TANK_LEAD_MS = SCAN_LEAD_MS;
 export const THINK_TANK_REPORT_MIN_TEMPS = 10;
 export const STRIKE_LIMIT = 2;
 
@@ -68,7 +70,7 @@ export interface ThinkTankSlot {
   readonly slotKey: string;
   readonly scheduledFor: string;
   readonly triggerAt: string;
-  readonly leadMinutes: 5;
+  readonly leadMinutes: number;
 }
 
 export interface SendBackResult {
@@ -127,18 +129,14 @@ export function emptyStages(): StageMap {
   };
 }
 
-/** Four report boundaries daily, independent of the public market scan cadence. */
+/** The bell scan in progress, or the next one. Two slots a day, every day. */
 export function thinkTankCycleSlot(now: number): ThinkTankSlot {
-  const currentBoundary = Math.floor(now / THINK_TANK_REPORT_EVERY_MS) * THINK_TANK_REPORT_EVERY_MS;
-  const nextBoundary = currentBoundary + THINK_TANK_REPORT_EVERY_MS;
-  const nextTrigger = nextBoundary - THINK_TANK_LEAD_MS;
-  const boundary = now >= nextTrigger ? nextBoundary : currentBoundary;
-  const triggerAt = boundary - THINK_TANK_LEAD_MS;
+  const session = activeScan(now) ?? nextScan(now);
   return {
-    slotKey: new Date(boundary).toISOString(),
-    scheduledFor: new Date(boundary).toISOString(),
-    triggerAt: new Date(triggerAt).toISOString(),
-    leadMinutes: 5,
+    slotKey: session.slotKey,
+    scheduledFor: new Date(session.bellMs).toISOString(),
+    triggerAt: new Date(session.scanStartMs).toISOString(),
+    leadMinutes: 10,
   };
 }
 

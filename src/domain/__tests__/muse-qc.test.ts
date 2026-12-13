@@ -18,15 +18,17 @@ import {
 const at = "2026-11-07T04:00:00.000Z";
 
 describe("think tank cycle slot", () => {
-  it("opens the next 6-hour report boundary 5 minutes prior and keeps one slot key", () => {
-    expect(thinkTankCycleSlot(Date.parse("2026-11-07T05:54:00.000Z")).slotKey).toBe("2026-11-07T00:00:00.000Z");
-    const opened = thinkTankCycleSlot(Date.parse("2026-11-07T05:55:00.000Z"));
-    expect(opened.slotKey).toBe("2026-11-07T06:00:00.000Z");
-    expect(opened.leadMinutes).toBe(5);
-    expect(opened.triggerAt).toBe("2026-11-07T05:55:00.000Z");
-    expect(thinkTankCycleSlot(Date.parse("2026-11-07T11:55:00.000Z")).slotKey).toBe("2026-11-07T12:00:00.000Z");
-    expect(thinkTankCycleSlot(Date.parse("2026-11-07T23:55:00.000Z")).slotKey).toBe("2026-11-08T00:00:00.000Z");
-    expect(thinkTankCycleSlot(Date.parse("2026-11-07T06:10:00.000Z")).slotKey).toBe("2026-11-07T06:00:00.000Z");
+  it("opens the London bell scan 10 minutes prior and keeps that slot through the window", () => {
+    const before = thinkTankCycleSlot(Date.parse("2026-11-07T07:40:00.000Z"));
+    expect(before.slotKey).toBe("london:2026-11-07");
+    expect(before.leadMinutes).toBe(10);
+    expect(before.triggerAt).toBe("2026-11-07T07:50:00.000Z");
+    const opened = thinkTankCycleSlot(Date.parse("2026-11-07T07:50:00.000Z"));
+    expect(opened.slotKey).toBe("london:2026-11-07");
+    expect(opened.scheduledFor).toBe("2026-11-07T08:00:00.000Z");
+    expect(thinkTankCycleSlot(Date.parse("2026-11-07T14:20:00.000Z")).slotKey).toBe("new_york:2026-11-07");
+    expect(thinkTankCycleSlot(Date.parse("2026-11-07T14:25:00.000Z")).slotKey).toBe("new_york:2026-11-07");
+    expect(thinkTankCycleSlot(Date.parse("2026-11-07T16:00:00.000Z")).slotKey).toBe("london:2026-11-08");
   });
 });
 

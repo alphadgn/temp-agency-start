@@ -1,6 +1,7 @@
 import { z } from "zod";
 
-export const CHIEF_OF_STAFF_POLL_CRON = "0 0,6,12,18 * * *";
+/** Retired UTC quartet. The listener wakes only in the five minutes before each bell scan. */
+export const CHIEF_OF_STAFF_POLL_CRON = "bell-pre-scan";
 
 export const relayThread = z.string().trim().min(1).max(80).default("main");
 export const sendGrokMessageSchema = z.object({

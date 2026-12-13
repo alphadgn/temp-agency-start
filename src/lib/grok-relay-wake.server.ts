@@ -6,8 +6,13 @@ async function runChiefOfStaffRelay(thread: string): Promise<void> {
   }
 }
 
-/** Keeps queued research alive after the MCP response on Cloudflare Workers. */
+/** Keeps queued research alive after the MCP response on Cloudflare Workers. A bell scan in progress is left alone. */
 export async function wakeChiefOfStaffRelay(thread: string): Promise<void> {
+  const { scanInProgress } = await import("@/domain/bell-scan");
+  if (scanInProgress(Date.now())) {
+    console.error("[grok-relay] listener deferred; a bell scan is in progress");
+    return;
+  }
   let waitUntil: ((task: Promise<unknown>) => void) | undefined;
   try {
     ({ waitUntil } = await import("cloudflare:workers"));

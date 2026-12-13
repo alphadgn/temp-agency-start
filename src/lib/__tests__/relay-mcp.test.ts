@@ -172,6 +172,7 @@ describe("relay-mcp", () => {
     expect(reconcile).not.toContain("relay-mcp");
     expect(reconcile).not.toContain("chief-of-staff-relay");
     expect(scheduled).toContain("pollChiefOfStaffRelay");
-    expect(scheduled).toContain("00:00, 06:00, 12:00, 18:00 UTC");
+    expect(scheduled).toContain("pre-scan listener wake");
+    expect(scheduled).not.toContain("0 0,6,12,18 * * *");
   });
 });

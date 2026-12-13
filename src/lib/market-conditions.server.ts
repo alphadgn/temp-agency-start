@@ -1,6 +1,7 @@
 import { bookMid, fromKrakenBook } from "@/domain/book-depth";
 import { confluence } from "@/domain/market-confluence";
 import { marketOverlays } from "@/domain/market-overlays";
+import { activeScan } from "@/domain/bell-scan";
 import { runSlot } from "@/domain/market-conditions";
 import { projectLiquidationClusters } from "@/domain/liquidation-clusters";
 import {
@@ -26,10 +27,11 @@ import {
 } from "@/lib/scan-research.server";
 
 /**
- * Public Kraken read for the 20-pair watchlist. One 4h slot, paced calls,
- * and a failed pair becomes an unavailable row. Stores the admin reading,
- * the Think Tank packet, the Chief of Staff grade and the knowledge-base
- * snapshot. Never places, proposes or cancels anything.
+ * Public Kraken read for the 20-pair watchlist. Automatic runs use the
+ * bell-scan slot. A manual refresh can still force a read. A failed pair
+ * becomes an unavailable row. Stores the admin reading, the Think Tank
+ * packet, the Chief of Staff grade and the knowledge-base snapshot.
+ * Never places, proposes or cancels anything.
  */
 export async function runMarketConditions(
   now = Date.now(),
@@ -39,12 +41,16 @@ export async function runMarketConditions(
     sleep?: (ms: number) => Promise<void>;
     nowFn?: () => number;
     gapMs?: number;
-    /** 4-hour boundary the Think Tank cycle opened 5 minutes prior. */
+    /** Bell-scan slot. A manual refresh may omit it and pass force. */
     slot?: string;
   } = {},
 ): Promise<{ ran: boolean; slot: string; errors: string[]; offline: string[]; complete: boolean }> {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-  const slot = opts.slot ?? runSlot(now);
+  const scan = activeScan(opts.nowFn?.() ?? now);
+  if (!opts.force && !opts.slot && !scan) {
+    return { ran: false, slot: "", errors: [], offline: [], complete: true };
+  }
+  const slot = opts.slot ?? scan?.slotKey ?? runSlot(now);
   const runId = opts.force ? `${slot}#manual-${now}` : slot;
   const have = new Set<string>();
   if (!opts.force) {

@@ -47,7 +47,7 @@ export function MarketConditionsList({
         <VenueChip venue="kraken" />
       </div>
       <p className="mt-2 max-w-3xl text-sm">
-        Every 4 hours the app reads 20 Kraken USD pairs from public candles. The list starts with
+        Twice a day, ten minutes before the London open and ten minutes before 9:30am Eastern, the app reads 20 Kraken USD pairs from public candles. Weekends and holidays are included. The list starts with
         coins that have a setup, sorted by confidence. One tap shows all 20. Informational only. Not
         financial advice. Paper is the default. Nothing here places or proposes an order, and NO
         TRADE is a valid result.

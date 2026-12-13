@@ -92,7 +92,7 @@ function ThinkTankReportsPage() {
     <main className="mx-auto max-w-6xl px-4 py-6">
       <h1 className="text-[clamp(1.5rem,7vw,1.875rem)]">Think Tank cycle reports</h1>
       <p className="mt-1 max-w-3xl text-sm text-ink-muted">
-        Each 4-hour update opens 5 minutes earlier. Research, Fact-check, QC, Chief of Staff, then Muse. Informational only.
+        Two scans a day open 10 minutes before the London and New York bells, including weekends. Research, Fact Checker, QC, Chief of Staff, then the external advisor after the bell. Informational only.
       </p>
       <ul className="mt-6 space-y-4">
         {cycles.map((cycle) => {

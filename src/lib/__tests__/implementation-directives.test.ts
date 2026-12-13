@@ -155,7 +155,7 @@ describe("implementation directive outbox", () => {
   it("keeps the migration additive, service-role only, and off the relay log", () => {
     const sql = readFileSync(new URL("../../../drizzle/migrations/0058_implementation_directives.sql", import.meta.url), "utf8");
     const journal = readFileSync(new URL("../../../drizzle/migrations/meta/_journal.json", import.meta.url), "utf8");
-    expect(sql).toContain("CREATE TABLE public.implementation_directives");
+    expect(sql).toContain("CREATE TABLE IF NOT EXISTS public.implementation_directives");
     expect(sql).toContain("request_id text NOT NULL UNIQUE");
     expect(sql).toContain("CHECK (status IN ('pending', 'picked_up', 'implemented', 'verified', 'failed'))");
     expect(sql).toContain("implementation_directives_server_only");
@@ -163,7 +163,7 @@ describe("implementation directive outbox", () => {
     expect(sql).toContain("WITH CHECK (false)");
     expect(sql).toContain("GRANT SELECT, INSERT ON public.implementation_directives TO service_role");
     expect(sql).toContain("REVOKE ALL ON public.implementation_directives FROM PUBLIC, anon, authenticated");
-    expect(sql).toContain("CREATE FUNCTION public.transition_implementation_directive");
+    expect(sql).toContain("CREATE OR REPLACE FUNCTION public.transition_implementation_directive");
     expect(sql).toContain("GRANT EXECUTE ON FUNCTION public.transition_implementation_directive(text, text, text, text) TO service_role");
     expect(sql).not.toMatch(/GRANT\s+(UPDATE|DELETE|TRUNCATE)/i);
     expect(sql).not.toMatch(/DROP TABLE/i);
@@ -230,7 +230,8 @@ describe("directive notify backfill", () => {
     expect(reconcile).not.toContain("backfillUnnotifiedDirectives");
     expect(reconcile).not.toContain("scheduleDirectiveWebhook");
     expect(scheduled).toContain("pollChiefOfStaffRelay");
-    expect(scheduled).toContain("00:00, 06:00, 12:00, 18:00 UTC");
+    expect(scheduled).toContain("pre-scan listener wake");
+    expect(scheduled).not.toContain("0 0,6,12,18 * * *");
     expect(poller).toContain("backfillUnnotifiedDirectives");
     expect(service).toContain("if (row.inserted) scheduleDirectiveWebhook(row)");
     expect(webhook).toContain("DIRECTIVE_WEBHOOK_URL");
@@ -240,10 +241,10 @@ describe("directive notify backfill", () => {
   it("keeps the notify migration additive and service-role only", () => {
     const sql = readFileSync(new URL("../../../drizzle/migrations/0060_directive_notify_backfill.sql", import.meta.url), "utf8");
     const journal = readFileSync(new URL("../../../drizzle/migrations/meta/_journal.json", import.meta.url), "utf8");
-    expect(sql).toContain("ADD COLUMN last_notified_at timestamptz");
-    expect(sql).toContain("ADD COLUMN last_notify_attempt_at timestamptz");
-    expect(sql).toContain("ADD COLUMN notify_attempts integer NOT NULL DEFAULT 0");
-    expect(sql).toContain("CREATE FUNCTION public.record_directive_notify");
+    expect(sql).toContain("ADD COLUMN IF NOT EXISTS last_notified_at timestamptz");
+    expect(sql).toContain("ADD COLUMN IF NOT EXISTS last_notify_attempt_at timestamptz");
+    expect(sql).toContain("ADD COLUMN IF NOT EXISTS notify_attempts integer NOT NULL DEFAULT 0");
+    expect(sql).toContain("CREATE OR REPLACE FUNCTION public.record_directive_notify");
     expect(sql).toContain("GRANT EXECUTE ON FUNCTION public.record_directive_notify(text, timestamptz, boolean) TO service_role");
     expect(sql).toContain("status = 'pending'");
     expect(sql).not.toMatch(/DROP TABLE/i);
