@@ -21,7 +21,7 @@ F functional, P partial, M missing, W miswired.
 |---|---|---|---|
 | A. Paper scheduling | F | `cron/run-desks.ts`, `agent-schedule.server.ts`; tournament via `cron/reconcile-orders.ts` | Two-worker lease expiry |
 | A. Fees, spread, slippage | P | `paper.server.ts` ask plus bps; exits fixed 10 bps; tournament walks the book | Compare to fee tier |
-| A. Partial fills, freshness | P | Fills are all-or-nothing; closed bars, 15 min signal age, depth stamped with local time | Stale feed test |
+| A. Partial fills, freshness | P | All-or-nothing fills; closed bars; depth stamped with local time | Stale feed test |
 | A. Isolated ledger | P | `positions.mode`, `paper_accounts`; V14 `account_trades` empty | Cash conservation |
 | B. Kraken onboarding | F | `kraken-credentials.server.ts`, AES-GCM, RLS on, no browser grants (queried) | Scope probe with a real key |
 | B. Kraken entries | W | `confirmCore` reaches `live-sections.ts:299` "Kraken is locked" | - |
@@ -30,12 +30,12 @@ F functional, P partial, M missing, W miswired.
 | B. Robinhood direct crypto | P | `robinhood-api.server.ts` to `confirmCore`; exits are stubs (`robinhood-exits.server.ts`) | Real key |
 | B. Robinhood hosted MCP OAuth | F | `robinhood-mcp-auth.server.ts`, PKCE, encrypted tokens | Real sign-in; tool names unconfirmed |
 | B. Robinhood MCP orders | W | `robinhood-mcp-equity.server.ts` skips `confirmCore`; funds from crypto key; no reconcile; panel unmounted | All of it |
-| B. Kill switch | P | `trading-state.server.ts`; Stop cancels, Pause does not; exits keep running | Stop during a send |
+| B. Kill switch | P | `trading-state.server.ts`; exits keep running | Stop during a send |
 | C. Rule upload (CSV/XLSX) | F | `strategy.functions.ts` `saveStrategy`, saved unarmed | - |
 | C. Historical results upload | M | Schema is rules only (`domain/strategy.ts`) | - |
 | C. Walk-forward, holdout | W | QC needs 12 months; `suggestion-history.server.ts` supplies 45 days | - |
 | C. Versioning | P | `strategy_versions` immutable; RSI and signal filters bypass it | - |
-| D. Researcher | F | `market-conditions.server.ts`, 20 pairs, no directive needed; 1,982 packets | Feed freshness |
+| D. Researcher | F | `market-conditions.server.ts`, 20 pairs, undirected | Feed freshness |
 | D. Fact Checker | P | `scan-pipeline.ts` recomputes the same inputs; `independent: null` | - |
 | D. QC, Chief, Advisor | P | Rule steps; only the relay Chief calls a model (xAI); Advisor is external | - |
 | D. Two daily scans | W | `bell-scans.ts` via the 5 min desk cron; migration 0067 not applied | Slot timing |
@@ -67,9 +67,9 @@ P1 (block live):
 4. Orders with an unknown send result are never rediscovered (cron reads only placed/resting).
 5. Bell scan tables missing (`think_tank_offerings`, `learning_records`, `persona_benchmark_evidence`); migration history broken at 0059, 0065 to 0067 pending.
 6. Failed or stuck scan slots never retry (`think-tank-cycle.server.ts:78`).
-7. V14 `v14_close_trade` never returns cash; unsafe to cut over.
+7. V14 `v14_close_trade` never returns cash.
 8. Paper qualification cannot complete (45 days supplied, 12 months required).
-9. Backtest settings and Playbook entries can reach live under existing Automatic authority without forward paper proof.
+9. Backtest settings and Playbook entries can reach live under existing Automatic authority with no forward paper proof.
 
 P2: reject link acts on load (mail scanners can reject); relay accepts its token in the URL; two trigger functions callable by the anonymous role; Automatic stored in two places (`profiles.automatic`, `unified_trading_configs.execution_mode`); paper guard test checks only top-level imports; stale balance fallback counts as fresh.
 
@@ -77,7 +77,7 @@ P2: reject link acts on load (mail scanners can reject); relay accepts its token
 
 - "One paper execution path": there are two, plus unused V14.
 - "Pause cancels": only Stop cancels.
-- "Every order passes confirmCore": Robinhood MCP equity and protective exits do not.
+- "Every order passes confirmCore": Robinhood MCP equity does not.
 - "Approval links never act on GET": reject acts on load.
 - Docs retire the 4/day schedule; it is still the only relay schedule.
 
@@ -109,7 +109,7 @@ Phase 6, venues: separate onboarding screens; Robinhood MCP through `confirmCore
 
 Phase 7, navigation: regroup existing screens into the six areas; Automatic and kill switch owned by Risk; no redesign. Files: `lib/sections.ts`, `TopNav`, `TradingControl.tsx`.
 
-Test plan per phase: a unit test per rule, the existing kill switch, paper guard, short guard and gate suites, then a signed-in check.
+Test plan per phase: a unit test per rule, the existing safety suites, then a signed-in check.
 
 ## 8. Decisions needed, in order
 
