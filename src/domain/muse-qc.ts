@@ -1,16 +1,24 @@
 /**
- * Muse Think Tank QC. Pure rules for the 5-minute-prior 6-hour report cycle,
- * the 2-strike exclusion, the shadow live-indicator scorecard, and who
- * may read cycle reports. Nothing here places an order or opens a trade.
+ * Think Tank QC. Two bell-anchored scans a day. The in-app pipeline is
+ * Researcher, Fact Checker, QC, Chief of Staff, and Senior Technical Analyst 1.
+ * The Senior Technical Advisor (legacy stage id `muse`) is external and does
+ * not gate the offering or the bell. Nothing here places an order.
  */
 import type { StaffRole } from "@/domain/admin";
+import { activeBellScan } from "@/domain/bell-scans";
+import { advisorAfterBell, forceAnalystVerdict } from "@/domain/pipeline-roles";
 
-export const THINK_TANK_REPORT_EVERY_MS = 6 * 60 * 60 * 1000;
-export const THINK_TANK_LEAD_MS = 5 * 60 * 1000;
 export const THINK_TANK_REPORT_MIN_TEMPS = 10;
 export const STRIKE_LIMIT = 2;
 
-export const THINK_TANK_STAGES = ["research", "fact_check", "qc", "chief_of_staff", "muse"] as const;
+export const THINK_TANK_STAGES = [
+  "research",
+  "fact_check",
+  "qc",
+  "chief_of_staff",
+  "senior_technical_analyst_1",
+  "muse",
+] as const;
 export type ThinkTankStageId = (typeof THINK_TANK_STAGES)[number];
 
 export const RECOMMENDATION_KINDS = [
@@ -54,8 +62,20 @@ export function asJson(value: unknown): JsonValue {
   return null;
 }
 
+export const STAGE_STATUSES = [
+  "pending",
+  "running",
+  "completed",
+  "returned_for_revision",
+  "blocked",
+  "failed",
+  "not_applicable",
+  "awaiting",
+] as const;
+export type StageStatus = (typeof STAGE_STATUSES)[number];
+
 export interface StageRecord {
-  readonly status: "pending" | "running" | "completed" | "failed" | "awaiting";
+  readonly status: StageStatus;
   readonly started_at: string | null;
   readonly completed_at: string | null;
   readonly summary: string;
@@ -68,7 +88,9 @@ export interface ThinkTankSlot {
   readonly slotKey: string;
   readonly scheduledFor: string;
   readonly triggerAt: string;
-  readonly leadMinutes: 5;
+  readonly leadMinutes: 10;
+  readonly session: "london" | "new_york";
+  readonly includesWeekendsAndHolidays: true;
 }
 
 export interface SendBackResult {
@@ -106,7 +128,8 @@ const STAGE_LABEL: Record<ThinkTankStageId, string> = {
   fact_check: "Fact-check",
   qc: "QC",
   chief_of_staff: "Chief of Staff",
-  muse: "Muse",
+  senior_technical_analyst_1: "Senior Technical Analyst 1",
+  muse: "Senior Technical Advisor",
 };
 
 export function stageLabel(id: ThinkTankStageId): string {
@@ -123,22 +146,21 @@ export function emptyStages(): StageMap {
     fact_check: blankStage(),
     qc: blankStage(),
     chief_of_staff: blankStage(),
+    senior_technical_analyst_1: blankStage(),
     muse: blankStage(),
   };
 }
 
-/** Four report boundaries daily, independent of the public market scan cadence. */
+/** The bell scan whose lead has started. Weekends and holidays are included. */
 export function thinkTankCycleSlot(now: number): ThinkTankSlot {
-  const currentBoundary = Math.floor(now / THINK_TANK_REPORT_EVERY_MS) * THINK_TANK_REPORT_EVERY_MS;
-  const nextBoundary = currentBoundary + THINK_TANK_REPORT_EVERY_MS;
-  const nextTrigger = nextBoundary - THINK_TANK_LEAD_MS;
-  const boundary = now >= nextTrigger ? nextBoundary : currentBoundary;
-  const triggerAt = boundary - THINK_TANK_LEAD_MS;
+  const scan = activeBellScan(now);
   return {
-    slotKey: new Date(boundary).toISOString(),
-    scheduledFor: new Date(boundary).toISOString(),
-    triggerAt: new Date(triggerAt).toISOString(),
-    leadMinutes: 5,
+    slotKey: scan.slotKey,
+    scheduledFor: scan.bellAt,
+    triggerAt: scan.triggerAt,
+    leadMinutes: 10,
+    session: scan.session,
+    includesWeekendsAndHolidays: true,
   };
 }
 
@@ -335,7 +357,11 @@ export function scoreShadowIndicators(
   return checked.scorecard;
 }
 
-export function preMuseStages(at: string, summaries: Partial<Record<Exclude<ThinkTankStageId, "muse">, string>>): StageMap {
+export function preMuseStages(
+  at: string,
+  summaries: Partial<Record<Exclude<ThinkTankStageId, "muse">, string>>,
+  options: { readonly analystStalled?: boolean } = {},
+): StageMap {
   const stages = emptyStages();
   for (const id of ["research", "fact_check", "qc", "chief_of_staff"] as const) {
     stages[id] = {
@@ -346,12 +372,21 @@ export function preMuseStages(at: string, summaries: Partial<Record<Exclude<Thin
       metrics: {},
     };
   }
-  stages.muse = {
-    status: "awaiting",
+  const analyst = forceAnalystVerdict(options.analystStalled === true);
+  stages.senior_technical_analyst_1 = {
+    status: analyst.status,
     started_at: at,
+    completed_at: at,
+    summary: summaries.senior_technical_analyst_1 ?? analyst.summary,
+    metrics: { holdsOffering: 0, holdsBell: 0 },
+  };
+  const advisor = advisorAfterBell();
+  stages.muse = {
+    status: advisor.status,
+    started_at: null,
     completed_at: null,
-    summary: "Waiting for Muse independent QC.",
-    metrics: {},
+    summary: advisor.summary,
+    metrics: { holdsOffering: 0, holdsBell: 0 },
   };
   return stages;
 }
@@ -472,11 +507,11 @@ export function scrubMusePayload(value: unknown): unknown {
 }
 
 export function handoffFor(kind: RecommendationKind): { readonly applied: false; readonly next: string } {
-  if (kind === "parameter_change") {
-    return { applied: false, next: "Accepted for review. Save any parameter change through the existing strategy form." };
-  }
-  if (kind === "knowledge_update") {
-    return { applied: false, next: "Accepted for review. Save knowledge through the existing knowledge base." };
+  if (kind === "parameter_change" || kind === "knowledge_update") {
+    return {
+      applied: false,
+      next: "Stored as runtime offering data after Chief validation. This does not edit code, arm a strategy, or place an order.",
+    };
   }
   return { applied: false, next: "Accepted for review. Nothing is applied automatically." };
 }

@@ -58,6 +58,13 @@ export async function amendFiledStrategy(input: { readonly findingKey: string; r
     paper_only: true,
   }).eq("finding_key", input.findingKey);
   if (error) throw new Error(error.message);
+  const { applyRuntimeAmendment } = await import("@/lib/bell-offering.server");
+  await applyRuntimeAmendment({
+    findingKey: input.findingKey,
+    note: input.note,
+    nowIso: input.nowIso,
+    role: "chief_of_staff",
+  });
 }
 
 export interface StrategyFileRow {

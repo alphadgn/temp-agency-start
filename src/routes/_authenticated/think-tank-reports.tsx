@@ -9,7 +9,7 @@ export const Route = createFileRoute("/_authenticated/think-tank-reports")({
   head: () => ({
     meta: [
       { title: "Think Tank cycle reports: TEMP Agency" },
-      { name: "description", content: "Four-hour Think Tank cycle reports for staff and holders with at least 10 TEMP NFTs." },
+      { name: "description", content: "Bell-anchored Think Tank scans for staff and holders with at least 10 TEMP NFTs." },
       { name: "robots", content: "noindex" },
     ],
   }),
@@ -88,12 +88,41 @@ function ThinkTankReportsPage() {
   if (report.isError) return <NotFoundLike />;
   const cycles = (report.data?.cycles ?? []) as CycleView[];
   const recommendations = (report.data?.recommendations ?? []) as RecommendationView[];
+  const offerings = (report.data?.offerings ?? []) as {
+    findingKey: string;
+    title: string;
+    presentation: "current" | "archive";
+    offeredAt: string;
+    placesOrders: false;
+  }[];
+  const current = offerings.filter((row) => row.presentation === "current");
+  const archived = offerings.filter((row) => row.presentation === "archive");
   return (
     <main className="mx-auto max-w-6xl px-4 py-6">
       <h1 className="text-[clamp(1.5rem,7vw,1.875rem)]">Think Tank cycle reports</h1>
       <p className="mt-1 max-w-3xl text-sm text-ink-muted">
-        Each 4-hour update opens 5 minutes earlier. Research, Fact-check, QC, Chief of Staff, then Muse. Informational only.
+        London opens at 2:50am Eastern and New York at 9:20am Eastern, every day including weekends and holidays. Research, Fact-check, QC, and the Chief of Staff file the offering before the bell. Senior Technical Analyst 1 does not hold that offering. The Senior Technical Advisor reviews after the bell. Informational only.
       </p>
+      <section className="mt-6">
+        <h2 className="text-lg">Current offering</h2>
+        <p className="mt-1 text-sm text-ink-muted">Filed at the Chief pass as paper and as a live presentation. Neither copy is armed, and neither places an order. A setup past its window is in the archive with its offered time.</p>
+        <ul className="mt-2 space-y-2">
+          {current.length === 0 ? <li className="text-sm">No current offering.</li> : current.map((row) => (
+            <li key={`${row.findingKey}-${row.offeredAt}`} className="border border-line p-2">
+              <p className="font-semibold">{row.title}</p>
+              <p className="font-mono text-xs text-ink-muted">{row.offeredAt} · paper and live presentation · places orders: no</p>
+            </li>
+          ))}
+        </ul>
+        <h2 className="mt-4 text-lg">Archive</h2>
+        <ul className="mt-2 space-y-2">
+          {archived.length === 0 ? <li className="text-sm">No archived offering.</li> : archived.map((row) => (
+            <li key={`${row.findingKey}-${row.offeredAt}-archive`} className="border border-line p-2 text-sm">
+              {row.title} <span className="font-mono text-xs text-ink-muted">{row.offeredAt}</span>
+            </li>
+          ))}
+        </ul>
+      </section>
       <ul className="mt-6 space-y-4">
         {cycles.map((cycle) => {
           const verdicts = recommendations.filter((row) => row.cycleId === cycle.id);
@@ -102,7 +131,7 @@ function ThinkTankReportsPage() {
               <p className="font-mono text-xs text-ink-muted">{cycle.scheduledFor} · {cycle.status}</p>
               <h2 className="mt-1 text-lg">{cycle.slotKey}</h2>
               {cycle.reportSummary ? <p className="mt-1 text-sm">{cycle.reportSummary}</p> : null}
-              <ol className="mt-3 grid gap-2 sm:grid-cols-5">
+              <ol className="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
                 {THINK_TANK_STAGES.map((stage, index) => {
                   const record = cycle.stages?.[stage];
                   return (

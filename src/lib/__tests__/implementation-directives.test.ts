@@ -230,7 +230,8 @@ describe("directive notify backfill", () => {
     expect(reconcile).not.toContain("backfillUnnotifiedDirectives");
     expect(reconcile).not.toContain("scheduleDirectiveWebhook");
     expect(scheduled).toContain("pollChiefOfStaffRelay");
-    expect(scheduled).toContain("00:00, 06:00, 12:00, 18:00 UTC");
+    expect(scheduled).toContain("20,50 6,7,13,14");
+    expect(scheduled).not.toContain("00:00, 06:00, 12:00, 18:00 UTC");
     expect(poller).toContain("backfillUnnotifiedDirectives");
     expect(service).toContain("if (row.inserted) scheduleDirectiveWebhook(row)");
     expect(webhook).toContain("DIRECTIVE_WEBHOOK_URL");

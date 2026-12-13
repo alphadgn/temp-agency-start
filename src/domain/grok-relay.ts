@@ -1,6 +1,7 @@
 import { z } from "zod";
 
-export const CHIEF_OF_STAFF_POLL_CRON = "0 0,6,12,18 * * *";
+/** Bell-lead wakes, every day. Pairs outside a scan trigger no-op. The 00/06/12/18 UTC cycle is retired. */
+export const CHIEF_OF_STAFF_POLL_CRON = "20,50 6,7,13,14 * * *";
 
 export const relayThread = z.string().trim().min(1).max(80).default("main");
 export const sendGrokMessageSchema = z.object({

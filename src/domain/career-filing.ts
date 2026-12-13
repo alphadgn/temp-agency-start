@@ -18,6 +18,13 @@ export function chiefPassFiling(input: { readonly findingKey: string; readonly t
   readonly summary: string;
   readonly file: FiledSetup;
   readonly museCopy: { readonly status: "muse_review"; readonly title: string };
+  readonly presentations: readonly [
+    { readonly mode: "paper"; readonly armed: false; readonly placesOrders: false },
+    { readonly mode: "live"; readonly armed: false; readonly placesOrders: false; readonly presentationOnly: true },
+  ];
+  readonly waitsOnAnalyst: false;
+  readonly waitsOnAdvisor: false;
+  readonly gatesBell: false;
 } {
   return {
     status: "filed",
@@ -31,7 +38,14 @@ export function chiefPassFiling(input: { readonly findingKey: string; readonly t
       paperOnly: true,
       setup: { rationale: input.rationale, payload: input.payload, armed: false, mode: "paper", paperOnly: true },
     },
-    museCopy: { status: "muse_review", title: `Muse review: ${input.title}`.slice(0, 200) },
+    museCopy: { status: "muse_review", title: `Senior Technical Advisor review: ${input.title}`.slice(0, 200) },
+    presentations: [
+      { mode: "paper" as const, armed: false as const, placesOrders: false as const },
+      { mode: "live" as const, armed: false as const, placesOrders: false as const, presentationOnly: true as const },
+    ],
+    waitsOnAnalyst: false as const,
+    waitsOnAdvisor: false as const,
+    gatesBell: false as const,
   };
 }
 

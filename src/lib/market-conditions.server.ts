@@ -1,4 +1,6 @@
 import { bookMid, fromKrakenBook } from "@/domain/book-depth";
+import { housePositionSizing } from "@/domain/house-sizing";
+import { factCheckerOnDisagreement, qcVerdict } from "@/domain/pipeline-roles";
 import { confluence } from "@/domain/market-confluence";
 import { marketOverlays } from "@/domain/market-overlays";
 import { runSlot } from "@/domain/market-conditions";
@@ -124,6 +126,21 @@ export async function runMarketConditions(
       }
       saved += 1;
       wrote.add(reading.asset);
+      if (
+        (runId.startsWith("london@") || runId.startsWith("new_york@")) &&
+        published.research.verdict === "pass" &&
+        published.checklist?.setup
+      ) {
+        const { recordBellOffering } = await import("@/lib/bell-offering.server");
+        await recordBellOffering({
+          findingKey: `top20:${reading.asset}`,
+          slotKey: runId,
+          title: `${reading.asset} ${published.checklist.lean}`,
+          rationale: published.research.failReasons.join(" ") || published.checklist.reason,
+          payload: { asset: reading.asset, pair: reading.altname, verdict: published.research.verdict },
+          nowIso: new Date((opts.nowFn ?? Date.now)()).toISOString(),
+        }).catch((error: unknown) => errors.push(messageOf(error)));
+      }
       const checklist = published.checklist;
       const side = await Promise.all([
         writeScanPackets([
@@ -212,7 +229,19 @@ function publish(
     };
   }
   const fact = factCheckScan(reading.input, reading.checklist);
+  const independence = factCheckerOnDisagreement({
+    recorded: fact.reasons.join("; ") || fact.status,
+    recomputedFromSameSource: fact.status,
+    independent: null,
+    independentSource: null,
+  });
   const qc = qcScan(fact, previous?.recheckFails ?? 0, previous?.status ?? null);
+  const judged = qcVerdict({
+    gateBroken: independence.action === "unverified" || fact.status !== "passed" || qc.status !== "passed",
+  });
+  if (judged.verdict === "fail" && independence.action === "correct") {
+    throw new Error("QC never corrects a value.");
+  }
   const checklist = applyQc(reading.checklist, qc);
   const alignment = (id: "alignment_1h" | "alignment_1d") =>
     reading.checklist?.checks.find((check) => check.id === id)?.state ?? "na";
@@ -321,6 +350,11 @@ function researcherPacketFor(
     takerRatio: checklist?.takerRatio ?? null,
     setup: checklist?.setup ?? false,
     reason: checklist?.reason ?? reading.error ?? "No qualifying setup",
+    positionSizing: housePositionSizing({
+      price: checklist?.price ?? null,
+      stop: checklist?.invalidation ?? null,
+    }),
+    coinglassVerified: false,
     cycle: research.cycle,
   });
 }

@@ -212,11 +212,12 @@ describe("researcher reporting standard", () => {
     expect(result.incomplete).toBe(true);
     expect(result.disposition).toBe("fail");
     expect(result.failReasons.join(" ")).toMatch(/position sizing was not available/);
-    expect(result.failReasons.join(" ")).toMatch(
-      /open interest and recent changes was not available/,
-    );
-    expect(result.fields.find((field) => field.id === "open_interest_change")?.value).toBeNull();
-    expect(result.report[9]?.text).toContain("Left blank");
+    expect(result.failReasons.join(" ")).not.toMatch(/open interest and recent changes was not available/);
+    const change = result.fields.find((field) => field.id === "open_interest_change");
+    expect(change?.value).toBeNull();
+    expect(change?.checked).toBe(false);
+    expect(change?.availability).toBe("not_applicable");
+    expect(result.report[9]?.text).toContain("Not applicable");
     expect(result.report[17]?.text).toContain("340");
     expect(result.report[22]?.text).toContain("Left blank");
     expect(result.report.map((item) => item.text).join("\n")).not.toMatch(
@@ -287,9 +288,16 @@ describe("researcher reporting standard", () => {
       ...base,
       reliable: new Set([...reliable].filter((id) => id !== "open_interest_change")),
     });
-    expect(missing.verdict).toBe("fail");
-    expect(missing.incomplete).toBe(true);
-    expect(missing.disposition).not.toBe("recommendation");
+    expect(missing.verdict).toBe("pass");
+    expect(missing.incomplete).toBe(false);
+    const requiredAgain = decideResearcherVerdict({
+      ...base,
+      coinglassVerified: true,
+      reliable: new Set([...reliable].filter((id) => id !== "open_interest_change")),
+    });
+    expect(requiredAgain.verdict).toBe("fail");
+    expect(requiredAgain.incomplete).toBe(true);
+    expect(requiredAgain.disposition).not.toBe("recommendation");
     expect(decideResearcherVerdict({ ...base, candidate: false }).verdict).toBeNull();
     const passed = decideResearcherVerdict(base);
     expect(
