@@ -1,9 +1,10 @@
 import { createFileRoute } from "@tanstack/react-router";
 
 /**
- * Four-times-daily Chief of Staff relay schedule (00:00, 06:00, 12:00, 18:00 UTC).
- * Authenticated with the managed cron secret before reading or replying on /api/public/grok-relay-mcp.
- * Research only: never places trades, changes strategies, or reads holder records.
+ * Bell-lead Chief of Staff relay wake (`20,50 6,7,13,14 * * *` UTC), every day
+ * including weekends and holidays. During a scan's lead and review the route
+ * starts the pipeline and does not poll the relay. Other wakes no-op the scan
+ * and then poll. Research only: never places trades or reads credentials.
  */
 export const Route = createFileRoute("/api/public/cron/chief-of-staff-relay")({
   server: {
@@ -26,6 +27,15 @@ export const Route = createFileRoute("/api/public/cron/chief-of-staff-relay")({
 
         const url = new URL(request.url);
         const origin = `${url.protocol}//${url.host}`;
+        const now = Date.now();
+        const { relayShouldYieldToScan } = await import("@/domain/bell-scans");
+        if (relayShouldYieldToScan(now)) {
+          const { runThinkTankCycleIfDue } = await import("@/lib/think-tank-cycle.server");
+          const cycle = await runThinkTankCycleIfDue(now);
+          return Response.json({ ...cycle, skippedReason: "bell scan window", thread });
+        }
+        const { runThinkTankCycleIfDue } = await import("@/lib/think-tank-cycle.server");
+        await runThinkTankCycleIfDue(now);
         const { pollChiefOfStaffRelay } = await import("@/lib/chief-of-staff-relay-poll.server");
         const result = await pollChiefOfStaffRelay({ thread, origin });
         const ok = result.failed === 0 && !result.skippedReason;

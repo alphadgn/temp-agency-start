@@ -131,8 +131,9 @@ export const Route = createFileRoute("/api/public/cron/run-desks")({
           console.error("[category-health]", e instanceof Error ? e.message : e);
         }
 
-        // Think Tank cycle: 5 minutes before each 4-hour boundary, once per slot.
-        // Research through Chief of Staff, then Muse on /mcp/think-tank. Never places.
+        // Think Tank cycle: 10 minutes before the London and New York bells, once per slot,
+        // including weekends and holidays. A slot that already exists does not scan again.
+        // The offering is filed at the Chief pass. Never places.
         try {
           const { runThinkTankCycleIfDue } = await import("@/lib/think-tank-cycle.server");
           const cycle = await runThinkTankCycleIfDue(now);

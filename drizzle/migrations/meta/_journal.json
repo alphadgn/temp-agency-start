@@ -470,6 +470,13 @@
       "when": 1796685600000,
       "tag": "0066_researcher_indicator_readings",
       "breakpoints": true
+    },
+    {
+      "idx": 67,
+      "version": "7",
+      "when": 1796685700000,
+      "tag": "0067_bell_scan_runtime",
+      "breakpoints": true
     }
   ]
 }

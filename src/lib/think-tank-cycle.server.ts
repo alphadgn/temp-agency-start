@@ -1,10 +1,10 @@
 /**
- * Four Think Tank reports daily, opened 5 minutes before the 6-hour boundary.
- * Research, fact-check, QC and Chief of Staff record against public reads.
- * Muse is handed the same slot over /mcp/think-tank. No order is placed.
+ * Two Think Tank scans a day, opened 10 minutes before the London and New
+ * York bells, including weekends and holidays. The in-app stages finish
+ * before the bell. The Senior Technical Advisor does not gate the offering.
+ * No order is placed.
  */
 import { createHmac } from "node:crypto";
-import { runSlot } from "@/domain/market-conditions";
 
 import { emptyStages, preMuseStages, scoreShadowIndicators, shadowInputsFromConditions, thinkTankCycleSlot, type IndicatorShadowInput } from "@/domain/muse-qc";
 
@@ -72,7 +72,7 @@ async function defaultIo(): Promise<ThinkTankCycleIO> {
 
 export async function runThinkTankCycleIfDue(now = Date.now(), io?: ThinkTankCycleIO): Promise<CycleRunResult> {
   const slot = thinkTankCycleSlot(now);
-  const sourceSlot = runSlot(Date.parse(slot.scheduledFor));
+  const sourceSlot = slot.slotKey;
   const port = io ?? (await defaultIo());
   const existing = await port.findCycle(slot.slotKey);
   if (existing) return { ran: false, slot: slot.slotKey, status: existing.status, errors: [], webhookSent: false };
@@ -103,12 +103,13 @@ export async function runThinkTankCycleIfDue(now = Date.now(), io?: ThinkTankCyc
       research: "Research read the public 4-hour scan.",
       fact_check: "Fact-check compared the blocking gates.",
       qc: "QC recorded the re-check. A flag does not pause a strategy.",
-      chief_of_staff: "Chief of Staff finished the deep check.",
+      chief_of_staff: "Chief of Staff passed the setups that cleared every in-app gate. The offering is filed and does not wait.",
+      senior_technical_analyst_1: "Senior Technical Analyst 1 routes improvements to the Senior Technical Advisor only.",
     });
     const failed = !market.complete && !market.ran && market.errors.length > 0;
     const summary = failed
-      ? "The research cycle failed before the Muse handoff."
-      : "Chief of Staff finished. Muse QC is ready on /mcp/think-tank.";
+      ? "The research cycle failed before the bell."
+      : "Chief of Staff filed the offering. Senior Technical Analyst 1 does not hold the bell. The Senior Technical Advisor reviews after the bell.";
     await port.updateCycle(inserted.id, {
       status: failed ? "failed" : "awaiting_muse",
       stages,
