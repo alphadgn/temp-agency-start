@@ -17,10 +17,10 @@ export function RuleBooksAdmin() {
     <section>
       <h2 className="text-xl">Rule Books</h2>
       <p className="mt-1 max-w-3xl text-sm text-ink-muted">
-        Super admin only. Holders do not see this section. The Researcher rulebook is the standing
-        reporting standard ({data.standardId}, availability verified {data.verifiedOn}). Other
-        rulebooks keep this home and stay empty until they are written. Nothing here places,
-        approves or cancels a trade.
+        Super admin only. Holders do not see this section. Job descriptions live here, in order:
+        Researcher, Fact Checker, QC, Chief of Staff, Senior Technical Analyst 1, Senior Technical
+        Advisor. The Researcher standard is {data.standardId}, availability verified {data.verifiedOn}.
+        Nothing here places, approves or cancels a trade.
       </p>
       <ul className="mt-4 space-y-3">
         {data.books.map((book) => (

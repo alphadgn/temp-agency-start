@@ -765,10 +765,11 @@ export const RESEARCHER_MISSION_BAR = ["target", "stop", "invalidation"] as cons
 
 export const RULE_BOOK_SLOTS = [
   { id: "researcher", title: "Researcher", written: true },
-  { id: "fact_checker", title: "Fact Checker", written: false },
-  { id: "qc", title: "QC", written: false },
-  { id: "chief_of_staff", title: "Chief of Staff", written: false },
-  { id: "senior_technical_analyst", title: "Senior Technical Analyst", written: false },
+  { id: "fact_checker", title: "Fact Checker", written: true },
+  { id: "qc", title: "QC", written: true },
+  { id: "chief_of_staff", title: "Chief of Staff", written: true },
+  { id: "senior_technical_analyst_1", title: "Senior Technical Analyst 1", written: true },
+  { id: "senior_technical_advisor", title: "Senior Technical Advisor", written: true },
 ] as const;
 
 export function researcherIndicator(id: string): ResearcherIndicator | undefined {
