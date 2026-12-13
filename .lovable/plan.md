@@ -40,7 +40,7 @@ F functional, P partial, M missing, W miswired.
 | D. QC, Chief, Advisor | P | Rule steps; only the relay Chief calls a model (xAI); Advisor is external | - |
 | D. Two daily scans | W | `bell-scans.ts` via the 5 min desk cron; migration 0067 not applied | Slot timing |
 | Canonical trade idea | M | Six shapes: `proposals`, `Intent`, packets, `playbook_signals`, candidates, `live_trade_setups` | - |
-| App MCP server | F | Read tools, admin-only directive status, no order tool | - |
+| App MCP server | F | Read-only; no order tool | - |
 
 ## 3. Data flow today
 
@@ -76,7 +76,7 @@ P2: reject link acts on load (mail scanners can reject); relay accepts its token
 ## 5. Docs versus code
 
 - "One paper execution path": there are two, plus unused V14.
-- "Pause cancels": only Stop cancels.
+- "Pause cancels": only Stop does.
 - "Every order passes confirmCore": Robinhood MCP equity does not.
 - "Approval links never act on GET": reject acts on load.
 - Docs retire the 4/day schedule; it is still the only relay schedule.
@@ -85,7 +85,7 @@ P2: reject link acts on load (mail scanners can reject); relay accepts its token
 
 Keep the flow in section 3, with one change: every source (desk rules, uploaded history, swarm scans, Playbook, tournament) writes a `trade_ideas` row first; ideas pass one validation stage, then the single risk and authority engine (`confirmCore` plus the gate), then the paper executor or the per-venue live router, and land in one journal.
 
-`trade_ideas`: id; source_type; source_ref; venue; instrument; direction; strategy_id and version; timeframe; order_type; entry price or range; stop; targets; risk_reward; sizing inputs; evidence (source, timestamp, indicator, value, timeframe, calculation); fee and slippage assumptions; confidence with stated meaning; validation results; invalidation; expires_at; state (candidate, incomplete, rejected, validated, proposed, expired, executed); content_hash; supersedes_id. Unique on (source_type, instrument, direction, strategy version, content_hash, window) so a repeat scan never duplicates. Append-only state events. Ideas never carry authority.
+`trade_ideas`: id; source_type; source_ref; venue; instrument; direction; strategy_id and version; timeframe; order_type; entry price or range; stop; targets; risk_reward; sizing inputs; evidence (source, timestamp, indicator, value, timeframe, calculation); fee and slippage assumptions; confidence with stated meaning; validation results; invalidation; expires_at; state (candidate, incomplete, rejected, validated, proposed, expired, executed); content_hash; supersedes_id. Unique on (source_type, instrument, direction, strategy version, content_hash, window) so a repeat scan never duplicates. Ideas never carry authority.
 
 Stages, enforced in one place: candidate, validated, paper qualified, out-of-sample, holder live review, capped live trial, monitoring and demotion. Win rate alone never passes.
 
