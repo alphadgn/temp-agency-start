@@ -113,10 +113,10 @@ Test plan per phase: a unit test per rule, the existing safety suites, then a si
 
 ## 8. Decisions needed, in order
 
-1. Approve Phase 0 repairs.
+1. Approve Phase 0.
 2. Keep the bell times or name two windows and a timezone; keep or retire the 4/day relay and 4h scan.
-3. Paper ledger: finish V14 or keep the current two.
+3. Paper: finish V14 or keep two ledgers.
 4. Upload format: trade list, price bars, or both.
 5. Kraken: direct API or an MCP (then what `KRAKEN_MCP_URL` points to), and when to unlock.
 6. Robinhood: sign in on its hosted screen at Phase 6; equities, crypto or both.
-7. Live trial caps (per trade, daily, total).
+7. Live trial caps.
