@@ -1,5 +1,31 @@
 # Implementation Roadmap
 
+## Architecture audit plan (approved 2026-12-13, see .lovable/plan/architecture-and-implementation-audit-temp-agency-2026-12-13.md)
+Decisions recorded: bell times stay (London 07:50, New York 09:20 local); paper moves to one ledger (V14) after a verified cutover; uploads accept trade lists and price bars. Kraken: owner wants two separately offered options, (1) the holder trades their own wallet and (2) the holder trades autonomously; how these map to the direct key and an MCP is unclear, discuss before writing any Kraken code. Open: Robinhood sign-in and asset classes, live trial caps.
+
+### Phase 0, repair
+- [x] Apply pending database changes 0065 to 0067 (bell scan tables now exist) and revoke browser execute on two trigger functions (0068)
+- [x] Close 32 scan cycles stuck in "running" as failed (records kept)
+- [x] Reject link reads on open and rejects only on a click (3 tests)
+- [ ] Confirm the next bell slot files an offering (New York 14:20 UTC; cycles were dying mid-run before the repair, cause not yet proven)
+- [ ] Relay token in the URL: left accepted, removing it could disconnect the existing Claude relay; needs the owner to confirm the relay sends the token as a header
+- [ ] Migration snapshot chain still broken at 0059 (history tool offers no repair; new migrations apply normally)
+
+### Phase 1, risk engine
+- [x] Safety gate refuses when positions, orders, losses, strategy, wallet or live setting cannot be read (2 tests)
+- [ ] Count pending entries in exposure and concurrency; atomic reservation across simultaneous approvals
+- [ ] Re-read risk state immediately before send
+- [ ] Rediscover orders whose send result is unknown
+- [ ] Place a stop on a partially filled Kraken buy
+
+### Phases 2 to 7 (not started)
+- [ ] 2 Canonical trade idea table and adapters
+- [ ] 3 Own twice-daily scan schedule, run ledger, retry, disconfirming Fact Checker, provenance, expiry
+- [ ] 4 Paper: cut over to the V14 ledger (fix `v14_close_trade` cash return first), partial fills, tier fees on exits
+- [ ] 5 Uploaded history: trade lists and price bars, validation, walk-forward on full history, staged gate
+- [ ] 6 Venues: separate onboarding, Robinhood MCP through confirmCore with reconcile and exits, Kraken unlock, capped live trial
+- [ ] 7 Navigation regrouped into six areas
+
 ## Focused strategy dropdown
 - [x] Deliver a rendered visual mockup
 - [x] Show one selected saved strategy or configuration view across available venue/category pages

@@ -477,6 +477,13 @@
       "when": 1796685700000,
       "tag": "0067_bell_scan_runtime",
       "breakpoints": true
+    },
+    {
+      "idx": 68,
+      "version": "7",
+      "when": 1797165277834,
+      "tag": "0068_revoke_trigger_function_execute",
+      "breakpoints": true
     }
   ]
 }

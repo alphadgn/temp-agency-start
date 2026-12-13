@@ -1314,3 +1314,33 @@ async function decideAndNotify(proposal: ProposalRow | null, decide: () => Promi
   }
   return result;
 }
+
+/** A read, not a decision: what the reject page shows before the holder clicks. */
+export const reviewRejection = createServerFn({ method: "GET" })
+  .inputValidator(tokenInput)
+  .handler(async ({ data }): Promise<ReviewResult> => {
+    const { rejectLinkStatus } = await import("@/domain/decision-link");
+    const proposal = await loadByToken("reject_token_hash", data.token);
+    const status = rejectLinkStatus(proposal);
+    if (!proposal || status === "unknown_token") {
+      return { state: "unknown_token", headline: "This proposal is not recognised", detail: "No proposal matches. Nothing was changed.", confirmable: false, ...blank };
+    }
+    if (status === "already_decided") {
+      return {
+        state: "already_decided",
+        headline: `This proposal is already ${proposal.state.replace("_", " ")}`,
+        detail: "A proposal is decided once. Nothing was changed.",
+        confirmable: false,
+        ...shapeOf(proposal),
+        liveCents: null,
+      };
+    }
+    return {
+      state: "approved",
+      headline: "Reject this proposal?",
+      detail: "Nothing has been changed yet. Rejecting closes this proposal for good and buys nothing.",
+      confirmable: true,
+      ...shapeOf(proposal),
+      liveCents: null,
+    };
+  });

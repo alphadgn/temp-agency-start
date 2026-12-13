@@ -1688,6 +1688,40 @@ export type Database = {
         }
         Relationships: []
       }
+      learning_records: {
+        Row: {
+          body: string
+          changes_gate: boolean
+          finding_key: string
+          id: string
+          layer: string
+          recorded_at: string
+          role: string
+          version: number
+        }
+        ComputedFields: never
+        Insert: {
+          body: string
+          changes_gate?: boolean
+          finding_key: string
+          id?: string
+          layer: string
+          recorded_at?: string
+          role: string
+          version: number
+        }
+        Update: {
+          body?: string
+          changes_gate?: boolean
+          finding_key?: string
+          id?: string
+          layer?: string
+          recorded_at?: string
+          role?: string
+          version?: number
+        }
+        Relationships: []
+      }
       live_trade_setups: {
         Row: {
           allowed: boolean
@@ -2298,6 +2332,28 @@ export type Database = {
           params?: NonNullable<Json>
           updated_at?: string
           user_id?: string
+        }
+        Relationships: []
+      }
+      persona_benchmark_evidence: {
+        Row: {
+          axis: string
+          id: string
+          note: string
+          recorded_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          axis: string
+          id?: string
+          note?: string
+          recorded_at?: string
+        }
+        Update: {
+          axis?: string
+          id?: string
+          note?: string
+          recorded_at?: string
         }
         Relationships: []
       }
@@ -3930,6 +3986,58 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
+      }
+      think_tank_offerings: {
+        Row: {
+          archived_at: string | null
+          finding_key: string
+          id: string
+          live_armed: boolean
+          offered_at: string
+          paper_armed: boolean
+          payload: NonNullable<Json>
+          places_orders: boolean
+          presentation: string
+          session: string
+          slot_key: string
+          timeframe_end: string
+          timeframe_start: string
+          title: string
+        }
+        ComputedFields: never
+        Insert: {
+          archived_at?: string | null
+          finding_key: string
+          id?: string
+          live_armed?: boolean
+          offered_at?: string
+          paper_armed?: boolean
+          payload?: NonNullable<Json>
+          places_orders?: boolean
+          presentation?: string
+          session: string
+          slot_key: string
+          timeframe_end: string
+          timeframe_start: string
+          title: string
+        }
+        Update: {
+          archived_at?: string | null
+          finding_key?: string
+          id?: string
+          live_armed?: boolean
+          offered_at?: string
+          paper_armed?: boolean
+          payload?: NonNullable<Json>
+          places_orders?: boolean
+          presentation?: string
+          session?: string
+          slot_key?: string
+          timeframe_end?: string
+          timeframe_start?: string
+          title?: string
+        }
+        Relationships: []
       }
       think_tank_recommendations: {
         Row: {

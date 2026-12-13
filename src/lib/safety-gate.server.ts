@@ -182,6 +182,24 @@ export async function runSafetyGateForOrder(
     providerDetail = "Kalshi read-only integration";
   }
 
+  // A record that could not be read is unknown, not empty: the gate refuses.
+  const { gateReadFailures, preflightWithReads } = await import("@/domain/gate-reads");
+  const preflight = preflightWithReads(
+    gateReadFailures({
+      profile: profileRes.error,
+      wallet: walletRes.error,
+      armedStrategy: armedStratRes.error,
+      openPositions: openPosRes.error,
+      todayProposals: todayProposalsRes.error,
+      todayClosedPositions: todayClosedPosRes.error,
+    }),
+    params.preflightOk ?? true,
+    params.preflightDetail ??
+      (params.dryRun
+        ? "Dry-run pre-flight checks ready (no venue order sent)"
+        : "Venue slippage and pre-flight validation passed"),
+  );
+
   // Open exposures & daily loss.
   const openPositions = openPosRes.data ?? [];
   let totalAllocatedExposureUsd = 0;
@@ -283,12 +301,8 @@ export async function runSafetyGateForOrder(
     isPredictionMarket,
     takeProfitClearsFees: tpProblem === null,
     takeProfitDetail: tpProblem ?? "Take-profit clears venue fees and slippage",
-    preflightOk: params.preflightOk ?? true,
-    preflightDetail:
-      params.preflightDetail ??
-      (params.dryRun
-        ? "Dry-run pre-flight checks ready (no venue order sent)"
-        : "Venue slippage and pre-flight validation passed"),
+    preflightOk: preflight.ok,
+    preflightDetail: preflight.detail,
     dryRun: params.dryRun,
     orderRef: params.orderRef ?? null,
     sectionFail: liveSectionFailures({

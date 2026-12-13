@@ -116,3 +116,5 @@
 
 - Strategy page display options are derived only by `strategyViews` / `selectedStrategyView` in `src/domain/strategy-views.ts`, using registry scopes and canonical names; URL selection mounts one saved strategy or configure view, never changes authority, and preserves legacy anchors.
 - `autoDecide` is wrapped in `createServerOnlyFn` because its exported helper must never make the approval decision graph reachable from the browser.
+- Emailed approve and reject pages only read in their loaders (`reviewProposal`, `reviewRejection`); the decision is a POST from a click: link scanners open every URL.
+- The safety gate treats an unreadable account record as unknown, not empty (`gateReadFailures`/`preflightWithReads` in `src/domain/gate-reads.ts`): a failed read refuses the order.
