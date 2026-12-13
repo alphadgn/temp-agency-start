@@ -138,8 +138,19 @@ export async function runThinkTankCycleIfDue(now = Date.now(), io?: ThinkTankCyc
       raw_source_refs: sourceRefs(sourceSlot),
       live_indicator_scorecard: scorecard,
       report_summary: summary,
-      completed_at: failed ? at : null,
+      completed_at: at,
     });
+    if (!io) {
+      const { recordCycleLearning } = await import("@/lib/learning.server");
+      await recordCycleLearning({
+        slot: slot.slotKey,
+        passed: market.complete ? 1 : 0,
+        failed: failed ? 1 : 0,
+        at,
+      }).catch((error: unknown) => {
+        console.error("[learning]", error instanceof Error ? error.message : error);
+      });
+    }
     if (failed) return { ran: true, slot: slot.slotKey, status: "failed", errors: market.errors, webhookSent: false };
     const webhook = await port.dispatch({
       event: "think_tank_offered",
