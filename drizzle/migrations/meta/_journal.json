@@ -498,6 +498,13 @@
       "when": 1797170442318,
       "tag": "0070_allow_kraken_live_provider",
       "breakpoints": true
+    },
+    {
+      "idx": 71,
+      "version": "7",
+      "when": 1797202675959,
+      "tag": "0071_trade_ideas_and_scan_run_attempts",
+      "breakpoints": true
     }
   ]
 }

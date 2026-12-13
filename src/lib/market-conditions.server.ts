@@ -1,3 +1,6 @@
+import { disconfirmScan } from "@/domain/scan-fact-check";
+import { scanIdea } from "@/domain/trade-idea-adapters";
+import { activeBellScan, offeringWindow } from "@/domain/bell-scans";
 import { bookMid, fromKrakenBook } from "@/domain/book-depth";
 import { housePositionSizing } from "@/domain/house-sizing";
 import { factCheckerOnDisagreement, qcVerdict } from "@/domain/pipeline-roles";
@@ -43,6 +46,8 @@ export async function runMarketConditions(
     gapMs?: number;
     /** 4-hour boundary the Think Tank cycle opened 5 minutes prior. */
     slot?: string;
+    /** Bounded work for a bell attempt; stored rows resume on the next wake. */
+    maxPairs?: number;
   } = {},
 ): Promise<{ ran: boolean; slot: string; errors: string[]; offline: string[]; complete: boolean }> {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
@@ -59,7 +64,8 @@ export async function runMarketConditions(
     if (WATCHLIST.every((pair) => have.has(pair.asset)))
       return { ran: false, slot, errors: [], offline: [], complete: true };
   }
-  const todo = opts.force ? [...WATCHLIST] : WATCHLIST.filter((pair) => !have.has(pair.asset));
+  const allTodo = opts.force ? [...WATCHLIST] : WATCHLIST.filter((pair) => !have.has(pair.asset));
+  const todo = opts.maxPairs ? allTodo.slice(0, Math.max(1, opts.maxPairs)) : allTodo;
   const errors: string[] = [];
   const topicSync = await syncKnowledgeTopics().catch(messageOf);
   if (typeof topicSync === "string") errors.push(topicSync);
@@ -114,6 +120,24 @@ export async function runMarketConditions(
         await rememberReading(reading, analysis).catch((error: unknown) =>
           errors.push(messageOf(error)),
         );
+      if (reading.checklist) {
+        const observedAt = new Date((opts.nowFn ?? Date.now)()).toISOString();
+        const bell = activeBellScan(now);
+        const expiresAt = runId.includes("@")
+          ? offeringWindow(bell.session, bell.bellAt).end
+          : new Date(now + 4 * 60 * 60_000).toISOString();
+        const idea = scanIdea({ slot: runId, instrument: reading.altname, checklist: reading.checklist,
+          observedAt, expiresAt,
+          evidence: [{ source: "Kraken public OHLC/Ticker/Depth", observedAt, indicator: "scan provenance",
+            value: reading.provenance ?? null, timeframe: "4h", calculation: "Closed OHLC bars; ticker compared with depth." }],
+          validation: [{ check: "researcher", passed: published.research.verdict === "pass", detail: published.research.failReasons.join("; ") },
+            { check: "fact_checker", passed: published.packet.fact_check_status === "passed", detail: "Recomputed gates, data freshness and disconfirming book/trend checks." }],
+        });
+        if (idea) {
+          const { recordTradeIdea } = await import("@/lib/trade-idea.server");
+          await recordTradeIdea(idea, now);
+        }
+      }
       const { error } = await supabaseAdmin
         .from("market_conditions")
         .upsert([marketRow(runId, reading, published.checklist, analysis, published.research)], {
@@ -228,7 +252,11 @@ function publish(
       },
     };
   }
-  const fact = factCheckScan(reading.input, reading.checklist);
+  const recomputed = factCheckScan(reading.input, reading.checklist);
+  const contrary = disconfirmScan({ checklist: reading.checklist, now: Date.parse(research.observedAt),
+ bookBid: reading.book?.bids[0]?.price ?? null, bookAsk: reading.book?.asks[0]?.price ?? null });
+  const fact = { status: recomputed.status === "passed" && contrary.status === "passed" ? "passed" as const : "blocked" as const,
+    reasons: [...recomputed.reasons, ...contrary.reasons] };
   const independence = factCheckerOnDisagreement({
     recorded: fact.reasons.join("; ") || fact.status,
     recomputedFromSameSource: fact.status,
@@ -303,6 +331,7 @@ function packetRow(
     checklist: reading.checklist
       ? {
           checks: reading.checklist.checks,
+          provenance: reading.provenance ?? null,
           reason:
             research.verdict === "fail"
               ? `FAIL: ${research.failReasons.join(" ")}`
@@ -311,6 +340,7 @@ function packetRow(
         }
       : { error: reading.error, researcher: research },
     indicator_readings: research.fields,
+
     setup_report: {
       standardId: research.standardId,
       qualifyingSetup: research.qualifyingSetup,
