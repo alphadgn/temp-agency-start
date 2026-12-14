@@ -129,7 +129,7 @@
 
 ## Canonical ideas, bell work and V14 credit
 
-- Canonical trade observations use `trade-idea.ts` plus `recordTradeIdea`; proposal capture is atomic in `capture_proposal_trade_idea`, while scan/Playbook adapters write before presenting or entering. Missing evidence remains incomplete and a row never carries trading authority.
+- Canonical trade observations use `trade-idea.ts` plus `recordTradeIdea`; proposal capture is atomic in `capture_proposal_trade_idea`, while scan/Playbook adapters write before presenting or entering. Missing evidence remains incomplete. A holder-facing validated state also requires a target, at least 2:1 after costs, and position sizing. A row never carries trading authority.
 - Bell work has one starter, `wakeBellScan`/`runBellScanAttempt`. The session bell route and the bell-lead Chief relay both call it and neither calls `runThinkTankCycleIfDue` directly. The private atomic attempt claim and bounded batches stay; desk wakes recover progress inside the one-hour due window, so a partial scan never becomes a completed handoff.
 - Scan Fact Checker uses actual public ticker/depth and closed-bar provenance through `disconfirmScan`; stale or contrary evidence blocks presentation, and packet persistence precedes durable progress.
 - V14 paper proceeds are credited only by `v14_credit_paper_close` to the original epoch/week; the V14-only close adapter delegates once and legacy paper closers stay in place until a verified cutover, preventing duplicate credit or orphaned exits.

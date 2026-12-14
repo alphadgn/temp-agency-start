@@ -1,5 +1,8 @@
 import { z } from "zod";
 
+import { SCAN_CHECKLIST } from "@/domain/scan-checklist-config";
+import { rewardRiskClears } from "@/domain/scan-indicators";
+
 const positive = z.number().finite().positive().nullable();
 export const tradeIdeaSchema = z.object({
   userId: z.string().uuid().nullable(),
@@ -31,7 +34,7 @@ export const tradeIdeaSchema = z.object({
 export type TradeIdea = z.infer<typeof tradeIdeaSchema>;
 export type IdeaState = "candidate" | "incomplete" | "rejected" | "validated" | "expired";
 
-/** Validation is evidence quality only, never trading permission. */
+/** A holder-facing validated row needs a target, 2:1 after costs, and position sizing. It never grants trading permission. */
 export function ideaState(idea: TradeIdea, now: number): { state: IdeaState; reason: string } {
   if (idea.expiresAt !== null && Date.parse(idea.expiresAt) <= now)
     return { state: "expired", reason: "The idea window has ended." };
@@ -41,10 +44,41 @@ export function ideaState(idea: TradeIdea, now: number): { state: IdeaState; rea
   if (!idea.evidence.length) missing.push("source evidence");
   if (idea.expiresAt === null) missing.push("expiry");
   if (!idea.validation.length) missing.push("validation checks");
+  if (idea.targets.length === 0) missing.push("target");
+  if (!hasPositionSizing(idea.sizing)) missing.push("position sizing");
   if (missing.length) return { state: "incomplete", reason: `Missing ${missing.join(", ")}.` };
   if (idea.entryHigh! < idea.entryLow!) return { state: "rejected", reason: "Entry range is reversed." };
   if (idea.validation.some((check) => !check.passed)) return { state: "rejected", reason: "One or more evidence checks failed." };
-  return { state: "validated", reason: "Evidence checks passed. No trading authority is granted." };
+  const mission = missionRewardRisk(idea);
+  if (mission.ratio === null) return { state: "incomplete", reason: "Missing reward to risk after costs." };
+  if (!mission.pass) return { state: "rejected", reason: "Reward to risk is under 2:1 after costs." };
+  return {
+    state: "validated",
+    reason: "Target, 2:1 after costs, and position sizing are present. Evidence checks passed. No trading authority is granted.",
+  };
+}
+
+function hasPositionSizing(sizing: Record<string, unknown>): boolean {
+  return Object.values(sizing).some((value) => {
+    if (typeof value === "number") return Number.isFinite(value) && value > 0;
+    if (typeof value === "string") return value.trim().length > 0;
+    return false;
+  });
+}
+
+/** Worse entry in the range against the nearest correctly sided target, after the checklist's round-trip cost. */
+function missionRewardRisk(idea: TradeIdea): { pass: boolean; ratio: number | null } {
+  if (idea.entryLow === null || idea.entryHigh === null || idea.stop === null) return { pass: false, ratio: null };
+  const entry = idea.direction === "long" ? Math.max(idea.entryLow, idea.entryHigh) : Math.min(idea.entryLow, idea.entryHigh);
+  const sided = idea.targets.filter((price) => (idea.direction === "long" ? price > entry : price < entry));
+  if (sided.length === 0) return { pass: false, ratio: null };
+  const target = idea.direction === "long" ? Math.min(...sided) : Math.max(...sided);
+  const checked = rewardRiskClears({ entry, stop: idea.stop, target, direction: idea.direction });
+  const assumption = SCAN_CHECKLIST.rewardRisk.blockingAssumption;
+  const ratio = assumption === "taker" ? checked.taker : assumption === "both"
+    ? (checked.maker !== null && checked.taker !== null ? Math.min(checked.maker, checked.taker) : null)
+    : checked.maker;
+  return { pass: checked.pass, ratio };
 }
 
 /** Stable JSON keeps property-order changes out of the deduplication fingerprint. */
