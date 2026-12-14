@@ -25,7 +25,7 @@ export async function staffRoleOf(supabase: SupabaseClient<Database>, userId: st
   });
 }
 
-/** Server-only guard for Daily risk review & updates: allows admin and super_admin only. */
+/** Server-only guard for the admin Risk settings & daily review screen and its functions: allows admin and super_admin only. */
 export async function requireAdminRole(supabase: SupabaseClient<Database>, userId: string): Promise<"super_admin" | "admin"> {
   const role = await staffRoleOf(supabase, userId);
   if (!canAccessDailyRiskReview(role)) throw new Error("Not found");

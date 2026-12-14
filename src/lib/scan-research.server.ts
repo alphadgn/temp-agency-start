@@ -33,7 +33,7 @@ export interface ScanFlag {
   readonly problems: readonly string[];
 }
 
-type Result = { data: Record<string, unknown>[] | null; error: { message: string } | null };
+type Result = { data: Record<string, unknown>[] | null; count?: number | null; error: { message: string } | null };
 type Filter = {
   eq(column: string, value: unknown): Filter;
   in(column: string, values: readonly unknown[]): Filter;
@@ -42,7 +42,7 @@ type Filter = {
   then<T>(resolve: (value: Result) => T): Promise<T>;
 };
 type Table = {
-  select(columns: string): Filter;
+  select(columns: string, options?: { count: "exact" }): Filter;
   upsert(
     values: unknown,
     options: { onConflict: string; ignoreDuplicates?: boolean },
@@ -60,11 +60,12 @@ const OPEN_FLAG = new Set(["open", "sent_to_researcher", "revised", "failed_rech
 /** Stricken finding keys. Service role only. An unreadable list fails closed. */
 export async function loadBlockedFindingKeys(): Promise<Set<string>> {
   const query = await db("think_tank_recommendations");
-  const { data, error } = await query()
-    .select("finding_key")
+  const { data, error, count } = await query()
+    .select("finding_key", { count: "exact" })
     .eq("blocked_from_reentry", true)
     .limit(1000);
   if (error) throw new Error(error.message);
+  if (typeof count !== "number" || count !== (data?.length ?? 0)) throw new Error("The stricken-finding list could not be read completely.");
   const keys = new Set<string>();
   for (const row of data ?? []) {
     const key = String(row["finding_key"] ?? "").trim();

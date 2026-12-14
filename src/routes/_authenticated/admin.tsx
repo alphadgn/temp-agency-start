@@ -110,6 +110,9 @@ function AdminPage() {
   return (
     <main className="mx-auto max-w-6xl px-4 py-6">
       <h1 className="text-[clamp(1.5rem,7vw,1.875rem)]">Admin</h1>
+      {staff.role !== "support" && (
+        <Link to="/admin/risk-review" className="stencil mt-3 inline-flex min-h-11 items-center border-2 border-line bg-paper px-3 py-2 text-xs">Risk settings & daily review</Link>
+      )}
       <p className="mt-1 font-mono text-xs text-ink-muted">
         Signed in as {staff.role}. Read-only for holders' accounts: staff cannot place, approve or cancel trades, change strategies or move funds.
       </p>

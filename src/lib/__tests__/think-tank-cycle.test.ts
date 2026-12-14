@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from "vitest";
 import { dispatchMuseCycleWebhook, runThinkTankCycleIfDue, type ThinkTankCycleIO } from "@/lib/think-tank-cycle.server";
 import { thinkTankCycleSlot } from "@/domain/muse-qc";
 
-const now = Date.parse("2026-11-07T05:55:00.000Z");
+const now = Date.parse("2026-11-07T07:50:00.000Z");
 
 function io(partial: Partial<ThinkTankCycleIO> = {}): ThinkTankCycleIO & { calls: string[] } {
   const calls: string[] = [];
@@ -76,5 +76,25 @@ describe("think tank cycle", () => {
     const cycle = await runThinkTankCycleIfDue(now, port);
     expect(cycle.status).toBe("awaiting_muse");
     expect(cycle.webhookSent).toBe(false);
+  });
+});
+
+
+describe("bell progress recovery", () => {
+  it("keeps a partial scan running and never hands it to Muse", async () => {
+    const port = io({ async runMarket() { return { ran: true, complete: false, errors: [] }; } });
+    expect(await runThinkTankCycleIfDue(now, port)).toMatchObject({ status: "running", webhookSent: false });
+    expect(port.calls).not.toContain("webhook");
+  });
+  it("resumes a failed cycle with its existing id when explicitly claimed", async () => {
+    const port = io({ async findCycle() { return { id: "cycle-1", status: "failed" }; } });
+    expect(await runThinkTankCycleIfDue(now, port, { resume: true })).toMatchObject({ status: "awaiting_muse" });
+    expect(port.calls).not.toContain("insert");
+    expect(port.calls).toContain("market");
+  });
+  it("never re-runs a completed in-app cycle even under recovery", async () => {
+    const port = io({ async findCycle() { return { id: "cycle-1", status: "awaiting_muse" }; } });
+    expect((await runThinkTankCycleIfDue(now, port, { resume: true })).ran).toBe(false);
+    expect(port.calls).not.toContain("market");
   });
 });

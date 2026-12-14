@@ -229,7 +229,7 @@ export async function runRobinhoodPass(input: RobinhoodPassInput): Promise<Robin
         modelCents: null, venueCents: null, edge: null, floor: null, strategyId: strategy.id, ruleIndex: index,
       });
     }
-    input.checklist.push("Robinhood: not connected (add your Robinhood Crypto API key on Live Trading Settings); nothing was traded there");
+    input.checklist.push("Robinhood: not connected (add your Robinhood Crypto API key on Trading Configuration); nothing was traded there");
     notes.push("Robinhood not connected: add your Robinhood Crypto API key. Every Robinhood decision this run was logged as a stand-aside.");
     return { proposed, refused, capRefused, tooSmall, suppressed, stoodAside, notes, priced };
   }

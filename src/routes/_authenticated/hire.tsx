@@ -384,7 +384,7 @@ function HirePage() {
           <h2 className="text-xl">Hire selected TEMPs</h2>
           <p className="mt-1 text-sm text-ink-muted">
             Hiring adds your selected TEMPs to your roster and starts their training in the background.
-            Your account&apos;s Strategy and Live Trading Settings control the market they trade.
+            Your account&apos;s Strategy and Trading Configuration control the market they trade.
           </p>
 
           {selectedCount === 0 ? (
@@ -417,7 +417,7 @@ function HirePage() {
 
           <div className="mt-4 flex flex-wrap items-center gap-4 border-y-2 border-line-soft py-3">
             <StrategyLink page={{ venue: "user-data", category: "crypto" }} className="stencil underline">Choose your strategy</StrategyLink>
-            <Link to="/live-trading" className="stencil underline">Live Trading Settings</Link>
+            <Link to="/live-trading" className="stencil underline">Trading Configuration</Link>
           </div>
 
           <div className="mt-4 flex flex-wrap items-center gap-3">

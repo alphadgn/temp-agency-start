@@ -20,7 +20,7 @@ export function RobinhoodNotConnected({ className }: { className?: string }) {
     <VenueSurface venue="robinhood" as="p" className={`border-2 border-line p-2 font-mono text-xs ${className ?? ""}`}>
       Robinhood crypto: not connected. Add your Crypto API key for crypto pairs, or connect Agentic (MCP) OAuth for equities on{" "}
       <Link to="/live-trading" hash="robinhood">
-        Live Trading Settings
+        Trading Configuration
       </Link>
       . {mcp.data?.connected ? "Agentic is connected for equities, not crypto pairs." : "Neither connection is confirmed for this panel."} Agentic does not replace the Crypto API key.
     </VenueSurface>

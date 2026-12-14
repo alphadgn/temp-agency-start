@@ -175,8 +175,8 @@ export function FloatingNotifications() {
     <>
       <div className="fixed bottom-[calc(22px+env(safe-area-inset-bottom))] left-4 z-[60] sm:left-6" ref={panelRef}>
         <Button ref={buttonRef} type="button" aria-haspopup="dialog" aria-expanded={open}
-          aria-label={canViewReview ? `Daily risk review and notifications: ${summary} unread` : `Notifications: ${summary} unread`}
-          title={canViewReview ? "Daily risk review & updates" : "Notifications"}
+          aria-label={`Notifications: ${summary} unread`}
+          title="Notifications"
           onClick={() => {
             if (activeItem) {
               setOpen(true);

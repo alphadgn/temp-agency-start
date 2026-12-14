@@ -1,6 +1,7 @@
 import type { StrategyKind } from "@/domain/pullback";
 import { ASSET_GROUPS, type AssetGroup } from "@/domain/asset-groups";
 import type { RuleVenue } from "@/domain/strategy";
+import { SIGNALS_LABEL, SIGNALS_PATH } from "./signal-access";
 
 export type AssetGroupId = AssetGroup["id"];
 
@@ -323,6 +324,7 @@ export function strategyRedirectTarget(
 
 /** "Strategy: Kalshi CLI · Metals" on a page, "Strategy" elsewhere. */
 export function strategyTabLabel(pathname: string): string {
+  if (pathname.replace(/\/+$/, "") === SIGNALS_PATH) return `Strategy: ${SIGNALS_LABEL}`;
   const m = /^\/strategy\/([^/]+)\/([^/]+)\/?$/.exec(pathname);
   if (!m) return "Strategy";
   const v = strategyVenueById(decodeURIComponent(m[1]!));

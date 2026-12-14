@@ -3505,6 +3505,46 @@ export type Database = {
         }
         Relationships: []
       }
+      scan_run_attempts: {
+        Row: {
+          assets_done: number
+          assets_total: number
+          attempt: number
+          errors: NonNullable<Json>
+          finished_at: string | null
+          id: string
+          slot_key: string
+          started_at: string
+          status: string
+          trigger: string
+        }
+        ComputedFields: never
+        Insert: {
+          assets_done?: number
+          assets_total?: number
+          attempt: number
+          errors?: NonNullable<Json>
+          finished_at?: string | null
+          id?: string
+          slot_key: string
+          started_at?: string
+          status?: string
+          trigger: string
+        }
+        Update: {
+          assets_done?: number
+          assets_total?: number
+          attempt?: number
+          errors?: NonNullable<Json>
+          finished_at?: string | null
+          id?: string
+          slot_key?: string
+          started_at?: string
+          status?: string
+          trigger?: string
+        }
+        Relationships: []
+      }
       senior_trader_flags: {
         Row: {
           area: string
@@ -4264,6 +4304,126 @@ export type Database = {
         }
         Relationships: []
       }
+      trade_ideas: {
+        Row: {
+          assumptions: NonNullable<Json>
+          confidence: string | null
+          confidence_meaning: string | null
+          content_hash: string
+          created_at: string
+          dedupe_key: string
+          direction: string
+          entry_high: number | null
+          entry_low: number | null
+          evidence: NonNullable<Json>
+          expires_at: string | null
+          grants_authority: boolean
+          id: string
+          instrument: string
+          invalidation: string | null
+          mode: string
+          order_type: string | null
+          risk_reward: number | null
+          sizing: NonNullable<Json>
+          source_ref: string
+          source_type: string
+          state: string
+          state_reason: string | null
+          stop: number | null
+          strategy_id: string | null
+          strategy_version: number | null
+          supersedes_id: string | null
+          targets: NonNullable<Json>
+          timeframe: string | null
+          updated_at: string
+          user_id: string | null
+          validation: NonNullable<Json>
+          venue: string
+          window_key: string
+        }
+        ComputedFields: never
+        Insert: {
+          assumptions?: NonNullable<Json>
+          confidence?: string | null
+          confidence_meaning?: string | null
+          content_hash: string
+          created_at?: string
+          dedupe_key: string
+          direction: string
+          entry_high?: number | null
+          entry_low?: number | null
+          evidence?: NonNullable<Json>
+          expires_at?: string | null
+          grants_authority?: boolean
+          id?: string
+          instrument: string
+          invalidation?: string | null
+          mode: string
+          order_type?: string | null
+          risk_reward?: number | null
+          sizing?: NonNullable<Json>
+          source_ref: string
+          source_type: string
+          state: string
+          state_reason?: string | null
+          stop?: number | null
+          strategy_id?: string | null
+          strategy_version?: number | null
+          supersedes_id?: string | null
+          targets?: NonNullable<Json>
+          timeframe?: string | null
+          updated_at?: string
+          user_id?: string | null
+          validation?: NonNullable<Json>
+          venue: string
+          window_key: string
+        }
+        Update: {
+          assumptions?: NonNullable<Json>
+          confidence?: string | null
+          confidence_meaning?: string | null
+          content_hash?: string
+          created_at?: string
+          dedupe_key?: string
+          direction?: string
+          entry_high?: number | null
+          entry_low?: number | null
+          evidence?: NonNullable<Json>
+          expires_at?: string | null
+          grants_authority?: boolean
+          id?: string
+          instrument?: string
+          invalidation?: string | null
+          mode?: string
+          order_type?: string | null
+          risk_reward?: number | null
+          sizing?: NonNullable<Json>
+          source_ref?: string
+          source_type?: string
+          state?: string
+          state_reason?: string | null
+          stop?: number | null
+          strategy_id?: string | null
+          strategy_version?: number | null
+          supersedes_id?: string | null
+          targets?: NonNullable<Json>
+          timeframe?: string | null
+          updated_at?: string
+          user_id?: string | null
+          validation?: NonNullable<Json>
+          venue?: string
+          window_key?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "trade_ideas_supersedes_id_fkey"
+            columns: ["supersedes_id"]
+            isOneToOne: false
+            referencedRelation: "trade_ideas"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       trading_credentials: {
         Row: {
           clob_api_key: string | null
@@ -4588,6 +4748,10 @@ export type Database = {
       choose_temp_paper_strategy: {
         Args: { _assignment_id: string; _strategy_id: string; _user_id: string }
         Returns: boolean
+      }
+      claim_bell_scan_attempt: {
+        Args: { p_slot: string; p_trigger: string }
+        Returns: string
       }
       claim_desk_run: {
         Args: { _token: string; _user_id: string }

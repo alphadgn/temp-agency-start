@@ -61,7 +61,7 @@ export function unreadBadges(rows: readonly { severity: Severity; read: boolean 
 
 /** Notifications belonging to Daily risk review & updates. */
 export function isDailyRiskReviewNotification(item: { readonly kind: string; readonly link: string | null }): boolean {
-  return item.kind === "risk_review" || item.kind === "market_conditions" || (item.link ?? "").startsWith("/risk-review");
+  return item.kind === "risk_review" || item.kind === "market_conditions" || /^\/(admin\/)?risk-review/.test(item.link ?? "");
 }
 
 /** Hides Daily risk review and market update notices from everyone except admin and super_admin. */

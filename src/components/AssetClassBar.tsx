@@ -37,7 +37,7 @@ export function AssetClassBar({ selected, venueId = null }: { selected: AssetCla
       ) : cls.category === null ? (
         <p className="mt-2 border-2 border-line bg-sunk p-3 text-sm" role="status">
           {cls.empty}
-          {cls.settingsLink ? <> <Link to="/live-trading" className="underline">Open Live Trading Settings</Link>.</> : null}
+          {cls.settingsLink ? <> <Link to="/live-trading" className="underline">Open Trading Configuration</Link>.</> : null}
         </p>
       ) : (
         <div className="mt-2">
