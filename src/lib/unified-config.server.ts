@@ -505,6 +505,7 @@ export interface UnifiedDashboardSnapshot {
     readonly robinhoodAgenticAccount: string | null;
     readonly robinhoodAgenticCapabilities: readonly string[];
     readonly robinhoodFreeCashUsd: number | null;
+    readonly robinhoodTotalUsd: number | null;
   };
   readonly strategies: readonly {
     readonly id: string;
@@ -605,11 +606,15 @@ export async function readUnifiedDashboardFor(userId: string): Promise<UnifiedDa
   }
 
   let robinhoodFreeCashUsd: number | null = null;
+  let robinhoodTotalUsd: number | null = null;
   if (rhCred) {
     try {
       const { readVenueFunds } = await import("@/lib/funds.server");
       const rhFunds = await readVenueFunds(db, userId, "robinhood");
-      if (rhFunds.connected) robinhoodFreeCashUsd = rhFunds.availableUsd ?? rhFunds.balanceUsd;
+      if (rhFunds.connected) {
+        robinhoodFreeCashUsd = rhFunds.availableUsd ?? rhFunds.balanceUsd;
+        robinhoodTotalUsd = rhFunds.totalUsd;
+      }
     } catch {
       /* leave null: never fabricate balance */
     }
@@ -742,6 +747,7 @@ export async function readUnifiedDashboardFor(userId: string): Promise<UnifiedDa
       robinhoodAgenticAccount: rhMcp?.accountLabel ?? null,
       robinhoodAgenticCapabilities: rhCapabilities,
       robinhoodFreeCashUsd,
+      robinhoodTotalUsd,
     },
     strategies,
     agents,
