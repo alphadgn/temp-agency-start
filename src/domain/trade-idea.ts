@@ -6,7 +6,7 @@ import { rewardRiskClears } from "@/domain/scan-indicators";
 const positive = z.number().finite().positive().nullable();
 export const tradeIdeaSchema = z.object({
   userId: z.string().uuid().nullable(),
-  sourceType: z.enum(["desk_rule", "scan", "playbook", "upload", "tournament"]),
+  sourceType: z.enum(["desk_rule", "scan", "playbook", "upload", "tournament", "optitrade"]),
   sourceRef: z.string().trim().min(1).max(300),
   mode: z.enum(["research", "paper", "live"]),
   venue: z.string().trim().min(1).max(50),

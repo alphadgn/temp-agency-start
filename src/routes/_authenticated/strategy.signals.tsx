@@ -8,7 +8,8 @@ import { SectionTabs } from "@/components/SectionTabs";
 import { scanListRowFromStored } from "@/domain/scan-pipeline";
 import { SIGNALS_LABEL } from "@/domain/signal-access";
 import { useAuth } from "@/lib/auth";
-import { readSignalData, type SignalCycle } from "@/lib/signal-data.functions";
+import { signalReasonText } from "@/domain/signal-intake";
+import { readSignalData, type HolderSignalRow, type SignalCycle } from "@/lib/signal-data.functions";
 
 export const Route = createFileRoute("/_authenticated/strategy/signals")({
   head: () => ({
@@ -16,7 +17,7 @@ export const Route = createFileRoute("/_authenticated/strategy/signals")({
       { title: "NFA trade signal data: TEMP Agency" },
       { name: "description", content: "Think Tank market reviews of 20 Kraken USD pairs, for TEMP holders. Informational only, not financial advice." },
       { property: "og:title", content: "NFA trade signal data: TEMP Agency" },
-      { property: "og:description", content: "Think Tank market reviews for TEMP holders. OptiTrade and TradingView signals are coming soon. Not financial advice." },
+      { property: "og:description", content: "Think Tank market reviews and incoming OptiTrade alerts for TEMP holders. Not financial advice." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
       { name: "robots", content: "noindex" },
@@ -62,17 +63,46 @@ function BellReviews({ cycles, unreadable }: { cycles: readonly SignalCycle[]; u
   );
 }
 
-function ComingSoon() {
+function OptiTradeSignals({ signals, unreadable }: { signals: readonly HolderSignalRow[]; unreadable: boolean }) {
+  const cell = (v: string | null) => v ?? "Not stated";
   return (
     <section id="optitrade-tradingview" aria-labelledby="optitrade-heading" className="panel mt-8 scroll-mt-24 p-3 sm:p-4">
-      <div className="flex flex-wrap items-center gap-2">
-        <h2 id="optitrade-heading" className="text-xl">OptiTrade / TradingView signals, NFA</h2>
-        <span className="stencil border-2 border-line bg-amber px-2 py-0.5 text-xs">Coming soon</span>
-      </div>
+      <h2 id="optitrade-heading" className="text-xl">OptiTrade / TradingView signals, NFA</h2>
       <p className="mt-2 max-w-3xl text-sm">
-        Incoming OptiTrade and TradingView signals will be listed here. Nothing is connected yet, so there is nothing to show.
+        Alerts sent by OptiTrade strategies on TradingView, listed as they arrive. An alert is outside information, not a TEMP
+        Agency trade idea, and it cannot place, propose or approve an order. A field the alert did not carry reads Not stated.
       </p>
-      <p className="mt-3 border-2 border-dashed border-line-soft p-3 font-mono text-xs text-ink-muted">No signals received.</p>
+      {unreadable ? (
+        <p role="alert" className="mt-3 font-mono text-xs text-tie">The signal history could not be read.</p>
+      ) : signals.length === 0 ? (
+        <p className="mt-3 border-2 border-dashed border-line-soft p-3 font-mono text-xs text-ink-muted">No alerts have been received.</p>
+      ) : (
+        <div className="mt-3 overflow-x-auto">
+          <table className="w-full min-w-[720px] border-2 border-line font-mono text-xs">
+            <thead className="bg-sunk text-left">
+              <tr>
+                {["Received", "Symbol", "Timeframe", "Strategy", "Direction", "Event", "Status", "Check outcome"].map((h) => (
+                  <th key={h} scope="col" className="stencil border-b-2 border-line px-2 py-1 text-[10px]">{h}</th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {signals.map((s) => (
+                <tr key={s.id} className="border-b border-line-soft align-top">
+                  <td className="whitespace-nowrap px-2 py-1">{utc(s.receivedAt)}</td>
+                  <td className="px-2 py-1">{cell(s.symbol)}</td>
+                  <td className="px-2 py-1">{cell(s.timeframe)}</td>
+                  <td className="px-2 py-1">{cell(s.strategy)}</td>
+                  <td className="px-2 py-1">{cell(s.direction)}</td>
+                  <td className="px-2 py-1">{cell(s.eventType)}</td>
+                  <td className="px-2 py-1">{s.status}</td>
+                  <td className="px-2 py-1 font-sans">{signalReasonText(s.reason)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
     </section>
   );
 }
@@ -122,7 +152,7 @@ function SignalsPage() {
           <h2 className="mt-8 text-xl">Think Tank market reviews</h2>
           <MarketConditionsList rows={rows} notice={rows.length === 0 ? "No market review has been stored yet." : null} />
           <BellReviews cycles={data.cycles} unreadable={data.cyclesUnreadable} />
-          <ComingSoon />
+          <OptiTradeSignals signals={data.signals} unreadable={data.signalsUnreadable} />
         </>
       )}
     </main>

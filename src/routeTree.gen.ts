@@ -51,6 +51,7 @@ import { Route as TutorialLiveRouteImport } from './routes/tutorial.live'
 import { Route as TutorialPaperRouteImport } from './routes/tutorial.paper'
 import { Route as DotlovableOauthConsentRouteImport } from './routes/[.]lovable.oauth.consent'
 import { Route as AuthenticatedAdminRiskReviewRouteImport } from './routes/_authenticated/admin_.risk-review'
+import { Route as AuthenticatedAdminSignalsRouteImport } from './routes/_authenticated/admin_.signals'
 import { Route as AuthenticatedStrategyIndexRouteImport } from './routes/_authenticated/strategy.index'
 import { Route as AuthenticatedStrategySignalsRouteImport } from './routes/_authenticated/strategy.signals'
 import { Route as AuthenticatedTempsIdRouteImport } from './routes/_authenticated/temps.$id'
@@ -66,6 +67,7 @@ import { Route as ApiPublicCronReconcileOrdersRouteImport } from './routes/api/p
 import { Route as ApiPublicCronRunDesksRouteImport } from './routes/api/public/cron/run-desks'
 import { Route as ApiPublicTempImageIdRouteImport } from './routes/api/public/temp-image/$id'
 import { Route as ApiPublicTempMetaIdRouteImport } from './routes/api/public/temp-meta/$id'
+import { Route as ApiPublicTradingviewKeyRouteImport } from './routes/api/public/tradingview/$key'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -283,6 +285,12 @@ const AuthenticatedAdminRiskReviewRoute =
     path: '/admin/risk-review',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
+const AuthenticatedAdminSignalsRoute =
+  AuthenticatedAdminSignalsRouteImport.update({
+    id: '/admin_/signals',
+    path: '/admin/signals',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
 const AuthenticatedStrategyIndexRoute =
   AuthenticatedStrategyIndexRouteImport.update({
     id: '/strategy/',
@@ -365,6 +373,11 @@ const ApiPublicTempMetaIdRoute = ApiPublicTempMetaIdRouteImport.update({
   path: '/api/public/temp-meta/$id',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPublicTradingviewKeyRoute = ApiPublicTradingviewKeyRouteImport.update({
+  id: '/api/public/tradingview/$key',
+  path: '/api/public/tradingview/$key',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -408,6 +421,7 @@ export interface FileRoutesByFullPath {
   '/tutorial/paper': typeof TutorialPaperRoute
   '/.lovable/oauth/consent': typeof DotlovableOauthConsentRoute
   '/admin/risk-review': typeof AuthenticatedAdminRiskReviewRoute
+  '/admin/signals': typeof AuthenticatedAdminSignalsRoute
   '/strategy/signals': typeof AuthenticatedStrategySignalsRoute
   '/temps/$id': typeof AuthenticatedTempsIdRoute
   '/api/public/grok-relay-mcp': typeof ApiPublicGrokRelayMcpRoute
@@ -422,6 +436,7 @@ export interface FileRoutesByFullPath {
   '/api/public/cron/run-desks': typeof ApiPublicCronRunDesksRoute
   '/api/public/temp-image/$id': typeof ApiPublicTempImageIdRoute
   '/api/public/temp-meta/$id': typeof ApiPublicTempMetaIdRoute
+  '/api/public/tradingview/$key': typeof ApiPublicTradingviewKeyRoute
   '/strategy/$venue/': typeof AuthenticatedStrategyVenueIndexRoute
 }
 export interface FileRoutesByTo {
@@ -466,6 +481,7 @@ export interface FileRoutesByTo {
   '/tutorial/paper': typeof TutorialPaperRoute
   '/.lovable/oauth/consent': typeof DotlovableOauthConsentRoute
   '/admin/risk-review': typeof AuthenticatedAdminRiskReviewRoute
+  '/admin/signals': typeof AuthenticatedAdminSignalsRoute
   '/strategy/signals': typeof AuthenticatedStrategySignalsRoute
   '/temps/$id': typeof AuthenticatedTempsIdRoute
   '/api/public/grok-relay-mcp': typeof ApiPublicGrokRelayMcpRoute
@@ -480,6 +496,7 @@ export interface FileRoutesByTo {
   '/api/public/cron/run-desks': typeof ApiPublicCronRunDesksRoute
   '/api/public/temp-image/$id': typeof ApiPublicTempImageIdRoute
   '/api/public/temp-meta/$id': typeof ApiPublicTempMetaIdRoute
+  '/api/public/tradingview/$key': typeof ApiPublicTradingviewKeyRoute
   '/strategy/$venue': typeof AuthenticatedStrategyVenueIndexRoute
 }
 export interface FileRoutesById {
@@ -526,6 +543,7 @@ export interface FileRoutesById {
   '/tutorial/paper': typeof TutorialPaperRoute
   '/.lovable/oauth/consent': typeof DotlovableOauthConsentRoute
   '/_authenticated/admin_/risk-review': typeof AuthenticatedAdminRiskReviewRoute
+  '/_authenticated/admin_/signals': typeof AuthenticatedAdminSignalsRoute
   '/_authenticated/strategy/signals': typeof AuthenticatedStrategySignalsRoute
   '/_authenticated/temps/$id': typeof AuthenticatedTempsIdRoute
   '/api/public/grok-relay-mcp': typeof ApiPublicGrokRelayMcpRoute
@@ -540,6 +558,7 @@ export interface FileRoutesById {
   '/api/public/cron/run-desks': typeof ApiPublicCronRunDesksRoute
   '/api/public/temp-image/$id': typeof ApiPublicTempImageIdRoute
   '/api/public/temp-meta/$id': typeof ApiPublicTempMetaIdRoute
+  '/api/public/tradingview/$key': typeof ApiPublicTradingviewKeyRoute
   '/_authenticated/strategy/$venue/': typeof AuthenticatedStrategyVenueIndexRoute
 }
 export interface FileRouteTypes {
@@ -586,6 +605,7 @@ export interface FileRouteTypes {
     | '/tutorial/paper'
     | '/.lovable/oauth/consent'
     | '/admin/risk-review'
+    | '/admin/signals'
     | '/strategy/signals'
     | '/temps/$id'
     | '/api/public/grok-relay-mcp'
@@ -600,6 +620,7 @@ export interface FileRouteTypes {
     | '/api/public/cron/run-desks'
     | '/api/public/temp-image/$id'
     | '/api/public/temp-meta/$id'
+    | '/api/public/tradingview/$key'
     | '/strategy/$venue/'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -644,6 +665,7 @@ export interface FileRouteTypes {
     | '/tutorial/paper'
     | '/.lovable/oauth/consent'
     | '/admin/risk-review'
+    | '/admin/signals'
     | '/strategy/signals'
     | '/temps/$id'
     | '/api/public/grok-relay-mcp'
@@ -658,6 +680,7 @@ export interface FileRouteTypes {
     | '/api/public/cron/run-desks'
     | '/api/public/temp-image/$id'
     | '/api/public/temp-meta/$id'
+    | '/api/public/tradingview/$key'
     | '/strategy/$venue'
   id:
     | '__root__'
@@ -703,6 +726,7 @@ export interface FileRouteTypes {
     | '/tutorial/paper'
     | '/.lovable/oauth/consent'
     | '/_authenticated/admin_/risk-review'
+    | '/_authenticated/admin_/signals'
     | '/_authenticated/strategy/signals'
     | '/_authenticated/temps/$id'
     | '/api/public/grok-relay-mcp'
@@ -717,6 +741,7 @@ export interface FileRouteTypes {
     | '/api/public/cron/run-desks'
     | '/api/public/temp-image/$id'
     | '/api/public/temp-meta/$id'
+    | '/api/public/tradingview/$key'
     | '/_authenticated/strategy/$venue/'
   fileRoutesById: FileRoutesById
 }
@@ -748,6 +773,7 @@ export interface RootRouteChildren {
   ApiPublicCronRunDesksRoute: typeof ApiPublicCronRunDesksRoute
   ApiPublicTempImageIdRoute: typeof ApiPublicTempImageIdRoute
   ApiPublicTempMetaIdRoute: typeof ApiPublicTempMetaIdRoute
+  ApiPublicTradingviewKeyRoute: typeof ApiPublicTradingviewKeyRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -1046,6 +1072,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedAdminRiskReviewRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/admin_/signals': {
+      id: '/_authenticated/admin_/signals'
+      path: '/admin/signals'
+      fullPath: '/admin/signals'
+      preLoaderRoute: typeof AuthenticatedAdminSignalsRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/strategy/': {
       id: '/_authenticated/strategy/'
       path: '/strategy'
@@ -1151,6 +1184,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicTempMetaIdRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/tradingview/$key': {
+      id: '/api/public/tradingview/$key'
+      path: '/api/public/tradingview/$key'
+      fullPath: '/api/public/tradingview/$key'
+      preLoaderRoute: typeof ApiPublicTradingviewKeyRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -1179,6 +1219,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedTrainingRoute: typeof AuthenticatedTrainingRoute
   AuthenticatedWalletRoute: typeof AuthenticatedWalletRoute
   AuthenticatedAdminRiskReviewRoute: typeof AuthenticatedAdminRiskReviewRoute
+  AuthenticatedAdminSignalsRoute: typeof AuthenticatedAdminSignalsRoute
   AuthenticatedStrategySignalsRoute: typeof AuthenticatedStrategySignalsRoute
   AuthenticatedTempsIdRoute: typeof AuthenticatedTempsIdRoute
   AuthenticatedStrategyIndexRoute: typeof AuthenticatedStrategyIndexRoute
@@ -1211,6 +1252,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedTrainingRoute: AuthenticatedTrainingRoute,
   AuthenticatedWalletRoute: AuthenticatedWalletRoute,
   AuthenticatedAdminRiskReviewRoute: AuthenticatedAdminRiskReviewRoute,
+  AuthenticatedAdminSignalsRoute: AuthenticatedAdminSignalsRoute,
   AuthenticatedStrategySignalsRoute: AuthenticatedStrategySignalsRoute,
   AuthenticatedTempsIdRoute: AuthenticatedTempsIdRoute,
   AuthenticatedStrategyIndexRoute: AuthenticatedStrategyIndexRoute,
@@ -1261,6 +1303,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPublicCronRunDesksRoute: ApiPublicCronRunDesksRoute,
   ApiPublicTempImageIdRoute: ApiPublicTempImageIdRoute,
   ApiPublicTempMetaIdRoute: ApiPublicTempMetaIdRoute,
+  ApiPublicTradingviewKeyRoute: ApiPublicTradingviewKeyRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

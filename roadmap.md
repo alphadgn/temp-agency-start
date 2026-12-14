@@ -109,3 +109,9 @@ Decisions recorded: bell times stay (London 07:50, New York 09:20 local); paper 
 - [x] NFA trade signal data in the Strategy menu, holders of 1+ TEMP, Think Tank market reviews plus OptiTrade/TradingView "Coming soon"
 - [x] Owner answer: keep the risk settings editor and daily review for admins, moved to Admin > Risk settings & daily review
 - [ ] Signed-in check of both screens (needs the owner's wallet session)
+
+## OptiTrade AI / TradingView signal intake (plan approved 2026-12-14)
+- [x] Phase A: private webhook receiver, hashed revocable addresses, append-only alert log, per-strategy switches, admin panel `/admin/signals`, holder history on NFA trade signal data (0074; 12 intake tests)
+- [ ] Publish, then the owner creates an address, sets one TradingView alert and fires one real OptiTrade alert (waits on the owner)
+- [ ] Phase B: parser written against the captured alert; entries become research-mode trade ideas, exits/stops/take-profits stay events, stale/conflicting alerts quarantined
+- [ ] Phase C: Think Tank review of accepted ideas (confirm role mapping first), paper qualification only; state per-alert AI cost before switching on

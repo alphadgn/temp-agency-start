@@ -523,6 +523,13 @@
     {
       "idx": 74,
       "version": "7",
+      "when": 1797241608961,
+      "tag": "0074_optitrade_signal_intake",
+      "breakpoints": true
+    },
+    {
+      "idx": 74,
+      "version": "7",
       "when": 1797205000000,
       "tag": "0074_offering_age_and_bell_schedule",
       "breakpoints": true
