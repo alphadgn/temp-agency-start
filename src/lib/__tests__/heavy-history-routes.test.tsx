@@ -186,20 +186,24 @@ describe("old strategy routes redirect to the new pages", () => {
     expect(r.hash).toBe(hash);
   });
 
-  it("/strategy with nothing armed opens Kraken (API) · Crypto", async () => {
+  it("/strategy without ?tab= stays put, armed or not", async () => {
     const { Route } = await import("@/routes/_authenticated/strategy.index");
     const beforeLoad = Route.options.beforeLoad as unknown as (a: unknown) => unknown;
-    const queryClient = { fetchQuery: async () => [] };
-    const r = await redirectOf(() => beforeLoad({ context: { queryClient }, location: { search: {}, hash: "" } }));
-    expect(r.params).toEqual({ venue: "kraken", category: "crypto" });
+    expect(beforeLoad({ search: {}, location: { hash: "" } })).toBeUndefined();
+    expect(beforeLoad({
+      search: {},
+      location: { hash: "" },
+      context: { queryClient: { fetchQuery: async () => [{ armed: true, source: "house", kind: "short" }] } },
+    })).toBeUndefined();
   });
 
-  it("/strategy with a Short armed opens Kraken (API) · Crypto at #short", async () => {
+  it("/strategy?tab= still redirects, and an unknown tab does not", async () => {
     const { Route } = await import("@/routes/_authenticated/strategy.index");
     const beforeLoad = Route.options.beforeLoad as unknown as (a: unknown) => unknown;
-    const queryClient = { fetchQuery: async () => [{ armed: true, source: "house", kind: "short" }] };
-    const r = await redirectOf(() => beforeLoad({ context: { queryClient }, location: { search: {}, hash: "" } }));
+    const r = await redirectOf(() => beforeLoad({ search: { tab: "short" }, location: { hash: "" } }));
+    expect(r.to).toBe("/strategy/$venue/$category");
     expect(r.params).toEqual({ venue: "kraken", category: "crypto" });
     expect(r.hash).toBe("short");
+    expect(beforeLoad({ search: { tab: "coinbase" }, location: { hash: "" } })).toBeUndefined();
   });
 });
