@@ -146,6 +146,8 @@ export interface ScanListRow {
     overlays?: import("@/domain/market-overlays").MarketOverlays;
     analysis?: import("@/domain/review-suite").PairAnalysis | null;
     researcher?: import("@/domain/researcher-packet").ResearcherPacket;
+    /** What the Intern's freshness gate found for this asset. Absent on rows stored before the Intern. */
+    intern?: { state: import("@/domain/intern").InternFeedState; notes: readonly string[] };
   };
 }
 

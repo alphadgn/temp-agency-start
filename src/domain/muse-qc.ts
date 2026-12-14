@@ -12,6 +12,7 @@ export const THINK_TANK_REPORT_MIN_TEMPS = 10;
 export const STRIKE_LIMIT = 2;
 
 export const THINK_TANK_STAGES = [
+  "intern",
   "research",
   "fact_check",
   "qc",
@@ -124,6 +125,7 @@ export interface IndicatorShadowInput {
 }
 
 const STAGE_LABEL: Record<ThinkTankStageId, string> = {
+  intern: "Intern",
   research: "Research",
   fact_check: "Fact-check",
   qc: "QC",
@@ -142,6 +144,7 @@ function blankStage(): StageRecord {
 
 export function emptyStages(): StageMap {
   return {
+    intern: blankStage(),
     research: blankStage(),
     fact_check: blankStage(),
     qc: blankStage(),
@@ -363,7 +366,7 @@ export function preMuseStages(
   options: { readonly analystStalled?: boolean } = {},
 ): StageMap {
   const stages = emptyStages();
-  for (const id of ["research", "fact_check", "qc", "chief_of_staff"] as const) {
+  for (const id of ["intern", "research", "fact_check", "qc", "chief_of_staff"] as const) {
     stages[id] = {
       status: "completed",
       started_at: at,

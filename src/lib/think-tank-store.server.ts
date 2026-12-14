@@ -61,6 +61,10 @@ function stageMap(value: unknown): StageMap {
   const base = emptyStages();
   if (!value || typeof value !== "object") return base;
   const raw = value as Record<string, unknown>;
+  // Cycles stored before the Intern stage existed have no entry for it.
+  if (!("intern" in raw)) {
+    base.intern = { status: "not_applicable", started_at: null, completed_at: null, summary: "Recorded before the Intern stage existed.", metrics: {} };
+  }
   for (const id of Object.keys(base) as (keyof StageMap)[]) {
     const item = raw[id];
     if (!item || typeof item !== "object") continue;

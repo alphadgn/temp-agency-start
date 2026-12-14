@@ -22,6 +22,7 @@ import { thinnerBookQuoteUsd } from "@/domain/kraken-public";
 import { WATCHLIST } from "@/domain/scan-watchlist";
 import { notify } from "@/lib/notify.server";
 import { collectScan, type PairReading } from "@/lib/scan-collect.server";
+import { internFeedCheck, type InternFeedCheck } from "@/domain/intern";
 import { refreshScanSnapshots, syncKnowledgeTopics } from "@/lib/knowledge-base.server";
 import {
   readFailurePatterns,
@@ -30,29 +31,71 @@ import {
   writeScanPackets,
 } from "@/lib/scan-research.server";
 
+type ScanOptions = {
+  force?: boolean;
+  fetch?: typeof fetch;
+  sleep?: (ms: number) => Promise<void>;
+  nowFn?: () => number;
+  gapMs?: number;
+  /** 4-hour boundary the Think Tank cycle opened 5 minutes prior. */
+  slot?: string;
+  /** Bounded work for a bell attempt; stored rows resume on the next wake. */
+  maxPairs?: number;
+};
+type ScanResult = { ran: boolean; slot: string; errors: string[]; offline: string[]; complete: boolean };
+
+/**
+ * One scan run. The Intern pulls the Kraken top 20 and the Robinhood top 10
+ * stocks and ETFs in parallel and checks freshness before the Researcher
+ * reads anything. The result, `complete` included, describes the Kraken
+ * scan only: the stock feed never holds the bell or fails a cycle. Never
+ * places, proposes or cancels anything.
+ */
+export async function runMarketConditions(now = Date.now(), opts: ScanOptions = {}): Promise<ScanResult> {
+  const slot = opts.slot ?? runSlot(now);
+  const runId = opts.force ? `${slot}#manual-${now}` : slot;
+  const [kraken, equity] = await Promise.allSettled([
+    runKrakenScan(now, opts, slot, runId),
+    import("@/lib/intern.server").then(({ runInternEquityFeed }) =>
+      runInternEquityFeed(runId, { ...(opts.fetch ? { fetch: opts.fetch } : {}), ...(opts.nowFn ? { nowFn: opts.nowFn } : {}) }),
+    ),
+  ]);
+  if (equity.status === "rejected") console.error("[intern] stock feed failed", messageOf(equity.reason));
+  else if (equity.value.errors.length) console.error("[intern] stock feed", equity.value.errors.join("; "));
+  if (kraken.status === "rejected") throw kraken.reason;
+  return kraken.value;
+}
+
+/** The Intern's freshness gate on one Kraken reading. A stale 4h base is withheld from the Researcher. */
+function gateKrakenReading(raw: PairReading, now: number): { reading: PairReading; check: InternFeedCheck } {
+  const hasQuote = raw.input !== null && raw.input.bid !== null && raw.input.ask !== null;
+  const check = internFeedCheck({
+    venue: "kraken",
+    asset: raw.asset,
+    now,
+    unavailable: raw.unavailable || !raw.input,
+    error: raw.error,
+    quoteAt: hasQuote ? (raw.provenance?.tickerReadAt ?? null) : null,
+    candleCloses: raw.provenance?.candleCloses ?? { "4h": null, "1h": null, "1d": null },
+  });
+  if (check.state !== "withheld") return { reading: raw, check };
+  return {
+    check,
+    reading: {
+      asset: raw.asset, altname: raw.altname, name: raw.name, pairKey: raw.pairKey, unavailable: true,
+      error: check.notes.join(" "), input: null, checklist: null, bookQuoteUsd: null, book: null, futuresState: raw.futuresState,
+    },
+  };
+}
+
 /**
  * Public Kraken read for the 20-pair watchlist. One 4h slot, paced calls,
  * and a failed pair becomes an unavailable row. Stores the admin reading,
  * the Think Tank packet, the Chief of Staff grade and the knowledge-base
  * snapshot. Never places, proposes or cancels anything.
  */
-export async function runMarketConditions(
-  now = Date.now(),
-  opts: {
-    force?: boolean;
-    fetch?: typeof fetch;
-    sleep?: (ms: number) => Promise<void>;
-    nowFn?: () => number;
-    gapMs?: number;
-    /** 4-hour boundary the Think Tank cycle opened 5 minutes prior. */
-    slot?: string;
-    /** Bounded work for a bell attempt; stored rows resume on the next wake. */
-    maxPairs?: number;
-  } = {},
-): Promise<{ ran: boolean; slot: string; errors: string[]; offline: string[]; complete: boolean }> {
+async function runKrakenScan(now: number, opts: ScanOptions, slot: string, runId: string): Promise<ScanResult> {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-  const slot = opts.slot ?? runSlot(now);
-  const runId = opts.force ? `${slot}#manual-${now}` : slot;
   const have = new Set<string>();
   if (!opts.force) {
     const { data, error } = await supabaseAdmin
@@ -90,13 +133,16 @@ export async function runMarketConditions(
   const publicCycle = await readResearcherCycle(opts.fetch).catch(() => null);
   let btcDaily: number[] | null = null;
   let btcCloses: number[] = [];
+  const internChecks: InternFeedCheck[] = [];
   const collected = await collectScan({
     pairs: todo,
     ...(opts.fetch ? { fetchImpl: opts.fetch } : {}),
     ...(opts.sleep ? { sleep: opts.sleep } : {}),
     ...(opts.nowFn ? { now: opts.nowFn } : {}),
     ...(opts.gapMs !== undefined ? { gapMs: opts.gapMs } : {}),
-    onReading: async (reading) => {
+    onReading: async (raw) => {
+      const { reading, check: internCheck } = gateKrakenReading(raw, (opts.nowFn ?? Date.now)());
+      internChecks.push(internCheck);
       if (reading.asset === "BTC" && reading.input)
         btcDaily = reading.input.bars1d.map((bar) => bar.close);
       const published = publish(
@@ -144,7 +190,7 @@ export async function runMarketConditions(
         checklist: analysis ? { ...(published.packet.checklist as object), analysis } : published.packet.checklist }]);
       const { error } = await supabaseAdmin
         .from("market_conditions")
-        .upsert([marketRow(runId, reading, published.checklist, analysis, published.research)], {
+        .upsert([withIntern(marketRow(runId, reading, published.checklist, analysis, published.research), internCheck)], {
           onConflict: "run_id,asset",
           ignoreDuplicates: true,
         });
@@ -188,6 +234,11 @@ export async function runMarketConditions(
     },
   });
   errors.push(...collected.errors);
+  if (internChecks.length) {
+    const { saveInternReport } = await import("@/lib/intern.server");
+    await saveInternReport(runId, "kraken", internChecks, collected.errors, new Date((opts.nowFn ?? Date.now)()).toISOString())
+      .catch((error: unknown) => errors.push(messageOf(error)));
+  }
   if (saved === 0) return { ran: false, slot, errors, offline: collected.offline, complete: false };
 
   const covered = new Set<string>([...have, ...wrote]);
@@ -449,6 +500,11 @@ function marketRow(
     ),
     reason: published.reason,
   };
+}
+
+/** Records what the Intern found on the row itself, so the reading shows why a value is missing. */
+function withIntern<T extends { indicators: object }>(row: T, check: InternFeedCheck): T {
+  return { ...row, indicators: { ...row.indicators, intern: { state: check.state, notes: check.notes } } };
 }
 
 function snapshotOf(runId: string, reading: PairReading, published: ScanChecklist) {

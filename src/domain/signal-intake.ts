@@ -2,8 +2,8 @@
  * OptiTrade AI / TradingView alert intake. Pure rules, no I/O.
  * Intake stores what arrived and decides one status. It never builds an
  * order, a proposal or a paper trade, and it never guesses a field the alert
- * did not carry: until a real OptiTrade alert has been captured, every
- * well-formed alert is quarantined with its original text kept.
+ * did not carry: `signal-parse.ts` copies out only what the message states,
+ * and an alert it cannot read is quarantined with its original text kept.
  */
 
 export const SIGNAL_PROVIDER_LABEL = "OptiTrade AI, TradingView";
@@ -15,7 +15,7 @@ export const SIGNAL_RATE_PER_MINUTE = 60;
 /** Past this many requests in a minute nothing more is written, so a flood cannot fill the log. */
 export const SIGNAL_LOG_CEILING_PER_MINUTE = 180;
 export const SIGNAL_UNAUTHORIZED_LOG_PER_MINUTE = 30;
-/** Used once alerts carry their own timestamp (after the format is confirmed). */
+/** An alert whose own fire time is older than this on arrival is quarantined as stale. */
 export const SIGNAL_STALE_MS = 5 * 60_000;
 
 export type SignalEventStatus = "accepted" | "rejected" | "quarantined" | "duplicate";
@@ -30,7 +30,11 @@ export type SignalReason =
   | "rate_limited"
   | "malformed_json"
   | "duplicate"
-  | "format_unconfirmed";
+  | "format_unconfirmed"
+  | "parsed"
+  | "fields_not_found"
+  | "stale"
+  | "future_dated";
 
 export const SIGNAL_REASON_TEXT: Record<SignalReason, string> = {
   unauthorized: "The address was unknown or revoked.",
@@ -41,7 +45,11 @@ export const SIGNAL_REASON_TEXT: Record<SignalReason, string> = {
   rate_limited: "More than 60 alerts arrived on this address in one minute.",
   malformed_json: "Sent as JSON but could not be read as JSON. Kept as text for review.",
   duplicate: "The same message already arrived on this address in the same minute.",
-  format_unconfirmed: "Kept for review. The OptiTrade alert format has not been confirmed yet.",
+  format_unconfirmed: "Kept for review. Received before alerts were read for their fields.",
+  parsed: "Read and filed for review. It cannot place or propose an order.",
+  fields_not_found: "Kept for review. A symbol plus a side or event could not be read from the message.",
+  stale: "Kept for review. The alert says it fired more than 5 minutes before it arrived.",
+  future_dated: "Kept for review. The alert's own fire time is in the future.",
 };
 
 export function signalReasonText(reason: string): string {

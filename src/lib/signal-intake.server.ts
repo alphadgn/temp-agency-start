@@ -5,6 +5,7 @@
  */
 import {
   classifySignalBody,
+  signalBodyKind,
   looksLikeSignalKey,
   sameDigest,
   sha256Hex,
@@ -16,6 +17,7 @@ import {
   type SignalEventStatus,
   type SignalReason,
 } from "@/domain/signal-intake";
+import { parseSignalAlert, signalDetailsText, signalParseVerdict, type ParsedSignal } from "@/domain/signal-parse";
 
 export interface SignalKeyRow {
   readonly id: string;
@@ -34,6 +36,8 @@ export interface SignalEventInsert {
   readonly rawBody: string | null;
   readonly fingerprint: string | null;
   readonly receivedAt: string;
+  /** Fields the message stated. Absent on rows that were never read for fields. */
+  readonly parsed?: ParsedSignal;
 }
 
 export interface SignalIntakeDeps {
@@ -94,14 +98,23 @@ export async function receiveSignal(
     return { http: 202, status: "rejected", reason: "source_disabled" };
   }
 
+  // Well-formed alerts are read for their stated fields. The outcome is a review status only.
+  let outcome: { status: SignalEventStatus; reason: SignalReason } = { status: verdict.status, reason: verdict.reason };
+  let parsed: ParsedSignal | undefined;
+  const kind = signalBodyKind(input.contentType);
+  if (verdict.reason === "format_unconfirmed" && kind !== null) {
+    parsed = parseSignalAlert(input.body, kind);
+    outcome = signalParseVerdict(parsed, input.now);
+  }
+
   const fingerprint = await sha256Hex(signalFingerprintInput(key.id, input.body, input.now));
-  const written = await deps.insertEvent({ ...base, status: verdict.status, reason: verdict.reason, rawBody, fingerprint });
+  const written = await deps.insertEvent({ ...base, status: outcome.status, reason: outcome.reason, rawBody, fingerprint, ...(parsed ? { parsed } : {}) });
   await deps.touchKey(key.id, receivedAt);
   if (written === "duplicate") {
     await deps.insertEvent({ ...base, status: "duplicate", reason: "duplicate", rawBody, fingerprint: null });
     return { http: 202, status: "duplicate", reason: "duplicate" };
   }
-  return { http: verdict.http, status: verdict.status, reason: verdict.reason };
+  return { http: verdict.http, status: outcome.status, reason: outcome.reason };
 }
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -134,6 +147,12 @@ export function signalIntakeDeps(db: Loose): SignalIntakeDeps {
       const { error } = await db.from("signal_events").insert({
         key_id: row.keyId, source_id: row.sourceId, status: row.status, reason: row.reason, content_type: row.contentType,
         body_bytes: row.bodyBytes, raw_body: row.rawBody, fingerprint: row.fingerprint, received_at: row.receivedAt,
+        ...(row.parsed
+          ? {
+              symbol: row.parsed.symbol, exchange: row.parsed.exchange, timeframe: row.parsed.timeframe, direction: row.parsed.direction,
+              event_type: row.parsed.eventType, signal_at: row.parsed.signalAt, fields: row.parsed.fields,
+            }
+          : {}),
       });
       if (!error) return "ok";
       if (error.code === "23505") return "duplicate";
@@ -153,6 +172,8 @@ export interface HolderSignalRow {
   readonly timeframe: string | null;
   readonly direction: string | null;
   readonly eventType: string | null;
+  /** Stated price, stop, target and quantity, when the alert carried them. */
+  readonly details: string | null;
   readonly status: string;
   readonly reason: string;
 }
@@ -161,7 +182,7 @@ export interface HolderSignalRow {
 export async function recentHolderSignals(limit: number): Promise<HolderSignalRow[]> {
   const db = await signalIntakeDb();
   const [events, sources] = await Promise.all([
-    db.from("signal_events").select("id,received_at,source_id,symbol,timeframe,direction,event_type,status,reason")
+    db.from("signal_events").select("id,received_at,source_id,symbol,timeframe,direction,event_type,fields,status,reason")
       .not("key_id", "is", null).in("status", ["accepted", "quarantined"]).order("received_at", { ascending: false }).limit(limit),
     db.from("signal_sources").select("id,name"),
   ]);
@@ -170,6 +191,6 @@ export async function recentHolderSignals(limit: number): Promise<HolderSignalRo
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   return (events.data ?? []).map((e: any) => ({
     id: e.id, receivedAt: e.received_at, strategy: e.source_id ? names.get(e.source_id) ?? null : null,
-    symbol: e.symbol, timeframe: e.timeframe, direction: e.direction, eventType: e.event_type, status: e.status, reason: e.reason,
+    symbol: e.symbol, timeframe: e.timeframe, direction: e.direction, eventType: e.event_type, details: signalDetailsText(e.fields), status: e.status, reason: e.reason,
   }));
 }

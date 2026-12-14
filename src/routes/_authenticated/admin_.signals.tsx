@@ -77,7 +77,8 @@ function SignalsAdmin() {
       <Link to="/admin" className="font-mono text-xs underline">Back to Admin</Link>
       <h1 className="mt-2 text-[clamp(1.5rem,7vw,1.875rem)]">{SIGNAL_PROVIDER_LABEL}</h1>
       <p className="mt-2 max-w-3xl text-sm">
-        TradingView sends OptiTrade alerts to a private address. Every alert is stored exactly as received and kept for review.
+        TradingView sends OptiTrade alerts to a private address. Every alert is stored exactly as received, read for the symbol,
+        side, event and prices it states, and filed for review. A field the alert does not state stays blank.
         An alert cannot place, propose or approve an order, in paper or live.
       </p>
 
@@ -180,6 +181,19 @@ function SignalsAdmin() {
                       {q.data.sources.find((s) => s.id === e.sourceId)?.name ?? "No strategy"} · {e.keyHint ? `address ...${e.keyHint}` : "no valid address"} · {e.contentType ?? "no content type"} · {e.bodyBytes} bytes
                     </p>
                     <p className="mt-1 text-sm">{signalReasonText(e.reason)}</p>
+                    {(e.symbol || e.direction || e.eventType) && (
+                      <p className="mt-1 break-words font-mono text-xs">
+                        Read from the message: {[
+                          `symbol ${e.symbol ?? "not stated"}`,
+                          e.exchange ? `exchange ${e.exchange}` : null,
+                          `side ${e.direction ?? "not stated"}`,
+                          `event ${e.eventType ?? "not stated"}`,
+                          e.timeframe ? `timeframe ${e.timeframe}` : null,
+                          e.details,
+                          e.signalAt ? `fired ${utc(e.signalAt)}` : null,
+                        ].filter(Boolean).join(" · ")}
+                      </p>
+                    )}
                     {e.rawBody !== null && (
                       <pre className="mt-2 max-h-60 overflow-auto whitespace-pre-wrap break-all border-2 border-line-soft bg-sunk p-2 font-mono text-[11px]">{e.rawBody}</pre>
                     )}

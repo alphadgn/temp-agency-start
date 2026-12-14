@@ -526,6 +526,13 @@
       "when": 1797241608961,
       "tag": "0074_optitrade_signal_intake",
       "breakpoints": true
+    },
+    {
+      "idx": 75,
+      "version": "7",
+      "when": 1797256826981,
+      "tag": "0075_intern_feed_and_equity_conditions",
+      "breakpoints": true
     }
   ]
 }

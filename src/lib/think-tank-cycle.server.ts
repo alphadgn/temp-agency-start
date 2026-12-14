@@ -106,6 +106,7 @@ export async function runThinkTankCycleIfDue(now = Date.now(), io?: ThinkTankCyc
     const samples: IndicatorShadowInput[] = shadowInputsFromConditions(rows);
     const scorecard = scoreShadowIndicators(samples, 0, at);
     const stages = preMuseStages(at, {
+      intern: "The Intern pulled the Kraken and Robinhood feeds in parallel and checked freshness before the Researcher read them.",
       research: "Research completed this bell slot from public market data.",
       fact_check: "Fact-check recomputed gates and checked source freshness plus contrary book and trend evidence.",
       qc: "QC recorded the re-check. A flag does not pause a strategy.",
