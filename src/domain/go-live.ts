@@ -63,8 +63,8 @@ export function goLiveBlockers(f: GoLiveFacts): string[] {
   if (!f.venueConnected) {
     out.push(
       f.venue === "robinhood"
-        ? "Robinhood: not connected. Add your Robinhood Crypto API key on Live Trading Settings."
-        : "Kraken: not connected. Add your Kraken API key on Live Trading Settings.",
+        ? "Robinhood: not connected. Add your Robinhood Crypto API key on Trading Configuration."
+        : "Kraken: not connected. Add your Kraken API key on Trading Configuration.",
     );
   } else if (!f.venueCanTrade) {
     out.push(`${name}: the stored key cannot create orders. Give it permission to create orders.`);

@@ -17,19 +17,19 @@ export interface AssetClass {
   readonly category: AssetGroupId | null;
   /** Shown instead of choices when `category` is null. */
   readonly empty: string | null;
-  /** Whether the empty notice points to Live Trading Settings (a provider exists there for this class). */
+  /** Whether the empty notice points to Trading Configuration (a provider exists there for this class). */
   readonly settingsLink: boolean;
 }
 
 const NO_VENUE = "No active exchange or broker is connected for this asset class, so there is nothing to choose or arm here.";
 
 export const ASSET_CLASSES: readonly AssetClass[] = [
-  { id: "stocks", label: "Stocks", category: null, empty: "No strategy for Stocks is available yet, so there is nothing to choose or arm here. Robinhood Agentic is set up in Live Trading Settings.", settingsLink: true },
+  { id: "stocks", label: "Stocks", category: null, empty: "No strategy for Stocks is available yet, so there is nothing to choose or arm here. Robinhood Agentic is set up in Trading Configuration.", settingsLink: true },
   { id: "crypto", label: "Crypto", category: "crypto", empty: null, settingsLink: false },
   { id: "futures", label: "Futures", category: null, empty: "Kraken perpetuals are preview only and live trading is not active, so there is nothing to choose or arm here.", settingsLink: false },
   { id: "forex", label: "Forex", category: null, empty: NO_VENUE, settingsLink: false },
   { id: "bonds", label: "Bonds", category: null, empty: NO_VENUE, settingsLink: false },
-  { id: "etfs", label: "ETFs", category: null, empty: "No strategy for ETFs is available yet, so there is nothing to choose or arm here. Robinhood Agentic is set up in Live Trading Settings.", settingsLink: true },
+  { id: "etfs", label: "ETFs", category: null, empty: "No strategy for ETFs is available yet, so there is nothing to choose or arm here. Robinhood Agentic is set up in Trading Configuration.", settingsLink: true },
   { id: "prediction", label: "Prediction markets", category: "prediction", empty: null, settingsLink: false },
 ];
 

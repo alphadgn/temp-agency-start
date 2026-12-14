@@ -52,7 +52,7 @@ export const SECTIONS: Record<
     title: "Agency",
     tabs: [
       { label: "My desk", to: "/dashboard" },
-      { label: "Live Trading Settings", to: "/live-trading" },
+      { label: "Trading Configuration", to: "/live-trading" },
       { label: "Strategy", to: "/strategy", menu: "strategy-sources" },
       { label: "The Floor", to: "/floor" },
       { label: "Agency Settings", to: "/agency" },
