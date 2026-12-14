@@ -519,6 +519,13 @@
       "when": 1797204602922,
       "tag": "0073_claim_bell_scan_attempt_and_short_direction",
       "breakpoints": true
+    },
+    {
+      "idx": 74,
+      "version": "7",
+      "when": 1797241608961,
+      "tag": "0074_optitrade_signal_intake",
+      "breakpoints": true
     }
   ]
 }

@@ -3613,6 +3613,158 @@ export type Database = {
         }
         Relationships: []
       }
+      signal_events: {
+        Row: {
+          body_bytes: number
+          content_type: string | null
+          direction: string | null
+          event_type: string | null
+          exchange: string | null
+          fields: NonNullable<Json>
+          fingerprint: string | null
+          id: string
+          key_id: string | null
+          raw_body: string | null
+          reason: string
+          received_at: string
+          signal_at: string | null
+          source_id: string | null
+          status: string
+          symbol: string | null
+          timeframe: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          body_bytes?: number
+          content_type?: string | null
+          direction?: string | null
+          event_type?: string | null
+          exchange?: string | null
+          fields?: NonNullable<Json>
+          fingerprint?: string | null
+          id?: string
+          key_id?: string | null
+          raw_body?: string | null
+          reason: string
+          received_at?: string
+          signal_at?: string | null
+          source_id?: string | null
+          status: string
+          symbol?: string | null
+          timeframe?: string | null
+        }
+        Update: {
+          body_bytes?: number
+          content_type?: string | null
+          direction?: string | null
+          event_type?: string | null
+          exchange?: string | null
+          fields?: NonNullable<Json>
+          fingerprint?: string | null
+          id?: string
+          key_id?: string | null
+          raw_body?: string | null
+          reason?: string
+          received_at?: string
+          signal_at?: string | null
+          source_id?: string | null
+          status?: string
+          symbol?: string | null
+          timeframe?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "signal_events_key_id_fkey"
+            columns: ["key_id"]
+            isOneToOne: false
+            referencedRelation: "signal_webhook_keys"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "signal_events_source_id_fkey"
+            columns: ["source_id"]
+            isOneToOne: false
+            referencedRelation: "signal_sources"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      signal_sources: {
+        Row: {
+          enabled: boolean
+          id: string
+          name: string
+          provider: string
+          sort_order: number
+          updated_at: string
+          updated_by: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          enabled?: boolean
+          id: string
+          name: string
+          provider: string
+          sort_order?: number
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          enabled?: boolean
+          id?: string
+          name?: string
+          provider?: string
+          sort_order?: number
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: []
+      }
+      signal_webhook_keys: {
+        Row: {
+          created_at: string
+          created_by: string
+          id: string
+          key_hash: string
+          key_hint: string
+          last_used_at: string | null
+          revoked_at: string | null
+          revoked_by: string | null
+          source_id: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          created_by: string
+          id?: string
+          key_hash: string
+          key_hint: string
+          last_used_at?: string | null
+          revoked_at?: string | null
+          revoked_by?: string | null
+          source_id?: string | null
+        }
+        Update: {
+          created_at?: string
+          created_by?: string
+          id?: string
+          key_hash?: string
+          key_hint?: string
+          last_used_at?: string | null
+          revoked_at?: string | null
+          revoked_by?: string | null
+          source_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "signal_webhook_keys_source_id_fkey"
+            columns: ["source_id"]
+            isOneToOne: false
+            referencedRelation: "signal_sources"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       siwe_used_nonces: {
         Row: {
           expires_at: string

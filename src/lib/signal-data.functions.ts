@@ -3,6 +3,9 @@ import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import type { SignalAccess } from "@/domain/signal-access";
 import type { MarketConditionRow } from "@/lib/market-conditions.functions";
+import type { HolderSignalRow } from "@/lib/signal-intake.server";
+
+export type { HolderSignalRow };
 
 export interface SignalCycle {
   readonly id: string;
@@ -22,6 +25,9 @@ export interface SignalData {
   readonly cycles: SignalCycle[];
   /** True when the bell reviews could not be read; the list is then empty, not "none". */
   readonly cyclesUnreadable: boolean;
+  /** Incoming OptiTrade / TradingView alerts, without the original message text. */
+  readonly signals: HolderSignalRow[];
+  readonly signalsUnreadable: boolean;
 }
 
 /**
@@ -36,7 +42,7 @@ export const readSignalData = createServerFn({ method: "GET" })
     const { signalAccess } = await import("@/domain/signal-access");
     const count = await holderTempCount(context.supabase, context.userId);
     const access = signalAccess(count);
-    if (access !== "allowed") return { access, held: count.held, rows: [], cycles: [], cyclesUnreadable: false };
+    if (access !== "allowed") return { access, held: count.held, rows: [], cycles: [], cyclesUnreadable: false, signals: [], signalsUnreadable: false };
     const { latestMarketConditionRows } = await import("@/lib/market-conditions.server");
     const rows = await latestMarketConditionRows();
     let cycles: SignalCycle[] = [];
@@ -57,5 +63,14 @@ export const readSignalData = createServerFn({ method: "GET" })
       console.error("[signal-data] bell reviews unreadable", e instanceof Error ? e.message : e);
       cyclesUnreadable = true;
     }
-    return { access, held: count.held, rows, cycles, cyclesUnreadable };
+    let signals: HolderSignalRow[] = [];
+    let signalsUnreadable = false;
+    try {
+      const { recentHolderSignals } = await import("@/lib/signal-intake.server");
+      signals = await recentHolderSignals(50);
+    } catch (e) {
+      console.error("[signal-data] signal history unreadable", e instanceof Error ? e.message : e);
+      signalsUnreadable = true;
+    }
+    return { access, held: count.held, rows, cycles, cyclesUnreadable, signals, signalsUnreadable };
   });
