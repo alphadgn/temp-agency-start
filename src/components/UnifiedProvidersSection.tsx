@@ -13,7 +13,7 @@ const usdOrUnknown = (n: number | null) =>
     : `$${n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
 /**
- * Section B of Unified Live Trading Configuration.
+ * Section B of Trading Configuration.
  * Preserves separate provider workflows (Robinhood Agentic MCP OAuth + Crypto API,
  * Kraken Spot API Key + collapsed Permitted Trading Pairs accordion) with per-provider suspension.
  */

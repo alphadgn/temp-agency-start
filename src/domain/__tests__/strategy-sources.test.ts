@@ -65,6 +65,7 @@ describe("Strategy menu generated from the registry", () => {
     expect(strategyTabLabel("/strategy/kraken/crypto")).toBe("Strategy: Kraken (API) · Crypto");
     expect(strategyTabLabel("/strategy/kraken")).toBe("Strategy");
     expect(strategyTabLabel("/dashboard")).toBe("Strategy");
+    expect(strategyTabLabel("/strategy/signals")).toBe("Strategy: NFA trade signal data");
   });
 });
 

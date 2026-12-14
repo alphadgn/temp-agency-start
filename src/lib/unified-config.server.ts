@@ -358,7 +358,7 @@ export async function saveUnifiedConfigFor(
         take_profit_pct: strategyPatch.takeProfitPct,
         spot_edge_floor_points: strategyPatch.spotEdgeFloorPoints,
       },
-      "holder updated strategy parameters from Unified Live Trading Configuration",
+      "holder updated strategy parameters from Trading Configuration",
     );
     if (!res.ok) {
       return { ok: false, errors: [res.reason], config: current, detail: res.reason };

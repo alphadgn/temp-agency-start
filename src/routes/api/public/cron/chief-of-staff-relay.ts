@@ -3,9 +3,10 @@ import { createFileRoute } from "@tanstack/react-router";
 /**
  * Bell-lead Chief of Staff relay wake (`20,50 6,7,13,14 * * *` UTC), every day
  * including weekends and holidays. The job is `temp-agency-chief-of-staff-relay`.
- * During a scan's lead and review the route starts the in-app pipeline, including
- * the Chief review, and does not poll the relay. A wake outside that window does
- * not open the bell's cycle. Research only: never places trades or reads credentials.
+ * Scan work has one starter, `wakeBellScan`, shared with the session bell route.
+ * During the lead and review this route queues that starter and does not poll.
+ * A wake outside that window polls the relay and does not open the cycle.
+ * Research only: never places trades or reads credentials.
  */
 export const Route = createFileRoute("/api/public/cron/chief-of-staff-relay")({
   server: {
@@ -31,12 +32,11 @@ export const Route = createFileRoute("/api/public/cron/chief-of-staff-relay")({
         const now = Date.now();
         const { relayShouldYieldToScan } = await import("@/domain/bell-scans");
         if (relayShouldYieldToScan(now)) {
-          const { runThinkTankCycleIfDue } = await import("@/lib/think-tank-cycle.server");
-          const cycle = await runThinkTankCycleIfDue(now);
+          const { wakeBellScan } = await import("@/lib/bell-run.server");
+          const cycle = { queued: await wakeBellScan(now, "relay_recovery") };
           return Response.json({ ...cycle, skippedReason: "bell scan window", thread });
         }
-        const { runThinkTankCycleIfDue } = await import("@/lib/think-tank-cycle.server");
-        await runThinkTankCycleIfDue(now);
+
         const { pollChiefOfStaffRelay } = await import("@/lib/chief-of-staff-relay-poll.server");
         const result = await pollChiefOfStaffRelay({ thread, origin });
         const ok = result.failed === 0 && !result.skippedReason;

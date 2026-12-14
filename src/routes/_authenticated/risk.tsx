@@ -128,7 +128,7 @@ function RiskPage() {
         working.
       </p>
       <p className="mt-3 max-w-3xl text-sm text-ink-muted">
-        Account live limits, permissions, and activation are on <Link to="/live-trading" className="underline">Live Trading Settings</Link>. This page is the supervisor record.
+        Account live limits, permissions, and activation are on <Link to="/live-trading" className="underline">Trading Configuration</Link>. This page is the supervisor record.
       </p>
 
       {(board.data?.implausible.length ?? 0) > 0 && (

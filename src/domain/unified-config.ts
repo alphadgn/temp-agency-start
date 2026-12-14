@@ -1,7 +1,7 @@
 import { z } from "zod";
 
 /**
- * Unified Live Trading Configuration domain model.
+ * Trading Configuration domain model.
  * Pure: validates capital allocations, risk limits, suspension lists,
  * computes a deterministic configuration hash, and clamps agent limits
  * so no agent can ever exceed global caps.

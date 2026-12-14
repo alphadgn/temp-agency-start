@@ -1,3 +1,4 @@
+import { ohlcLastClosedAt, type ScanProvenance } from "@/domain/scan-fact-check";
 /**
  * Public Kraken reads for the top-20 scan. No API key and no auth header.
  * One pair that fails is an unavailable row. Calls are paced, and a rate
@@ -27,6 +28,7 @@ const KRAKEN = "https://api.kraken.com/0/public";
 const FUTURES = "https://futures.kraken.com/derivatives/api/v3/tickers";
 
 export interface PairReading {
+  readonly provenance?: ScanProvenance;
   readonly asset: string;
   readonly altname: string;
   readonly name: string;
@@ -87,6 +89,7 @@ export async function collectScan(
       : [];
 
   const ticker = await read(`${KRAKEN}/Ticker?pair=${pairs.map((pair) => pair.altname).join(",")}`);
+  const tickerReadAt = new Date(now()).toISOString();
   if (ticker.error) errors.push(`Ticker: ${ticker.error}`);
   const futuresPayload = await read(FUTURES);
   if (futuresPayload.error) errors.push(`Futures: ${futuresPayload.error}`);
@@ -168,6 +171,8 @@ export async function collectScan(
         bookQuoteUsd,
         book: parsedBook,
         futuresState,
+        provenance: { tickerReadAt, bookReadAt: new Date(now()).toISOString(),
+          candleCloses: { "4h": bars4h.closedAt, "1h": bars1h.closedAt, "1d": bars1d.closedAt } },
       });
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
@@ -208,12 +213,12 @@ async function readOhlc(
   read: (url: string) => Promise<{ json: unknown | null; error: string | null }>,
   pair: string,
   interval: number,
-): Promise<{ bars: Bar[] | null; error: string | null }> {
+): Promise<{ bars: Bar[] | null; error: string | null; closedAt: string | null }> {
   const response = await read(`${KRAKEN}/OHLC?pair=${pair}&interval=${interval}`);
-  if (!response.json) return { bars: null, error: response.error };
+  if (!response.json) return { bars: null, error: response.error, closedAt: null };
   const parsed = parseOhlc(response.json);
-  if ("error" in parsed) return { bars: null, error: parsed.error };
-  return { bars: parsed.bars, error: null };
+  if ("error" in parsed) return { bars: null, error: parsed.error, closedAt: null };
+  return { bars: parsed.bars, error: null, closedAt: ohlcLastClosedAt(response.json, interval) };
 }
 
 function createGate(gapMs: number, sleep: (ms: number) => Promise<void>, now: () => number) {

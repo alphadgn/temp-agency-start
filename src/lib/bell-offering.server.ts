@@ -51,10 +51,13 @@ export async function recordBellOffering(input: {
   readonly payload: unknown;
   readonly nowIso: string;
 }): Promise<void> {
+  const { loadBlockedFindingKeys } = await import("@/lib/scan-research.server");
+  if ((await loadBlockedFindingKeys()).has(input.findingKey)) throw new Error("A stricken finding cannot be offered again.");
   const filing = chiefPassFiling(input);
   const session = sessionOf(input.slotKey);
   const bellAt = bellAtOf(input.slotKey);
   const window = filedOfferingWindow(input.nowIso, session, bellAt);
+  if (Date.parse(input.nowIso) >= Date.parse(window.end)) throw new Error("The offering window has ended.");
   const presentation = offeringVisibility(Date.parse(input.nowIso), window);
   const client = await db();
   const prior = await client

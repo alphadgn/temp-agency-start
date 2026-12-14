@@ -187,12 +187,20 @@ describe("pipeline roles and runtime data", () => {
     expect(sql).toContain("runtime records are not deleted");
     const journal = readFileSync(new URL("../../../drizzle/migrations/meta/_journal.json", import.meta.url), "utf8");
     expect(journal).toContain("0067_bell_scan_runtime");
-    const schedule = readFileSync(new URL("../../../drizzle/migrations/0071_offering_age_and_bell_schedule.sql", import.meta.url), "utf8");
+    const schedule = readFileSync(new URL("../../../drizzle/migrations/0074_offering_age_and_bell_schedule.sql", import.meta.url), "utf8");
     expect(schedule).toContain("ADD COLUMN IF NOT EXISTS age_stamp text");
     expect(schedule).toContain("cron.unschedule('temp-agency-chief-of-staff-relay')");
     expect(schedule).toContain("'20,50 6,7,13,14 * * *'");
     expect(schedule).not.toContain("0 0,6,12,18 * * *");
-    expect(journal).toContain("0071_offering_age_and_bell_schedule");
+    expect(journal).toContain("0071_trade_ideas_and_scan_run_attempts");
+    expect(journal).toContain("0074_offering_age_and_bell_schedule");
+    expect(journal).not.toContain("0071_offering_age_and_bell_schedule");
+    const relay = readFileSync(new URL("../../routes/api/public/cron/chief-of-staff-relay.ts", import.meta.url), "utf8");
+    const bellRoute = readFileSync(new URL("../../routes/api/public/cron/bell-scans.ts", import.meta.url), "utf8");
+    expect(relay).toContain("wakeBellScan");
+    expect(bellRoute).toContain("wakeBellScan");
+    expect(relay).not.toContain("runThinkTankCycleIfDue");
+    expect(bellRoute).not.toContain("runThinkTankCycleIfDue");
     const merged = mergeOfferingAmendment(
       { rationale: "Public marks.", presentations: [{ mode: "paper" }], payload: { asset: "BTC" } },
       { version: 1, note: "Tighten the stop", at: "2026-12-14T08:00:00.000Z", role: "chief_of_staff" },
@@ -273,7 +281,10 @@ describe("pipeline roles and runtime data", () => {
     expect(scan).not.toContain("recordBellOffering");
     const cycle = readFileSync(new URL("../../lib/think-tank-cycle.server.ts", import.meta.url), "utf8");
     expect(cycle).toContain("recordBellOffering");
-    expect(cycle).toContain("dueBellScan");
+    expect(cycle).toContain("dueBell");
+    expect(cycle).toContain("outside_window");
+    expect(cycle).toContain("resume");
     expect(cycle).toContain("chiefPass");
+    expect(cycle).not.toContain("dueBellScan");
   });
 });

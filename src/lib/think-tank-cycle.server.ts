@@ -7,7 +7,7 @@
 import { createHmac } from "node:crypto";
 
 import { assembleBellStages, emptyScanFacts, type ScanStageFacts } from "@/domain/bell-pipeline";
-import { dueBellScan } from "@/domain/bell-scans";
+import { dueBell } from "@/domain/bell-run";
 import { emptyStages, scoreShadowIndicators, shadowInputsFromConditions, type IndicatorShadowInput } from "@/domain/muse-qc";
 
 export interface CycleRunResult {
@@ -56,7 +56,7 @@ export async function dispatchMuseCycleWebhook(
   }
 }
 
-async function defaultIo(): Promise<ThinkTankCycleIO> {
+async function defaultIo(maxPairs?: number): Promise<ThinkTankCycleIO> {
   const store = await import("@/lib/think-tank-store.server");
   return {
     async findCycle(slotKey) {
@@ -67,7 +67,7 @@ async function defaultIo(): Promise<ThinkTankCycleIO> {
     updateCycle: (id, patch) => store.updateCycle(id, patch),
     async runMarket(now, slot) {
       const { runMarketConditions } = await import("@/lib/market-conditions.server");
-      const result = await runMarketConditions(now, { slot });
+      const result = await runMarketConditions(now, { slot, ...(maxPairs ? { maxPairs } : {}) });
       return { ran: result.ran, errors: result.errors, complete: result.complete, facts: result.facts };
     },
     async recordOutcome(input) {
@@ -83,17 +83,17 @@ async function defaultIo(): Promise<ThinkTankCycleIO> {
   };
 }
 
-export async function runThinkTankCycleIfDue(now = Date.now(), io?: ThinkTankCycleIO): Promise<CycleRunResult> {
-  const due = dueBellScan(now);
+export async function runThinkTankCycleIfDue(now = Date.now(), io?: ThinkTankCycleIO, opts: { resume?: boolean; maxPairs?: number } = {}): Promise<CycleRunResult> {
+  const due = dueBell(now);
   if (!due) return { ran: false, slot: "", status: "outside_window", errors: [], webhookSent: false };
   const slot = due;
   const sourceSlot = slot.slotKey;
-  const port = io ?? (await defaultIo());
+  const port = io ?? (await defaultIo(opts.maxPairs));
   const existing = await port.findCycle(slot.slotKey);
-  if (existing) return { ran: false, slot: slot.slotKey, status: existing.status, errors: [], webhookSent: false };
+  if (existing && (!opts.resume || (existing.status !== "running" && existing.status !== "failed"))) return { ran: false, slot: slot.slotKey, status: existing.status, errors: [], webhookSent: false };
 
   const at = new Date(now).toISOString();
-  const inserted = await port.insertCycle({
+  const inserted = existing ? { id: existing.id } : await port.insertCycle({
     slot_key: slot.slotKey,
     scheduled_for: slot.bellAt,
     started_at: at,
@@ -111,6 +111,12 @@ export async function runThinkTankCycleIfDue(now = Date.now(), io?: ThinkTankCyc
 
   try {
     const market = await port.runMarket(now, sourceSlot);
+    if (!market.complete) {
+      const status = market.ran ? "running" : "failed";
+      await port.updateCycle(inserted.id, { status, report_summary: "The scan is incomplete; the next attempt resumes stored progress.",
+        completed_at: status === "failed" ? at : null });
+      return { ran: true, slot: slot.slotKey, status, errors: market.errors, webhookSent: false };
+    }
     const rows = await port.indicatorRows(sourceSlot);
     const samples: IndicatorShadowInput[] = shadowInputsFromConditions(rows);
     const scorecard = scoreShadowIndicators(samples, 0, at);
@@ -132,7 +138,13 @@ export async function runThinkTankCycleIfDue(now = Date.now(), io?: ThinkTankCyc
     }
     const errors = [...market.errors];
     try {
-      await port.recordOutcome({ slotKey: sourceSlot, at, chiefPass: assembled.chiefPass, facts, onTime: true });
+      await port.recordOutcome({
+        slotKey: sourceSlot,
+        at,
+        chiefPass: assembled.chiefPass,
+        facts,
+        onTime: now <= Date.parse(slot.bellAt),
+      });
     } catch (error) {
       errors.push(error instanceof Error ? error.message : "Outcome learning did not record.");
     }

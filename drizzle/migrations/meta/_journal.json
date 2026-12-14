@@ -502,8 +502,29 @@
     {
       "idx": 71,
       "version": "7",
-      "when": 1797171000000,
-      "tag": "0071_offering_age_and_bell_schedule",
+      "when": 1797202675959,
+      "tag": "0071_trade_ideas_and_scan_run_attempts",
+      "breakpoints": true
+    },
+    {
+      "idx": 72,
+      "version": "7",
+      "when": 1797204343633,
+      "tag": "0072_capture_desk_trade_ideas_and_bind_paper_credits",
+      "breakpoints": true
+    },
+    {
+      "idx": 73,
+      "version": "7",
+      "when": 1797204602922,
+      "tag": "0073_claim_bell_scan_attempt_and_short_direction",
+      "breakpoints": true
+    },
+    {
+      "idx": 74,
+      "version": "7",
+      "when": 1797205000000,
+      "tag": "0074_offering_age_and_bell_schedule",
       "breakpoints": true
     }
   ]

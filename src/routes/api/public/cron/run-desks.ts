@@ -41,6 +41,14 @@ export const Route = createFileRoute("/api/public/cron/run-desks")({
         const { runScheduledAgents } = await import("@/lib/agent-schedule.server");
 
         const now = Date.now();
+        // Bell recovery uses the same claimed, bounded path as the separate bell schedule.
+        try {
+          const { wakeBellScan } = await import("@/lib/bell-run.server");
+          await wakeBellScan(now, "desk_recovery");
+        } catch (e) {
+          console.error("[bell-scan]", e instanceof Error ? e.message : "Bell recovery failed");
+        }
+
         const url = new URL(request.url);
         const origin = `${url.protocol}//${url.host}`;
 
@@ -129,24 +137,6 @@ export const Route = createFileRoute("/api/public/cron/run-desks")({
           await runCategoryHealthIfDue(now);
         } catch (e) {
           console.error("[category-health]", e instanceof Error ? e.message : e);
-        }
-
-        // Think Tank cycle: 10 minutes before the London and New York bells, once per slot,
-        // including weekends and holidays. A slot that already exists does not scan again.
-        // The offering is filed at the Chief pass. Never places.
-        try {
-          const { runThinkTankCycleIfDue } = await import("@/lib/think-tank-cycle.server");
-          const cycle = await runThinkTankCycleIfDue(now);
-          if (cycle.ran || cycle.errors.length) {
-            const { logSystemEvent } = await import("@/lib/admin.server");
-            await logSystemEvent(
-              "think-tank-cycle",
-              cycle.errors.length === 0 && cycle.status !== "failed",
-              `${cycle.slot} ${cycle.status}`,
-            );
-          }
-        } catch (e) {
-          console.error("[think-tank-cycle]", e instanceof Error ? e.message : e);
         }
 
         // Current Market Conditions (NFA): once per 4-hour slot, public Kraken data, never places.
