@@ -3280,6 +3280,36 @@ export type Database = {
         }
         Relationships: []
       }
+      roadmap_progress: {
+        Row: {
+          done: boolean
+          item_key: string
+          updated_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          done?: boolean
+          item_key: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          done?: boolean
+          item_key?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "roadmap_progress_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       robinhood_credentials: {
         Row: {
           account_label: string

@@ -533,6 +533,13 @@
       "when": 1797256826981,
       "tag": "0075_intern_feed_and_equity_conditions",
       "breakpoints": true
+    },
+    {
+      "idx": 76,
+      "version": "7",
+      "when": 1797354663854,
+      "tag": "0076_trading_roadmap_progress",
+      "breakpoints": true
     }
   ]
 }
