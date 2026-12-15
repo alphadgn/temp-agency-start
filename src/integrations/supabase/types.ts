@@ -329,6 +329,40 @@ export type Database = {
         }
         Relationships: []
       }
+      ai_model_checks: {
+        Row: {
+          active_model: string
+          catalog: NonNullable<Json>
+          checked_at: string
+          configured_model: string
+          configured_served: boolean | null
+          error: string | null
+          id: string
+          latest_model: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          active_model: string
+          catalog?: NonNullable<Json>
+          checked_at?: string
+          configured_model: string
+          configured_served?: boolean | null
+          error?: string | null
+          id?: string
+          latest_model?: string | null
+        }
+        Update: {
+          active_model?: string
+          catalog?: NonNullable<Json>
+          checked_at?: string
+          configured_model?: string
+          configured_served?: boolean | null
+          error?: string | null
+          id?: string
+          latest_model?: string | null
+        }
+        Relationships: []
+      }
       app_controls: {
         Row: {
           active: boolean

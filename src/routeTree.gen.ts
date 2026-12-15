@@ -41,6 +41,7 @@ import { Route as AuthenticatedRobinhoodRouteImport } from './routes/_authentica
 import { Route as AuthenticatedStartRouteImport } from './routes/_authenticated/start'
 import { Route as AuthenticatedThinkTankReportsRouteImport } from './routes/_authenticated/think-tank-reports'
 import { Route as AuthenticatedTradesRouteImport } from './routes/_authenticated/trades'
+import { Route as AuthenticatedTradingRoadmapRouteImport } from './routes/_authenticated/trading-roadmap'
 import { Route as AuthenticatedTrainingRouteImport } from './routes/_authenticated/training'
 import { Route as AuthenticatedWalletRouteImport } from './routes/_authenticated/wallet'
 import { Route as ApiHelpDeskRouteImport } from './routes/api/help-desk'
@@ -234,6 +235,12 @@ const AuthenticatedTradesRoute = AuthenticatedTradesRouteImport.update({
   path: '/trades',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const AuthenticatedTradingRoadmapRoute =
+  AuthenticatedTradingRoadmapRouteImport.update({
+    id: '/trading-roadmap',
+    path: '/trading-roadmap',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
 const AuthenticatedTrainingRoute = AuthenticatedTrainingRouteImport.update({
   id: '/training',
   path: '/training',
@@ -411,6 +418,7 @@ export interface FileRoutesByFullPath {
   '/start': typeof AuthenticatedStartRoute
   '/think-tank-reports': typeof AuthenticatedThinkTankReportsRoute
   '/trades': typeof AuthenticatedTradesRoute
+  '/trading-roadmap': typeof AuthenticatedTradingRoadmapRoute
   '/training': typeof AuthenticatedTrainingRoute
   '/wallet': typeof AuthenticatedWalletRoute
   '/api/help-desk': typeof ApiHelpDeskRoute
@@ -471,6 +479,7 @@ export interface FileRoutesByTo {
   '/start': typeof AuthenticatedStartRoute
   '/think-tank-reports': typeof AuthenticatedThinkTankReportsRoute
   '/trades': typeof AuthenticatedTradesRoute
+  '/trading-roadmap': typeof AuthenticatedTradingRoadmapRoute
   '/training': typeof AuthenticatedTrainingRoute
   '/wallet': typeof AuthenticatedWalletRoute
   '/api/help-desk': typeof ApiHelpDeskRoute
@@ -533,6 +542,7 @@ export interface FileRoutesById {
   '/_authenticated/start': typeof AuthenticatedStartRoute
   '/_authenticated/think-tank-reports': typeof AuthenticatedThinkTankReportsRoute
   '/_authenticated/trades': typeof AuthenticatedTradesRoute
+  '/_authenticated/trading-roadmap': typeof AuthenticatedTradingRoadmapRoute
   '/_authenticated/training': typeof AuthenticatedTrainingRoute
   '/_authenticated/wallet': typeof AuthenticatedWalletRoute
   '/api/help-desk': typeof ApiHelpDeskRoute
@@ -595,6 +605,7 @@ export interface FileRouteTypes {
     | '/start'
     | '/think-tank-reports'
     | '/trades'
+    | '/trading-roadmap'
     | '/training'
     | '/wallet'
     | '/api/help-desk'
@@ -655,6 +666,7 @@ export interface FileRouteTypes {
     | '/start'
     | '/think-tank-reports'
     | '/trades'
+    | '/trading-roadmap'
     | '/training'
     | '/wallet'
     | '/api/help-desk'
@@ -716,6 +728,7 @@ export interface FileRouteTypes {
     | '/_authenticated/start'
     | '/_authenticated/think-tank-reports'
     | '/_authenticated/trades'
+    | '/_authenticated/trading-roadmap'
     | '/_authenticated/training'
     | '/_authenticated/wallet'
     | '/api/help-desk'
@@ -1002,6 +1015,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedTradesRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/trading-roadmap': {
+      id: '/_authenticated/trading-roadmap'
+      path: '/trading-roadmap'
+      fullPath: '/trading-roadmap'
+      preLoaderRoute: typeof AuthenticatedTradingRoadmapRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/training': {
       id: '/_authenticated/training'
       path: '/training'
@@ -1216,6 +1236,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedStartRoute: typeof AuthenticatedStartRoute
   AuthenticatedThinkTankReportsRoute: typeof AuthenticatedThinkTankReportsRoute
   AuthenticatedTradesRoute: typeof AuthenticatedTradesRoute
+  AuthenticatedTradingRoadmapRoute: typeof AuthenticatedTradingRoadmapRoute
   AuthenticatedTrainingRoute: typeof AuthenticatedTrainingRoute
   AuthenticatedWalletRoute: typeof AuthenticatedWalletRoute
   AuthenticatedAdminRiskReviewRoute: typeof AuthenticatedAdminRiskReviewRoute
@@ -1249,6 +1270,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedStartRoute: AuthenticatedStartRoute,
   AuthenticatedThinkTankReportsRoute: AuthenticatedThinkTankReportsRoute,
   AuthenticatedTradesRoute: AuthenticatedTradesRoute,
+  AuthenticatedTradingRoadmapRoute: AuthenticatedTradingRoadmapRoute,
   AuthenticatedTrainingRoute: AuthenticatedTrainingRoute,
   AuthenticatedWalletRoute: AuthenticatedWalletRoute,
   AuthenticatedAdminRiskReviewRoute: AuthenticatedAdminRiskReviewRoute,

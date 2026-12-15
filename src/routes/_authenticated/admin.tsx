@@ -3,6 +3,7 @@ import { KnowledgeBaseAdmin } from "@/components/KnowledgeBaseAdmin";
 import { MuseQcAdmin } from "@/components/MuseQcAdmin";
 import { StrategyReportsAdmin } from "@/components/StrategyReportsAdmin";
 import { V14ResearchAdmin } from "@/components/V14ResearchAdmin";
+import { AiModelPanel } from "@/components/AiModelPanel";
 import { Benchmark72hPanel } from "@/components/Benchmark72hPanel";
 import { PromotionBenchmarkPanel } from "@/components/PromotionBenchmarkPanel";
 import { AdminCategoryHealth } from "@/components/CategoryHealthPanel";
@@ -119,6 +120,7 @@ function AdminPage() {
       <p className="mt-1 font-mono text-xs text-ink-muted">
         Signed in as {staff.role}. Read-only for holders' accounts: staff cannot place, approve or cancel trades, change strategies or move funds.
       </p>
+      {staff.role !== "support" && <AiModelPanel />}
       <nav className="mt-4 flex flex-wrap gap-2">
         {tabs.map((t) => (
           <button key={t} type="button" onClick={() => setTab(t)} className={`stencil border-2 border-line px-3 py-1 ${tab === t ? "bg-lime" : "bg-bg-raised"}`}>

@@ -125,3 +125,15 @@ Decisions recorded: bell times stay (London 07:50, New York 09:20 local); paper 
 - [ ] Publish, then confirm the first scheduled run files both feed reports from the live server (Robinhood's public data is not an official feed; if it refuses the live server every stock reads unavailable)
 - [ ] Not built, needs the owner's decision: stock setups in the bell offering, Muse review and paper qualification (today they are display research only)
 - [ ] Signed-in check of the new sections (needs the owner's wallet session)
+
+## Trading Roadmap (owner directive 2026-12-15)
+- [x] `/trading-roadmap` Agency tab, 15 stages in three phases, expandable, links to existing screens only
+- [x] Per-holder saved ticks (`roadmap_progress`, 0076), owner read only, server writes; anonymous read and write refused (checked)
+- [x] Readiness from the 13 December audit, separate from ticks; qualification and first live execution locked
+- [ ] Owner check on the real signed-in page (the wallet gate stops the sandbox): tick, refresh, sign in again
+- [ ] Readiness is static audit data: replace labels with live checks stage by stage as each capability is verified
+
+## AI model (2026-12-15)
+- [x] Help Desk and risk review call the model from `resolveGptModel` (default GPT-6.3 Astra, fallback GPT-6 Astra, optional `OPENAI_CHAT_MODEL`)
+- [x] Daily catalogue check, admin notification for a newer or unserved model, Admin console panel with Check now
+- [ ] First stored check and the admin panel on the published site (runs after publish)

@@ -180,7 +180,8 @@ export function filterSuggestions(list: readonly Suggestion[], ctx: SuggestionCo
 
 /* ------------------------------------------------------- stored review */
 
-export const MODEL = "openai/gpt-6-astra";
+/** The default review model; the model actually called comes from `resolveGptModel` and is stored on each review. */
+export { DEFAULT_GPT_MODEL as MODEL } from "@/domain/ai-model";
 
 export const reviewSchema = z.object({
   exposureSummary: z.string().min(1),

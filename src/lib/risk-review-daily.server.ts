@@ -14,7 +14,6 @@ type Input = { tempId: number | null; strategyId: string | null; notes: string }
 export async function produceAndSave(userId: string, input: Input, trigger: "auto" | "override") {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
   const { reviewFor } = await import("@/lib/risk-review.server");
-  const { MODEL } = await import("@/domain/risk-review");
   // Every read inside reviewFor is filtered to this holder's user id.
   const result = await reviewFor(supabaseAdmin, userId, input);
   if (!result.ok) return result;
@@ -24,7 +23,7 @@ export async function produceAndSave(userId: string, input: Input, trigger: "aut
       user_id: userId,
       temp_id: input.tempId,
       strategy_id: input.strategyId,
-      model: MODEL,
+      model: result.model,
       input_summary: { ...result.scrubbed, trigger } as never,
       review: result.review as never,
     })
@@ -36,7 +35,7 @@ export async function produceAndSave(userId: string, input: Input, trigger: "aut
     const { notify } = await import("@/lib/notify.server");
     await notify(userId, { event: { kind: "risk_review" }, title: trigger === "auto" ? "Your daily risk review is ready" : "Risk review ready", body: "Open Admin, Risk settings & daily review to read it.", link: "/admin/risk-review#suggestions", dedupeKey: `risk-review:${row.id}` });
   }
-  return { ok: true as const, id: row.id, createdAt: row.created_at, scrubbed: result.scrubbed, review: result.review };
+  return { ok: true as const, id: row.id, createdAt: row.created_at, scrubbed: result.scrubbed, review: result.review, model: result.model };
 }
 
 /** Holders whose newest review is 24 hours old (or who have none), reviewed in turn. */

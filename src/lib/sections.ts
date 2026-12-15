@@ -55,6 +55,7 @@ export const SECTIONS: Record<
       { label: "Trading Configuration", to: "/live-trading" },
       { label: "Strategy", to: "/strategy", menu: "strategy-sources" },
       { label: "The Floor", to: "/floor" },
+      { label: "Trading Roadmap", to: "/trading-roadmap" },
       { label: "Agency Settings", to: "/agency" },
     ],
   },

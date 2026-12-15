@@ -29,7 +29,8 @@ export type NotifyEvent =
   | { kind: "risk_review" }
   | { kind: "category_failing" }
   | { kind: "trading_stopped" }
-  | { kind: "market_conditions" };
+  | { kind: "market_conditions" }
+  | { kind: "ai_model" };
 
 export function severityOf(e: NotifyEvent): Severity {
   switch (e.kind) {
@@ -50,6 +51,8 @@ export function severityOf(e: NotifyEvent): Severity {
     case "trading_stopped":
       return "critical";
     case "market_conditions":
+      return "market";
+    case "ai_model":
       return "market";
   }
 }
