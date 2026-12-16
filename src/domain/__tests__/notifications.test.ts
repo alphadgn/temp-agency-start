@@ -20,9 +20,8 @@ describe("notification severities", () => {
     expect(severityOf({ kind: "fill_sell", mode: "live", reason: "target" })).toBe("live_low");
     expect(severityOf({ kind: "proposal", mode: "live" })).toBe("live_low");
   });
-  it("live severe: a stop-loss sale and a category turning Failing", () => {
+  it("live severe: a stop-loss sale", () => {
     expect(severityOf({ kind: "fill_sell", mode: "live", reason: "stop" })).toBe("live_severe");
-    expect(severityOf({ kind: "category_failing" })).toBe("live_severe");
   });
   it("critical: unprotected positions and exits failing 3+ times", () => {
     expect(severityOf({ kind: "unprotected" })).toBe("critical");
@@ -65,13 +64,14 @@ describe("notification severities", () => {
     expect(thinkTankCycleNotice("london", null, "s").body).toBe("The London scan is complete. Informational only. No order was placed.");
   });
 
-  it("the retired daily risk review notice is shown to nobody; market updates stay admin-only; cycle reports are not hidden", () => {
+  it("retired daily risk and Category health notices are hidden; market updates stay admin-only; cycle reports remain visible", () => {
     const feed = [
       { id: "1", kind: "risk_review", link: "/admin/risk-review#suggestions" },
       { id: "2", kind: "market_conditions", link: "/risk-review#market-conditions" },
       { id: "3", kind: "proposal", link: "/dashboard#proposals" },
       { id: "4", kind: "other", link: "/risk-review" },
       { id: "5", kind: "think_tank_cycle", link: "/think-tank-reports#london-reports" },
+      { id: "6", kind: "category_failing", link: "/strategy" },
     ];
     expect(filterVisibleNotifications(feed, null).map((x) => x.id)).toEqual(["3", "5"]);
     expect(filterVisibleNotifications(feed, "support").map((x) => x.id)).toEqual(["3", "5"]);

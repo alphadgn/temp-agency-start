@@ -7,7 +7,7 @@ import { thinkTankReportHref } from "./notification-routing";
  *
  * paper       green   anything on paper
  * live_low    yellow  live, low priority (a buy filled, a take-profit, a proposal)
- * live_severe orange  live, severe (a stop-loss sold, a category turned Failing)
+ * live_severe orange  live, severe (a stop-loss sold)
  * market      deep orange, ringed: Current Market Conditions update (NFA)
  * critical    red     an unprotected live position, an exit that failed 3+ times, or trading stopped (kill switch)
  * think_tank_london / think_tank_new_york  Think Tank Cycle Reports, one group per session, never mixed with trade alerts
@@ -33,7 +33,6 @@ export type NotifyEvent =
   | { kind: "unprotected" }
   | { kind: "proposal"; mode: "live" | "paper" }
   | { kind: "think_tank_cycle"; session: BellSession }
-  | { kind: "category_failing" }
   | { kind: "trading_stopped" }
   | { kind: "market_conditions" }
   | { kind: "ai_model" };
@@ -52,8 +51,6 @@ export function severityOf(e: NotifyEvent): Severity {
       return e.mode === "paper" ? "paper" : "live_low";
     case "think_tank_cycle":
       return e.session === "london" ? "think_tank_london" : "think_tank_new_york";
-    case "category_failing":
-      return "live_severe";
     case "trading_stopped":
       return "critical";
     case "market_conditions":
@@ -88,8 +85,8 @@ export function thinkTankCycleNotice(session: BellSession, filed: number | null,
   };
 }
 
-/** Kinds no longer sent. The daily risk review notice was replaced by Think Tank Cycle Reports on 2026-12-16; stored rows stay but are not shown. */
-export const RETIRED_NOTIFICATION_KINDS: readonly string[] = ["risk_review"];
+/** Kinds no longer sent. Stored rows stay for the audit record but are not shown. */
+export const RETIRED_NOTIFICATION_KINDS: readonly string[] = ["risk_review", "category_failing"];
 
 /** Admin-only notices: market updates and links into the admin risk settings screen. */
 export function isAdminOnlyNotification(item: { readonly kind: string; readonly link: string | null }): boolean {
