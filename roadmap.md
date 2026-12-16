@@ -142,4 +142,4 @@ Decisions recorded: bell times stay (London 07:50, New York 09:20 local); paper 
 - [x] Daily risk review notice removed; London and New York cycle report notices sent when the Chief files the cycle
 - [x] Own notification groups per session, reports page split into London and New York
 - [ ] First real notice (next bell after publish) and the signed-in drawer and page, not checked in the sandbox
-- [ ] Audience: admins only until the owner answers (admins vs holders with 10+ TEMPs)
+- [x] Audience: admins plus holders with 10+ TEMPs (owner answer)

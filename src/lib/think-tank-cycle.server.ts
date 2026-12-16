@@ -7,7 +7,7 @@
 import { createHmac } from "node:crypto";
 
 import type { BellSession } from "@/domain/bell-scans";
-import { emptyStages, preMuseStages, scoreShadowIndicators, shadowInputsFromConditions, thinkTankCycleSlot, type IndicatorShadowInput } from "@/domain/muse-qc";
+import { THINK_TANK_REPORT_MIN_TEMPS, thinkTankReportAudience, emptyStages, preMuseStages, scoreShadowIndicators, shadowInputsFromConditions, thinkTankCycleSlot, type IndicatorShadowInput } from "@/domain/muse-qc";
 
 export interface CycleRunResult {
   readonly ran: boolean;
@@ -77,7 +77,10 @@ async function defaultIo(maxPairs?: number): Promise<ThinkTankCycleIO> {
       const { notify } = await import("@/lib/notify.server");
       const filed = await supabaseAdmin.from("think_tank_offerings").select("id", { count: "exact", head: true }).eq("slot_key", slotKey);
       const notice = thinkTankCycleNotice(session, filed.error ? null : filed.count, slotKey);
-      for (const userId of await adminAndSuperAdminUserIds()) {
+      // Last recorded counts only: no chain read and no ownership update from a notice.
+      const holders = await supabaseAdmin.from("holder_ownership_state").select("user_id,held_count").gte("held_count", THINK_TANK_REPORT_MIN_TEMPS).order("user_id").limit(1000);
+      if (holders.error) console.error("[think-tank-cycle notice]", "Holder counts could not be read; staff only.");
+      for (const userId of thinkTankReportAudience(await adminAndSuperAdminUserIds(), holders.data ?? [])) {
         await notify(userId, { event: { kind: "think_tank_cycle", session }, ...notice });
       }
     },

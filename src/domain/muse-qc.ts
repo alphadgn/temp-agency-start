@@ -418,6 +418,22 @@ export function canViewThinkTankReports(input: {
   return input.heldTemps >= THINK_TANK_REPORT_MIN_TEMPS;
 }
 
+/**
+ * Who is told a cycle report is ready: admins, plus holders whose last recorded
+ * count is at least the page minimum. An unread count (null) is never treated
+ * as holding. The page itself still checks ownership when it is opened.
+ */
+export function thinkTankReportAudience(
+  staffIds: Iterable<string>,
+  holdings: readonly { readonly user_id: string; readonly held_count: number | null }[],
+): string[] {
+  const ids = new Set<string>(staffIds);
+  for (const row of holdings) {
+    if (row.held_count !== null && Number.isFinite(row.held_count) && row.held_count >= THINK_TANK_REPORT_MIN_TEMPS) ids.add(row.user_id);
+  }
+  return [...ids];
+}
+
 export const MUSE_READ_TOOLS = [
   "list_think_tank_cycles",
   "get_think_tank_cycle",
