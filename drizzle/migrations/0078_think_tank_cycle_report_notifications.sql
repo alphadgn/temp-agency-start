@@ -1,0 +1,2 @@
+ALTER TABLE public.notifications DROP CONSTRAINT IF EXISTS notifications_severity_check;
+ALTER TABLE public.notifications ADD CONSTRAINT notifications_severity_check CHECK (severity IN ('paper','live_low','live_severe','critical','market','think_tank_london','think_tank_new_york'));

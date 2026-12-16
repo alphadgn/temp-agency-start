@@ -35,6 +35,8 @@ const FILL: Record<Severity, string> = {
   live_low: "bg-sev-low text-ink",
   paper: "bg-sev-paper text-paper",
   market: "bg-sev-market text-paper ring-2 ring-sev-market ring-offset-2 ring-offset-paper",
+  think_tank_london: "bg-ink text-paper",
+  think_tank_new_york: "bg-paper text-ink",
 };
 const KEY = ["notifications-unread"] as const;
 
@@ -188,7 +190,7 @@ export function FloatingNotifications() {
             setOpen((v) => !v);
           }}
           className={cn("hard relative grid size-[52px] place-items-center rounded-full border-2 border-line p-0 sm:size-[60px]", FILL[top], top === "critical" && "sev-pulse")}>
-          {canViewReview && unread.some((u) => u.severity === "market" || u.kind === "risk_review") ? <RefreshCw className="size-6" /> : <Bell className="size-6" />}
+          {canViewReview && unread.some((u) => u.severity === "market") ? <RefreshCw className="size-6" /> : <Bell className="size-6" />}
         </Button>
         <div className="pointer-events-none absolute inset-0">
           {badges.map(({ severity, count }, i) => <Button key={severity} type="button" style={ARC[i % ARC.length]} aria-label={`${count} unread ${SEVERITY_LABEL[severity]} notifications`}

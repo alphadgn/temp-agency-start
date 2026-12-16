@@ -30,11 +30,7 @@ export async function produceAndSave(userId: string, input: Input, trigger: "aut
     .select("id,created_at")
     .single();
   if (error) return { ok: false as const, error: "The review was produced but could not be saved." };
-  const { adminAndSuperAdminUserIds } = await import("@/lib/admin.server");
-  if ((await adminAndSuperAdminUserIds()).has(userId)) {
-    const { notify } = await import("@/lib/notify.server");
-    await notify(userId, { event: { kind: "risk_review" }, title: trigger === "auto" ? "Your daily risk review is ready" : "Risk review ready", body: "Open Admin, Risk settings & daily review to read it.", link: "/admin/risk-review#suggestions", dedupeKey: `risk-review:${row.id}` });
-  }
+  // No notification: the review is read on the admin screen. Think Tank Cycle Reports replaced the notice on 2026-12-16.
   return { ok: true as const, id: row.id, createdAt: row.created_at, scrubbed: result.scrubbed, review: result.review, model: result.model };
 }
 

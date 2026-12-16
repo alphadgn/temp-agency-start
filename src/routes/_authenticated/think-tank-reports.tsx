@@ -2,14 +2,16 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 
+import { BELL_SESSIONS, BELL_SESSION_LABEL, bellSessionOfSlot } from "@/domain/bell-scans";
+import { THINK_TANK_REPORT_ANCHOR } from "@/domain/notification-routing";
 import { THINK_TANK_STAGES, stageLabel, validateLiveIndicatorScorecard, type LiveIndicatorScorecard, type StageMap } from "@/domain/muse-qc";
 import { listThinkTankReports } from "@/lib/think-tank-reports.functions";
 
 export const Route = createFileRoute("/_authenticated/think-tank-reports")({
   head: () => ({
     meta: [
-      { title: "Think Tank cycle reports: TEMP Agency" },
-      { name: "description", content: "Bell-anchored Think Tank scans for staff and holders with at least 10 TEMP NFTs." },
+      { title: "Think Tank Cycle Reports: TEMP Agency" },
+      { name: "description", content: "London and New York Think Tank Cycle Reports for staff and holders with at least 10 TEMP NFTs." },
       { name: "robots", content: "noindex" },
     ],
   }),
@@ -81,6 +83,52 @@ function Scorecard({ value }: { value: unknown }) {
   );
 }
 
+function CycleCard({ cycle, verdicts }: { cycle: CycleView; verdicts: RecommendationView[] }) {
+  const session = bellSessionOfSlot(cycle.slotKey);
+  const heading = session ? `${BELL_SESSION_LABEL[session]} report · ${cycle.scheduledFor.slice(0, 10)}` : cycle.slotKey;
+  return (
+    <li className="border-2 border-line bg-bg-raised p-3">
+      <p className="font-mono text-xs text-ink-muted">{cycle.scheduledFor} · {cycle.status}</p>
+      <h3 className="mt-1 text-lg">{heading}</h3>
+      {cycle.reportSummary ? <p className="mt-1 text-sm">{cycle.reportSummary}</p> : null}
+      <ol className="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+        {THINK_TANK_STAGES.map((stage, index) => {
+          const record = cycle.stages?.[stage];
+          return (
+            <li key={stage} className="border border-line bg-paper p-2">
+              <p className="text-[11px] text-ink-muted">{index + 1}</p>
+              <p className="text-sm font-semibold">{stageLabel(stage)}</p>
+              <p className="font-mono text-xs">{record?.status ?? "pending"}</p>
+              {record?.completed_at ? <p className="font-mono text-[11px] text-ink-muted">{record.completed_at}</p> : null}
+              {record?.started_at && !record.completed_at ? <p className="font-mono text-[11px] text-ink-muted">{record.started_at}</p> : null}
+            </li>
+          );
+        })}
+      </ol>
+      <p className="mt-3 font-mono text-xs">Passed {cycle.passedCount} · Sent back {cycle.sentBackCount} · Stricken {cycle.strickenCount}</p>
+      <Scorecard value={cycle.liveIndicatorScorecard} />
+      <ul className="mt-3 space-y-2">
+        {verdicts.map((row) => (
+          <li key={row.id} className="border border-line p-2">
+            <p className="font-mono text-xs text-ink-muted">{row.status} · {row.findingKey}</p>
+            <p className="text-sm font-semibold">{row.title}</p>
+            <p className="text-sm">{row.rationale}</p>
+            {row.status === "sent_back" && row.failCount === 1 ? <p className="stencil mt-1 text-xs">Strike 1/2</p> : null}
+            {row.blockedFromReentry || row.status === "stricken_backtest_only" ? (
+              <p className="mt-1 flex flex-wrap gap-2">
+                <span className="stencil border border-line bg-tie px-2 py-1 text-[11px] text-paper">Strike 2/2</span>
+                <span className="stencil border border-line px-2 py-1 text-[11px]">BLOCKED FROM RE-ENTRY</span>
+                <span className="stencil border border-line px-2 py-1 text-[11px]">PRESERVED IN DB FOR BACKTESTING</span>
+              </p>
+            ) : null}
+            <Scorecard value={row.liveIndicatorScorecard} />
+          </li>
+        ))}
+      </ul>
+    </li>
+  );
+}
+
 function ThinkTankReportsPage() {
   const load = useServerFn(listThinkTankReports);
   const report = useQuery({ queryKey: ["think-tank-reports"], queryFn: () => load(), refetchInterval: 15_000 });
@@ -97,9 +145,10 @@ function ThinkTankReportsPage() {
   }[];
   const current = offerings.filter((row) => row.presentation === "current");
   const archived = offerings.filter((row) => row.presentation === "archive");
+  const other = cycles.filter((cycle) => bellSessionOfSlot(cycle.slotKey) === null);
   return (
     <main className="mx-auto max-w-6xl px-4 py-6">
-      <h1 className="text-[clamp(1.5rem,7vw,1.875rem)]">Think Tank cycle reports</h1>
+      <h1 className="text-[clamp(1.5rem,7vw,1.875rem)]">Think Tank Cycle Reports</h1>
       <p className="mt-1 max-w-3xl text-sm text-ink-muted">
         London opens at 2:50am Eastern and New York at 9:20am Eastern, every day including weekends and holidays. Research, Fact-check, QC, and the Chief of Staff file the offering before the bell. Senior Technical Analyst 1 does not hold that offering. The Senior Technical Advisor reviews after the bell. Informational only.
       </p>
@@ -123,53 +172,37 @@ function ThinkTankReportsPage() {
           ))}
         </ul>
       </section>
-      <ul className="mt-6 space-y-4">
-        {cycles.map((cycle) => {
-          const verdicts = recommendations.filter((row) => row.cycleId === cycle.id);
-          return (
-            <li key={cycle.id} className="border-2 border-line bg-bg-raised p-3">
-              <p className="font-mono text-xs text-ink-muted">{cycle.scheduledFor} · {cycle.status}</p>
-              <h2 className="mt-1 text-lg">{cycle.slotKey}</h2>
-              {cycle.reportSummary ? <p className="mt-1 text-sm">{cycle.reportSummary}</p> : null}
-              <ol className="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
-                {THINK_TANK_STAGES.map((stage, index) => {
-                  const record = cycle.stages?.[stage];
-                  return (
-                    <li key={stage} className="border border-line bg-paper p-2">
-                      <p className="text-[11px] text-ink-muted">{index + 1}</p>
-                      <p className="text-sm font-semibold">{stageLabel(stage)}</p>
-                      <p className="font-mono text-xs">{record?.status ?? "pending"}</p>
-                      {record?.completed_at ? <p className="font-mono text-[11px] text-ink-muted">{record.completed_at}</p> : null}
-                      {record?.started_at && !record.completed_at ? <p className="font-mono text-[11px] text-ink-muted">{record.started_at}</p> : null}
-                    </li>
-                  );
-                })}
-              </ol>
-              <p className="mt-3 font-mono text-xs">Passed {cycle.passedCount} · Sent back {cycle.sentBackCount} · Stricken {cycle.strickenCount}</p>
-              <Scorecard value={cycle.liveIndicatorScorecard} />
-              <ul className="mt-3 space-y-2">
-                {verdicts.map((row) => (
-                  <li key={row.id} className="border border-line p-2">
-                    <p className="font-mono text-xs text-ink-muted">{row.status} · {row.findingKey}</p>
-                    <p className="text-sm font-semibold">{row.title}</p>
-                    <p className="text-sm">{row.rationale}</p>
-                    {row.status === "sent_back" && row.failCount === 1 ? <p className="stencil mt-1 text-xs">Strike 1/2</p> : null}
-                    {row.blockedFromReentry || row.status === "stricken_backtest_only" ? (
-                      <p className="mt-1 flex flex-wrap gap-2">
-                        <span className="stencil border border-line bg-tie px-2 py-1 text-[11px] text-paper">Strike 2/2</span>
-                        <span className="stencil border border-line px-2 py-1 text-[11px]">BLOCKED FROM RE-ENTRY</span>
-                        <span className="stencil border border-line px-2 py-1 text-[11px]">PRESERVED IN DB FOR BACKTESTING</span>
-                      </p>
-                    ) : null}
-                    <Scorecard value={row.liveIndicatorScorecard} />
-                  </li>
-                ))}
+      <nav aria-label="Reports by session" className="mt-6 flex flex-wrap gap-2">
+        {BELL_SESSIONS.map((session) => (
+          <a key={session} href={`#${THINK_TANK_REPORT_ANCHOR[session]}`} className="stencil inline-flex min-h-11 items-center border-2 border-line bg-bg-raised px-3 py-2 text-xs">
+            {BELL_SESSION_LABEL[session]} reports ({cycles.filter((cycle) => bellSessionOfSlot(cycle.slotKey) === session).length})
+          </a>
+        ))}
+      </nav>
+      {BELL_SESSIONS.map((session) => {
+        const rows = cycles.filter((cycle) => bellSessionOfSlot(cycle.slotKey) === session);
+        return (
+          <section key={session} id={THINK_TANK_REPORT_ANCHOR[session]} className="mt-6 scroll-mt-24">
+            <h2 className="text-xl">{BELL_SESSION_LABEL[session]} reports</h2>
+            <p className="mt-1 text-sm text-ink-muted">
+              {session === "london" ? "Scan opens at 2:50am Eastern for the 3:00am Eastern London bell." : "Scan opens at 9:20am Eastern for the 9:30am Eastern New York bell."}
+            </p>
+            {rows.length === 0 ? <p className="mt-2 text-sm">No {BELL_SESSION_LABEL[session]} cycle has been recorded yet.</p> : (
+              <ul className="mt-3 space-y-4">
+                {rows.map((cycle) => <CycleCard key={cycle.id} cycle={cycle} verdicts={recommendations.filter((row) => row.cycleId === cycle.id)} />)}
               </ul>
-            </li>
-          );
-        })}
-      </ul>
-      {cycles.length === 0 ? <p className="mt-4 text-sm">No cycle has been recorded yet.</p> : null}
+            )}
+          </section>
+        );
+      })}
+      {other.length > 0 ? (
+        <section className="mt-6">
+          <h2 className="text-xl">Other cycles</h2>
+          <ul className="mt-3 space-y-4">
+            {other.map((cycle) => <CycleCard key={cycle.id} cycle={cycle} verdicts={recommendations.filter((row) => row.cycleId === cycle.id)} />)}
+          </ul>
+        </section>
+      ) : null}
     </main>
   );
 }

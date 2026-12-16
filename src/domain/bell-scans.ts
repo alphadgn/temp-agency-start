@@ -11,6 +11,15 @@ export const BELL_REVIEW_MAX_MS = 4 * 60 * 1000;
 export const SCANS_ON_WEEKENDS_AND_HOLIDAYS = true;
 
 export type BellSession = "london" | "new_york";
+export const BELL_SESSIONS: readonly BellSession[] = ["london", "new_york"];
+export const BELL_SESSION_LABEL: Record<BellSession, string> = { london: "London", new_york: "New York" };
+
+/** The session a slot key belongs to, or null for a slot that is not a bell scan. */
+export function bellSessionOfSlot(slotKey: string): BellSession | null {
+  if (slotKey.startsWith("london@")) return "london";
+  if (slotKey.startsWith("new_york@")) return "new_york";
+  return null;
+}
 
 export interface BellScan {
   readonly session: BellSession;

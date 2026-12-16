@@ -133,7 +133,7 @@ const D = {
   agency: { label: "Agency Settings", to: "/agency" },
   floor: { label: "The Floor", to: "/floor" },
   reports: {
-    label: "Think Tank Reports",
+    label: "Think Tank Cycle Reports",
     to: "/think-tank-reports",
     note: "Open to staff and to holders of at least 10 TEMPs.",
   },
