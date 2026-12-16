@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import { emptyScanFacts } from "@/domain/bell-pipeline";
 import { dueBell } from "@/domain/bell-run";
+import { thinkTankCycleSlot } from "@/domain/muse-qc";
 import { dispatchMuseCycleWebhook, runThinkTankCycleIfDue, type ThinkTankCycleIO } from "@/lib/think-tank-cycle.server";
 
 const now = Date.parse("2026-12-14T07:51:00.000Z");
@@ -35,6 +36,7 @@ function io(partial: Partial<ThinkTankCycleIO> = {}): ThinkTankCycleIO & { calls
       calls.push("webhook");
       return { sent: true };
     },
+    async notifyReport() {},
   };
   return { calls, ...base, ...partial };
 }
@@ -102,6 +104,26 @@ describe("think tank cycle", () => {
   });
 });
 
+
+describe("cycle report notice", () => {
+  it("sends one notice for the session once the cycle is filed", async () => {
+    const notifyReport = vi.fn(async () => {});
+    const result = await runThinkTankCycleIfDue(now, io({ notifyReport }));
+    expect(result.status).toBe("awaiting_muse");
+    expect(notifyReport).toHaveBeenCalledTimes(1);
+    expect(notifyReport).toHaveBeenCalledWith({ slotKey: thinkTankCycleSlot(now).slotKey, session: "london" });
+  });
+  it("sends nothing for an incomplete scan or a cycle already filed", async () => {
+    const notifyReport = vi.fn(async () => {});
+    await runThinkTankCycleIfDue(now, io({ notifyReport, async runMarket() { return { ran: true, complete: false, errors: [], facts: emptyScanFacts() }; } }));
+    await runThinkTankCycleIfDue(now, io({ notifyReport, async findCycle() { return { id: "cycle-1", status: "awaiting_muse" }; } }), { resume: true });
+    expect(notifyReport).not.toHaveBeenCalled();
+  });
+  it("a notice that fails does not fail the cycle", async () => {
+    const result = await runThinkTankCycleIfDue(now, io({ async notifyReport() { throw new Error("down"); } }));
+    expect(result).toMatchObject({ status: "awaiting_muse", webhookSent: true });
+  });
+});
 
 describe("bell progress recovery", () => {
   it("keeps a partial scan running and never hands it to Muse", async () => {

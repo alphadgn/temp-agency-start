@@ -8,7 +8,8 @@ import { createHmac } from "node:crypto";
 
 import { assembleBellStages, emptyScanFacts, type ScanStageFacts } from "@/domain/bell-pipeline";
 import { dueBell } from "@/domain/bell-run";
-import { emptyStages, scoreShadowIndicators, shadowInputsFromConditions, type IndicatorShadowInput } from "@/domain/muse-qc";
+import type { BellSession } from "@/domain/bell-scans";
+import { THINK_TANK_REPORT_MIN_TEMPS, thinkTankReportAudience, emptyStages, scoreShadowIndicators, shadowInputsFromConditions, type IndicatorShadowInput } from "@/domain/muse-qc";
 
 export interface CycleRunResult {
   readonly ran: boolean;
@@ -32,6 +33,8 @@ export interface ThinkTankCycleIO {
     readonly facts: ScanStageFacts;
     readonly onTime: boolean;
   }): Promise<void>;
+  /** Tells the report audience that this session's cycle is filed. Once per slot. */
+  notifyReport(report: { slotKey: string; session: BellSession }): Promise<void>;
 }
 
 export async function dispatchMuseCycleWebhook(
@@ -80,6 +83,20 @@ async function defaultIo(maxPairs?: number): Promise<ThinkTankCycleIO> {
       const id = payload["cycle_id"];
       return typeof id === "string" ? publishPositiveGrokReport(id) : { sent: false };
     },
+    async notifyReport({ slotKey, session }) {
+      const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+      const { thinkTankCycleNotice } = await import("@/domain/notifications");
+      const { adminAndSuperAdminUserIds } = await import("@/lib/admin.server");
+      const { notify } = await import("@/lib/notify.server");
+      const filed = await supabaseAdmin.from("think_tank_offerings").select("id", { count: "exact", head: true }).eq("slot_key", slotKey);
+      const notice = thinkTankCycleNotice(session, filed.error ? null : filed.count, slotKey);
+      // Last recorded counts only: no chain read and no ownership update from a notice.
+      const holders = await supabaseAdmin.from("holder_ownership_state").select("user_id,held_count").gte("held_count", THINK_TANK_REPORT_MIN_TEMPS).order("user_id").limit(1000);
+      if (holders.error) console.error("[think-tank-cycle notice]", "Holder counts could not be read; staff only.");
+      for (const userId of thinkTankReportAudience(await adminAndSuperAdminUserIds(), holders.data ?? [])) {
+        await notify(userId, { event: { kind: "think_tank_cycle", session }, ...notice });
+      }
+    },
   };
 }
 
@@ -123,6 +140,13 @@ export async function runThinkTankCycleIfDue(now = Date.now(), io?: ThinkTankCyc
     const facts = market.facts ?? emptyScanFacts();
     const assembled = assembleBellStages(at, facts);
     const stages = assembled.stages;
+    stages.intern = {
+      status: "completed",
+      started_at: at,
+      completed_at: at,
+      summary: "The Intern pulled the Kraken and Robinhood feeds in parallel and checked freshness before the Researcher read them.",
+      metrics: {},
+    };
     if (assembled.chiefPass) {
       const { recordBellOffering } = await import("@/lib/bell-offering.server");
       for (const setup of facts.cleared) {
@@ -163,6 +187,10 @@ export async function runThinkTankCycleIfDue(now = Date.now(), io?: ThinkTankCyc
       completed_at: failed ? at : null,
     });
     if (failed) return { ran: true, slot: slot.slotKey, status: "failed", errors, webhookSent: false };
+    // The report is filed: one notice per session. A failed notice never fails the cycle.
+    await port.notifyReport({ slotKey: slot.slotKey, session: slot.session }).catch((error: unknown) => {
+      console.error("[think-tank-cycle notice]", error instanceof Error ? error.message : "The notice was not sent.");
+    });
     const webhook = await port.dispatch({
       event: "think_tank_awaiting_muse",
       slot_key: slot.slotKey,

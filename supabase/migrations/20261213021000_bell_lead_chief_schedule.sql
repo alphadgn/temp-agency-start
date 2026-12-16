@@ -1,4 +1,4 @@
--- Additive. Same bell-lead job as drizzle/migrations/0075_offering_age_and_bell_schedule.sql.
+-- Additive. Same bell-lead job as drizzle/migrations/0079_offering_age_and_bell_schedule.sql.
 -- Unschedule-then-schedule leaves one job. The age column is created if missing.
 
 ALTER TABLE public.think_tank_offerings

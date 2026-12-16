@@ -33,6 +33,9 @@ export interface SignalAdminEvent {
   readonly timeframe: string | null;
   readonly direction: string | null;
   readonly eventType: string | null;
+  readonly exchange: string | null;
+  readonly signalAt: string | null;
+  readonly details: string | null;
 }
 export interface SignalAdminData {
   readonly sources: SignalSourceRow[];
@@ -53,6 +56,7 @@ export const readSignalIntakeAdmin = createServerFn({ method: "GET" })
   .handler(async ({ context }): Promise<SignalAdminData> => {
     await requireAdmin(context);
     const { signalIntakeDb } = await import("@/lib/signal-intake.server");
+    const { signalDetailsText } = await import("@/domain/signal-parse");
     const db = await signalIntakeDb();
     const count = async (status: string | null) => {
       let q = db.from("signal_events").select("id", { count: "exact", head: true });
@@ -64,7 +68,7 @@ export const readSignalIntakeAdmin = createServerFn({ method: "GET" })
     const [sources, keys, events, problem, total, accepted, rejected, quarantined, duplicate] = await Promise.all([
       db.from("signal_sources").select("id,name,enabled").order("sort_order"),
       db.from("signal_webhook_keys").select("id,key_hint,source_id,created_at,revoked_at,last_used_at").order("created_at", { ascending: false }),
-      db.from("signal_events").select("id,received_at,source_id,key_id,status,reason,content_type,body_bytes,raw_body,symbol,timeframe,direction,event_type").order("received_at", { ascending: false }).limit(50),
+      db.from("signal_events").select("id,received_at,source_id,key_id,status,reason,content_type,body_bytes,raw_body,symbol,exchange,timeframe,direction,event_type,signal_at,fields").order("received_at", { ascending: false }).limit(50),
       db.from("signal_events").select("received_at,reason").eq("status", "rejected").order("received_at", { ascending: false }).limit(1),
       count(null), count("accepted"), count("rejected"), count("quarantined"), count("duplicate"),
     ]);
@@ -87,6 +91,7 @@ export const readSignalIntakeAdmin = createServerFn({ method: "GET" })
         id: e.id, receivedAt: e.received_at, sourceId: e.source_id, keyHint: e.key_id ? hints.get(e.key_id) ?? null : null,
         status: e.status, reason: e.reason, contentType: e.content_type, bodyBytes: e.body_bytes, rawBody: e.raw_body,
         symbol: e.symbol, timeframe: e.timeframe, direction: e.direction, eventType: e.event_type,
+        exchange: e.exchange, signalAt: e.signal_at, details: signalDetailsText(e.fields),
       })),
     };
   });

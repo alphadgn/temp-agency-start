@@ -14,9 +14,30 @@ const LEAN: Record<string, string> = {
 };
 const STATE: Record<string, string> = { pass: "pass", fail: "fail", na: "n/a" };
 
+const COPY = {
+  kraken: {
+    id: "market-conditions",
+    title: "Current Market Conditions, NFA",
+    intro:
+      "Every 4 hours the app reads 20 Kraken USD pairs from public candles. The list starts with coins that have a setup, sorted by confidence. One tap shows all 20.",
+    count: 20,
+    others: "coins",
+    source: "Kraken public data was not read.",
+  },
+  robinhood: {
+    id: "stock-conditions",
+    title: "Stocks and ETFs, NFA",
+    intro:
+      "On the same schedule the Intern reads 10 US stocks and ETFs from Robinhood's public market data and the Researcher runs the same gates. Stocks trade about 6.5 hours a day, so the 4h base uses session bars built from closed regular-session hour bars, and the comparison baseline is SPY. Outside market hours the quote is old, so the spread gate fails closed and no setup is named. Costs use the scan's standard 0.80% round trip. One tap shows all 10.",
+    count: 10,
+    others: "symbols",
+    source: "Robinhood public data was not read.",
+  },
+} as const;
+
 /**
- * Mobile-first reading of the 20-pair scan. Setups only until the holder
- * asks for the full list. Kraken colour comes from VenueSurface.
+ * Mobile-first reading of one venue's scan. Setups only until the holder
+ * asks for the full list. Venue colour comes from VenueSurface.
  */
 export function MarketConditionsList({
   rows,
@@ -24,13 +45,16 @@ export function MarketConditionsList({
   error,
   onRefresh,
   notice,
+  venue = "kraken",
 }: {
   rows: readonly ScanListRow[];
   busy?: boolean;
   error?: string | null;
   onRefresh?: () => void;
   notice?: string | null;
+  venue?: "kraken" | "robinhood";
 }) {
+  const copy = COPY[venue];
   const [showAll, setShowAll] = useState(false);
   const [open, setOpen] = useState<string | null>(null);
   const visible = visibleScanRows(rows, showAll);
@@ -41,16 +65,14 @@ export function MarketConditionsList({
     .at(-1);
 
   return (
-    <VenueSurface venue="kraken" id="market-conditions" className="panel mt-8 p-3 sm:p-4">
+    <VenueSurface venue={venue} id={copy.id} className="panel mt-8 scroll-mt-24 p-3 sm:p-4">
       <div className="flex flex-wrap items-center gap-2">
-        <h2 className="text-xl">Current Market Conditions, NFA</h2>
-        <VenueChip venue="kraken" />
+        <h2 className="text-xl">{copy.title}</h2>
+        <VenueChip venue={venue} />
       </div>
       <p className="mt-2 max-w-3xl text-sm">
-        Every 4 hours the app reads 20 Kraken USD pairs from public candles. The list starts with
-        coins that have a setup, sorted by confidence. One tap shows all 20. Informational only. Not
-        financial advice. Paper is the default. Nothing here places or proposes an order, and NO
-        TRADE is a valid result.
+        {copy.intro} Informational only. Not financial advice. Paper is the default. Nothing here
+        places or proposes an order, and NO TRADE is a valid result.
       </p>
       {notice && (
         <p className="mt-2 border-2 border-line bg-bg-sunk p-2 font-mono text-xs">{notice}</p>
@@ -72,7 +94,7 @@ export function MarketConditionsList({
           onClick={() => setShowAll((value) => !value)}
           className="stencil min-h-11 border-2 border-line bg-bg-sunk px-3 py-2"
         >
-          {showAll ? "Setups only" : "Show all 20"}
+          {showAll ? "Setups only" : `Show all ${copy.count}`}
         </button>
         <span className="font-mono text-[11px]">
           {setups} setup{setups === 1 ? "" : "s"}
@@ -86,7 +108,7 @@ export function MarketConditionsList({
         </p>
       ) : visible.length === 0 ? (
         <p className="mt-3 border-2 border-line bg-bg-sunk p-3 text-sm">
-          No setups this run. Show all 20 to see the other coins, including NO TRADE.
+          No setups this run. Show all {copy.count} to see the other {copy.others}, including NO TRADE.
         </p>
       ) : (
         <ul className="mt-3 space-y-2">
@@ -135,6 +157,11 @@ export function MarketConditionsList({
                 {expanded && (
                   <div className="border-t-2 border-line px-3 py-2 text-sm">
                     <p>{row.reason}</p>
+                    {row.indicators.intern && row.indicators.intern.notes.length > 0 ? (
+                      <p className="mt-2 border-2 border-line bg-paper p-2 font-mono text-[11px]">
+                        Intern feed check, {row.indicators.intern.state}: {row.indicators.intern.notes.join(" ")}
+                      </p>
+                    ) : null}
                     <dl className="mt-2 grid grid-cols-2 gap-x-2 font-mono text-[11px]">
                       <dt>Entry idea</dt>
                       <dd>{row.entryIdea ?? "none"}</dd>

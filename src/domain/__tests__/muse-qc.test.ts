@@ -12,6 +12,7 @@ import {
   scoreShadowIndicators,
   scrubMusePayload,
   thinkTankCycleSlot,
+  thinkTankReportAudience,
   validateLiveIndicatorScorecard,
 } from "@/domain/muse-qc";
 
@@ -122,5 +123,17 @@ describe("muse tool denylist", () => {
     expect(museToolDenied("list_recommendations", { sql: "drop table" })).toBeTruthy();
     expect(museToolDenied("list_think_tank_cycles", { limit: 10 })).toBeNull();
     expect(scrubMusePayload({ note: "desk 0xabc123456789", email: "a@b.co" })).toEqual({ note: "desk [redacted]" });
+  });
+});
+
+describe("cycle report audience", () => {
+  it("is admins plus holders with 10 or more TEMPs, each once; fewer or an unread count gets nothing", () => {
+    const audience = thinkTankReportAudience(["admin-1"], [
+      { user_id: "ten", held_count: 10 },
+      { user_id: "nine", held_count: 9 },
+      { user_id: "unread", held_count: null },
+      { user_id: "admin-1", held_count: 25 },
+    ]);
+    expect(audience.sort()).toEqual(["admin-1", "ten"]);
   });
 });

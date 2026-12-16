@@ -75,6 +75,12 @@ export interface ChecklistInput {
   readonly btcReturn: number | null;
   /** `na` when Kraken lists no perpetual. `unavailable` when the read failed. */
   readonly futures: FuturesSnapshot | "na" | "unavailable";
+  /**
+   * Stock scan only: the baseline is SPY, `isBtc` marks the baseline symbol,
+   * `btcReturn` carries the baseline's return, and there is no perpetual.
+   * Absent means the Kraken scan, unchanged.
+   */
+  readonly venue?: "robinhood";
 }
 
 const pct = (value: number | null, digits = 2) =>
@@ -109,7 +115,7 @@ export function evaluateChecklist(input: ChecklistInput): ScanChecklist {
     adxCheck(input.bars4h, direction),
     macdCheck(input.bars4h, direction),
     fibCheck(fib, base.price, base.invalidation, direction),
-    futuresCheck(input.futures),
+    futuresCheck(input.futures, input.venue),
   ];
 
   const blockingFail = checks.filter((check) => check.blocking && check.state === "fail");
@@ -203,37 +209,39 @@ function rewardCheck(
 }
 
 function strengthCheck(direction: "long" | "short" | null, input: ChecklistInput): ScanCheck {
+  const bench = input.venue === "robinhood" ? "SPY" : "BTC";
+  const label = `vs ${bench}`;
   if (input.isBtc)
     return {
       id: "strength",
-      label: "vs BTC",
+      label,
       blocking: false,
       state: "na",
-      detail: "BTC is the baseline.",
+      detail: `${bench} is the baseline.`,
     };
   if (!direction)
     return {
       id: "strength",
-      label: "vs BTC",
+      label,
       blocking: false,
       state: "na",
-      detail: "No 4h lean to compare with BTC.",
+      detail: `No 4h lean to compare with ${bench}.`,
     };
   const coin = windowReturn(input.bars4h.map((bar) => bar.close));
   if (coin === null || input.btcReturn === null)
     return {
       id: "strength",
-      label: "vs BTC",
+      label,
       blocking: false,
       state: "na",
-      detail: "Not enough closes to compare with BTC.",
+      detail: `Not enough closes to compare with ${bench}.`,
     };
   const relative = coin - input.btcReturn;
   const pass = direction === "long" ? relative > 0 : relative < 0;
-  const detail = `${(relative * 100).toFixed(2)} percentage points versus BTC over ${SCAN_CHECKLIST.strength.lookbackBars} closed 4h bars.`;
+  const detail = `${(relative * 100).toFixed(2)} percentage points versus ${bench} over ${SCAN_CHECKLIST.strength.lookbackBars} closed 4h bars.`;
   return {
     id: "strength",
-    label: "vs BTC",
+    label,
     blocking: false,
     state: pass ? "pass" : "fail",
     detail,
@@ -379,14 +387,14 @@ function fibCheck(
   return { id: "fibonacci", label: "Fib", blocking: false, state: pass ? "pass" : "fail", detail };
 }
 
-function futuresCheck(futures: ChecklistInput["futures"]): ScanCheck {
+function futuresCheck(futures: ChecklistInput["futures"], venue?: "robinhood"): ScanCheck {
   if (futures === "na")
     return {
       id: "futures",
       label: "Futures",
       blocking: false,
       state: "na",
-      detail: "No Kraken futures contract for this pair.",
+      detail: venue === "robinhood" ? "Stocks and ETFs have no perpetual futures to read." : "No Kraken futures contract for this pair.",
     };
   if (futures === "unavailable")
     return {

@@ -329,6 +329,40 @@ export type Database = {
         }
         Relationships: []
       }
+      ai_model_checks: {
+        Row: {
+          active_model: string
+          catalog: NonNullable<Json>
+          checked_at: string
+          configured_model: string
+          configured_served: boolean | null
+          error: string | null
+          id: string
+          latest_model: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          active_model: string
+          catalog?: NonNullable<Json>
+          checked_at?: string
+          configured_model: string
+          configured_served?: boolean | null
+          error?: string | null
+          id?: string
+          latest_model?: string | null
+        }
+        Update: {
+          active_model?: string
+          catalog?: NonNullable<Json>
+          checked_at?: string
+          configured_model?: string
+          configured_served?: boolean | null
+          error?: string | null
+          id?: string
+          latest_model?: string | null
+        }
+        Relationships: []
+      }
       app_controls: {
         Row: {
           active: boolean
@@ -975,6 +1009,52 @@ export type Database = {
         }
         Relationships: []
       }
+      equity_conditions: {
+        Row: {
+          asset: string
+          confidence: string
+          created_at: string
+          entry_idea: string | null
+          id: string
+          indicators: NonNullable<Json>
+          invalidation: number | null
+          lean: string
+          price: number | null
+          reason: string
+          run_id: string
+          venue: string
+        }
+        ComputedFields: never
+        Insert: {
+          asset: string
+          confidence: string
+          created_at?: string
+          entry_idea?: string | null
+          id?: string
+          indicators?: NonNullable<Json>
+          invalidation?: number | null
+          lean: string
+          price?: number | null
+          reason: string
+          run_id: string
+          venue?: string
+        }
+        Update: {
+          asset?: string
+          confidence?: string
+          created_at?: string
+          entry_idea?: string | null
+          id?: string
+          indicators?: NonNullable<Json>
+          invalidation?: number | null
+          lean?: string
+          price?: number | null
+          reason?: string
+          run_id?: string
+          venue?: string
+        }
+        Relationships: []
+      }
       event_edge_settings: {
         Row: {
           params: NonNullable<Json>
@@ -1456,6 +1536,55 @@ export type Database = {
           title?: string | null
           updated_at?: string
           verified_at?: string | null
+        }
+        Relationships: []
+      }
+      intern_feed_reports: {
+        Row: {
+          assets: NonNullable<Json>
+          created_at: string
+          errors: NonNullable<Json>
+          flagged: number
+          fresh: number
+          id: string
+          run_id: string
+          summary: string
+          total: number
+          unavailable: number
+          updated_at: string
+          venue: string
+          withheld: number
+        }
+        ComputedFields: never
+        Insert: {
+          assets?: NonNullable<Json>
+          created_at?: string
+          errors?: NonNullable<Json>
+          flagged?: number
+          fresh?: number
+          id?: string
+          run_id: string
+          summary?: string
+          total?: number
+          unavailable?: number
+          updated_at?: string
+          venue: string
+          withheld?: number
+        }
+        Update: {
+          assets?: NonNullable<Json>
+          created_at?: string
+          errors?: NonNullable<Json>
+          flagged?: number
+          fresh?: number
+          id?: string
+          run_id?: string
+          summary?: string
+          total?: number
+          unavailable?: number
+          updated_at?: string
+          venue?: string
+          withheld?: number
         }
         Relationships: []
       }
@@ -3184,6 +3313,36 @@ export type Database = {
           user_id?: string
         }
         Relationships: []
+      }
+      roadmap_progress: {
+        Row: {
+          done: boolean
+          item_key: string
+          updated_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          done?: boolean
+          item_key: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          done?: boolean
+          item_key?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "roadmap_progress_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       robinhood_credentials: {
         Row: {

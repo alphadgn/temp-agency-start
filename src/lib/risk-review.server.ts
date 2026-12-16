@@ -1,6 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/integrations/supabase/types";
-import { applyFilter, reviewSchema, scrub, MODEL, type RiskReview } from "@/domain/risk-review";
+import { applyFilter, reviewSchema, scrub, type RiskReview } from "@/domain/risk-review";
 
 /**
  * Builds one AI risk review for one holder: reads only that holder's rows
@@ -13,7 +13,7 @@ export async function reviewFor(
   supabase: SupabaseClient<Database>,
   userId: string,
   input: { tempId: number | null; strategyId: string | null; notes: string },
-): Promise<{ ok: true; scrubbed: Record<string, unknown>; review: RiskReview } | { ok: false; error: string }> {
+): Promise<{ ok: true; scrubbed: Record<string, unknown>; review: RiskReview; model: string } | { ok: false; error: string }> {
   // Assemble the caller's own data. RLS scopes every read to them.
   const from30 = new Date(Date.now() - 30 * 86_400_000).toISOString();
   const strategyQ = input.strategyId
@@ -257,6 +257,7 @@ export async function reviewFor(
     'Reply with a single JSON object, no prose, exactly: {"exposureSummary": string, "risks": [{"title": string, "severity": "low"|"medium"|"high", "evidence": string}], "adjustments": [{"setting": string, "current": string, "suggested": string, "why": string, "expectedEffect": string}], "dataGaps": [string]}',
   ].join("\n");
 
+  const model = await (await import("@/lib/ai-model.server")).resolveGptModel();
   let text: string;
   try {
     const { createOpenAI } = await import("@ai-sdk/openai");
@@ -267,7 +268,7 @@ export async function reviewFor(
       headers: { "Lovable-API-Key": apiKey, "X-Lovable-AIG-SDK": "vercel-ai-sdk" },
     });
     const result = streamText({
-      model: provider.responses(MODEL),
+      model: provider.responses(model),
       system,
       prompt: JSON.stringify(scrubbed),
       maxRetries: 0,
@@ -317,5 +318,5 @@ export async function reviewFor(
     parsed = { ...parsed, adjustments: [...parsed.adjustments, { ...fromHistory, why: `From your trade history (deterministic, not the AI): ${fromHistory.why}`, label: "holder choice" }] };
   }
   const { tidyReview } = await import("@/domain/risk-review");
-  return { ok: true, scrubbed, review: tidyReview(parsed) };
+  return { ok: true, scrubbed, review: tidyReview(parsed), model };
 }

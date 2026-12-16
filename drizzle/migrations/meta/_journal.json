@@ -530,8 +530,36 @@
     {
       "idx": 75,
       "version": "7",
-      "when": 1797242000000,
-      "tag": "0075_offering_age_and_bell_schedule",
+      "when": 1797256826981,
+      "tag": "0075_intern_feed_and_equity_conditions",
+      "breakpoints": true
+    },
+    {
+      "idx": 76,
+      "version": "7",
+      "when": 1797354663854,
+      "tag": "0076_trading_roadmap_progress",
+      "breakpoints": true
+    },
+    {
+      "idx": 77,
+      "version": "7",
+      "when": 1797355814307,
+      "tag": "0077_ai_model_checks",
+      "breakpoints": true
+    },
+    {
+      "idx": 78,
+      "version": "7",
+      "when": 1797433777469,
+      "tag": "0078_think_tank_cycle_report_notifications",
+      "breakpoints": true
+    },
+    {
+      "idx": 79,
+      "version": "7",
+      "when": 1797463000000,
+      "tag": "0079_offering_age_and_bell_schedule",
       "breakpoints": true
     }
   ]

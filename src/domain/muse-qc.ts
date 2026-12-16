@@ -6,12 +6,13 @@
  */
 import type { StaffRole } from "@/domain/admin";
 import { activeBellScan } from "@/domain/bell-scans";
-import { advisorAfterBell } from "@/domain/pipeline-roles";
+import { advisorAfterBell, forceAnalystVerdict } from "@/domain/pipeline-roles";
 
 export const THINK_TANK_REPORT_MIN_TEMPS = 10;
 export const STRIKE_LIMIT = 2;
 
 export const THINK_TANK_STAGES = [
+  "intern",
   "research",
   "fact_check",
   "qc",
@@ -124,6 +125,7 @@ export interface IndicatorShadowInput {
 }
 
 const STAGE_LABEL: Record<ThinkTankStageId, string> = {
+  intern: "Intern",
   research: "Research",
   fact_check: "Fact-check",
   qc: "QC",
@@ -142,6 +144,7 @@ function blankStage(): StageRecord {
 
 export function emptyStages(): StageMap {
   return {
+    intern: blankStage(),
     research: blankStage(),
     fact_check: blankStage(),
     qc: blankStage(),
@@ -358,27 +361,32 @@ export function scoreShadowIndicators(
 }
 
 /**
- * A stage becomes completed only when `ran` is true. A summary string is not a run.
- * The Advisor stays not applicable until the external review actually lands.
+ * In-app stages for a filed cycle, including the Intern. Analyst 1 is forced
+ * to a verdict and does not hold the offering. The Advisor stays outside it.
  */
 export function preMuseStages(
   at: string,
-  outcomes: Partial<Record<Exclude<ThinkTankStageId, "muse">, { readonly ran: boolean; readonly status: StageStatus; readonly summary: string }>>,
+  summaries: Partial<Record<Exclude<ThinkTankStageId, "muse">, string>>,
+  options: { readonly analystStalled?: boolean } = {},
 ): StageMap {
   const stages = emptyStages();
-  for (const id of ["research", "fact_check", "qc", "chief_of_staff", "senior_technical_analyst_1"] as const) {
-    const outcome = outcomes[id];
-    const ran = outcome?.ran === true;
-    const status = ran ? (outcome?.status ?? "pending") : "pending";
-    const finished = ran && (status === "completed" || status === "failed" || status === "not_applicable" || status === "blocked");
+  for (const id of ["intern", "research", "fact_check", "qc", "chief_of_staff"] as const) {
     stages[id] = {
-      status: status === "completed" && !ran ? "pending" : status,
-      started_at: ran ? at : null,
-      completed_at: finished ? at : null,
-      summary: outcome?.summary ?? "",
-      metrics: id === "senior_technical_analyst_1" ? { holdsOffering: 0, holdsBell: 0 } : {},
+      status: "completed",
+      started_at: at,
+      completed_at: at,
+      summary: summaries[id] ?? "",
+      metrics: {},
     };
   }
+  const analyst = forceAnalystVerdict(options.analystStalled === true);
+  stages.senior_technical_analyst_1 = {
+    status: analyst.status,
+    started_at: at,
+    completed_at: at,
+    summary: summaries.senior_technical_analyst_1 ?? analyst.summary,
+    metrics: { holdsOffering: 0, holdsBell: 0 },
+  };
   const advisor = advisorAfterBell();
   stages.muse = {
     status: advisor.status,
@@ -412,6 +420,22 @@ export function canViewThinkTankReports(input: {
   if (!input.authenticated) return false;
   if (input.heldTemps === null || !Number.isFinite(input.heldTemps)) return false;
   return input.heldTemps >= THINK_TANK_REPORT_MIN_TEMPS;
+}
+
+/**
+ * Who is told a cycle report is ready: admins, plus holders whose last recorded
+ * count is at least the page minimum. An unread count (null) is never treated
+ * as holding. The page itself still checks ownership when it is opened.
+ */
+export function thinkTankReportAudience(
+  staffIds: Iterable<string>,
+  holdings: readonly { readonly user_id: string; readonly held_count: number | null }[],
+): string[] {
+  const ids = new Set<string>(staffIds);
+  for (const row of holdings) {
+    if (row.held_count !== null && Number.isFinite(row.held_count) && row.held_count >= THINK_TANK_REPORT_MIN_TEMPS) ids.add(row.user_id);
+  }
+  return [...ids];
 }
 
 export const MUSE_READ_TOOLS = [

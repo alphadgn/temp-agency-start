@@ -2,17 +2,24 @@
 export function tradeAnchor(tempId: number, pair: string): string {
   return `trade-${tempId}-${pair.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "")}`;
 }
-/** Daily risk review & updates was removed 2026-12-13; the review lives on the admin-only screen. */
+/** Daily risk review & updates was removed 2026-12-13; the review lives on the admin-only screen. No notice is sent for it since 2026-12-16. */
 export const RISK_REVIEW_PATH = "/admin/risk-review";
 export const RISK_REVIEW_HREF = "/admin/risk-review#suggestions";
 export const MARKET_CONDITIONS_HREF = "/strategy/signals#market-conditions";
+export const THINK_TANK_REPORTS_PATH = "/think-tank-reports";
+/** Section ids on the reports page, one per session. */
+export const THINK_TANK_REPORT_ANCHOR = { london: "london-reports", new_york: "new-york-reports" } as const;
+export function thinkTankReportHref(session: "london" | "new_york"): string {
+  return `${THINK_TANK_REPORTS_PATH}#${THINK_TANK_REPORT_ANCHOR[session]}`;
+}
 export function proposalHref(proposalId: string): string {
   return `/dashboard#proposal-${proposalId}`;
 }
 /** Older notices kept generic links: send them to the specific destination by kind. */
 export function notificationHref(item: { kind: string; link: string | null }): string | null {
   if (item.kind === "market_conditions") return MARKET_CONDITIONS_HREF;
-  if (item.kind === "risk_review" && (!item.link || item.link === RISK_REVIEW_PATH || item.link.startsWith("/risk-review"))) return RISK_REVIEW_HREF;
+  if (item.kind === "think_tank_cycle" && !item.link) return THINK_TANK_REPORTS_PATH;
+  if (item.link === RISK_REVIEW_PATH) return RISK_REVIEW_HREF;
   if ((item.link ?? "").startsWith("/risk-review")) return RISK_REVIEW_HREF;
   if ((item.kind === "fill_buy" || item.kind === "fill_sell") && !item.link) return "/dashboard#open-positions";
   if (item.kind === "proposal" && !item.link) return "/dashboard#proposals";

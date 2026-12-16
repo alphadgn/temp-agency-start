@@ -1,11 +1,13 @@
 /**
- * In-app pipeline roles. Fact Checker may correct from an independent source.
+ * In-app pipeline roles. The Intern pulls and freshness-checks the feeds and
+ * hands them to the Researcher; the Intern forms no trade idea. Fact Checker may correct from an independent source.
  * QC never corrects a value. Analyst 1 routes up to the Advisor. The Advisor
  * routes back to the Chief or deletes an empty copy. Offering does not wait
  * on Analyst 1 or the Advisor. Nothing here places an order.
  */
 
 export type PipelineRole =
+  | "intern"
   | "researcher"
   | "fact_checker"
   | "qc"

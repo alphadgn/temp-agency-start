@@ -7,6 +7,15 @@ import type { HolderSignalRow } from "@/lib/signal-intake.server";
 
 export type { HolderSignalRow };
 
+export interface InternReportView {
+  readonly venue: "kraken" | "robinhood";
+  readonly summary: string;
+  readonly updatedAt: string;
+  /** Assets that were flagged, withheld or unavailable, with the reason. Fresh assets are only counted. */
+  readonly issues: { asset: string; state: string; notes: string[] }[];
+  readonly errors: string[];
+}
+
 export interface SignalCycle {
   readonly id: string;
   readonly slotKey: string;
@@ -22,6 +31,12 @@ export interface SignalData {
   readonly access: SignalAccess;
   readonly held: number | null;
   readonly rows: MarketConditionRow[];
+  /** Robinhood top 10 stocks and ETFs, newest run. Same public-market-reading shape as `rows`. */
+  readonly equityRows: MarketConditionRow[];
+  /** The Intern's newest feed report per venue. */
+  readonly internReports: InternReportView[];
+  /** True when the stock rows or the Intern's reports could not be read; the lists are then empty, not "none". */
+  readonly internUnreadable: boolean;
   readonly cycles: SignalCycle[];
   /** True when the bell reviews could not be read; the list is then empty, not "none". */
   readonly cyclesUnreadable: boolean;
@@ -31,7 +46,8 @@ export interface SignalData {
 }
 
 /**
- * NFA trade signal data: the latest market scan and recent Think Tank bell
+ * NFA trade signal data: the Intern's feed reports, the latest Kraken and
+ * Robinhood market scans and recent Think Tank bell
  * reviews. Platform-wide public market readings, no holder records. Holders
  * of at least one TEMP only; an unread holding count returns nothing.
  */
@@ -42,9 +58,27 @@ export const readSignalData = createServerFn({ method: "GET" })
     const { signalAccess } = await import("@/domain/signal-access");
     const count = await holderTempCount(context.supabase, context.userId);
     const access = signalAccess(count);
-    if (access !== "allowed") return { access, held: count.held, rows: [], cycles: [], cyclesUnreadable: false, signals: [], signalsUnreadable: false };
+    if (access !== "allowed") return { access, held: count.held, rows: [], equityRows: [], internReports: [], internUnreadable: false, cycles: [], cyclesUnreadable: false, signals: [], signalsUnreadable: false };
     const { latestMarketConditionRows } = await import("@/lib/market-conditions.server");
     const rows = await latestMarketConditionRows();
+    let equityRows: MarketConditionRow[] = [];
+    let internReports: InternReportView[] = [];
+    let internUnreadable = false;
+    try {
+      const { latestEquityRows, latestInternReports } = await import("@/lib/intern.server");
+      const [stockRows, reports] = await Promise.all([latestEquityRows(), latestInternReports()]);
+      equityRows = stockRows;
+      internReports = reports.map((r) => ({
+        venue: r.venue,
+        summary: r.summary,
+        updatedAt: r.updatedAt,
+        issues: r.assets.filter((a) => a.state !== "fresh").map((a) => ({ asset: a.asset, state: a.state, notes: [...a.notes] })),
+        errors: [...r.errors],
+      }));
+    } catch (e) {
+      console.error("[signal-data] intern feed unreadable", e instanceof Error ? e.message : e);
+      internUnreadable = true;
+    }
     let cycles: SignalCycle[] = [];
     let cyclesUnreadable = false;
     try {
@@ -72,5 +106,5 @@ export const readSignalData = createServerFn({ method: "GET" })
       console.error("[signal-data] signal history unreadable", e instanceof Error ? e.message : e);
       signalsUnreadable = true;
     }
-    return { access, held: count.held, rows, cycles, cyclesUnreadable, signals, signalsUnreadable };
+    return { access, held: count.held, rows, equityRows, internReports, internUnreadable, cycles, cyclesUnreadable, signals, signalsUnreadable };
   });

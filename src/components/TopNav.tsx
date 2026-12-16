@@ -226,7 +226,7 @@ export function TopNav() {
               {user && reportsNav?.visible ? (
                 <li className="border-b-2 border-line-soft">
                   <Link to="/think-tank-reports" onClick={() => setMenu(false)} aria-current={pathname === "/think-tank-reports" ? "page" : undefined} data-current={pathname === "/think-tank-reports" ? "true" : undefined} className="site-menu-link block px-3 py-3 font-display text-base font-bold uppercase">
-                    Cycle reports
+                    Think Tank Cycle Reports
                   </Link>
                 </li>
               ) : null}

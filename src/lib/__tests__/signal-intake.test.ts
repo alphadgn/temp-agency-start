@@ -28,10 +28,11 @@ async function setup(opts: { revoked?: boolean; sourceEnabled?: boolean | null; 
 }
 
 describe("TradingView alert intake", () => {
-  it("stores an authorized plain-text alert unchanged and quarantines it until the format is confirmed", async () => {
+  it("stores an authorized plain-text alert unchanged and quarantines it when no symbol can be read", async () => {
     const t = await setup();
     const r = await t.send({ body: "  BUY btc ??? \n" });
-    expect(r).toEqual({ http: 202, status: "quarantined", reason: "format_unconfirmed" });
+    expect(r).toEqual({ http: 202, status: "quarantined", reason: "fields_not_found" });
+    expect(t.events[0]?.parsed).toMatchObject({ symbol: null, direction: "buy" });
     expect(t.events).toHaveLength(1);
     expect(t.events[0]?.rawBody).toBe("  BUY btc ??? \n");
     expect(t.touched).toEqual(["k1"]);
@@ -42,6 +43,29 @@ describe("TradingView alert intake", () => {
     const r = await t.send({ contentType: "application/json", body: '{"a":1}' });
     expect(r.status).toBe("quarantined");
     expect(t.events[0]?.rawBody).toBe('{"a":1}');
+  });
+
+  it("files a readable alert as accepted for review, with its stated fields and its original text", async () => {
+    const t = await setup();
+    const body = '{"ticker":"BINANCE:BTCUSDT","action":"buy","price":"65000.5","interval":"15","timenow":"2026-12-14T10:00:10Z"}';
+    const r = await t.send({ contentType: "application/json", body });
+    expect(r).toEqual({ http: 202, status: "accepted", reason: "parsed" });
+    expect(t.events[0]?.rawBody).toBe(body);
+    expect(t.events[0]?.parsed).toMatchObject({ symbol: "BTCUSDT", exchange: "BINANCE", direction: "buy", timeframe: "15", fields: { price: 65000.5 } });
+  });
+
+  it("quarantines a readable alert whose own fire time is old or in the future", async () => {
+    const t = await setup();
+    const old = await t.send({ contentType: "application/json", body: '{"ticker":"ETHUSD","action":"sell","timenow":"2026-12-14T09:50:00Z"}' });
+    expect(old).toMatchObject({ status: "quarantined", reason: "stale" });
+    const ahead = await t.send({ contentType: "application/json", body: '{"ticker":"ETHUSD","action":"sell","timenow":"2026-12-14T10:30:00Z"}' });
+    expect(ahead).toMatchObject({ status: "quarantined", reason: "future_dated" });
+  });
+
+  it("an intake result carries a review status and nothing an order could be built from", async () => {
+    const t = await setup();
+    const r = await t.send({ contentType: "application/json", body: '{"ticker":"SOLUSD","action":"buy","contracts":5,"price":150}' });
+    expect(Object.keys(r).sort()).toEqual(["http", "reason", "status"]);
   });
 
   it("refuses an unknown address with 401 and never keeps its message", async () => {
@@ -116,7 +140,7 @@ describe("TradingView alert intake", () => {
 
   it("intake modules import no order, paper, proposal or credential code", () => {
     const banned = /paper|approval|proposal|positions|kraken|robinhood|kalshi|credential|confirm|order|venue|desk|funds|go-live|trading-state/i;
-    for (const file of ["src/lib/signal-intake.server.ts", "src/lib/signal-intake.functions.ts", "src/domain/signal-intake.ts", "src/routes/api/public/tradingview/$key.ts"]) {
+    for (const file of ["src/lib/signal-intake.server.ts", "src/lib/signal-intake.functions.ts", "src/domain/signal-intake.ts", "src/domain/signal-parse.ts", "src/routes/api/public/tradingview/$key.ts"]) {
       const imports = [...readFileSync(file, "utf8").matchAll(/(?:from|import\()\s*["']([^"']+)["']/g)].map((m) => m[1] ?? "");
       expect(imports.filter((p) => banned.test(p)), file).toEqual([]);
     }

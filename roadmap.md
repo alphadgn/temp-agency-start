@@ -113,5 +113,34 @@ Decisions recorded: bell times stay (London 07:50, New York 09:20 local); paper 
 ## OptiTrade AI / TradingView signal intake (plan approved 2026-12-14)
 - [x] Phase A: private webhook receiver, hashed revocable addresses, append-only alert log, per-strategy switches, admin panel `/admin/signals`, holder history on NFA trade signal data (0074; 12 intake tests)
 - [ ] Publish, then the owner creates an address, sets one TradingView alert and fires one real OptiTrade alert (waits on the owner)
-- [ ] Phase B: parser written against the captured alert; entries become research-mode trade ideas, exits/stops/take-profits stay events, stale/conflicting alerts quarantined
+- [x] Phase B (owner request 2026-12-14, before a real alert was captured): parser reads stated symbol, side, event, timeframe, prices and fire time; readable alerts are filed as accepted for review, unreadable, stale or future-dated ones are quarantined; nothing becomes a trade idea or an order (26 parser and intake tests)
+- [ ] Check the parser against the first real OptiTrade alert once one arrives and adjust the field names it looks for (waits on the owner)
 - [ ] Phase C: Think Tank review of accepted ideas (confirm role mapping first), paper qualification only; state per-alert AI cost before switching on
+
+## The Intern (2026-12-14)
+- [x] Intern role: rule book (first entry), pipeline role, first Think Tank stage, glossary and Help Desk
+- [x] Freshness gate on the Kraken scan: stale 4h base withheld, missing quote or secondary bars flagged; one feed report per run and venue (0075)
+- [x] Robinhood top 10 stocks and ETFs pulled in parallel from Robinhood's public market data, run through the same gates, stored separately from crypto; real feed read once from the sandbox (10 of 10 fresh, no setup at that moment)
+- [x] NFA trade signal data shows the Intern feed report, the best setup from each venue and the stock list
+- [ ] Publish, then confirm the first scheduled run files both feed reports from the live server (Robinhood's public data is not an official feed; if it refuses the live server every stock reads unavailable)
+- [ ] Not built, needs the owner's decision: stock setups in the bell offering, Muse review and paper qualification (today they are display research only)
+- [ ] Signed-in check of the new sections (needs the owner's wallet session)
+
+## Trading Roadmap (owner directive 2026-12-15)
+- [x] `/trading-roadmap` Agency tab, 15 stages in three phases, expandable, links to existing screens only
+- [x] Per-holder saved ticks (`roadmap_progress`, 0076), owner read only, server writes; anonymous read and write refused (checked)
+- [x] Readiness from the 13 December audit, separate from ticks; qualification and first live execution locked
+- [ ] Owner check on the real signed-in page (the wallet gate stops the sandbox): tick, refresh, sign in again
+- [ ] Readiness is static audit data: replace labels with live checks stage by stage as each capability is verified
+
+## AI model (2026-12-15)
+- [x] Help Desk and risk review call the model from `resolveGptModel` (default GPT-6.3 Astra, fallback GPT-6 Astra, optional `OPENAI_CHAT_MODEL`)
+- [x] Daily catalogue check, admin notification for a newer or unserved model, Admin console panel with Check now
+- [ ] First stored check and the admin panel on the published site (runs after publish)
+
+## Think Tank Cycle Reports notifications (2026-12-16)
+- [x] Daily risk review notice removed; London and New York cycle report notices sent when the Chief files the cycle
+- [x] Own notification groups per session, reports page split into London and New York
+- [ ] First real notice (next bell after publish) and the signed-in drawer and page, not checked in the sandbox
+- [x] Audience: admins plus holders with 10+ TEMPs (owner answer)
+- [x] Category health strategy alerts discontinued and old entries hidden; health panels remain, and London/New York bell-cycle reports are the replacement notices

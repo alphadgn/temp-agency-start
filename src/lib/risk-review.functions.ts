@@ -120,7 +120,7 @@ export const runRiskReview = createServerFn({ method: "POST" })
         createdAt: row.created_at,
         tempId: input.tempId,
         strategyId: input.strategyId,
-        model: MODEL,
+        model: saved.model,
         inputSummary: JSON.stringify(scrubbed, null, 2),
         review: parsed,
         qc: inspectReview(parsed, scrubbed),

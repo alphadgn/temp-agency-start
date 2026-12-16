@@ -4,6 +4,7 @@ import {
   notificationHref,
   parseNotificationHref,
   proposalHref,
+  thinkTankReportHref,
   tradeAnchor,
 } from "@/domain/notification-routing";
 
@@ -13,11 +14,15 @@ describe("notification routing", () => {
       expect(notificationHref({ kind: "market_conditions", link })).toBe("/strategy/signals#market-conditions");
     }
   });
-  it("risk review notices open the admin-only screen, never the removed page", () => {
-    expect(notificationHref({ kind: "risk_review", link: "/risk-review" })).toBe("/admin/risk-review#suggestions");
-    expect(notificationHref({ kind: "risk_review", link: null })).toBe("/admin/risk-review#suggestions");
-    expect(notificationHref({ kind: "risk_review", link: "/admin/risk-review" })).toBe("/admin/risk-review#suggestions");
+  it("legacy risk review links open the admin-only screen, never the removed page", () => {
+    expect(notificationHref({ kind: "other", link: "/admin/risk-review" })).toBe("/admin/risk-review#suggestions");
     expect(notificationHref({ kind: "other", link: "/risk-review#latest-review" })).toBe("/admin/risk-review#suggestions");
+  });
+  it("cycle reports open the reports page at their own session", () => {
+    expect(thinkTankReportHref("london")).toBe("/think-tank-reports#london-reports");
+    expect(thinkTankReportHref("new_york")).toBe("/think-tank-reports#new-york-reports");
+    expect(notificationHref({ kind: "think_tank_cycle", link: thinkTankReportHref("new_york") })).toBe("/think-tank-reports#new-york-reports");
+    expect(notificationHref({ kind: "think_tank_cycle", link: null })).toBe("/think-tank-reports");
   });
   it("fills anchor to that trade on the dashboard", () => {
     expect(tradeAnchor(25, "XBT/USDC")).toBe("trade-25-xbt-usdc");

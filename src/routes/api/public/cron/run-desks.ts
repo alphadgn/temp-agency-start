@@ -131,6 +131,14 @@ export const Route = createFileRoute("/api/public/cron/run-desks")({
           console.error("[risk-review-daily]", e instanceof Error ? e.message : e);
         }
 
+        // AI model catalogue check: at most once a day, never blocks the desks.
+        try {
+          const { runModelCheckIfDue } = await import("@/lib/ai-model.server");
+          await runModelCheckIfDue(now);
+        } catch (e) {
+          console.error("[ai-model]", e instanceof Error ? e.message : e);
+        }
+
         // Category health agent: at most every 6 hours, never blocks the desks.
         try {
           const { runCategoryHealthIfDue } = await import("@/lib/category-health.server");

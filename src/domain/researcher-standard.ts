@@ -744,6 +744,7 @@ export const RESEARCHER_REQUIRED_EVIDENCE = [
 export const RESEARCHER_MISSION_BAR = ["target", "stop", "invalidation"] as const;
 
 export const RULE_BOOK_SLOTS = [
+  { id: "intern", title: "Intern", written: true },
   { id: "researcher", title: "Researcher", written: true },
   { id: "fact_checker", title: "Fact Checker", written: true },
   { id: "qc", title: "QC", written: true },
