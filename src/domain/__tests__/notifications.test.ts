@@ -52,19 +52,22 @@ describe("notification severities", () => {
   });
   it("a cycle report notice names its session, opens that session's reports and is sent once per bell", () => {
     const london = thinkTankCycleNotice("london", 2, "london@2026-12-16T08:00:00.000Z");
-    expect(london.title).toBe("Think Tank Cycle Report · London is ready");
-    expect(london.body).toBe("2 setups filed by the Chief of Staff for the London open. Informational only. No order was placed.");
-    expect(london.link).toBe("/think-tank-reports#london-reports");
-    expect(london.dedupeKey).toBe("think-tank-cycle:london@2026-12-16T08:00:00.000Z");
-    const newYork = thinkTankCycleNotice("new_york", 0, "new_york@2026-12-16T14:30:00.000Z");
-    expect(newYork.title).toBe("Think Tank Cycle Report · New York is ready");
-    expect(newYork.body).toBe("No qualifying setup was filed for the New York open. Informational only. No order was placed.");
-    expect(newYork.link).toBe("/think-tank-reports#new-york-reports");
-    expect(thinkTankCycleNotice("london", 1, "s").body).toContain("1 setup filed");
-    expect(thinkTankCycleNotice("london", null, "s").body).toBe("The London scan is complete. Informational only. No order was placed.");
+    expect(london?.title).toBe("Think Tank Cycle Report · London is ready");
+    expect(london?.body).toBe("2 passing setups filed by the Chief of Staff for the London open. Informational only. No order was placed.");
+    expect(london?.link).toBe("/think-tank-reports#london-reports");
+    expect(london?.dedupeKey).toBe("think-tank-cycle:london@2026-12-16T08:00:00.000Z");
+    const newYork = thinkTankCycleNotice("new_york", 1, "new_york@2026-12-16T14:30:00.000Z");
+    expect(newYork?.title).toBe("Think Tank Cycle Report · New York is ready");
+    expect(newYork?.body).toContain("1 passing setup filed");
+    expect(newYork?.link).toBe("/think-tank-reports#new-york-reports");
+  });
+  it("no passing setup, or a count that could not be read, sends no cycle report notice", () => {
+    expect(thinkTankCycleNotice("london", 0, "s")).toBeNull();
+    expect(thinkTankCycleNotice("new_york", 0, "s")).toBeNull();
+    expect(thinkTankCycleNotice("london", null, "s")).toBeNull();
   });
 
-  it("retired daily risk and Category health notices are hidden; market updates stay admin-only; cycle reports remain visible", () => {
+  it("retired daily risk, Category health and market update notices are hidden for everyone; cycle reports remain visible", () => {
     const feed = [
       { id: "1", kind: "risk_review", link: "/admin/risk-review#suggestions" },
       { id: "2", kind: "market_conditions", link: "/risk-review#market-conditions" },
@@ -75,8 +78,8 @@ describe("notification severities", () => {
     ];
     expect(filterVisibleNotifications(feed, null).map((x) => x.id)).toEqual(["3", "5"]);
     expect(filterVisibleNotifications(feed, "support").map((x) => x.id)).toEqual(["3", "5"]);
-    expect(filterVisibleNotifications(feed, "admin").map((x) => x.id)).toEqual(["2", "3", "4", "5"]);
-    expect(filterVisibleNotifications(feed, "super_admin").map((x) => x.id)).toEqual(["2", "3", "4", "5"]);
+    expect(filterVisibleNotifications(feed, "admin").map((x) => x.id)).toEqual(["3", "4", "5"]);
+    expect(filterVisibleNotifications(feed, "super_admin").map((x) => x.id)).toEqual(["3", "4", "5"]);
   });
 
   it("formats notification dates and times clearly in UTC and handles invalid timestamps", () => {

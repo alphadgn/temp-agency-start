@@ -144,3 +144,4 @@ Decisions recorded: bell times stay (London 07:50, New York 09:20 local); paper 
 - [ ] First real notice (next bell after publish) and the signed-in drawer and page, not checked in the sandbox
 - [x] Audience: admins plus holders with 10+ TEMPs (owner answer)
 - [x] Category health strategy alerts discontinued and old entries hidden; health panels remain, and London/New York bell-cycle reports are the replacement notices
+- [x] 2026-12-17: four-hour market scan removed from the desk schedule; market update and bell retry notices discontinued and hidden; cycle report notices only for passing setups

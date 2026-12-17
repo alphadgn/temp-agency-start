@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { assess, runSlot, WATCHLIST } from "@/domain/market-conditions";
-import { severityOf } from "@/domain/notifications";
+import { RETIRED_NOTIFICATION_KINDS } from "@/domain/notifications";
 
 const bars = (closes: number[]) =>
   closes.map((c) => ({ high: c * 1.01, low: c * 0.99, close: c, volume: 10 }));
@@ -28,7 +28,7 @@ describe("market conditions", () => {
     expect(a.lean).toBe("long");
     expect(a.invalidation!).toBeLessThan(a.price!);
   });
-  it("market updates have their own severity, different from every other", () => {
-    expect(severityOf({ kind: "market_conditions" })).toBe("market");
+  it("market update notices are retired: stored ones are hidden from everyone", () => {
+    expect(RETIRED_NOTIFICATION_KINDS).toContain("market_conditions");
   });
 });

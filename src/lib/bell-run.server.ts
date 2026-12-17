@@ -33,16 +33,10 @@ export async function runBellScanAttempt(now: number, trigger: string): Promise<
   }
 }
 
+/** An incomplete or failed scan is recorded for admins in the system log and never sends a notification. */
 async function reportBellProblem(slot: string, errors: readonly string[]): Promise<void> {
-  const { adminAndSuperAdminUserIds, logSystemEvent } = await import("@/lib/admin.server");
-  const { notify } = await import("@/lib/notify.server");
+  const { logSystemEvent } = await import("@/lib/admin.server");
   await logSystemEvent("bell-scan", false, `${slot}: ${errors.join("; ")}`);
-  const expired = errors.some((message) => message.includes("catch-up window ended"));
-  for (const userId of await adminAndSuperAdminUserIds()) {
-    await notify(userId, { event: { kind: "market_conditions" }, title: expired ? "Bell scan missed its window" : "Bell scan needs a retry",
-      body: expired ? "The scan window ended without a complete report. Stored observations are retained. No trade was placed." : "The market scan is incomplete. Its stored progress will resume on a later wake. No trade was placed.",
-      link: "/think-tank-reports", dedupeKey: `bell-retry:${slot}` });
-  }
 }
 
 /** Return promptly to the scheduler; background work is bounded to one batch. */
