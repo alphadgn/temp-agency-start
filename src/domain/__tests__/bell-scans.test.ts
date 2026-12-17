@@ -260,14 +260,16 @@ describe("pipeline roles and runtime data", () => {
         factRan: true,
         analystReviewed: true,
         qcRan: true,
-        closedTradeSeen: false,
+        closedTradeIds: [],
       },
       "2026-12-14T07:51:00.000Z",
+      "london@2026-12-14T08:00:00.000Z",
     );
     expect(evidence.map((row) => row.axis)).toEqual(["A2", "A3", "A4", "A5", "A6", "A7", "A8", "A9"]);
     expect(personaEvidenceFromCycle(
-      { researchRan: false, setupCleared: false, sizingApplied: false, chiefPassed: false, onTime: false, factRan: false, analystReviewed: false, qcRan: false, closedTradeSeen: false },
+      { researchRan: false, setupCleared: false, sizingApplied: false, chiefPassed: false, onTime: false, factRan: false, analystReviewed: false, qcRan: false, closedTradeIds: [] },
       "2026-12-14T07:51:00.000Z",
+      "london@2026-12-14T08:00:00.000Z",
     )).toEqual([]);
     const learned = learningForRole(
       [
@@ -284,6 +286,12 @@ describe("pipeline roles and runtime data", () => {
     const outcomes = readFileSync(new URL("../../lib/learning-outcomes.server.ts", import.meta.url), "utf8");
     expect(outcomes).toContain('eq("status", "closed")');
     expect(outcomes).toContain("order(\"closed_at\"");
+    expect(outcomes).toContain("input.sizingApplied");
+    expect(outcomes).toContain("input.analystReviewed");
+    expect(outcomes).toContain("closedTradeIdsInWindow");
+    expect(outcomes).not.toContain("sizingApplied: input.facts.cleared.length");
+    expect(outcomes).not.toContain("analystReviewed: input.facts.cleared.length");
+    expect(outcomes).not.toContain("closedTradeSeen");
     expect(outcomes).not.toContain("positions.server");
     expect(outcomes).not.toContain("placeSpotOrder");
     expect(outcomes).not.toContain("user_id");
@@ -295,6 +303,9 @@ describe("pipeline roles and runtime data", () => {
     expect(cycle).toContain("outside_window");
     expect(cycle).toContain("resume");
     expect(cycle).toContain("chiefPass");
+    expect(cycle).toContain("analystReviewed: assembled.analystReviewed");
+    expect(cycle).toContain("sizingApplied: facts.sizingApplied");
+    expect(cycle).not.toContain("stages.intern =");
     expect(cycle).not.toContain("dueBellScan");
   });
 });

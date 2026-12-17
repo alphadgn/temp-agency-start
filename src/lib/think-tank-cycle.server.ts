@@ -32,6 +32,8 @@ export interface ThinkTankCycleIO {
     readonly chiefPass: boolean;
     readonly facts: ScanStageFacts;
     readonly onTime: boolean;
+    readonly sizingApplied: boolean;
+    readonly analystReviewed: boolean;
   }): Promise<void>;
   /** Tells the report audience that this session's cycle is filed with a passing setup. Once per slot. */
   notifyReport(report: { slotKey: string; session: BellSession }): Promise<void>;
@@ -141,13 +143,6 @@ export async function runThinkTankCycleIfDue(now = Date.now(), io?: ThinkTankCyc
     const facts = market.facts ?? emptyScanFacts();
     const assembled = assembleBellStages(at, facts);
     const stages = assembled.stages;
-    stages.intern = {
-      status: "completed",
-      started_at: at,
-      completed_at: at,
-      summary: "The Intern pulled the Kraken and Robinhood feeds in parallel and checked freshness before the Researcher read them.",
-      metrics: {},
-    };
     if (assembled.chiefPass) {
       const { recordBellOffering } = await import("@/lib/bell-offering.server");
       for (const setup of facts.cleared) {
@@ -169,6 +164,8 @@ export async function runThinkTankCycleIfDue(now = Date.now(), io?: ThinkTankCyc
         chiefPass: assembled.chiefPass,
         facts,
         onTime: now <= Date.parse(slot.bellAt),
+        sizingApplied: facts.sizingApplied,
+        analystReviewed: assembled.analystReviewed,
       });
     } catch (error) {
       errors.push(error instanceof Error ? error.message : "Outcome learning did not record.");

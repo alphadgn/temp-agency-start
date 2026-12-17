@@ -2,7 +2,13 @@ import { disconfirmScan } from "@/domain/scan-fact-check";
 import { scanIdea } from "@/domain/trade-idea-adapters";
 import { activeBellScan, offeringWindow } from "@/domain/bell-scans";
 import { bookMid, fromKrakenBook } from "@/domain/book-depth";
-import { emptyScanFacts, type ClearedSetup, type ScanStageFacts } from "@/domain/bell-pipeline";
+import {
+  emptyScanFacts,
+  storedSlotResult,
+  type ClearedSetup,
+  type ScanStageFacts,
+  type StoredPairGate,
+} from "@/domain/bell-pipeline";
 import { housePositionSizing } from "@/domain/house-sizing";
 import { factCheckIndependentPrice, qcGatesOffering } from "@/domain/pipeline-roles";
 import { confluence } from "@/domain/market-confluence";
@@ -17,7 +23,7 @@ import {
 } from "@/domain/researcher-packet";
 import { buildPairAnalysis, type PairAnalysis } from "@/domain/review-suite";
 import { applyQc, factCheckScan, gradeDeepCheck, qcScan } from "@/domain/scan-pipeline";
-import { evaluateChecklist, type ScanChecklist } from "@/domain/scan-checklist";
+import { evaluateChecklist, recomputeChecklistAfterPriceCorrection, type ScanChecklist } from "@/domain/scan-checklist";
 import { SCAN_CHECKLIST } from "@/domain/scan-checklist-config";
 import { thinnerBookQuoteUsd } from "@/domain/kraken-public";
 import { WATCHLIST } from "@/domain/scan-watchlist";
@@ -138,11 +144,20 @@ async function runKrakenScan(now: number, opts: ScanOptions, slot: string, runId
       .eq("run_id", runId);
     if (error) return { ran: false, slot, errors: [error.message], offline: [], complete: false, facts: emptyScanFacts() };
     for (const row of data ?? []) have.add(row.asset);
-    if (WATCHLIST.every((pair) => have.has(pair.asset)))
-      return { ran: false, slot, errors: [], offline: [], complete: true, facts: emptyScanFacts() };
   }
-  const allTodo = opts.force ? [...WATCHLIST] : WATCHLIST.filter((pair) => !have.has(pair.asset));
-  const todo = opts.maxPairs ? allTodo.slice(0, Math.max(1, opts.maxPairs)) : allTodo;
+  let storedGates: StoredPairGate[] = [];
+  try {
+    storedGates = await loadPairGates(runId);
+  } catch (error) {
+    return { ran: false, slot, errors: [messageOf(error)], offline: [], complete: false, facts: emptyScanFacts() };
+  }
+  const watchlist = WATCHLIST.map((pair) => pair.asset);
+  const before = storedSlotResult(watchlist, [...have], storedGates);
+  if (!opts.force && before.complete) {
+    return { ran: false, slot, errors: [], offline: [], complete: true, facts: before.facts };
+  }
+  const pending = opts.force ? [...WATCHLIST] : WATCHLIST.filter((pair) => before.todo.includes(pair.asset));
+  const todo = opts.maxPairs ? pending.slice(0, Math.max(1, opts.maxPairs)) : pending;
   const errors: string[] = [];
   const topicSync = await syncKnowledgeTopics().catch(messageOf);
   if (typeof topicSync === "string") errors.push(topicSync);
@@ -162,12 +177,6 @@ async function runKrakenScan(now: number, opts: ScanOptions, slot: string, runId
   ]);
   let saved = 0;
   const wrote = new Set<string>();
-  let factChecked = 0;
-  let factUnverified = 0;
-  let factCorrected = 0;
-  let qcChecked = 0;
-  let qcFailed = 0;
-  const cleared: ClearedSetup[] = [];
   const review = await loadReviewContext(opts.fetch).catch(() => null);
   const { readResearcherCycle } = await import("@/lib/researcher-cycle.server");
   const publicCycle = await readResearcherCycle(opts.fetch).catch(() => null);
@@ -243,31 +252,24 @@ async function runKrakenScan(now: number, opts: ScanOptions, slot: string, runId
         errors.push(error.message);
         return;
       }
+      const cleared = clearedSetupOf(reading.asset, reading.altname, published);
+      const gate: StoredPairGate = {
+        asset: reading.asset,
+        pair: reading.altname,
+        researchRan: true,
+        fact: published.gate?.fact ?? null,
+        qc: published.gate?.qc ?? null,
+        internRan: true,
+        sizingApplied: cleared !== null && published.checklist?.price !== null && published.checklist?.invalidation !== null,
+        cleared,
+      };
+      const gateError = await savePairGate(runId, gate);
+      if (gateError) {
+        errors.push(gateError);
+        return;
+      }
       saved += 1;
       wrote.add(reading.asset);
-      if (published.gate) {
-        factChecked += 1;
-        if (published.gate.fact === "unverified") factUnverified += 1;
-        if (published.gate.fact === "correct") factCorrected += 1;
-        qcChecked += 1;
-        if (published.gate.qc === "fail") qcFailed += 1;
-        if (
-          published.gate.qc === "pass" &&
-          published.research.verdict === "pass" &&
-          published.checklist?.setup
-        ) {
-          cleared.push({
-            findingKey: `top20:${reading.asset}`,
-            title: `${reading.asset} ${published.checklist.lean}`,
-            rationale: published.research.failReasons.join(" ") || published.checklist.reason,
-            asset: reading.asset,
-            pair: reading.altname,
-            price: published.checklist.price,
-            stop: published.checklist.invalidation,
-            target: published.checklist.target,
-          });
-        }
-      }
       const side = await Promise.all([
         checklist
           ? refreshScanSnapshots([snapshotOf(runId, reading, checklist)]).catch(messageOf)
@@ -292,22 +294,117 @@ async function runKrakenScan(now: number, opts: ScanOptions, slot: string, runId
     await saveInternReport(runId, "kraken", internChecks, collected.errors, new Date((opts.nowFn ?? Date.now)()).toISOString())
       .catch((error: unknown) => errors.push(messageOf(error)));
   }
-  const facts: ScanStageFacts = {
-    researchRan: true,
-    pairsRead: saved,
-    factChecked,
-    factUnverified,
-    factCorrected,
-    qcChecked,
-    qcFailed,
-    cleared,
-  };
+  let facts = emptyScanFacts();
+  let complete = false;
+  try {
+    const after = storedSlotResult(watchlist, [...have, ...wrote], await loadPairGates(runId));
+    facts = after.facts;
+    complete = after.complete;
+  } catch (error) {
+    errors.push(messageOf(error));
+    return { ran: saved > 0, slot, errors, offline: collected.offline, complete: false, facts };
+  }
   if (saved === 0) return { ran: false, slot, errors, offline: collected.offline, complete: false, facts };
 
-  const covered = new Set<string>([...have, ...wrote]);
-  const complete = WATCHLIST.every((pair) => covered.has(pair.asset));
   // A scan sends no notice of its own: only a filed bell report with a passing setup notifies.
   return { ran: true, slot, errors, offline: collected.offline, complete, facts };
+}
+
+function clearedSetupOf(
+  asset: string,
+  pair: string,
+  published: {
+    gate: { fact: string; qc: string } | null;
+    research: { verdict: string | null; failReasons: readonly string[] };
+    checklist: ScanChecklist | null;
+  },
+): ClearedSetup | null {
+  if (published.gate?.qc !== "pass" || published.research.verdict !== "pass" || !published.checklist?.setup) return null;
+  return {
+    findingKey: `top20:${asset}`,
+    title: `${asset} ${published.checklist.lean}`,
+    rationale: published.research.failReasons.join(" ") || published.checklist.reason,
+    asset,
+    pair,
+    price: published.checklist.price,
+    stop: published.checklist.invalidation,
+    target: published.checklist.target,
+  };
+}
+
+async function loadPairGates(slotKey: string): Promise<StoredPairGate[]> {
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  const { data, error } = await supabaseAdmin
+    .from("bell_pair_gates")
+    .select("asset,pair,research_ran,fact_action,qc_verdict,intern_ran,sizing_applied,cleared")
+    .eq("slot_key", slotKey);
+  if (error) throw new Error(error.message);
+  return (data ?? []).flatMap((row) => {
+    const gate = parseStoredGate(row);
+    return gate ? [gate] : [];
+  });
+}
+
+async function savePairGate(slotKey: string, gate: StoredPairGate): Promise<string | null> {
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  const { error } = await supabaseAdmin.from("bell_pair_gates").upsert(
+    {
+      slot_key: slotKey,
+      asset: gate.asset,
+      pair: gate.pair,
+      research_ran: gate.researchRan,
+      fact_action: gate.fact,
+      qc_verdict: gate.qc,
+      intern_ran: gate.internRan,
+      sizing_applied: gate.sizingApplied,
+      cleared: gate.cleared === null ? null : JSON.parse(JSON.stringify(gate.cleared)),
+      recorded_at: new Date().toISOString(),
+    },
+    { onConflict: "slot_key,asset" },
+  );
+  return error ? error.message : null;
+}
+
+function parseStoredGate(value: unknown): StoredPairGate | null {
+  if (!value || typeof value !== "object") return null;
+  const row = value as Record<string, unknown>;
+  const asset = typeof row["asset"] === "string" ? row["asset"] : "";
+  const pair = typeof row["pair"] === "string" ? row["pair"] : "";
+  if (!asset || !pair) return null;
+  const fact = row["fact_action"];
+  const qc = row["qc_verdict"];
+  return {
+    asset,
+    pair,
+    researchRan: row["research_ran"] === true,
+    fact: fact === "keep" || fact === "correct" || fact === "unverified" ? fact : null,
+    qc: qc === "pass" || qc === "fail" ? qc : null,
+    internRan: row["intern_ran"] === true,
+    sizingApplied: row["sizing_applied"] === true,
+    cleared: parseCleared(row["cleared"]),
+  };
+}
+
+function parseCleared(value: unknown): ClearedSetup | null {
+  if (!value || typeof value !== "object") return null;
+  const row = value as Record<string, unknown>;
+  const findingKey = typeof row["findingKey"] === "string" ? row["findingKey"] : "";
+  const title = typeof row["title"] === "string" ? row["title"] : "";
+  const rationale = typeof row["rationale"] === "string" ? row["rationale"] : "";
+  const asset = typeof row["asset"] === "string" ? row["asset"] : "";
+  const pair = typeof row["pair"] === "string" ? row["pair"] : "";
+  if (!findingKey || !title || !asset || !pair) return null;
+  const num = (item: unknown) => (typeof item === "number" && Number.isFinite(item) ? item : null);
+  return {
+    findingKey,
+    title,
+    rationale,
+    asset,
+    pair,
+    price: num(row["price"]),
+    stop: num(row["stop"]),
+    target: num(row["target"]),
+  };
 }
 
 function publish(
@@ -352,11 +449,11 @@ function publish(
   });
   let checklist = reading.checklist;
   if (independence.action === "correct" && independence.correctedPrice !== null) {
-    checklist = {
-      ...checklist,
-      price: independence.correctedPrice,
-      reason: `${checklist.reason} Fact Checker corrected the price to ${independence.correctedPrice} from ${independence.source}.`.trim(),
-    };
+    checklist = recomputeChecklistAfterPriceCorrection(
+      checklist,
+      independence.correctedPrice,
+      independence.source ?? "independent source",
+    );
   }
   const qc = qcScan(fact, previous?.recheckFails ?? 0, previous?.status ?? null);
   const judged = qcGatesOffering({

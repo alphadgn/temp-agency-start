@@ -10,7 +10,8 @@ import {
   topicFromSetup,
 } from "@/domain/knowledge-base";
 import { SCAN_CHECKLIST } from "@/domain/scan-checklist-config";
-import { evaluateChecklist } from "@/domain/scan-checklist";
+import { evaluateChecklist, recomputeChecklistAfterPriceCorrection, type ScanChecklist } from "@/domain/scan-checklist";
+import { housePositionSizing } from "@/domain/house-sizing";
 import {
   adx,
   macd,
@@ -379,5 +380,56 @@ describe("list and knowledge topics", () => {
     for (const source of [research, market]) {
       expect(source).not.toMatch(/placeSpotOrder|LIVE_ROUTE_ACTIVE|trading-state|killSwitch/);
     }
+  });
+});
+
+describe("fact-checker price correction", () => {
+  const checks = [
+    { id: "base" as const, label: "4h base", blocking: true, state: "pass" as const, detail: "4h long" },
+    { id: "spread" as const, label: "Spread", blocking: true, state: "pass" as const, detail: "tight" },
+    { id: "reward_risk" as const, label: "R:R", blocking: true, state: "pass" as const, detail: "stale ratio" },
+  ];
+  const checklist = {
+    setup: true,
+    basePassed: true,
+    baseLean: "long" as const,
+    lean: "long" as const,
+    confidence: "high" as const,
+    reason: "4h long.",
+    entryIdea: "Buy the 4h lean.",
+    invalidation: 97,
+    price: 100,
+    indicators: {} as ScanChecklist["indicators"],
+    checks,
+    makerRatio: 99,
+    takerRatio: 99,
+    target: 110,
+    spreadPct: 0.01,
+  };
+
+  it("recomputes reward to risk and fails a setup that no longer clears 2:1 after costs", () => {
+    const corrected = recomputeChecklistAfterPriceCorrection(checklist, 103, "Coinbase Exchange BTC-USD ticker");
+    expect(corrected.price).toBe(103);
+    expect(corrected.setup).toBe(false);
+    expect(corrected.lean).toBe("no_trade");
+    expect(corrected.makerRatio).not.toBe(99);
+    expect(corrected.makerRatio).toBeLessThan(2);
+    expect(corrected.reason).toContain("below 2:1");
+    expect(corrected.checks.find((check) => check.id === "reward_risk")?.state).toBe("fail");
+    expect(housePositionSizing({ price: checklist.price, stop: checklist.invalidation })).not.toBe(
+      housePositionSizing({ price: corrected.price, stop: corrected.invalidation }),
+    );
+  });
+
+  it("keeps a setup when the corrected price still clears 2:1 and replaces the stale ratio", () => {
+    const corrected = recomputeChecklistAfterPriceCorrection(
+      { ...checklist, invalidation: 98, target: 120 },
+      101,
+      "Coinbase Exchange BTC-USD ticker",
+    );
+    expect(corrected.setup).toBe(true);
+    expect(corrected.price).toBe(101);
+    expect(corrected.makerRatio).not.toBe(99);
+    expect(rewardRiskClears({ entry: 101, stop: 98, target: 120, direction: "long" }).maker).toBe(corrected.makerRatio);
   });
 });

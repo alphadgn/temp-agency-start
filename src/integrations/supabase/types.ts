@@ -559,6 +559,49 @@ export type Database = {
         }
         Relationships: []
       }
+      bell_pair_gates: {
+        Row: {
+          asset: string
+          cleared: Json | null
+          fact_action: string | null
+          id: string
+          intern_ran: boolean
+          pair: string
+          qc_verdict: string | null
+          recorded_at: string
+          research_ran: boolean
+          sizing_applied: boolean
+          slot_key: string
+        }
+        ComputedFields: never
+        Insert: {
+          asset: string
+          cleared?: Json | null
+          fact_action?: string | null
+          id?: string
+          intern_ran?: boolean
+          pair: string
+          qc_verdict?: string | null
+          recorded_at?: string
+          research_ran?: boolean
+          sizing_applied?: boolean
+          slot_key: string
+        }
+        Update: {
+          asset?: string
+          cleared?: Json | null
+          fact_action?: string | null
+          id?: string
+          intern_ran?: boolean
+          pair?: string
+          qc_verdict?: string | null
+          recorded_at?: string
+          research_ran?: boolean
+          sizing_applied?: boolean
+          slot_key?: string
+        }
+        Relationships: []
+      }
       book_depth_snapshots: {
         Row: {
           asset: string
@@ -2486,6 +2529,7 @@ export type Database = {
       persona_benchmark_evidence: {
         Row: {
           axis: string
+          event_key: string | null
           id: string
           note: string
           recorded_at: string
@@ -2493,12 +2537,14 @@ export type Database = {
         ComputedFields: never
         Insert: {
           axis: string
+          event_key?: string | null
           id?: string
           note?: string
           recorded_at?: string
         }
         Update: {
           axis?: string
+          event_key?: string | null
           id?: string
           note?: string
           recorded_at?: string

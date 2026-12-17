@@ -20,6 +20,10 @@ interface Filter {
 
 interface Table {
   insert(values: Record<string, unknown> | Record<string, unknown>[]): { select(columns: string): Promise<Result> };
+  upsert(
+    values: Record<string, unknown>,
+    options: { onConflict: string; ignoreDuplicates: boolean },
+  ): { select(columns: string): Promise<Result> };
   update(values: Record<string, unknown>): Filter;
   select(columns: string): Filter;
 }
@@ -83,7 +87,7 @@ export async function recordBellOffering(input: {
   }
   const { error } = await client
     .from("think_tank_offerings")
-    .insert({
+    .upsert({
       finding_key: input.findingKey,
       slot_key: input.slotKey,
       session,
@@ -105,7 +109,7 @@ export async function recordBellOffering(input: {
       age_stamp: presentation === "archive" ? offeringAgeStamp(input.nowIso, input.nowIso) : null,
       timeframe_start: window.start,
       timeframe_end: window.end,
-    })
+    }, { onConflict: "finding_key,slot_key", ignoreDuplicates: true })
     .select("id");
   if (error && error.code !== "23505") throw new Error(error.message);
 }

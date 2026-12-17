@@ -2,23 +2,35 @@
  * Persona evidence counts for the super-admin growth chart.
  * No scores are stored or returned. Nothing here places an order.
  */
-import { buildPersonaGrowth, PERSONA_AXES, type PersonaAxisId, type PersonaEvidence, type PersonaGrowth } from "@/domain/persona-benchmarks";
+import { buildPersonaGrowth, dedupePersonaEvidence, PERSONA_AXES, type PersonaAxisId, type PersonaEvidence, type PersonaGrowth } from "@/domain/persona-benchmarks";
 
-type DbError = { message: string } | null;
+type DbError = { message: string; code?: string } | null;
 
 export async function recordPersonaEvidence(rows: readonly PersonaEvidence[], note: string): Promise<void> {
-  if (rows.length === 0) return;
+  const unique = dedupePersonaEvidence(rows);
+  if (unique.length === 0) return;
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
   const client = supabaseAdmin as unknown as {
     from(table: string): {
-      insert(values: Record<string, unknown>[]): { select(columns: string): Promise<{ error: DbError }> };
+      upsert(
+        values: Record<string, unknown>[],
+        options: { onConflict: string; ignoreDuplicates: boolean },
+      ): { select(columns: string): Promise<{ error: DbError }> };
     };
   };
   const { error } = await client
     .from("persona_benchmark_evidence")
-    .insert(rows.map((row) => ({ axis: row.axis, note: note.slice(0, 500), recorded_at: row.at })))
+    .upsert(
+      unique.map((row) => ({
+        axis: row.axis,
+        note: (row.note ?? note).slice(0, 500),
+        recorded_at: row.at,
+        event_key: row.eventKey,
+      })),
+      { onConflict: "axis,event_key", ignoreDuplicates: true },
+    )
     .select("id");
-  if (error) throw new Error(error.message);
+  if (error && error.code !== "23505") throw new Error(error.message);
 }
 
 const AXES = new Set<string>(PERSONA_AXES.map((axis) => axis.id));

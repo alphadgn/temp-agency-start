@@ -28,6 +28,9 @@ export const PERSONA_WINDOWS = [
 export interface PersonaEvidence {
   readonly axis: PersonaAxisId;
   readonly at: string;
+  /** Stable identity for one real event. Inserts dedupe on axis plus this key. */
+  readonly eventKey?: string;
+  readonly note?: string;
 }
 
 export interface PersonaGrowth {
@@ -53,25 +56,71 @@ export interface CycleEvidenceInput {
   readonly factRan: boolean;
   readonly analystReviewed: boolean;
   readonly qcRan: boolean;
-  readonly closedTradeSeen: boolean;
+  /** Identifiers of trades that closed during this cycle. History outside the cycle is not evidence. */
+  readonly closedTradeIds: readonly string[];
+}
+
+/** Trades closed during the bell lead and the scan, up to `at`. Older closes are not this cycle's evidence. */
+export function closedTradeIdsInWindow(
+  trades: readonly { readonly id: string; readonly closedAt: string }[],
+  slotKey: string,
+  at: string,
+): string[] {
+  const bell = Date.parse(slotKey.slice(slotKey.indexOf("@") + 1));
+  const end = Date.parse(at);
+  if (!Number.isFinite(bell) || !Number.isFinite(end)) return [];
+  const start = bell - 10 * 60_000;
+  const ids: string[] = [];
+  const seen = new Set<string>();
+  for (const trade of trades) {
+    const id = trade.id.trim();
+    const closed = Date.parse(trade.closedAt);
+    if (!id || seen.has(id) || !Number.isFinite(closed) || closed < start || closed > end) continue;
+    seen.add(id);
+    ids.push(id);
+  }
+  return ids;
+}
+
+/** Drop a repeated axis and event key. The first row is the one that counts. */
+export function dedupePersonaEvidence(rows: readonly PersonaEvidence[]): PersonaEvidence[] {
+  const seen = new Set<string>();
+  const unique: PersonaEvidence[] = [];
+  for (const row of rows) {
+    const key = row.eventKey?.trim() ?? "";
+    if (!key) continue;
+    const id = `${row.axis}:${key}`;
+    if (seen.has(id)) continue;
+    seen.add(id);
+    unique.push(row);
+  }
+  return unique;
 }
 
 /**
  * One evidence row per event that actually happened. Axis order is A1–A9.
  * A cycle that did not run writes nothing for that axis. No scores.
+ * `slotKey` keeps one cycle's evidence distinct from the next.
  */
-export function personaEvidenceFromCycle(events: CycleEvidenceInput, at: string): PersonaEvidence[] {
+export function personaEvidenceFromCycle(events: CycleEvidenceInput, at: string, slotKey: string): PersonaEvidence[] {
   const rows: PersonaEvidence[] = [];
-  if (events.closedTradeSeen) rows.push({ axis: "A1", at });
-  if (events.setupCleared) rows.push({ axis: "A2", at });
-  if (events.sizingApplied) rows.push({ axis: "A3", at });
-  if (events.chiefPassed) rows.push({ axis: "A4", at });
-  if (events.onTime) rows.push({ axis: "A5", at });
-  if (events.factRan) rows.push({ axis: "A6", at });
-  if (events.researchRan) rows.push({ axis: "A7", at });
-  if (events.analystReviewed) rows.push({ axis: "A8", at });
-  if (events.qcRan) rows.push({ axis: "A9", at });
-  return rows;
+  const mark = (axis: PersonaAxisId, happened: boolean) => {
+    if (happened) rows.push({ axis, at, eventKey: `${slotKey}:${axis}` });
+  };
+  for (const id of events.closedTradeIds) {
+    const key = id.trim();
+    if (!key) continue;
+    rows.push({ axis: "A1", at, eventKey: `closed:${key}`, note: `Closed trade ${key}` });
+  }
+  mark("A2", events.setupCleared);
+  mark("A3", events.sizingApplied);
+  mark("A4", events.chiefPassed);
+  mark("A5", events.onTime);
+  mark("A6", events.factRan);
+  mark("A7", events.researchRan);
+  mark("A8", events.analystReviewed);
+  mark("A9", events.qcRan);
+  return dedupePersonaEvidence(rows);
 }
 
 /** Counts of stored evidence. A score on the input is ignored. */
