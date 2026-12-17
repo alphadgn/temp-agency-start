@@ -19,7 +19,7 @@ const COPY = {
     id: "market-conditions",
     title: "Current Market Conditions, NFA",
     intro:
-      "Every 4 hours the app reads 20 Kraken USD pairs from public candles. The list starts with coins that have a setup, sorted by confidence. One tap shows all 20.",
+      "Twice a day, at the London and New York bell scans, the app reads 20 Kraken USD pairs from public candles. The list starts with coins that have a setup, sorted by confidence. One tap shows all 20.",
     count: 20,
     others: "coins",
     source: "Kraken public data was not read.",
@@ -104,7 +104,7 @@ export function MarketConditionsList({
       </div>
       {rows.length === 0 ? (
         <p className="mt-3 border-2 border-line bg-bg-sunk p-3 text-sm">
-          No reading yet. The first one arrives with the next 4-hour run.
+          No reading yet. The first one arrives with the next bell scan.
         </p>
       ) : visible.length === 0 ? (
         <p className="mt-3 border-2 border-line bg-bg-sunk p-3 text-sm">

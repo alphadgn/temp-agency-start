@@ -3,7 +3,7 @@ import type { MarketOverlays } from "@/domain/market-overlays";
 const value = (n: number | null) => n === null ? "unknown" : n.toLocaleString(undefined, { maximumFractionDigits: 4 });
 
 export function MarketOverlaysReadout({ overlays }: { overlays: MarketOverlays | undefined }) {
-  if (!overlays) return <p className="mt-2 font-mono text-[11px] text-ink-muted">Fibonacci, Bollinger Bands and Ichimoku: awaiting the next 4-hour update.</p>;
+  if (!overlays) return <p className="mt-2 font-mono text-[11px] text-ink-muted">Fibonacci, Bollinger Bands and Ichimoku: awaiting the next bell scan.</p>;
   const { fibonacci: fib, bollinger: bb, ichimoku: ichi } = overlays;
   return <details className="mt-3 border-t-2 border-line pt-2">
     <summary className="stencil cursor-pointer text-xs font-bold">Fibonacci · Bollinger Bands · Ichimoku</summary>

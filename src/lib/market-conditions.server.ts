@@ -28,7 +28,6 @@ import { SCAN_CHECKLIST } from "@/domain/scan-checklist-config";
 import { thinnerBookQuoteUsd } from "@/domain/kraken-public";
 import { WATCHLIST } from "@/domain/scan-watchlist";
 import { readIndependentSpot } from "@/lib/independent-spot.server";
-import { notify } from "@/lib/notify.server";
 import { collectScan, type PairReading } from "@/lib/scan-collect.server";
 import { internFeedCheck, usableTimeframes, type InternFeedCheck } from "@/domain/intern";
 import { refreshScanSnapshots, syncKnowledgeTopics } from "@/lib/knowledge-base.server";
@@ -45,7 +44,7 @@ type ScanOptions = {
   sleep?: (ms: number) => Promise<void>;
   nowFn?: () => number;
   gapMs?: number;
-  /** 4-hour boundary the Think Tank cycle opened 5 minutes prior. */
+  /** The bell slot the Think Tank cycle opened. */
   slot?: string;
   /** Bounded work for a bell attempt; stored rows resume on the next wake. */
   maxPairs?: number;
@@ -130,7 +129,7 @@ export function gateKrakenReading(raw: PairReading, now: number): { reading: Pai
 }
 
 /**
- * Public Kraken read for the 20-pair watchlist. One 4h slot, paced calls,
+ * Public Kraken read for the 20-pair watchlist. One bell slot, paced calls,
  * and a failed pair becomes an unavailable row. Stores the admin reading,
  * the Think Tank packet, the Chief of Staff grade and the knowledge-base
  * snapshot. Never places, proposes or cancels anything.
@@ -307,28 +306,7 @@ async function runKrakenScan(now: number, opts: ScanOptions, slot: string, runId
   }
   if (saved === 0) return { ran: false, slot, errors, offline: collected.offline, complete: false, facts };
 
-  if (complete) {
-    const { data } = await supabaseAdmin
-      .from("market_conditions")
-      .select("asset,lean")
-      .eq("run_id", runId);
-    const setups = (data ?? []).filter((row) => row.lean === "long" || row.lean === "short");
-    const summary = setups.length
-      ? setups
-          .map((row) => `${row.asset} ${row.lean === "long" ? "LEAN LONG" : "LEAN SHORT"}`)
-          .join(", ")
-      : "No setups this run.";
-    const { adminAndSuperAdminUserIds } = await import("@/lib/admin.server");
-    for (const adminId of await adminAndSuperAdminUserIds()) {
-      await notify(adminId, {
-        event: { kind: "market_conditions" },
-        title: "Market conditions updated (NFA)",
-        body: summary,
-        link: "/strategy/signals#market-conditions",
-        dedupeKey: `market:${runId}`,
-      });
-    }
-  }
+  // A scan sends no notice of its own: only a filed bell report with a passing setup notifies.
   return { ran: true, slot, errors, offline: collected.offline, complete, facts };
 }
 

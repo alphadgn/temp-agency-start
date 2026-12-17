@@ -730,7 +730,11 @@ html[data-display="smooth"] .assign-action { align-items: stretch; gap: 12px; }
 html[data-display="smooth"] .assign-button { border: 0; min-height: 46px; font-size: 18px; border-radius: 14px; }
 html[data-display="smooth"] .assign-button.bg-sunk { background: var(--smooth-unavailable); }
 html[data-display="smooth"] .assign-reason { text-align: center; font-size: 13px; }
-html[data-display="smooth"] .trading-control { background: transparent; border: 0; }
+html[data-display="smooth"] .trading-control-button { border: 0; border-radius: 999px; }
+html[data-display="smooth"] .trading-control-panel {
+  border: 0; border-radius: 16px; background: var(--bg);
+  box-shadow: 0 12px 32px color-mix(in srgb, var(--fg) 18%, transparent);
+}
 html[data-display="smooth"] .trading-controls-row {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));

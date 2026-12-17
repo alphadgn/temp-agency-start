@@ -34,7 +34,6 @@ export type NotifyEvent =
   | { kind: "proposal"; mode: "live" | "paper" }
   | { kind: "think_tank_cycle"; session: BellSession }
   | { kind: "trading_stopped" }
-  | { kind: "market_conditions" }
   | { kind: "ai_model" };
 
 export function severityOf(e: NotifyEvent): Severity {
@@ -53,8 +52,6 @@ export function severityOf(e: NotifyEvent): Severity {
       return e.session === "london" ? "think_tank_london" : "think_tank_new_york";
     case "trading_stopped":
       return "critical";
-    case "market_conditions":
-      return "market";
     case "ai_model":
       return "market";
   }
@@ -67,16 +64,14 @@ export function unreadBadges(rows: readonly { severity: Severity; read: boolean 
 
 /**
  * The notice sent when a session's Think Tank cycle is filed by the Chief of
- * Staff. One per session and bell; `filed` is null when the count was unreadable.
+ * Staff with at least one passing setup. One per session and bell. Returns
+ * null, meaning send nothing, when no setup passed or the count was unreadable
+ * (`filed` null): a failing or incomplete scan never notifies.
  */
-export function thinkTankCycleNotice(session: BellSession, filed: number | null, slotKey: string): { title: string; body: string; link: string; dedupeKey: string } {
+export function thinkTankCycleNotice(session: BellSession, filed: number | null, slotKey: string): { title: string; body: string; link: string; dedupeKey: string } | null {
+  if (filed === null || !Number.isFinite(filed) || filed < 1) return null;
   const place = BELL_SESSION_LABEL[session];
-  const count =
-    filed === null
-      ? `The ${place} scan is complete.`
-      : filed === 0
-        ? `No qualifying setup was filed for the ${place} open.`
-        : `${filed} ${filed === 1 ? "setup" : "setups"} filed by the Chief of Staff for the ${place} open.`;
+  const count = `${filed} passing ${filed === 1 ? "setup" : "setups"} filed by the Chief of Staff for the ${place} open.`;
   return {
     title: `Think Tank Cycle Report · ${place} is ready`,
     body: `${count} Informational only. No order was placed.`,
@@ -86,11 +81,11 @@ export function thinkTankCycleNotice(session: BellSession, filed: number | null,
 }
 
 /** Kinds no longer sent. Stored rows stay for the audit record but are not shown. */
-export const RETIRED_NOTIFICATION_KINDS: readonly string[] = ["risk_review", "category_failing"];
+export const RETIRED_NOTIFICATION_KINDS: readonly string[] = ["risk_review", "category_failing", "market_conditions"];
 
-/** Admin-only notices: market updates and links into the admin risk settings screen. */
+/** Admin-only notices: links into the admin risk settings screen. */
 export function isAdminOnlyNotification(item: { readonly kind: string; readonly link: string | null }): boolean {
-  return item.kind === "market_conditions" || /^\/(admin\/)?risk-review/.test(item.link ?? "");
+  return /^\/(admin\/)?risk-review/.test(item.link ?? "");
 }
 
 /** Drops retired kinds for everyone and hides admin-only notices from everyone except admin and super_admin. */

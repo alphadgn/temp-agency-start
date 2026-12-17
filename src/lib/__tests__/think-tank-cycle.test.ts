@@ -7,6 +7,7 @@ import { thinkTankCycleSlot } from "@/domain/muse-qc";
 import { recordBellOffering } from "@/lib/bell-offering.server";
 import { dispatchMuseCycleWebhook, runThinkTankCycleIfDue, type ThinkTankCycleIO } from "@/lib/think-tank-cycle.server";
 
+// The offering writer is a database write; the cycle only needs it to succeed here.
 vi.mock("@/lib/bell-offering.server", () => ({
   recordBellOffering: vi.fn(async () => undefined),
 }));
@@ -110,22 +111,36 @@ describe("think tank cycle", () => {
 });
 
 
+function passingFacts() {
+  return { researchRan: true, pairsRead: 20, factChecked: 1, factUnverified: 0, factCorrected: 0, qcChecked: 1, qcFailed: 0,
+    internRan: true, sizingApplied: true,
+    cleared: [{ findingKey: "k", title: "BTC long", rationale: "r", asset: "BTC", pair: "XBTUSD", price: 100, stop: 96.5, target: 110 }] };
+}
+
 describe("cycle report notice", () => {
-  it("sends one notice for the session once the cycle is filed", async () => {
+  it("sends one notice for the session once the cycle is filed with a passing setup", async () => {
     const notifyReport = vi.fn(async () => {});
-    const result = await runThinkTankCycleIfDue(now, io({ notifyReport }));
+    const result = await runThinkTankCycleIfDue(now, io({ notifyReport, async runMarket() { return { ran: true, complete: true, errors: [], facts: passingFacts() }; } }));
     expect(result.status).toBe("awaiting_muse");
     expect(notifyReport).toHaveBeenCalledTimes(1);
     expect(notifyReport).toHaveBeenCalledWith({ slotKey: thinkTankCycleSlot(now).slotKey, session: "london" });
   });
+  it("sends nothing when the scan completes with no passing setup", async () => {
+    const notifyReport = vi.fn(async () => {});
+    const none = await runThinkTankCycleIfDue(now, io({ notifyReport }));
+    expect(none.status).toBe("awaiting_muse");
+    const qcFailed = { ...passingFacts(), qcFailed: 1, cleared: [] };
+    await runThinkTankCycleIfDue(now, io({ notifyReport, async runMarket() { return { ran: true, complete: true, errors: [], facts: qcFailed }; } }));
+    expect(notifyReport).not.toHaveBeenCalled();
+  });
   it("sends nothing for an incomplete scan or a cycle already filed", async () => {
     const notifyReport = vi.fn(async () => {});
-    await runThinkTankCycleIfDue(now, io({ notifyReport, async runMarket() { return { ran: true, complete: false, errors: [], facts: emptyScanFacts() }; } }));
+    await runThinkTankCycleIfDue(now, io({ notifyReport, async runMarket() { return { ran: true, complete: false, errors: [], facts: passingFacts() }; } }));
     await runThinkTankCycleIfDue(now, io({ notifyReport, async findCycle() { return { id: "cycle-1", status: "awaiting_muse" }; } }), { resume: true });
     expect(notifyReport).not.toHaveBeenCalled();
   });
   it("a notice that fails does not fail the cycle", async () => {
-    const result = await runThinkTankCycleIfDue(now, io({ async notifyReport() { throw new Error("down"); } }));
+    const result = await runThinkTankCycleIfDue(now, io({ async runMarket() { return { ran: true, complete: true, errors: [], facts: passingFacts() }; }, async notifyReport() { throw new Error("down"); } }));
     expect(result).toMatchObject({ status: "awaiting_muse", webhookSent: true });
   });
 });

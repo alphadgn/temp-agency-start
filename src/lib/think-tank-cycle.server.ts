@@ -35,7 +35,7 @@ export interface ThinkTankCycleIO {
     readonly sizingApplied: boolean;
     readonly analystReviewed: boolean;
   }): Promise<void>;
-  /** Tells the report audience that this session's cycle is filed. Once per slot. */
+  /** Tells the report audience that this session's cycle is filed with a passing setup. Once per slot. */
   notifyReport(report: { slotKey: string; session: BellSession }): Promise<void>;
 }
 
@@ -92,6 +92,7 @@ async function defaultIo(maxPairs?: number): Promise<ThinkTankCycleIO> {
       const { notify } = await import("@/lib/notify.server");
       const filed = await supabaseAdmin.from("think_tank_offerings").select("id", { count: "exact", head: true }).eq("slot_key", slotKey);
       const notice = thinkTankCycleNotice(session, filed.error ? null : filed.count, slotKey);
+      if (!notice) return;
       // Last recorded counts only: no chain read and no ownership update from a notice.
       const holders = await supabaseAdmin.from("holder_ownership_state").select("user_id,held_count").gte("held_count", THINK_TANK_REPORT_MIN_TEMPS).order("user_id").limit(1000);
       if (holders.error) console.error("[think-tank-cycle notice]", "Holder counts could not be read; staff only.");
@@ -184,10 +185,12 @@ export async function runThinkTankCycleIfDue(now = Date.now(), io?: ThinkTankCyc
       completed_at: failed ? at : null,
     });
     if (failed) return { ran: true, slot: slot.slotKey, status: "failed", errors, webhookSent: false };
-    // The report is filed: one notice per session. A failed notice never fails the cycle.
-    await port.notifyReport({ slotKey: slot.slotKey, session: slot.session }).catch((error: unknown) => {
-      console.error("[think-tank-cycle notice]", error instanceof Error ? error.message : "The notice was not sent.");
-    });
+    // One notice per session, only when a setup passed every gate. A failed notice never fails the cycle.
+    if (assembled.chiefPass && facts.cleared.length > 0) {
+      await port.notifyReport({ slotKey: slot.slotKey, session: slot.session }).catch((error: unknown) => {
+        console.error("[think-tank-cycle notice]", error instanceof Error ? error.message : "The notice was not sent.");
+      });
+    }
     const webhook = await port.dispatch({
       event: "think_tank_awaiting_muse",
       slot_key: slot.slotKey,

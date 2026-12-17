@@ -4,6 +4,7 @@ import { useServerFn } from "@tanstack/react-start";
 
 import { SECTIONS, visibleTabs, type SectionKey } from "@/lib/sections";
 import { StrategyMenuTab } from "@/components/StrategyMenuTab";
+import { HowItWorksMenu } from "@/components/HowItWorksMenu";
 import { getStaffStatus } from "@/lib/admin.functions";
 import { useAuth } from "@/lib/auth";
 import { cn } from "@/lib/utils";
@@ -25,6 +26,8 @@ export function SectionTabs({ section }: { section: SectionKey }) {
   });
   const { title } = SECTIONS[section];
   const tabs = visibleTabs(section, staff?.role ?? null);
+
+  if (section === "how") return <HowItWorksMenu />;
 
   return (
     <nav
