@@ -2,9 +2,11 @@ import { createFileRoute } from "@tanstack/react-router";
 
 /**
  * Bell-lead Chief of Staff relay wake (`20,50 6,7,13,14 * * *` UTC), every day
- * including weekends and holidays. During a scan's lead and review the route
- * starts the pipeline and does not poll the relay. Other wakes no-op the scan
- * and then poll. Research only: never places trades or reads credentials.
+ * including weekends and holidays. The job is `temp-agency-chief-of-staff-relay`.
+ * Scan work has one starter, `wakeBellScan`, shared with the session bell route.
+ * During the lead and review this route queues that starter and does not poll.
+ * A wake outside that window polls the relay and does not open the cycle.
+ * Research only: never places trades or reads credentials.
  */
 export const Route = createFileRoute("/api/public/cron/chief-of-staff-relay")({
   server: {

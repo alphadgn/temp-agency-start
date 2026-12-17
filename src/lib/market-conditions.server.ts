@@ -2,8 +2,9 @@ import { disconfirmScan } from "@/domain/scan-fact-check";
 import { scanIdea } from "@/domain/trade-idea-adapters";
 import { activeBellScan, offeringWindow } from "@/domain/bell-scans";
 import { bookMid, fromKrakenBook } from "@/domain/book-depth";
+import { emptyScanFacts, type ClearedSetup, type ScanStageFacts } from "@/domain/bell-pipeline";
 import { housePositionSizing } from "@/domain/house-sizing";
-import { factCheckerOnDisagreement, qcVerdict } from "@/domain/pipeline-roles";
+import { factCheckIndependentPrice, qcGatesOffering } from "@/domain/pipeline-roles";
 import { confluence } from "@/domain/market-confluence";
 import { marketOverlays } from "@/domain/market-overlays";
 import { runSlot } from "@/domain/market-conditions";
@@ -16,13 +17,14 @@ import {
 } from "@/domain/researcher-packet";
 import { buildPairAnalysis, type PairAnalysis } from "@/domain/review-suite";
 import { applyQc, factCheckScan, gradeDeepCheck, qcScan } from "@/domain/scan-pipeline";
-import type { ScanChecklist } from "@/domain/scan-checklist";
+import { evaluateChecklist, type ScanChecklist } from "@/domain/scan-checklist";
 import { SCAN_CHECKLIST } from "@/domain/scan-checklist-config";
 import { thinnerBookQuoteUsd } from "@/domain/kraken-public";
 import { WATCHLIST } from "@/domain/scan-watchlist";
+import { readIndependentSpot } from "@/lib/independent-spot.server";
 import { notify } from "@/lib/notify.server";
 import { collectScan, type PairReading } from "@/lib/scan-collect.server";
-import { internFeedCheck, type InternFeedCheck } from "@/domain/intern";
+import { internFeedCheck, usableTimeframes, type InternFeedCheck } from "@/domain/intern";
 import { refreshScanSnapshots, syncKnowledgeTopics } from "@/lib/knowledge-base.server";
 import {
   readFailurePatterns,
@@ -42,7 +44,14 @@ type ScanOptions = {
   /** Bounded work for a bell attempt; stored rows resume on the next wake. */
   maxPairs?: number;
 };
-type ScanResult = { ran: boolean; slot: string; errors: string[]; offline: string[]; complete: boolean };
+type ScanResult = {
+  ran: boolean;
+  slot: string;
+  errors: string[];
+  offline: string[];
+  complete: boolean;
+  facts: ScanStageFacts;
+};
 
 /**
  * One scan run. The Intern pulls the Kraken top 20 and the Robinhood top 10
@@ -66,24 +75,50 @@ export async function runMarketConditions(now = Date.now(), opts: ScanOptions = 
   return kraken.value;
 }
 
-/** The Intern's freshness gate on one Kraken reading. A stale 4h base is withheld from the Researcher. */
-function gateKrakenReading(raw: PairReading, now: number): { reading: PairReading; check: InternFeedCheck } {
+/**
+ * The Intern's freshness gate on one Kraken reading.
+ * A stale 4h base is withheld. A flagged quote or secondary bar is handed
+ * over empty, so the Researcher reads n/a and never the raw stale value.
+ */
+export function gateKrakenReading(raw: PairReading, now: number): { reading: PairReading; check: InternFeedCheck } {
   const hasQuote = raw.input !== null && raw.input.bid !== null && raw.input.ask !== null;
-  const check = internFeedCheck({
-    venue: "kraken",
+  const feed = {
+    venue: "kraken" as const,
     asset: raw.asset,
     now,
     unavailable: raw.unavailable || !raw.input,
     error: raw.error,
     quoteAt: hasQuote ? (raw.provenance?.tickerReadAt ?? null) : null,
     candleCloses: raw.provenance?.candleCloses ?? { "4h": null, "1h": null, "1d": null },
-  });
-  if (check.state !== "withheld") return { reading: raw, check };
+  };
+  const check = internFeedCheck(feed);
+  if (check.state === "withheld" || (check.state === "unavailable" && raw.input)) {
+    return {
+      check,
+      reading: {
+        asset: raw.asset, altname: raw.altname, name: raw.name, pairKey: raw.pairKey, unavailable: true,
+        error: check.notes.join(" "), input: null, checklist: null, bookQuoteUsd: null, book: null, futuresState: raw.futuresState,
+      },
+    };
+  }
+  if (check.state !== "flagged" || !raw.input) return { reading: raw, check };
+  const usable = usableTimeframes(feed);
+  const input = {
+    ...raw.input,
+    bars1h: usable["1h"] ? raw.input.bars1h : [],
+    bars1d: usable["1d"] ? raw.input.bars1d : [],
+    bid: check.quoteUsable ? raw.input.bid : null,
+    ask: check.quoteUsable ? raw.input.ask : null,
+  };
+  const checklist = evaluateChecklist(input);
   return {
     check,
     reading: {
-      asset: raw.asset, altname: raw.altname, name: raw.name, pairKey: raw.pairKey, unavailable: true,
-      error: check.notes.join(" "), input: null, checklist: null, bookQuoteUsd: null, book: null, futuresState: raw.futuresState,
+      ...raw,
+      input,
+      checklist,
+      book: check.quoteUsable ? raw.book : null,
+      bookQuoteUsd: check.quoteUsable ? raw.bookQuoteUsd : null,
     },
   };
 }
@@ -102,10 +137,10 @@ async function runKrakenScan(now: number, opts: ScanOptions, slot: string, runId
       .from("market_conditions")
       .select("asset")
       .eq("run_id", runId);
-    if (error) return { ran: false, slot, errors: [error.message], offline: [], complete: false };
+    if (error) return { ran: false, slot, errors: [error.message], offline: [], complete: false, facts: emptyScanFacts() };
     for (const row of data ?? []) have.add(row.asset);
     if (WATCHLIST.every((pair) => have.has(pair.asset)))
-      return { ran: false, slot, errors: [], offline: [], complete: true };
+      return { ran: false, slot, errors: [], offline: [], complete: true, facts: emptyScanFacts() };
   }
   const allTodo = opts.force ? [...WATCHLIST] : WATCHLIST.filter((pair) => !have.has(pair.asset));
   const todo = opts.maxPairs ? allTodo.slice(0, Math.max(1, opts.maxPairs)) : allTodo;
@@ -128,6 +163,12 @@ async function runKrakenScan(now: number, opts: ScanOptions, slot: string, runId
   ]);
   let saved = 0;
   const wrote = new Set<string>();
+  let factChecked = 0;
+  let factUnverified = 0;
+  let factCorrected = 0;
+  let qcChecked = 0;
+  let qcFailed = 0;
+  const cleared: ClearedSetup[] = [];
   const review = await loadReviewContext(opts.fetch).catch(() => null);
   const { readResearcherCycle } = await import("@/lib/researcher-cycle.server");
   const publicCycle = await readResearcherCycle(opts.fetch).catch(() => null);
@@ -145,6 +186,10 @@ async function runKrakenScan(now: number, opts: ScanOptions, slot: string, runId
       internChecks.push(internCheck);
       if (reading.asset === "BTC" && reading.input)
         btcDaily = reading.input.bars1d.map((bar) => bar.close);
+      const independent =
+        reading.checklist && !reading.unavailable
+          ? await readIndependentSpot(reading.asset, opts.fetch).catch(() => null)
+          : null;
       const published = publish(
         reading,
         previous.get(reading.asset) ?? null,
@@ -158,6 +203,7 @@ async function runKrakenScan(now: number, opts: ScanOptions, slot: string, runId
             btcDailyCloses: btcDaily,
           },
         },
+        independent,
       );
       const analysis = review ? analysisOf(reading, review, btcCloses) : null;
       if (reading.asset === "BTC" && reading.input)
@@ -200,20 +246,28 @@ async function runKrakenScan(now: number, opts: ScanOptions, slot: string, runId
       }
       saved += 1;
       wrote.add(reading.asset);
-      if (
-        (runId.startsWith("london@") || runId.startsWith("new_york@")) &&
-        published.research.verdict === "pass" &&
-        published.checklist?.setup
-      ) {
-        const { recordBellOffering } = await import("@/lib/bell-offering.server");
-        await recordBellOffering({
-          findingKey: `top20:${reading.asset}`,
-          slotKey: runId,
-          title: `${reading.asset} ${published.checklist.lean}`,
-          rationale: published.research.failReasons.join(" ") || published.checklist.reason,
-          payload: { asset: reading.asset, pair: reading.altname, verdict: published.research.verdict },
-          nowIso: new Date((opts.nowFn ?? Date.now)()).toISOString(),
-        }).catch((error: unknown) => errors.push(messageOf(error)));
+      if (published.gate) {
+        factChecked += 1;
+        if (published.gate.fact === "unverified") factUnverified += 1;
+        if (published.gate.fact === "correct") factCorrected += 1;
+        qcChecked += 1;
+        if (published.gate.qc === "fail") qcFailed += 1;
+        if (
+          published.gate.qc === "pass" &&
+          published.research.verdict === "pass" &&
+          published.checklist?.setup
+        ) {
+          cleared.push({
+            findingKey: `top20:${reading.asset}`,
+            title: `${reading.asset} ${published.checklist.lean}`,
+            rationale: published.research.failReasons.join(" ") || published.checklist.reason,
+            asset: reading.asset,
+            pair: reading.altname,
+            price: published.checklist.price,
+            stop: published.checklist.invalidation,
+            target: published.checklist.target,
+          });
+        }
       }
       const side = await Promise.all([
         checklist
@@ -239,7 +293,17 @@ async function runKrakenScan(now: number, opts: ScanOptions, slot: string, runId
     await saveInternReport(runId, "kraken", internChecks, collected.errors, new Date((opts.nowFn ?? Date.now)()).toISOString())
       .catch((error: unknown) => errors.push(messageOf(error)));
   }
-  if (saved === 0) return { ran: false, slot, errors, offline: collected.offline, complete: false };
+  const facts: ScanStageFacts = {
+    researchRan: true,
+    pairsRead: saved,
+    factChecked,
+    factUnverified,
+    factCorrected,
+    qcChecked,
+    qcFailed,
+    cleared,
+  };
+  if (saved === 0) return { ran: false, slot, errors, offline: collected.offline, complete: false, facts };
 
   const covered = new Set<string>([...have, ...wrote]);
   const complete = WATCHLIST.every((pair) => covered.has(pair.asset));
@@ -265,7 +329,7 @@ async function runKrakenScan(now: number, opts: ScanOptions, slot: string, runId
       });
     }
   }
-  return { ran: true, slot, errors, offline: collected.offline, complete };
+  return { ran: true, slot, errors, offline: collected.offline, complete, facts };
 }
 
 function publish(
@@ -273,6 +337,7 @@ function publish(
   previous: { status: "passed" | "failed_recheck" | "retired"; recheckFails: number } | null,
   failurePatterns: string,
   research: { observedAt: string; cycle: ResearcherCycleInput },
+  independent: { readonly price: number; readonly source: string } | null,
 ) {
   if (reading.unavailable || !reading.input || !reading.checklist) {
     const packetResearch = researcherPacketFor(reading, null, research);
@@ -294,6 +359,7 @@ function publish(
         severity: null,
         pausesStrategy: false as const,
       },
+      gate: null,
     };
   }
   const recomputed = factCheckScan(reading.input, reading.checklist);
@@ -301,20 +367,26 @@ function publish(
     provenance: reading.provenance ?? null, bookBid: reading.book?.bids[0]?.price ?? null, bookAsk: reading.book?.asks[0]?.price ?? null });
   const fact = { status: recomputed.status === "passed" && contrary.status === "passed" ? "passed" as const : "blocked" as const,
     reasons: [...recomputed.reasons, ...contrary.reasons] };
-  const independence = factCheckerOnDisagreement({
-    recorded: fact.reasons.join("; ") || fact.status,
-    recomputedFromSameSource: fact.status,
-    independent: null,
-    independentSource: null,
+  const independence = factCheckIndependentPrice({
+    recorded: reading.checklist.price,
+    independent: independent?.price ?? null,
+    independentSource: independent?.source ?? null,
   });
-  const qc = qcScan(fact, previous?.recheckFails ?? 0, previous?.status ?? null);
-  const judged = qcVerdict({
-    gateBroken: independence.action === "unverified" || fact.status !== "passed" || qc.status !== "passed",
-  });
-  if (judged.verdict === "fail" && independence.action === "correct") {
-    throw new Error("QC never corrects a value.");
+  let checklist = reading.checklist;
+  if (independence.action === "correct" && independence.correctedPrice !== null) {
+    checklist = {
+      ...checklist,
+      price: independence.correctedPrice,
+      reason: `${checklist.reason} Fact Checker corrected the price to ${independence.correctedPrice} from ${independence.source}.`.trim(),
+    };
   }
-  const checklist = applyQc(reading.checklist, qc);
+  const qc = qcScan(fact, previous?.recheckFails ?? 0, previous?.status ?? null);
+  const judged = qcGatesOffering({
+    fact: independence.action,
+    sameSourceBlocked: fact.status !== "passed",
+    qcPassed: qc.status === "passed",
+  });
+  checklist = applyQc(checklist, judged.verdict === "fail" && qc.status === "passed" ? { status: "failed_recheck", recheckFails: qc.recheckFails } : qc);
   const alignment = (id: "alignment_1h" | "alignment_1d") =>
     reading.checklist?.checks.find((check) => check.id === id)?.state ?? "na";
   const grade = gradeDeepCheck({
@@ -342,14 +414,15 @@ function publish(
     packet: packetRow(
       reading,
       "passed",
-      fact.status === "passed" ? "passed" : "blocked",
-      qc.status,
+      independence.action === "unverified" ? "blocked" : fact.status === "passed" ? "passed" : "blocked",
+      judged.verdict === "fail" ? "failed_recheck" : qc.status,
       qc.recheckFails,
       grade,
       packetResearch,
     ),
     research: packetResearch,
     grade,
+    gate: { fact: independence.action, qc: judged.verdict },
   };
 }
 

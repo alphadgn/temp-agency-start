@@ -142,6 +142,7 @@ function ThinkTankReportsPage() {
     presentation: "current" | "archive";
     offeredAt: string;
     placesOrders: false;
+    ageStamp: string | null;
   }[];
   const current = offerings.filter((row) => row.presentation === "current");
   const archived = offerings.filter((row) => row.presentation === "archive");
@@ -167,7 +168,7 @@ function ThinkTankReportsPage() {
         <ul className="mt-2 space-y-2">
           {archived.length === 0 ? <li className="text-sm">No archived offering.</li> : archived.map((row) => (
             <li key={`${row.findingKey}-${row.offeredAt}-archive`} className="border border-line p-2 text-sm">
-              {row.title} <span className="font-mono text-xs text-ink-muted">{row.offeredAt}</span>
+              {row.title} <span className="font-mono text-xs text-ink-muted">{row.offeredAt}{row.ageStamp ? ` · age ${row.ageStamp}` : ""}</span>
             </li>
           ))}
         </ul>

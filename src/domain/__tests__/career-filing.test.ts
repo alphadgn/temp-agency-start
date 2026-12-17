@@ -24,7 +24,7 @@ describe("chief pass filing", () => {
   it("keeps the file table service-role only and paper", () => {
     const sql = readFileSync(new URL("../../../drizzle/migrations/0059_career_strategy_files.sql", import.meta.url), "utf8");
     const journal = readFileSync(new URL("../../../drizzle/migrations/meta/_journal.json", import.meta.url), "utf8");
-    expect(sql).toContain("CREATE TABLE public.think_tank_strategy_files");
+    expect(sql).toContain("CREATE TABLE IF NOT EXISTS public.think_tank_strategy_files");
     expect(sql).toContain("CHECK (armed = false)");
     expect(sql).toContain("CHECK (mode = 'paper')");
     expect(sql).toContain("'filed'");

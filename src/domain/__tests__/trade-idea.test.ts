@@ -6,7 +6,7 @@ const now = Date.parse("2026-12-13T14:20:00Z");
 function idea(): TradeIdea {
   return { userId: null, sourceType: "scan", sourceRef: "new_york:BTC", mode: "research", venue: "kraken",
     instrument: "BTCUSD", direction: "long", strategyId: null, strategyVersion: null, timeframe: "4h", orderType: "limit",
-    entryLow: 100, entryHigh: 101, stop: 95, targets: [115], riskReward: 3, sizing: {},
+    entryLow: 100, entryHigh: 101, stop: 95, targets: [130], riskReward: 3, sizing: { stakeUsd: 25 },
     evidence: [{ source: "Kraken OHLC", observedAt: new Date(now).toISOString(), indicator: "close", value: 100, timeframe: "4h", calculation: "closed bar" }],
     assumptions: {}, confidence: "high", confidenceMeaning: "Checklist grade", validation: [{ check: "source", passed: true, detail: "read" }],
     invalidation: "below stop", expiresAt: new Date(now + 600_000).toISOString(), windowKey: "ny-slot" };
@@ -25,7 +25,20 @@ describe("canonical trade ideas", () => {
     expect(ideaFingerprint(idea()).dedupeKey).not.toBe(ideaFingerprint({ ...idea(), stop: 94 }).dedupeKey);
   });
   it("validates evidence without granting authority", () => {
-    expect(ideaState(idea(), now)).toEqual({ state: "validated", reason: "Evidence checks passed. No trading authority is granted." });
+    expect(ideaState(idea(), now)).toEqual({
+      state: "validated",
+      reason: "Target, 2:1 after costs, and position sizing are present. Evidence checks passed. No trading authority is granted.",
+    });
+  });
+  it("does not read validated without a target, position sizing, or 2:1 after costs", () => {
+    expect(ideaState({ ...idea(), targets: [] }, now)).toMatchObject({ state: "incomplete" });
+    expect(ideaState({ ...idea(), targets: [] }, now).state).not.toBe("validated");
+    expect(ideaState({ ...idea(), sizing: {} }, now)).toMatchObject({ state: "incomplete", reason: expect.stringContaining("position sizing") });
+    expect(ideaState({ ...idea(), sizing: { stakeUsd: 0 } }, now).state).not.toBe("validated");
+    const shortOfMission = ideaState({ ...idea(), targets: [110] }, now);
+    expect(shortOfMission.state).toBe("rejected");
+    expect(shortOfMission.reason).toBe("Reward to risk is under 2:1 after costs.");
+    expect(shortOfMission.state).not.toBe("validated");
   });
   it("missing evidence stays incomplete", () => {
     expect(ideaState({ ...idea(), stop: null }, now).state).toBe("incomplete");

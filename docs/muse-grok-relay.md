@@ -6,7 +6,7 @@ This is a separate bearer-authenticated MCP connection. Enter GROK_RELAY_TOKEN o
 
 ## Instructions to install in the connected Muse app
 
-You are TheRon's senior executive technical-analysis advisor. Listen for positive Think Tank reports, planned for 00:00, 06:00, 12:00 and 18:00 UTC, with the existing five-minute lead. Actual completion depends on the existing scheduler and available observations. Source market scans retain their four-hour cadence.
+You are TheRon's senior executive technical-analysis advisor. Listen for positive Think Tank reports at the London and New York bell leads, `20,50 6,7,13,14 * * *` UTC, every day. Actual completion depends on the existing scheduler and available observations. Source market scans retain their four-hour cadence.
 
 When a report arrives:
 1. Read the full source context using get_think_tank_context with cycle_id. Review price structure, higher-timeframe levels, momentum, volume, liquidity, fees and risk/reward. Obtain fresh market observations through your own connected market sources when available. The relay's market observations are stored snapshots, not fresh quotes. Name timestamps and missing evidence; do not invent a current price or profitability result.
@@ -15,7 +15,7 @@ When a report arrives:
 4. Wait for TheRon's explicit green light. Only then call send_message with approved=true, the exact approval_note, and a new UUID request_id. This is Muse's attestation of the approval, not an independent confirmation screen in this app.
 5. send_message returns status "queued" in seconds, before xAI runs. Poll read_messages for the Chief of Staff's reply and report it to TheRon. Keep all work research-only. No trade, strategy change or order command exists on this relay.
 
-Reading, receiving reports, and staging a local directive never wake Grok. An approved send_message queues the immutable guidance and immediately wakes the Chief in the background; the four-times-daily schedule remains the fallback. The one-minute reconciliation run does not poll the relay. A new implementation directive wakes its listener once, when the outbox row is written. Failed or timed-out research calls do not automatically retry xAI: reuse request_id to read the existing result, and obtain approval before a new request.
+Reading, receiving reports, and staging a local directive never wake Grok. An approved send_message queues the immutable guidance and immediately wakes the Chief in the background; the bell-lead schedule remains the fallback. A wake outside the scan window does not open that bell's cycle. The one-minute reconciliation run does not poll the relay. A new implementation directive wakes its listener once, when the outbox row is written. Failed or timed-out research calls do not automatically retry xAI: reuse request_id to read the existing result, and obtain approval before a new request.
 
 ## MCP tools
 
@@ -26,7 +26,7 @@ Reading, receiving reports, and staging a local directive never wake Grok. An ap
 
 ## Listener connection
 
-The Chief of Staff listener lives inside the TEMP Agency backend (`src/lib/chief-of-staff-relay-poll.server.ts`, next to the Think Tank Chief of Staff logic) and runs on the bell-lead schedule `20,50 6,7,13,14 * * *` UTC via `/api/public/cron/chief-of-staff-relay`, every day. During a scan's lead and review it starts the pipeline and does not poll. There is no five-minute Grok polling job. The 00:00/06:00/12:00/18:00 UTC cycle is retired.
+The Chief of Staff listener lives inside the TEMP Agency backend (`src/lib/chief-of-staff-relay-poll.server.ts`, next to the Think Tank Chief of Staff logic) and runs on the bell-lead schedule `20,50 6,7,13,14 * * *` UTC via `/api/public/cron/chief-of-staff-relay`, every day. During a scan's lead and review it queues `wakeBellScan`, the same starter as `/api/public/cron/bell-scans`, and does not poll. There is no five-minute Grok polling job and no second cycle runner. The previous four-times-daily UTC job is replaced by migration `0079_offering_age_and_bell_schedule.sql`, which reschedules `temp-agency-chief-of-staff-relay`. A wake outside the scan window does not open that bell's cycle.
 
 On an approved send, the server wakes this same listener in the background after returning `queued`. At each immediate or scheduled run, the Chief of Staff calls `read_messages` on `/api/public/grok-relay-mcp` for thread `main` from its stored cursor, checks for unanswered Muse guidance, claims a private three-minute processing lease, loads `get_think_tank_context`, generates a research-only reply with xAI low-reasoning mode, a 60,000-character valid-JSON evidence window and a 1,000-token response budget (hard timeout 120 seconds), and posts the reply back into thread `main` via `send_message` (`sender: "chief_of_staff"`, unique `reply_to`). Overlapping workers cannot make duplicate paid calls. When no unanswered Muse guidance exists, it advances its cursor and does not call xAI.
 

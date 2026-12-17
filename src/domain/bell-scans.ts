@@ -110,6 +110,19 @@ function candidates(now: number): BellScan[] {
   return days;
 }
 
+/**
+ * The scan whose lead has started and whose review window has not ended.
+ * A later wake is not this bell. Callers must not open a cycle from a null.
+ */
+export function dueBellScan(now: number): BellScan | null {
+  const scan = activeBellScan(now);
+  const trigger = Date.parse(scan.triggerAt);
+  const reviewEnds = Date.parse(scan.bellAt) + BELL_REVIEW_MAX_MS;
+  if (!Number.isFinite(trigger) || !Number.isFinite(reviewEnds)) return null;
+  if (now >= trigger && now < reviewEnds) return scan;
+  return null;
+}
+
 /** The scan whose 10-minute lead has started and whose next lead has not. */
 export function activeBellScan(now: number): BellScan {
   const rows = candidates(now);
@@ -124,10 +137,7 @@ export function activeBellScan(now: number): BellScan {
  * The relay poller yields in this window so it does not fight the scan.
  */
 export function relayShouldYieldToScan(now: number): boolean {
-  const scan = activeBellScan(now);
-  const trigger = Date.parse(scan.triggerAt);
-  const reviewEnds = Date.parse(scan.bellAt) + BELL_REVIEW_MAX_MS;
-  return now >= trigger && now < reviewEnds;
+  return dueBellScan(now) !== null;
 }
 
 export function offeringWindow(session: BellSession, bellAt: string): { readonly start: string; readonly end: string } {
@@ -147,6 +157,18 @@ export function offeringWindow(session: BellSession, bellAt: string): { readonly
   return { start: bellAt, end: tomorrowLondon.bellAt };
 }
 
+/**
+ * Current from the filing instant until the timeframe end. The bell time is
+ * the end anchor, not the start, so a filing during the 10-minute lead is current.
+ */
+export function filedOfferingWindow(
+  filedAtIso: string,
+  session: BellSession,
+  bellAt: string,
+): { readonly start: string; readonly end: string } {
+  return { start: filedAtIso, end: offeringWindow(session, bellAt).end };
+}
+
 export function offeringVisibility(
   now: number,
   window: { readonly start: string; readonly end: string },
@@ -155,4 +177,32 @@ export function offeringVisibility(
   const end = Date.parse(window.end);
   if (!Number.isFinite(start) || !Number.isFinite(end) || now < start || now >= end) return "archive";
   return "current";
+}
+
+/** How long the offering was current, stamped when it leaves the current view. */
+export function offeringAgeStamp(offeredAtIso: string, archivedAtIso: string): string | null {
+  const start = Date.parse(offeredAtIso);
+  const end = Date.parse(archivedAtIso);
+  if (!Number.isFinite(start) || !Number.isFinite(end) || end < start) return null;
+  const ms = end - start;
+  const hours = Math.floor(ms / 3_600_000);
+  const minutes = Math.floor((ms % 3_600_000) / 60_000);
+  return `${hours}h ${minutes}m`;
+}
+
+export function presentOffering(
+  row: {
+    readonly presentation: "current" | "archive";
+    readonly offeredAt: string;
+    readonly timeframeEnd: string;
+    readonly archivedAt: string | null;
+    readonly ageStamp: string | null;
+  },
+  now: number,
+): { readonly presentation: "current" | "archive"; readonly ageStamp: string | null } {
+  const end = Date.parse(row.timeframeEnd);
+  const expired = !Number.isFinite(end) || now >= end;
+  if (row.presentation !== "archive" && !expired) return { presentation: "current", ageStamp: null };
+  const archivedAt = row.archivedAt ?? new Date(now).toISOString();
+  return { presentation: "archive", ageStamp: row.ageStamp ?? offeringAgeStamp(row.offeredAt, archivedAt) };
 }

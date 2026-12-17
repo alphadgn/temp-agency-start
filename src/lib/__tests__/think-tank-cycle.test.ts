@@ -1,10 +1,12 @@
 import { createHmac } from "node:crypto";
 import { describe, expect, it, vi } from "vitest";
 
-import { dispatchMuseCycleWebhook, runThinkTankCycleIfDue, type ThinkTankCycleIO } from "@/lib/think-tank-cycle.server";
+import { emptyScanFacts } from "@/domain/bell-pipeline";
+import { dueBell } from "@/domain/bell-run";
 import { thinkTankCycleSlot } from "@/domain/muse-qc";
+import { dispatchMuseCycleWebhook, runThinkTankCycleIfDue, type ThinkTankCycleIO } from "@/lib/think-tank-cycle.server";
 
-const now = Date.parse("2026-11-07T07:50:00.000Z");
+const now = Date.parse("2026-12-14T07:51:00.000Z");
 
 function io(partial: Partial<ThinkTankCycleIO> = {}): ThinkTankCycleIO & { calls: string[] } {
   const calls: string[] = [];
@@ -22,7 +24,10 @@ function io(partial: Partial<ThinkTankCycleIO> = {}): ThinkTankCycleIO & { calls
     },
     async runMarket() {
       calls.push("market");
-      return { ran: true, errors: [], complete: true };
+      return { ran: true, errors: [], complete: true, facts: emptyScanFacts() };
+    },
+    async recordOutcome() {
+      calls.push("outcome");
     },
     async indicatorRows() {
       return [{ price: 100, spreadPct: 0.2 }];
@@ -40,7 +45,8 @@ describe("think tank cycle", () => {
   it("runs once per slot and does not run the scan again", async () => {
     const port = io();
     const first = await runThinkTankCycleIfDue(now, port);
-    expect(first).toMatchObject({ ran: true, slot: thinkTankCycleSlot(now).slotKey, status: "awaiting_muse", webhookSent: true });
+    expect(first).toMatchObject({ ran: true, slot: dueBell(now)?.slotKey, status: "awaiting_muse", webhookSent: true });
+    expect(port.calls.filter((call) => call === "outcome")).toHaveLength(1);
     expect(port.calls.filter((call) => call === "market")).toHaveLength(1);
     const second = await runThinkTankCycleIfDue(now, io({
       async findCycle() {
@@ -78,6 +84,24 @@ describe("think tank cycle", () => {
     expect(cycle.status).toBe("awaiting_muse");
     expect(cycle.webhookSent).toBe(false);
   });
+
+  it("does not open a bell cycle from a wake outside the scan window", async () => {
+    const port = io();
+    const outside = Date.parse("2026-12-14T12:00:00.000Z");
+    const result = await runThinkTankCycleIfDue(outside, port);
+    expect(result).toMatchObject({ ran: false, status: "outside_window" });
+    expect(port.calls).not.toContain("insert");
+    expect(port.calls).not.toContain("market");
+  });
+
+  it("still opens the active bell during the one-hour catch-up after the review", async () => {
+    const port = io();
+    const catchUp = Date.parse("2026-12-14T08:20:00.000Z");
+    const result = await runThinkTankCycleIfDue(catchUp, port);
+    expect(dueBell(catchUp)?.session).toBe("london");
+    expect(result).toMatchObject({ ran: true, slot: dueBell(catchUp)?.slotKey, status: "awaiting_muse" });
+    expect(port.calls).toContain("market");
+  });
 });
 
 
@@ -91,7 +115,7 @@ describe("cycle report notice", () => {
   });
   it("sends nothing for an incomplete scan or a cycle already filed", async () => {
     const notifyReport = vi.fn(async () => {});
-    await runThinkTankCycleIfDue(now, io({ notifyReport, async runMarket() { return { ran: true, complete: false, errors: [] }; } }));
+    await runThinkTankCycleIfDue(now, io({ notifyReport, async runMarket() { return { ran: true, complete: false, errors: [], facts: emptyScanFacts() }; } }));
     await runThinkTankCycleIfDue(now, io({ notifyReport, async findCycle() { return { id: "cycle-1", status: "awaiting_muse" }; } }), { resume: true });
     expect(notifyReport).not.toHaveBeenCalled();
   });
@@ -103,7 +127,7 @@ describe("cycle report notice", () => {
 
 describe("bell progress recovery", () => {
   it("keeps a partial scan running and never hands it to Muse", async () => {
-    const port = io({ async runMarket() { return { ran: true, complete: false, errors: [] }; } });
+    const port = io({ async runMarket() { return { ran: true, complete: false, errors: [], facts: emptyScanFacts() }; } });
     expect(await runThinkTankCycleIfDue(now, port)).toMatchObject({ status: "running", webhookSent: false });
     expect(port.calls).not.toContain("webhook");
   });

@@ -360,6 +360,10 @@ export function scoreShadowIndicators(
   return checked.scorecard;
 }
 
+/**
+ * In-app stages for a filed cycle, including the Intern. Analyst 1 is forced
+ * to a verdict and does not hold the offering. The Advisor stays outside it.
+ */
 export function preMuseStages(
   at: string,
   summaries: Partial<Record<Exclude<ThinkTankStageId, "muse">, string>>,

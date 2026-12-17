@@ -6,8 +6,10 @@
  */
 import { createHmac } from "node:crypto";
 
+import { assembleBellStages, emptyScanFacts, type ScanStageFacts } from "@/domain/bell-pipeline";
+import { dueBell } from "@/domain/bell-run";
 import type { BellSession } from "@/domain/bell-scans";
-import { THINK_TANK_REPORT_MIN_TEMPS, thinkTankReportAudience, emptyStages, preMuseStages, scoreShadowIndicators, shadowInputsFromConditions, thinkTankCycleSlot, type IndicatorShadowInput } from "@/domain/muse-qc";
+import { THINK_TANK_REPORT_MIN_TEMPS, thinkTankReportAudience, emptyStages, scoreShadowIndicators, shadowInputsFromConditions, type IndicatorShadowInput } from "@/domain/muse-qc";
 
 export interface CycleRunResult {
   readonly ran: boolean;
@@ -21,9 +23,16 @@ export interface ThinkTankCycleIO {
   findCycle(slotKey: string): Promise<{ id: string; status: string } | null>;
   insertCycle(row: Record<string, unknown>): Promise<{ id: string } | { duplicate: true }>;
   updateCycle(id: string, patch: Record<string, unknown>): Promise<void>;
-  runMarket(now: number, slot: string): Promise<{ ran: boolean; errors: string[]; complete: boolean }>;
+  runMarket(now: number, slot: string): Promise<{ ran: boolean; errors: string[]; complete: boolean; facts: ScanStageFacts }>;
   indicatorRows(slot: string): Promise<readonly { price: number | null; spreadPct: number | null }[]>;
   dispatch(payload: Record<string, unknown>): Promise<{ sent: boolean }>;
+  recordOutcome(input: {
+    readonly slotKey: string;
+    readonly at: string;
+    readonly chiefPass: boolean;
+    readonly facts: ScanStageFacts;
+    readonly onTime: boolean;
+  }): Promise<void>;
   /** Tells the report audience that this session's cycle is filed. Once per slot. */
   notifyReport(report: { slotKey: string; session: BellSession }): Promise<void>;
 }
@@ -62,7 +71,11 @@ async function defaultIo(maxPairs?: number): Promise<ThinkTankCycleIO> {
     async runMarket(now, slot) {
       const { runMarketConditions } = await import("@/lib/market-conditions.server");
       const result = await runMarketConditions(now, { slot, ...(maxPairs ? { maxPairs } : {}) });
-      return { ran: result.ran, errors: result.errors, complete: result.complete };
+      return { ran: result.ran, errors: result.errors, complete: result.complete, facts: result.facts };
+    },
+    async recordOutcome(input) {
+      const { recordCycleOutcomes } = await import("@/lib/learning-outcomes.server");
+      await recordCycleOutcomes(input);
     },
     indicatorRows: (slot) => store.indicatorRowsForSlot(slot),
     async dispatch(payload) {
@@ -88,7 +101,9 @@ async function defaultIo(maxPairs?: number): Promise<ThinkTankCycleIO> {
 }
 
 export async function runThinkTankCycleIfDue(now = Date.now(), io?: ThinkTankCycleIO, opts: { resume?: boolean; maxPairs?: number } = {}): Promise<CycleRunResult> {
-  const slot = thinkTankCycleSlot(now);
+  const due = dueBell(now);
+  if (!due) return { ran: false, slot: "", status: "outside_window", errors: [], webhookSent: false };
+  const slot = due;
   const sourceSlot = slot.slotKey;
   const port = io ?? (await defaultIo(opts.maxPairs));
   const existing = await port.findCycle(slot.slotKey);
@@ -97,7 +112,7 @@ export async function runThinkTankCycleIfDue(now = Date.now(), io?: ThinkTankCyc
   const at = new Date(now).toISOString();
   const inserted = existing ? { id: existing.id } : await port.insertCycle({
     slot_key: slot.slotKey,
-    scheduled_for: slot.scheduledFor,
+    scheduled_for: slot.bellAt,
     started_at: at,
     status: "running",
     stages: emptyStages(),
@@ -122,18 +137,47 @@ export async function runThinkTankCycleIfDue(now = Date.now(), io?: ThinkTankCyc
     const rows = await port.indicatorRows(sourceSlot);
     const samples: IndicatorShadowInput[] = shadowInputsFromConditions(rows);
     const scorecard = scoreShadowIndicators(samples, 0, at);
-    const stages = preMuseStages(at, {
-      intern: "The Intern pulled the Kraken and Robinhood feeds in parallel and checked freshness before the Researcher read them.",
-      research: "Research completed this bell slot from public market data.",
-      fact_check: "Fact-check recomputed gates and checked source freshness plus contrary book and trend evidence.",
-      qc: "QC recorded the re-check. A flag does not pause a strategy.",
-      chief_of_staff: "Chief of Staff passed the setups that cleared every in-app gate. The offering is filed and does not wait.",
-      senior_technical_analyst_1: "Senior Technical Analyst 1 routes improvements to the Senior Technical Advisor only.",
-    });
-    const failed = !market.complete && !market.ran && market.errors.length > 0;
+    const facts = market.facts ?? emptyScanFacts();
+    const assembled = assembleBellStages(at, facts);
+    const stages = assembled.stages;
+    stages.intern = {
+      status: "completed",
+      started_at: at,
+      completed_at: at,
+      summary: "The Intern pulled the Kraken and Robinhood feeds in parallel and checked freshness before the Researcher read them.",
+      metrics: {},
+    };
+    if (assembled.chiefPass) {
+      const { recordBellOffering } = await import("@/lib/bell-offering.server");
+      for (const setup of facts.cleared) {
+        await recordBellOffering({
+          findingKey: setup.findingKey,
+          slotKey: sourceSlot,
+          title: setup.title,
+          rationale: setup.rationale,
+          payload: { asset: setup.asset, pair: setup.pair, verdict: "pass", price: setup.price, stop: setup.stop, target: setup.target },
+          nowIso: at,
+        });
+      }
+    }
+    const errors = [...market.errors];
+    try {
+      await port.recordOutcome({
+        slotKey: sourceSlot,
+        at,
+        chiefPass: assembled.chiefPass,
+        facts,
+        onTime: now <= Date.parse(slot.bellAt),
+      });
+    } catch (error) {
+      errors.push(error instanceof Error ? error.message : "Outcome learning did not record.");
+    }
+    const failed = !market.complete && !market.ran && errors.length > 0;
     const summary = failed
       ? "The research cycle failed before the bell."
-      : "The in-app scan is complete. Passing setups are filed by the Chief of Staff; no qualifying setup is a valid result. The Senior Technical Advisor reviews after the bell.";
+      : assembled.chiefPass
+        ? "Chief of Staff filed the offering after the gating stages cleared. Senior Technical Analyst 1 does not hold the bell."
+        : "Chief of Staff reviewed the scan. No setup cleared every gating stage, so nothing was offered.";
     await port.updateCycle(inserted.id, {
       status: failed ? "failed" : "awaiting_muse",
       stages,
@@ -142,7 +186,7 @@ export async function runThinkTankCycleIfDue(now = Date.now(), io?: ThinkTankCyc
       report_summary: summary,
       completed_at: failed ? at : null,
     });
-    if (failed) return { ran: true, slot: slot.slotKey, status: "failed", errors: market.errors, webhookSent: false };
+    if (failed) return { ran: true, slot: slot.slotKey, status: "failed", errors, webhookSent: false };
     // The report is filed: one notice per session. A failed notice never fails the cycle.
     await port.notifyReport({ slotKey: slot.slotKey, session: slot.session }).catch((error: unknown) => {
       console.error("[think-tank-cycle notice]", error instanceof Error ? error.message : "The notice was not sent.");
@@ -150,12 +194,12 @@ export async function runThinkTankCycleIfDue(now = Date.now(), io?: ThinkTankCyc
     const webhook = await port.dispatch({
       event: "think_tank_awaiting_muse",
       slot_key: slot.slotKey,
-      scheduled_for: slot.scheduledFor,
+      scheduled_for: slot.bellAt,
       cycle_id: inserted.id,
       mcp_path: "/mcp/think-tank",
     });
     if (webhook.sent) await port.updateCycle(inserted.id, { muse_notified_at: new Date().toISOString() });
-    return { ran: true, slot: slot.slotKey, status: "awaiting_muse", errors: market.errors, webhookSent: webhook.sent };
+    return { ran: true, slot: slot.slotKey, status: "awaiting_muse", errors, webhookSent: webhook.sent };
   } catch (error) {
     const message = error instanceof Error ? error.message : "The cycle did not finish.";
     await port.updateCycle(inserted.id, { status: "failed", report_summary: message, completed_at: new Date().toISOString() }).catch(() => undefined);

@@ -11,6 +11,7 @@ import { KrakenPanel } from "@/components/KrakenPanel";
 import { HolderBalanceConfirmation } from "@/components/HolderBalanceConfirmation";
 import { SafetyGateAuditPanel } from "@/components/SafetyGateAuditPanel";
 import { useConfirm } from "@/components/ConfirmDialog";
+import { liveCapitalFigures } from "@/domain/live-capital-display";
 import { checklistPassed, DISPLAY_ORDER_TYPES, FULL_STRATEGY_ACTIONS, KRAKEN_CONNECTION_METHODS, orderTypeSupported, providerControlState, providerLabel, type LiveProviderChoice, type LiveSectionsInput, type SizingMethod } from "@/domain/live-sections";
 import { activateLiveTrading, readUnifiedTradingDashboard, saveLiveTradingSections } from "@/lib/unified-config.functions";
 import { stopLive } from "@/lib/go-live.functions";
@@ -40,9 +41,6 @@ import {
   type ConfigAssetId,
   type StepFlow,
 } from "@/domain/config-steps";
-
-const money = (value: number | null) =>
-  `$${(value ?? 0).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
 const toNum = (value: string): number | null => {
   const trimmed = value.trim();
@@ -309,11 +307,10 @@ function Configurator({
   const onKraken = provider === "kraken";
   const providerName = providerLabel(provider);
   const providerUnsaved = provider !== sections.providerChoice;
+  const figures = liveCapitalFigures(provider, snap.balances);
   const assetClass = configAssetById(asset);
   const offered = offeredProviders(asset);
   const activationShown = showActivation(environment, snap.environment.liveEnabled);
-  const buyingPower = onKraken ? snap.balances.krakenFreeCashUsd : snap.balances.robinhoodFreeCashUsd;
-  const accountBalance = onKraken ? snap.balances.krakenTotalUsd : null;
 
   const choiceButton = (selected: boolean, label: string, detail: string, onPick: () => void) => (
     <button
@@ -372,7 +369,7 @@ function Configurator({
                 <p className="text-xs text-ink-muted">OAuth 2.1 PKCE · MCP</p>
                 <h3 className="text-base font-bold">Robinhood Agentic MCP</h3>
                 <p className="mt-1 text-sm">{snap.balances.robinhoodAgenticConnected ? `Connected. ${snap.balances.robinhoodAgenticAccount ?? "Account authorized."}` : "Not connected."}</p>
-                <p className="text-sm text-ink-muted">Buying power loads from the account. A balance that could not be read shows $0.00.</p>
+                <p className="text-sm text-ink-muted">Buying power loads from the account. A balance that could not be read shows Not loaded, never $0.00.</p>
               </div>
               <span className={cn("stencil shrink-0 rounded-full border-2 border-line px-2 py-1 text-[10px]", !onKraken ? "bg-ink text-paper" : "")}>{!onKraken ? "Selected" : "Off"}</span>
             </div>
@@ -396,7 +393,7 @@ function Configurator({
                       ? `Connected. ${snap.balances.krakenAccountLabel ?? "Key saved."}`
                       : `Connected, but the key is not confirmed able to trade. ${snap.balances.krakenAccountLabel ?? ""}`}
                 </p>
-                <p className="text-sm text-ink-muted">{kraken.reason} Free cash: {money(snap.balances.krakenFreeCashUsd)}.</p>
+                <p className="text-sm text-ink-muted">{kraken.reason} Free cash: {figures.krakenFreeCash}.</p>
               </div>
               <span className={cn("stencil shrink-0 rounded-full border-2 border-line px-2 py-1 text-[10px]", onKraken ? "bg-ink text-paper" : "")}>{onKraken ? "Selected" : "Off"}</span>
             </div>
@@ -434,10 +431,10 @@ function Configurator({
 
       <Step index={STEP_EXECUTION} title="Trade Execution Preferences" summary="Reviewed. Tap to edit." flow={flow} onToggle={toggle}>
         <h3 className="text-base">Capital allocation</h3>
-        <p className="mt-1 text-sm text-ink-muted">Balances come from the selected provider ({providerName}). A figure that could not be read shows $0.00.</p>
+        <p className="mt-1 text-sm text-ink-muted">Balances come from the selected provider ({providerName}). A figure that could not be read shows Not loaded, never $0.00.</p>
         <dl className="mt-3 grid gap-3 sm:grid-cols-2">
-          <div className="rounded-2xl border-2 border-line p-3"><dt className="text-xs text-ink-muted">Account balance</dt><dd className="mt-1 font-semibold">{money(accountBalance)}</dd></div>
-          <div className="rounded-2xl border-2 border-line p-3"><dt className="text-xs text-ink-muted">Buying power</dt><dd className="mt-1 font-semibold">{money(buyingPower)}</dd></div>
+          <div className="rounded-2xl border-2 border-line p-3"><dt className="text-xs text-ink-muted">Account balance</dt><dd className="mt-1 font-semibold">{figures.accountBalance}</dd></div>
+          <div className="rounded-2xl border-2 border-line p-3"><dt className="text-xs text-ink-muted">Buying power</dt><dd className="mt-1 font-semibold">{figures.buyingPower}</dd></div>
         </dl>
         <div className="mt-3 overflow-x-auto">
           <table className="w-full text-left text-sm">
