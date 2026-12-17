@@ -12,7 +12,8 @@ import { cn } from "@/lib/utils";
 
 /**
  * The holder's kill switch and the trade mode (Manual or Automatic), on every
- * signed-in page. Manual: each trade waits for the holder in a window.
+ * signed-in page: one button in the header (`TradingControlButton`) opens this
+ * window under it. Manual: each trade waits for the holder in a window.
  * Automatic: trades are placed as soon as they clear every check.
  * Running, Paused, Stopped. Stop asks first: stop everything (this app's open
  * orders are cancelled), or pick jobs by number and stand only those TEMPs
@@ -33,7 +34,48 @@ function when(iso: string): string {
   return d.toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
 }
 
-export function TradingControl() {
+const STATE_TONE: Record<State, string> = {
+  running: "bg-lime",
+  paused: "bg-amber",
+  stopped: "bg-tie text-background",
+};
+
+/**
+ * The one header button. Phones show the state only; wider screens add the
+ * trade mode. It reads the same query as the window it opens.
+ */
+export function TradingControlButton({ open, onToggle }: { open: boolean; onToggle: () => void }) {
+  const read = useServerFn(getTradingControl);
+  const { data: c } = useQuery({
+    queryKey: ["trading-control"],
+    queryFn: () => read({ data: undefined }),
+    refetchInterval: 30_000,
+  });
+  if (!c) return null;
+  const mode = c.automatic ? "Automatic" : "Manual";
+  return (
+    <button
+      type="button"
+      data-trading-control
+      onClick={onToggle}
+      aria-haspopup="dialog"
+      aria-expanded={open}
+      aria-label={`Trading controls: ${LABEL[c.state]}, ${mode}`}
+      title={`${LABEL[c.state]} since ${when(c.changedAtIso)}`}
+      className={cn(
+        "trading-control-button stencil inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap border-2 border-line px-2 py-2 text-[10px] sm:px-3 sm:text-xs",
+        STATE_TONE[c.state],
+      )}
+    >
+      <span aria-hidden className="inline-block h-1.5 w-1.5 bg-current" />
+      {LABEL[c.state]}
+      <span className="hidden sm:inline">· {mode}</span>
+      <span aria-hidden>{open ? "\u25B4" : "\u25BE"}</span>
+    </button>
+  );
+}
+
+export function TradingControl({ open, onClose }: { open: boolean; onClose: () => void }) {
   const read = useServerFn(getTradingControl);
   const writeState = useServerFn(setTradingState);
   const writeAuto = useServerFn(setAutomatic);
@@ -113,22 +155,31 @@ export function TradingControl() {
     }
   };
 
-  if (!c) return null;
+  if (!c || !open) return null;
 
   return (
-    <div className="trading-control border-b-2 border-line bg-sunk">
-      <div className="mx-auto max-w-6xl px-4 py-2">
+    <div className="pointer-events-none absolute inset-x-0 top-full z-40">
+      <div className="mx-auto flex max-w-6xl justify-end px-4">
+    <div
+      data-trading-control
+      role="dialog"
+      aria-label="Trading controls"
+      className="trading-control-panel pointer-events-auto mt-1 max-h-[calc(100dvh-5rem)] w-full max-w-sm overflow-y-auto border-2 border-line bg-sunk p-3 hard-sm"
+    >
+      <div>
+        <div className="mb-2 flex items-center justify-between gap-2">
+          <p className="stencil text-[10px]">Trading controls</p>
+          <button type="button" onClick={onClose} className="stencil border-2 border-line bg-paper px-2 py-1 text-[10px]">
+            Close
+          </button>
+        </div>
         <div className="trading-controls-row flex flex-wrap items-center gap-1.5">
           <span
             title={`${LABEL[c.state]} since ${when(c.changedAtIso)}`}
             className={cn(
               CHIP,
               "trading-state-current gap-1.5",
-              c.state === "running"
-                ? "bg-lime"
-                : c.state === "paused"
-                  ? "bg-amber"
-                  : "bg-tie text-background",
+              STATE_TONE[c.state],
             )}
           >
             <span aria-hidden className="inline-block h-1.5 w-1.5 bg-current" />
@@ -205,7 +256,7 @@ export function TradingControl() {
       </div>
 
       {stopStep !== "closed" && (
-        <div className="mx-auto max-w-6xl px-4 pb-3">
+        <div className="mt-3">
           <div
             className="border-2 border-line bg-paper p-3 hard-sm"
             role="alertdialog"
@@ -253,7 +304,7 @@ export function TradingControl() {
                 ) : running.length === 0 ? (
                   <p className="mt-2 font-mono text-xs">
                     No job is running.{" "}
-                    <Link to="/hire" className="underline" onClick={() => setStopStep("closed")}>
+                    <Link to="/hire" className="underline" onClick={() => { setStopStep("closed"); onClose(); }}>
                       Hire a TEMP
                     </Link>{" "}
                     to start one.
@@ -303,7 +354,7 @@ export function TradingControl() {
       )}
 
       {confirmAuto && (
-        <div className="mx-auto max-w-6xl px-4 pb-3">
+        <div className="mt-3">
           <div
             className="border-2 border-line bg-paper p-3 hard-sm"
             role="alertdialog"
@@ -316,7 +367,7 @@ export function TradingControl() {
             </p>
             <div className="mt-2 flex flex-wrap gap-2">
               <StrategyLink
-                onClick={() => setConfirmAuto(false)}
+                onClick={() => { setConfirmAuto(false); onClose(); }}
                 className="stencil flex min-h-11 items-center border-2 border-line bg-amber px-3 py-1"
               >
                 Open Strategy: Go live
@@ -334,7 +385,7 @@ export function TradingControl() {
       )}
 
       {notice && (
-        <p className="mx-auto max-w-6xl px-4 pb-2 font-mono text-xs" role="status">
+        <p className="mt-3 font-mono text-xs" role="status">
           <NoticeText text={notice} />
           {/strateg/i.test(notice) && !c.automatic && (
             <>
@@ -346,6 +397,8 @@ export function TradingControl() {
           )}
         </p>
       )}
+    </div>
+      </div>
     </div>
   );
 }

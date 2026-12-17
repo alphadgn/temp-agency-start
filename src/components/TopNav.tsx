@@ -3,7 +3,7 @@ import { Link, useRouterState } from "@tanstack/react-router";
 import { useAuth } from "@/lib/auth";
 import { requestWalletDialog } from "@/lib/wallet-slots";
 import { WalletConnect } from "@/components/WalletConnect";
-import { TradingControl } from "@/components/TradingControl";
+import { TradingControl, TradingControlButton } from "@/components/TradingControl";
 import { MENU, menuDestinationFor } from "@/lib/sections";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { supabase } from "@/integrations/supabase/client";
@@ -21,6 +21,7 @@ export function TopNav() {
   const pathname = useRouterState({ select: (router) => router.location.pathname });
   const currentDestination = menuDestinationFor(pathname);
   const [menu, setMenu] = useState(false);
+  const [trading, setTrading] = useState(false);
   const [artwork, setArtwork] = useState(DEFAULT_ARTWORK);
   const [isArtworkAdmin, setIsArtworkAdmin] = useState(false);
   const [artworkError, setArtworkError] = useState("");
@@ -104,6 +105,24 @@ export function TopNav() {
   }
 
 
+  // The trading controls window closes on a new page, on Escape and on a
+  // press anywhere outside its button and itself.
+  useEffect(() => { setTrading(false); }, [pathname]);
+  useEffect(() => {
+    if (!trading) return;
+    const onDown = (e: PointerEvent) => {
+      if (e.target instanceof Element && e.target.closest("[data-trading-control]")) return;
+      setTrading(false);
+    };
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") setTrading(false); };
+    document.addEventListener("pointerdown", onDown);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("pointerdown", onDown);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [trading]);
+
   // Escape closes the drawer; Tab is trapped inside it while it is open.
   useEffect(() => {
     if (!menu) return;
@@ -161,6 +180,7 @@ export function TopNav() {
               Sign up
             </Link>
           )}
+          {user && <TradingControlButton open={trading} onToggle={() => setTrading((v) => !v)} />}
           <WalletConnect />
 
           <ThemeToggle />
@@ -168,7 +188,7 @@ export function TopNav() {
           <button
             type="button"
             ref={menuButtonRef}
-            onClick={() => setMenu(true)}
+            onClick={() => { setTrading(false); setMenu(true); }}
             aria-haspopup="dialog"
             aria-expanded={menu}
             className="stencil border-2 border-line bg-ink px-2 py-2 text-[10px] text-background sm:px-3 sm:text-xs"
@@ -178,7 +198,7 @@ export function TopNav() {
         </div>
       </div>
       </div>
-      {user && <TradingControl />}
+      {user && <TradingControl open={trading} onClose={() => setTrading(false)} />}
 
       {menu && (
         <div

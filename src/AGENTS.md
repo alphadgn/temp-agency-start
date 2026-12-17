@@ -19,7 +19,7 @@
 - Rule Books is a super-admin-only admin section (`canReadRuleBooks`, `adminRuleBooks`). Holders, support and admin do not see it. The Researcher rulebook is the first entry. The screen never places a trade.
 - Staff never place, approve or cancel trades, edit strategies, move funds, or see keys, secrets or full emails (`maskEmail`).
 - Every admin action and every user-detail view is appended to `admin_audit` (server writes only, append-only trigger).
-- The holder's Pause/Stop has one server path, `applyTradingState` (via `setTradingState`), used by the trading bar and the floating `KillSwitchButton`: it flips the state first, then cancels app-placed orders at each venue in parallel through `runAllVenueStops` (`src/domain/venue-stop.ts`, adapters in `src/lib/venue-stop.server.ts`) with per-venue timeout/retry, keeps protective sells, writes per-venue results to `kill_switch_runs` and the record, and notifies critically on Stop or any failed cancel: two buttons can never disagree.
+- The holder's Pause/Stop has one server path, `applyTradingState` (via `setTradingState`), used by the header trading button and the floating `KillSwitchButton`: it flips the state first, then cancels app-placed orders at each venue in parallel through `runAllVenueStops` (`src/domain/venue-stop.ts`, adapters in `src/lib/venue-stop.server.ts`) with per-venue timeout/retry, keeps protective sells, writes per-venue results to `kill_switch_runs` and the record, and notifies critically on Stop or any failed cancel: two buttons can never disagree.
 - The global kill switch (`app_controls.live_kill_switch`) is read fresh by `confirmCore` and `runDeskFor` and fails closed; it stops live placement only.
 
 ## Client write lockdown
