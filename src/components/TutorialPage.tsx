@@ -1,4 +1,3 @@
-import { Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useState } from "react";
 import { useAuth } from "@/lib/auth";
@@ -21,7 +20,6 @@ export function TutorialPage({ mode }: { mode: TutorialMode }) {
   }
   return <main className="mx-auto max-w-4xl px-4 py-6">
     <SectionTabs section="how" />
-    <nav aria-label="Trading tutorials" className="mb-5 flex gap-4 font-mono text-xs"><Link to="/tutorial/paper" className="underline" aria-current={mode === "paper" ? "page" : undefined}>Tutorial paper trade</Link><Link to="/tutorial/live" className="underline" aria-current={mode === "live" ? "page" : undefined}>Tutorial live</Link></nav>
     <h1 className="text-2xl">{mode === "paper" ? "Tutorial paper trade" : "Tutorial live"}</h1>
     <p className="stencil mt-2">{HOLDER_BADGES[mode]}</p>
     <img src={mode === "paper" ? paperImage : liveImage} alt="TEMP Agency worker and trading work record" width={1152} height={576} className="mt-4 aspect-[2/1] w-full object-cover" />

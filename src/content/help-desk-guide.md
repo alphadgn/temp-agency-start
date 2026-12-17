@@ -12,6 +12,7 @@ Home has a Display control with Classic and Smooth, defaulting to Smooth unless 
 Signed-in Home starts with the holder's Roster, followed by My Agent's Performance and the Work log. The homepage Plan vs result shows one trade per TEMP: newest open trade if any are open, otherwise the most recently completed trade. This does not remove history or change chart calculations. Employment Record retains its broader trade history.
 
 ## Interactive tutorials
+The educational tab row is replaced by one centered How it works dropdown. Its order is How it works (Overview), Tutorial for paper trade, Tutorial for live, Trading roadmap, Glossary, Risks. It is available on the overview, tutorial, glossary and risk pages, and on Trading Roadmap alongside Agency navigation. Selecting an item opens its existing page; the current page has a dot. The roadmap and risk pages retain their existing sign-in requirements.
 The first signed-in visit offers a six-frame modal carousel, with Paper trade and Live paths, Back, Next, Skip and Finish. Progress and dismissal are saved per holder. Help Desk always puts "Tutorial paper trade" and "Tutorial live" above the chat choices; either opens the matching visual carousel directly without asking the model. These tutorials are instructional only: no tutorial button hires, arms, switches live or places a trade.
 
 ## Account strategies and eligibility

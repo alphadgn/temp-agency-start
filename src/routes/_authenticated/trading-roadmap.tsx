@@ -79,6 +79,7 @@ function TradingRoadmapPage() {
   return (
     <main className="mx-auto max-w-6xl px-4 py-6">
       <SectionTabs section="agency" />
+      <SectionTabs section="how" />
       {progress.isLoading || !user ? (
         <p className="roadmap-surface border-2 border-line p-6 font-mono text-sm">
           Reading your roadmap progress.
