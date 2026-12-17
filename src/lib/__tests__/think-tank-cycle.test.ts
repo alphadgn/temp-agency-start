@@ -1,10 +1,15 @@
 import { createHmac } from "node:crypto";
 import { describe, expect, it, vi } from "vitest";
 
-import { emptyScanFacts } from "@/domain/bell-pipeline";
+import { emptyScanFacts, type ClearedSetup } from "@/domain/bell-pipeline";
 import { dueBell } from "@/domain/bell-run";
 import { thinkTankCycleSlot } from "@/domain/muse-qc";
+import { recordBellOffering } from "@/lib/bell-offering.server";
 import { dispatchMuseCycleWebhook, runThinkTankCycleIfDue, type ThinkTankCycleIO } from "@/lib/think-tank-cycle.server";
+
+vi.mock("@/lib/bell-offering.server", () => ({
+  recordBellOffering: vi.fn(async () => undefined),
+}));
 
 const now = Date.parse("2026-12-14T07:51:00.000Z");
 
@@ -141,5 +146,66 @@ describe("bell progress recovery", () => {
     const port = io({ async findCycle() { return { id: "cycle-1", status: "awaiting_muse" }; } });
     expect((await runThinkTankCycleIfDue(now, port, { resume: true })).ran).toBe(false);
     expect(port.calls).not.toContain("market");
+  });
+});
+
+describe("assembled slot facts", () => {
+  it("offers a setup cleared before the final batch and completes the Intern only after it ran", async () => {
+    const setup: ClearedSetup = {
+      findingKey: "top20:BTC",
+      title: "BTC long",
+      rationale: "Cleared in batch 1.",
+      asset: "BTC",
+      pair: "XBTUSD",
+      price: 100,
+      stop: 97,
+      target: 120,
+    };
+    const patches: Record<string, unknown>[] = [];
+    vi.mocked(recordBellOffering).mockClear();
+    const filed = await runThinkTankCycleIfDue(now, io({
+      async updateCycle(_id, patch) {
+        patches.push(patch);
+      },
+      async runMarket() {
+        return {
+          ran: true,
+          errors: [],
+          complete: true,
+          facts: {
+            ...emptyScanFacts(),
+            researchRan: true,
+            pairsRead: 20,
+            factChecked: 20,
+            factUnverified: 19,
+            qcChecked: 20,
+            qcFailed: 19,
+            cleared: [setup],
+            internRan: true,
+            sizingApplied: true,
+          },
+        };
+      },
+    }));
+    expect(filed.status).toBe("awaiting_muse");
+    expect(vi.mocked(recordBellOffering)).toHaveBeenCalledTimes(1);
+    expect(vi.mocked(recordBellOffering).mock.calls[0]?.[0]).toMatchObject({ findingKey: "top20:BTC" });
+    const stages = patches.find((patch) => patch["stages"])?.["stages"] as { intern: { status: string } };
+    expect(stages.intern.status).toBe("completed");
+
+    patches.length = 0;
+    vi.mocked(recordBellOffering).mockClear();
+    await runThinkTankCycleIfDue(now, io({
+      async updateCycle(_id, patch) {
+        patches.push(patch);
+      },
+      async runMarket() {
+        return { ran: true, errors: [], complete: true, facts: { ...emptyScanFacts(), researchRan: true, pairsRead: 20, internRan: false } };
+      },
+    }));
+    const quiet = patches.find((patch) => patch["stages"])?.["stages"] as { intern: { status: string; completed_at: string | null } };
+    expect(quiet.intern.status).not.toBe("completed");
+    expect(quiet.intern.completed_at).toBeNull();
+    expect(vi.mocked(recordBellOffering)).not.toHaveBeenCalled();
   });
 });

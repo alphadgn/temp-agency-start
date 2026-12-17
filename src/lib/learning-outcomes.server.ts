@@ -5,7 +5,7 @@
  */
 import type { ScanStageFacts } from "@/domain/bell-pipeline";
 import { cycleVerdictLearningBody, closedTradeLearningBody, learningForRole, learningRecord, nextLearningVersion, type LearningRecord } from "@/domain/learning-records";
-import { personaEvidenceFromCycle } from "@/domain/persona-benchmarks";
+import { closedTradeIdsInWindow, personaEvidenceFromCycle } from "@/domain/persona-benchmarks";
 
 type DbError = { message: string; code?: string } | null;
 type Result = { data: unknown; error: DbError };
@@ -85,20 +85,22 @@ async function writeLearning(findingKey: string, role: string, layer: "cycle" | 
   if (error && error.code !== "23505") throw new Error(error.message);
 }
 
-async function closedTrades(): Promise<{ readonly mode: string; readonly realisedUsd: number }[]> {
+async function closedTrades(): Promise<{ readonly id: string; readonly mode: string; readonly realisedUsd: number; readonly closedAt: string }[]> {
   const client = await db();
   const { data, error } = await client
     .from("positions")
-    .select("mode,realised_usd,closed_at")
+    .select("id,mode,realised_usd,closed_at")
     .eq("status", "closed")
     .order("closed_at", { ascending: false })
     .limit(200);
   if (error) throw new Error(error.message);
   return rowsOf(data).flatMap((row) => {
+    const id = typeof row["id"] === "string" ? row["id"] : "";
     const mode = typeof row["mode"] === "string" ? row["mode"] : "";
+    const closedAt = typeof row["closed_at"] === "string" ? row["closed_at"] : "";
     const realised = typeof row["realised_usd"] === "number" ? row["realised_usd"] : Number(row["realised_usd"]);
-    if (!mode || !Number.isFinite(realised)) return [];
-    return [{ mode, realisedUsd: realised }];
+    if (!id || !mode || !closedAt || !Number.isFinite(realised)) return [];
+    return [{ id, mode, realisedUsd: realised, closedAt }];
   });
 }
 
@@ -108,6 +110,8 @@ export async function recordCycleOutcomes(input: {
   readonly chiefPass: boolean;
   readonly facts: ScanStageFacts;
   readonly onTime: boolean;
+  readonly sizingApplied: boolean;
+  readonly analystReviewed: boolean;
 }): Promise<void> {
   const trades = await closedTrades().catch(() => []);
   const tradeBody = closedTradeLearningBody(trades);
@@ -117,15 +121,16 @@ export async function recordCycleOutcomes(input: {
       {
         researchRan: input.facts.researchRan,
         setupCleared: input.facts.cleared.length > 0,
-        sizingApplied: input.facts.cleared.length > 0,
+        sizingApplied: input.sizingApplied,
         chiefPassed: input.chiefPass,
         onTime: input.onTime,
         factRan: input.facts.factChecked > 0,
-        analystReviewed: input.facts.cleared.length > 0,
+        analystReviewed: input.analystReviewed,
         qcRan: input.facts.qcChecked > 0,
-        closedTradeSeen: trades.length > 0,
+        closedTradeIds: closedTradeIdsInWindow(trades, input.slotKey, input.at),
       },
       input.at,
+      input.slotKey,
     ),
     `Cycle ${input.slotKey}`,
   );

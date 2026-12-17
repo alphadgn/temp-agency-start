@@ -149,6 +149,55 @@ export function evaluateChecklist(input: ChecklistInput): ScanChecklist {
   };
 }
 
+/**
+ * The Fact Checker replaced the price. Stop and target stay the setup's levels.
+ * Reward:risk, the setup bit, and the ratios are recomputed at the corrected
+ * entry. A setup that no longer clears 2:1 after costs fails.
+ */
+export function recomputeChecklistAfterPriceCorrection(
+  checklist: ScanChecklist,
+  correctedPrice: number,
+  source: string,
+): ScanChecklist {
+  if (!(correctedPrice > 0) || !Number.isFinite(correctedPrice)) {
+    return {
+      ...checklist,
+      setup: false,
+      lean: "no_trade",
+      entryIdea: null,
+      reason: "No trade: the corrected price was not usable.",
+    };
+  }
+  const direction =
+    checklist.baseLean === "long" || checklist.baseLean === "short" ? checklist.baseLean : null;
+  const stop = checklist.invalidation;
+  const target = checklist.target;
+  const reward =
+    direction && stop !== null && target !== null
+      ? rewardRiskClears({ entry: correctedPrice, stop, target, direction })
+      : { pass: false, maker: null, taker: null };
+  const checks = checklist.checks.map((check) =>
+    check.id === "reward_risk" ? rewardCheck(reward, direction, target) : check,
+  );
+  const blockingFail = checks.filter((check) => check.blocking && check.state === "fail");
+  const setup = blockingFail.length === 0;
+  const note = `Fact Checker corrected the price to ${correctedPrice} from ${source} and recomputed reward to risk and sizing at that price.`;
+  const reason = setup
+    ? `${checklist.reason} ${note}`.trim()
+    : `No trade: ${blockingFail.map((check) => check.detail).join(" ")} ${note}`.trim();
+  return {
+    ...checklist,
+    setup,
+    lean: setup ? checklist.baseLean : "no_trade",
+    price: correctedPrice,
+    makerRatio: reward.maker,
+    takerRatio: reward.taker,
+    checks,
+    reason,
+    entryIdea: setup ? checklist.entryIdea : null,
+  };
+}
+
 function baseCheck(base: Assessment, bars: number): ScanCheck {
   const passed = base.lean === "long" || base.lean === "short";
   return {

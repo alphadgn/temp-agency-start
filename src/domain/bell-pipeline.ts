@@ -34,6 +34,22 @@ export interface ScanStageFacts {
   readonly qcChecked: number;
   readonly qcFailed: number;
   readonly cleared: readonly ClearedSetup[];
+  /** True only when the Intern freshness check ran for this slot. */
+  readonly internRan: boolean;
+  /** True only when a cleared setup had sizing computed from its price and stop. */
+  readonly sizingApplied: boolean;
+}
+
+/** One pair's stored gate for a bell slot. The Chief reads every pair, not the latest batch. */
+export interface StoredPairGate {
+  readonly asset: string;
+  readonly pair: string;
+  readonly researchRan: boolean;
+  readonly fact: "keep" | "correct" | "unverified" | null;
+  readonly qc: "pass" | "fail" | null;
+  readonly internRan: boolean;
+  readonly sizingApplied: boolean;
+  readonly cleared: ClearedSetup | null;
 }
 
 export function emptyScanFacts(): ScanStageFacts {
@@ -46,6 +62,59 @@ export function emptyScanFacts(): ScanStageFacts {
     qcChecked: 0,
     qcFailed: 0,
     cleared: [],
+    internRan: false,
+    sizingApplied: false,
+  };
+}
+
+/** Fold every stored pair in the slot. A later batch does not drop an earlier clear. */
+export function assembleFactsFromPairGates(rows: readonly StoredPairGate[]): ScanStageFacts {
+  const cleared = rows.flatMap((row) => (row.cleared ? [row.cleared] : []));
+  const factRows = rows.filter((row) => row.fact !== null);
+  return {
+    researchRan: rows.some((row) => row.researchRan),
+    pairsRead: rows.filter((row) => row.researchRan).length,
+    factChecked: factRows.length,
+    factUnverified: factRows.filter((row) => row.fact === "unverified").length,
+    factCorrected: factRows.filter((row) => row.fact === "correct").length,
+    qcChecked: rows.filter((row) => row.qc !== null).length,
+    qcFailed: rows.filter((row) => row.qc === "fail").length,
+    cleared,
+    internRan: rows.some((row) => row.internRan),
+    sizingApplied: rows.some((row) => row.sizingApplied),
+  };
+}
+
+/** Pairs still missing a stored reading or a stored gate. An ungated row is not finished. */
+export function pairsStillToScan(
+  watchlist: readonly string[],
+  storedAssets: readonly string[],
+  gatedAssets: readonly string[],
+): string[] {
+  const stored = new Set(storedAssets);
+  const gated = new Set(gatedAssets);
+  return watchlist.filter((asset) => !stored.has(asset) || !gated.has(asset));
+}
+
+/**
+ * The slot is complete only when every watchlist pair is stored and gated.
+ * Facts always come from the stored gates, including when the resume finds
+ * every pair already stored. Empty gates stay empty and do not mark the Intern done.
+ */
+export function storedSlotResult(
+  watchlist: readonly string[],
+  storedAssets: readonly string[],
+  gates: readonly StoredPairGate[],
+): { readonly todo: readonly string[]; readonly complete: boolean; readonly facts: ScanStageFacts } {
+  const todo = pairsStillToScan(
+    watchlist,
+    storedAssets,
+    gates.map((gate) => gate.asset),
+  );
+  return {
+    todo,
+    complete: watchlist.length > 0 && todo.length === 0,
+    facts: assembleFactsFromPairGates(gates),
   };
 }
 
@@ -109,7 +178,11 @@ export function runChiefReview(facts: ScanStageFacts): { readonly pass: boolean;
   };
 }
 
-export function assembleBellStages(at: string, facts: ScanStageFacts): { readonly stages: StageMap; readonly chiefPass: boolean } {
+export function assembleBellStages(at: string, facts: ScanStageFacts): {
+  readonly stages: StageMap;
+  readonly chiefPass: boolean;
+  readonly analystReviewed: boolean;
+} {
   const research: StageOutcome = facts.researchRan
     ? { ran: true, status: "completed", summary: `Research read ${facts.pairsRead} pairs.` }
     : { ran: false, status: "pending", summary: "Research did not run." };
@@ -136,7 +209,15 @@ export function assembleBellStages(at: string, facts: ScanStageFacts): { readonl
   const chief = runChiefReview(facts);
   const analyst = runAnalystReview(facts.cleared);
   const advisor = advisorAfterBell();
+  const intern: StageOutcome = facts.internRan
+    ? {
+        ran: true,
+        status: "completed",
+        summary: "The Intern checked feed freshness before the Researcher read the pairs.",
+      }
+    : { ran: false, status: "pending", summary: "The Intern did not run." };
   const stages = emptyStages();
+  stages.intern = stageRecord(at, intern);
   stages.research = stageRecord(at, research);
   stages.fact_check = stageRecord(at, fact);
   stages.qc = stageRecord(at, qc);
@@ -149,7 +230,11 @@ export function assembleBellStages(at: string, facts: ScanStageFacts): { readonl
     summary: advisor.summary,
     metrics: { holdsOffering: 0, holdsBell: 0 },
   };
-  return { stages, chiefPass: chief.pass };
+  return {
+    stages,
+    chiefPass: chief.pass,
+    analystReviewed: analyst.ran && analyst.status === "completed",
+  };
 }
 
 export function mergeOfferingAmendment(
