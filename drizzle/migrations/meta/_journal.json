@@ -561,6 +561,13 @@
       "when": 1797463000000,
       "tag": "0079_offering_age_and_bell_schedule",
       "breakpoints": true
+    },
+    {
+      "idx": 80,
+      "version": "7",
+      "when": 1797500000000,
+      "tag": "0080_bell_lead_minute_wakes",
+      "breakpoints": true
     }
   ]
 }
