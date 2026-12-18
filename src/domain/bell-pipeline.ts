@@ -4,9 +4,16 @@
  * Analyst 1 reviews what reached it and does not hold the offering.
  * Nothing here places an order.
  */
-import type { StageMap, StageRecord, StageStatus } from "@/domain/muse-qc";
-import { emptyStages } from "@/domain/muse-qc";
+import { THINK_TANK_STAGES, emptyStages, stageLabel, type StageMap, type StageRecord, type StageStatus } from "@/domain/muse-qc";
 import { advisorAfterBell } from "@/domain/pipeline-roles";
+
+const DECIDED_STAGE: ReadonlySet<StageStatus> = new Set([
+  "completed",
+  "failed",
+  "blocked",
+  "not_applicable",
+  "returned_for_revision",
+]);
 
 export interface StageOutcome {
   readonly ran: boolean;
@@ -150,6 +157,46 @@ export function assembleBellStages(at: string, facts: ScanStageFacts): { readonl
     metrics: { holdsOffering: 0, holdsBell: 0 },
   };
   return { stages, chiefPass: chief.pass };
+}
+
+/** True when any stage is still pending, running, or awaiting. */
+export function cycleHasUndecidedStage(stages: StageMap): boolean {
+  return THINK_TANK_STAGES.some((id) => !DECIDED_STAGE.has(stages[id].status));
+}
+
+/**
+ * A cycle that is closing cannot keep a stalled stage. Pending, running, and
+ * awaiting become failed. The Advisor stays outside the offering and is
+ * recorded as not applicable. A stage that already has a verdict is kept.
+ */
+export function forceStalledStageVerdicts(stages: StageMap, at: string): StageMap {
+  const next = emptyStages();
+  for (const id of THINK_TANK_STAGES) {
+    const stage = stages[id];
+    if (stage && DECIDED_STAGE.has(stage.status)) {
+      next[id] = { ...stage, metrics: { ...stage.metrics } };
+      continue;
+    }
+    if (id === "muse") {
+      const advisor = advisorAfterBell();
+      next[id] = {
+        status: advisor.status,
+        started_at: stage?.started_at ?? null,
+        completed_at: at,
+        summary: advisor.summary,
+        metrics: { holdsOffering: 0, holdsBell: 0 },
+      };
+      continue;
+    }
+    next[id] = {
+      status: "failed",
+      started_at: stage?.started_at ?? at,
+      completed_at: at,
+      summary: `${stageLabel(id)} stalled without a verdict and was closed as failed. No trade was placed.`,
+      metrics: {},
+    };
+  }
+  return next;
 }
 
 export function mergeOfferingAmendment(

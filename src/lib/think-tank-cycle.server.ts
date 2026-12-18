@@ -6,7 +6,7 @@
  */
 import { createHmac } from "node:crypto";
 
-import { assembleBellStages, emptyScanFacts, type ScanStageFacts } from "@/domain/bell-pipeline";
+import { assembleBellStages, emptyScanFacts, forceStalledStageVerdicts, type ScanStageFacts } from "@/domain/bell-pipeline";
 import { dueBell } from "@/domain/bell-run";
 import type { BellSession } from "@/domain/bell-scans";
 import { THINK_TANK_REPORT_MIN_TEMPS, thinkTankReportAudience, emptyStages, scoreShadowIndicators, shadowInputsFromConditions, type IndicatorShadowInput } from "@/domain/muse-qc";
@@ -131,8 +131,12 @@ export async function runThinkTankCycleIfDue(now = Date.now(), io?: ThinkTankCyc
     const market = await port.runMarket(now, sourceSlot);
     if (!market.complete) {
       const status = market.ran ? "running" : "failed";
-      await port.updateCycle(inserted.id, { status, report_summary: "The scan is incomplete; the next attempt resumes stored progress.",
-        completed_at: status === "failed" ? at : null });
+      await port.updateCycle(inserted.id, {
+        status,
+        report_summary: "The scan is incomplete; the next attempt resumes stored progress.",
+        completed_at: status === "failed" ? at : null,
+        ...(status === "failed" ? { stages: forceStalledStageVerdicts(emptyStages(), at) } : {}),
+      });
       return { ran: true, slot: slot.slotKey, status, errors: market.errors, webhookSent: false };
     }
     const rows = await port.indicatorRows(sourceSlot);
@@ -140,14 +144,14 @@ export async function runThinkTankCycleIfDue(now = Date.now(), io?: ThinkTankCyc
     const scorecard = scoreShadowIndicators(samples, 0, at);
     const facts = market.facts ?? emptyScanFacts();
     const assembled = assembleBellStages(at, facts);
-    const stages = assembled.stages;
-    stages.intern = {
+    assembled.stages.intern = {
       status: "completed",
       started_at: at,
       completed_at: at,
       summary: "The Intern pulled the Kraken and Robinhood feeds in parallel and checked freshness before the Researcher read them.",
       metrics: {},
     };
+    const stages = forceStalledStageVerdicts(assembled.stages, at);
     if (assembled.chiefPass) {
       const { recordBellOffering } = await import("@/lib/bell-offering.server");
       for (const setup of facts.cleared) {
@@ -205,7 +209,12 @@ export async function runThinkTankCycleIfDue(now = Date.now(), io?: ThinkTankCyc
     return { ran: true, slot: slot.slotKey, status: "awaiting_muse", errors, webhookSent: webhook.sent };
   } catch (error) {
     const message = error instanceof Error ? error.message : "The cycle did not finish.";
-    await port.updateCycle(inserted.id, { status: "failed", report_summary: message, completed_at: new Date().toISOString() }).catch(() => undefined);
+    await port.updateCycle(inserted.id, {
+      status: "failed",
+      report_summary: message,
+      completed_at: new Date().toISOString(),
+      stages: forceStalledStageVerdicts(emptyStages(), at),
+    }).catch(() => undefined);
     return { ran: true, slot: slot.slotKey, status: "failed", errors: [message], webhookSent: false };
   }
 }
