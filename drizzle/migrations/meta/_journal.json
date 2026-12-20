@@ -565,8 +565,15 @@
     {
       "idx": 80,
       "version": "7",
-      "when": 1797500000000,
-      "tag": "0080_bell_lead_minute_wakes",
+      "when": 1797809250127,
+      "tag": "0080_agent_registration",
+      "breakpoints": true
+    },
+    {
+      "idx": 81,
+      "version": "7",
+      "when": 1797900000000,
+      "tag": "0081_bell_lead_minute_wakes",
       "breakpoints": true
     }
   ]

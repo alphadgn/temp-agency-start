@@ -1,0 +1,281 @@
+import type { Address } from "viem";
+
+import {
+  agentAccess,
+  agentCardUri,
+  checkRegistration,
+  IDENTITY_REGISTRY,
+  normalizeAgentConfig,
+  REGISTRY_ABI,
+  validTokenId,
+  validTxHash,
+  type AgentConfig,
+} from "@/domain/agent-registry";
+
+/**
+ * Server side of Agent Registration. Every write re-reads who owns the TEMP on
+ * the collection contract first; an owner that cannot be read refuses. Nothing
+ * here sends a transaction, holds a key or touches a trading setting.
+ */
+
+export interface AgentRow {
+  readonly tokenId: number;
+  readonly binding: {
+    readonly agentId: number;
+    readonly mine: boolean;
+    readonly txHash: string | null;
+    readonly registeredAt: string;
+  } | null;
+  readonly session: {
+    readonly status: string;
+    readonly suspendedReason: string | null;
+    readonly config: AgentConfig;
+  } | null;
+}
+
+export interface AgentAuditRow {
+  readonly tokenId: number;
+  readonly event: string;
+  readonly at: string;
+}
+
+async function admin() {
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  return supabaseAdmin;
+}
+
+async function walletsOf(userId: string): Promise<string[]> {
+  const db = await admin();
+  const { data, error } = await db.from("wallet_links").select("address").eq("user_id", userId);
+  if (error) throw new Error("Your linked wallets could not be read.");
+  return (data ?? []).map((w) => w.address.toLowerCase());
+}
+
+async function liveOwner(tokenId: number): Promise<string | null> {
+  const { ownersOf } = await import("@/lib/chain.server");
+  return (await ownersOf([tokenId])).get(tokenId) ?? null;
+}
+
+/** The ownership gate for every agent management action. */
+async function requireHolder(userId: string, tokenId: number): Promise<{ owner: string; wallets: string[] }> {
+  if (!validTokenId(tokenId)) throw new Error("That TEMP number does not exist.");
+  const wallets = await walletsOf(userId);
+  const owner = await liveOwner(tokenId);
+  const access = agentAccess(owner, wallets);
+  if (access === "unknown")
+    throw new Error("Robinhood Chain could not be read to confirm who owns this TEMP, so nothing was changed. Try again shortly.");
+  if (access === "not_owner") throw new Error(`None of your signed-in wallets holds TEMP #${tokenId} right now.`);
+  return { owner: owner as string, wallets };
+}
+
+function configOf(row: {
+  agent_name: string;
+  agent_role: string;
+  personality: string;
+  model_id: string;
+  permissions: unknown;
+  token_id: number;
+}): AgentConfig | null {
+  const parsed = normalizeAgentConfig(row.token_id, {
+    name: row.agent_name,
+    role: row.agent_role,
+    personality: row.personality,
+    model: row.model_id,
+    permissions: row.permissions,
+  });
+  return parsed.ok ? parsed.config : null;
+}
+
+/**
+ * A holder's agents for the TEMPs listed, plus a sweep of their own bindings:
+ * an agent whose TEMP has left the holder's wallets is suspended on the spot.
+ */
+export async function readAgents(userId: string, tokenIds: readonly number[]): Promise<AgentRow[]> {
+  const db = await admin();
+  const ids = [...new Set(tokenIds.filter(validTokenId))];
+  const [{ data: mine, error: mineError }, { data: sessions, error: sessionError }] = await Promise.all([
+    db.from("nft_agent_bindings").select("id,token_id").eq("user_id", userId).is("superseded_at", null),
+    db
+      .from("agent_holder_sessions")
+      .select("binding_id,token_id,status,suspended_reason,agent_name,agent_role,personality,model_id,permissions")
+      .eq("user_id", userId),
+  ]);
+  if (mineError || sessionError) throw new Error("Your agents could not be read.");
+
+  // Transfer sweep: only tokens with a session that is not already suspended need a chain read.
+  const live = (sessions ?? []).filter((s) => s.status !== "suspended" && (mine ?? []).some((b) => b.id === s.binding_id));
+  if (live.length > 0) {
+    const wallets = await walletsOf(userId);
+    const { ownersOf } = await import("@/lib/chain.server");
+    const owners = await ownersOf(live.map((s) => s.token_id));
+    for (const s of live) {
+      if (agentAccess(owners.get(s.token_id) ?? null, wallets) !== "not_owner") continue;
+      const { error } = await db
+        .from("agent_holder_sessions")
+        .update({ status: "suspended", suspended_reason: "ownership_changed", suspended_at: new Date().toISOString(), updated_at: new Date().toISOString() })
+        .eq("binding_id", s.binding_id)
+        .neq("status", "suspended");
+      if (error) throw new Error("An agent could not be suspended after its TEMP moved.");
+      await db.from("agent_audit_log").insert({ token_id: s.token_id, user_id: userId, event: "suspended", detail: { reason: "ownership_changed" } });
+      s.status = "suspended";
+      s.suspended_reason = "ownership_changed";
+    }
+  }
+
+  if (ids.length === 0) return [];
+  const { data: bindings, error } = await db
+    .from("nft_agent_bindings")
+    .select("id,token_id,agent_id,user_id,tx_hash,registered_at")
+    .in("token_id", ids)
+    .is("superseded_at", null);
+  if (error) throw new Error("Agent registrations could not be read.");
+
+  return ids.map((tokenId) => {
+    const b = (bindings ?? []).find((row) => row.token_id === tokenId) ?? null;
+    const isMine = b?.user_id === userId;
+    const s = isMine ? (sessions ?? []).find((row) => row.binding_id === b?.id) ?? null : null;
+    const config = s ? configOf(s) : null;
+    return {
+      tokenId,
+      binding: b
+        ? { agentId: Number(b.agent_id), mine: isMine, txHash: isMine ? b.tx_hash : null, registeredAt: b.registered_at }
+        : null,
+      session: s && config ? { status: s.status, suspendedReason: s.suspended_reason, config } : null,
+    };
+  });
+}
+
+export async function readAgentAudit(userId: string): Promise<AgentAuditRow[]> {
+  const db = await admin();
+  const { data, error } = await db
+    .from("agent_audit_log")
+    .select("token_id,event,created_at")
+    .eq("user_id", userId)
+    .order("created_at", { ascending: false })
+    .limit(100);
+  if (error) throw new Error("Your agent history could not be read.");
+  return (data ?? []).map((r) => ({ tokenId: r.token_id, event: r.event, at: r.created_at }));
+}
+
+export type ConfirmResult =
+  | { readonly status: "registered"; readonly agentId: number }
+  | { readonly status: "pending"; readonly message: string }
+  | { readonly status: "refused"; readonly message: string };
+
+/** Checks a registration transaction against the chain and records the binding once. */
+export async function confirmRegistration(userId: string, tokenId: number, txHash: string): Promise<ConfirmResult> {
+  const hash = txHash.trim().toLowerCase();
+  if (!validTxHash(hash)) return { status: "refused", message: "That is not a transaction hash. It starts with 0x and has 64 more characters." };
+  const { owner, wallets } = await requireHolder(userId, tokenId);
+  const { chainClient } = await import("@/lib/chain.server");
+
+  let receipt;
+  try {
+    receipt = await chainClient.getTransactionReceipt({ hash: hash as `0x${string}` });
+  } catch {
+    return { status: "pending", message: "Robinhood Chain has not confirmed that transaction yet. Nothing was recorded." };
+  }
+  const checked = checkRegistration({ receipt, tokenId, wallets });
+  if (!checked.ok) return { status: "refused", message: checked.reason };
+  if (checked.owner !== owner)
+    return { status: "refused", message: `TEMP #${tokenId} is held by a different one of your wallets than the one that registered. Register from the wallet that holds it.` };
+
+  let agentOwner: string;
+  try {
+    agentOwner = (
+      await chainClient.readContract({ address: IDENTITY_REGISTRY as Address, abi: REGISTRY_ABI, functionName: "ownerOf", args: [checked.agentId] })
+    ).toLowerCase();
+  } catch {
+    return { status: "pending", message: "The identity registry could not be read to confirm the agent. Nothing was recorded. Try again shortly." };
+  }
+  if (agentOwner !== owner)
+    return { status: "refused", message: "That agent identity is no longer held by the wallet that holds this TEMP." };
+
+  const db = await admin();
+  const { error } = await db.rpc("bind_agent", {
+    p_user: userId,
+    p_token: tokenId,
+    p_agent: Number(checked.agentId),
+    p_uri: agentCardUri(tokenId),
+    p_address: owner,
+    p_tx: hash,
+  });
+  if (error) {
+    if (error.message.includes("already_registered") || error.code === "23505")
+      return { status: "refused", message: `TEMP #${tokenId} already has a registered agent, or that transaction was already used. Nothing was recorded twice.` };
+    throw new Error("The registration could not be recorded.");
+  }
+  return { status: "registered", agentId: Number(checked.agentId) };
+}
+
+async function myBinding(userId: string, tokenId: number) {
+  const db = await admin();
+  const { data, error } = await db
+    .from("nft_agent_bindings")
+    .select("id,user_id")
+    .eq("token_id", tokenId)
+    .is("superseded_at", null)
+    .maybeSingle();
+  if (error) throw new Error("The agent registration could not be read.");
+  if (!data || data.user_id !== userId) throw new Error(`Register an agent for TEMP #${tokenId} first.`);
+  return data;
+}
+
+export async function saveAgentConfig(userId: string, tokenId: number, raw: unknown): Promise<void> {
+  const parsed = normalizeAgentConfig(tokenId, raw);
+  if (!parsed.ok) throw new Error(parsed.reason);
+  const { owner } = await requireHolder(userId, tokenId);
+  const binding = await myBinding(userId, tokenId);
+  const db = await admin();
+  const c = parsed.config;
+  const fields = {
+    agent_name: c.name,
+    agent_role: c.role,
+    personality: c.personality,
+    model_id: c.model,
+    permissions: c.permissions,
+    holder_address: owner,
+    updated_at: new Date().toISOString(),
+  };
+  const { data: existing, error: readError } = await db.from("agent_holder_sessions").select("id").eq("binding_id", binding.id).maybeSingle();
+  if (readError) throw new Error("The agent setup could not be read.");
+  const { error } = existing
+    ? await db.from("agent_holder_sessions").update(fields).eq("id", existing.id)
+    : await db.from("agent_holder_sessions").insert({ ...fields, binding_id: binding.id, token_id: tokenId, user_id: userId });
+  if (error) throw new Error("The agent setup could not be saved.");
+  await db.from("agent_audit_log").insert({ token_id: tokenId, user_id: userId, event: "configured", actor_address: owner });
+}
+
+export async function setAgentActive(userId: string, tokenId: number, active: boolean): Promise<void> {
+  const { owner } = await requireHolder(userId, tokenId);
+  const binding = await myBinding(userId, tokenId);
+  const db = await admin();
+  const { data: session, error: readError } = await db.from("agent_holder_sessions").select("id,status").eq("binding_id", binding.id).maybeSingle();
+  if (readError) throw new Error("The agent setup could not be read.");
+  if (!session) throw new Error("Save the agent's setup before activating it.");
+  const now = new Date().toISOString();
+  const { error } = await db
+    .from("agent_holder_sessions")
+    .update(
+      active
+        ? { status: "active", activated_at: now, suspended_at: null, suspended_reason: null, holder_address: owner, updated_at: now }
+        : { status: "suspended", suspended_at: now, suspended_reason: "holder", updated_at: now },
+    )
+    .eq("id", session.id);
+  if (error) throw new Error("The agent's status could not be changed.");
+  await db.from("agent_audit_log").insert({
+    token_id: tokenId,
+    user_id: userId,
+    event: active ? (session.status === "suspended" ? "recovered" : "activated") : "suspended",
+    actor_address: owner,
+    detail: active ? {} : { reason: "holder" },
+  });
+}
+
+/** The agent id shown on the public card: the current binding only, nothing about its holder. */
+export async function currentAgentId(tokenId: number): Promise<number | null> {
+  const db = await admin();
+  const { data, error } = await db.from("nft_agent_bindings").select("agent_id").eq("token_id", tokenId).is("superseded_at", null).maybeSingle();
+  if (error) throw new Error("unreadable");
+  return data ? Number(data.agent_id) : null;
+}
