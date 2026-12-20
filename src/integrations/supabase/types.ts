@@ -236,6 +236,103 @@ export type Database = {
         }
         Relationships: []
       }
+      agent_audit_log: {
+        Row: {
+          actor_address: string | null
+          created_at: string
+          detail: NonNullable<Json>
+          event: string
+          id: string
+          token_id: number
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          actor_address?: string | null
+          created_at?: string
+          detail?: NonNullable<Json>
+          event: string
+          id?: string
+          token_id: number
+          user_id: string
+        }
+        Update: {
+          actor_address?: string | null
+          created_at?: string
+          detail?: NonNullable<Json>
+          event?: string
+          id?: string
+          token_id?: number
+          user_id?: string
+        }
+        Relationships: []
+      }
+      agent_holder_sessions: {
+        Row: {
+          activated_at: string | null
+          agent_name: string
+          agent_role: string
+          binding_id: string
+          created_at: string
+          holder_address: string
+          id: string
+          model_id: string
+          permissions: NonNullable<Json>
+          personality: string
+          status: string
+          suspended_at: string | null
+          suspended_reason: string | null
+          token_id: number
+          updated_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          activated_at?: string | null
+          agent_name: string
+          agent_role: string
+          binding_id: string
+          created_at?: string
+          holder_address: string
+          id?: string
+          model_id: string
+          permissions?: NonNullable<Json>
+          personality?: string
+          status?: string
+          suspended_at?: string | null
+          suspended_reason?: string | null
+          token_id: number
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          activated_at?: string | null
+          agent_name?: string
+          agent_role?: string
+          binding_id?: string
+          created_at?: string
+          holder_address?: string
+          id?: string
+          model_id?: string
+          permissions?: NonNullable<Json>
+          personality?: string
+          status?: string
+          suspended_at?: string | null
+          suspended_reason?: string | null
+          token_id?: number
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "agent_holder_sessions_binding_id_fkey"
+            columns: ["binding_id"]
+            isOneToOne: true
+            referencedRelation: "nft_agent_bindings"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       agent_ownership_watch: {
         Row: {
           override_live: boolean
@@ -2051,6 +2148,46 @@ export type Database = {
           token_id?: string | null
           user_id?: string
           venue_yes_cents?: number | null
+        }
+        Relationships: []
+      }
+      nft_agent_bindings: {
+        Row: {
+          agent_id: number
+          agent_uri: string
+          id: string
+          owner_address: string
+          registered_at: string
+          superseded_at: string | null
+          superseded_reason: string | null
+          token_id: number
+          tx_hash: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          agent_id: number
+          agent_uri: string
+          id?: string
+          owner_address: string
+          registered_at?: string
+          superseded_at?: string | null
+          superseded_reason?: string | null
+          token_id: number
+          tx_hash: string
+          user_id: string
+        }
+        Update: {
+          agent_id?: number
+          agent_uri?: string
+          id?: string
+          owner_address?: string
+          registered_at?: string
+          superseded_at?: string | null
+          superseded_reason?: string | null
+          token_id?: number
+          tx_hash?: string
+          user_id?: string
         }
         Relationships: []
       }
@@ -4359,6 +4496,7 @@ export type Database = {
       }
       think_tank_offerings: {
         Row: {
+          age_stamp: string | null
           archived_at: string | null
           finding_key: string
           id: string
@@ -4376,6 +4514,7 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          age_stamp?: string | null
           archived_at?: string | null
           finding_key: string
           id?: string
@@ -4392,6 +4531,7 @@ export type Database = {
           title: string
         }
         Update: {
+          age_stamp?: string | null
           archived_at?: string | null
           finding_key?: string
           id?: string
@@ -5042,6 +5182,17 @@ export type Database = {
       arm_strategy: {
         Args: { _strategy_id: string; _user_id: string }
         Returns: boolean
+      }
+      bind_agent: {
+        Args: {
+          p_address: string
+          p_agent: number
+          p_token: number
+          p_tx: string
+          p_uri: string
+          p_user: string
+        }
+        Returns: string
       }
       candle_coverage: {
         Args: Record<PropertyKey, never>
