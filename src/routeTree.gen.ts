@@ -22,6 +22,7 @@ import { Route as TrackRecordRouteImport } from './routes/track-record'
 import { Route as Char91DotwellKnownChar93OauthProtectedResourceRouteImport } from './routes/[.well-known]/oauth-protected-resource'
 import { Route as AuthenticatedAdminRouteImport } from './routes/_authenticated/admin'
 import { Route as AuthenticatedAgencyRouteImport } from './routes/_authenticated/agency'
+import { Route as AuthenticatedAgentRegistrationRouteImport } from './routes/_authenticated/agent-registration'
 import { Route as AuthenticatedCollectionRouteImport } from './routes/_authenticated/collection'
 import { Route as AuthenticatedCompetitionRouteImport } from './routes/_authenticated/competition'
 import { Route as AuthenticatedDashboardRouteImport } from './routes/_authenticated/dashboard'
@@ -69,6 +70,7 @@ import { Route as ApiPublicCronRunDesksRouteImport } from './routes/api/public/c
 import { Route as ApiPublicTempImageIdRouteImport } from './routes/api/public/temp-image/$id'
 import { Route as ApiPublicTempMetaIdRouteImport } from './routes/api/public/temp-meta/$id'
 import { Route as ApiPublicTradingviewKeyRouteImport } from './routes/api/public/tradingview/$key'
+import { Route as ApiPublicAgentsTokenIdCardRouteImport } from './routes/api/public/agents/$tokenId/card'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -135,6 +137,12 @@ const AuthenticatedAgencyRoute = AuthenticatedAgencyRouteImport.update({
   path: '/agency',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const AuthenticatedAgentRegistrationRoute =
+  AuthenticatedAgentRegistrationRouteImport.update({
+    id: '/agent-registration',
+    path: '/agent-registration',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
 const AuthenticatedCollectionRoute = AuthenticatedCollectionRouteImport.update({
   id: '/collection',
   path: '/collection',
@@ -385,6 +393,12 @@ const ApiPublicTradingviewKeyRoute = ApiPublicTradingviewKeyRouteImport.update({
   path: '/api/public/tradingview/$key',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPublicAgentsTokenIdCardRoute =
+  ApiPublicAgentsTokenIdCardRouteImport.update({
+    id: '/api/public/agents/$tokenId/card',
+    path: '/api/public/agents/$tokenId/card',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -399,6 +413,7 @@ export interface FileRoutesByFullPath {
   '/.well-known/oauth-protected-resource': typeof Char91DotwellKnownChar93OauthProtectedResourceRoute
   '/admin': typeof AuthenticatedAdminRoute
   '/agency': typeof AuthenticatedAgencyRoute
+  '/agent-registration': typeof AuthenticatedAgentRegistrationRoute
   '/collection': typeof AuthenticatedCollectionRoute
   '/competition': typeof AuthenticatedCompetitionRoute
   '/dashboard': typeof AuthenticatedDashboardRoute
@@ -446,6 +461,7 @@ export interface FileRoutesByFullPath {
   '/api/public/temp-meta/$id': typeof ApiPublicTempMetaIdRoute
   '/api/public/tradingview/$key': typeof ApiPublicTradingviewKeyRoute
   '/strategy/$venue/': typeof AuthenticatedStrategyVenueIndexRoute
+  '/api/public/agents/$tokenId/card': typeof ApiPublicAgentsTokenIdCardRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -460,6 +476,7 @@ export interface FileRoutesByTo {
   '/.well-known/oauth-protected-resource': typeof Char91DotwellKnownChar93OauthProtectedResourceRoute
   '/admin': typeof AuthenticatedAdminRoute
   '/agency': typeof AuthenticatedAgencyRoute
+  '/agent-registration': typeof AuthenticatedAgentRegistrationRoute
   '/collection': typeof AuthenticatedCollectionRoute
   '/competition': typeof AuthenticatedCompetitionRoute
   '/dashboard': typeof AuthenticatedDashboardRoute
@@ -507,6 +524,7 @@ export interface FileRoutesByTo {
   '/api/public/temp-meta/$id': typeof ApiPublicTempMetaIdRoute
   '/api/public/tradingview/$key': typeof ApiPublicTradingviewKeyRoute
   '/strategy/$venue': typeof AuthenticatedStrategyVenueIndexRoute
+  '/api/public/agents/$tokenId/card': typeof ApiPublicAgentsTokenIdCardRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -523,6 +541,7 @@ export interface FileRoutesById {
   '/.well-known/oauth-protected-resource': typeof Char91DotwellKnownChar93OauthProtectedResourceRoute
   '/_authenticated/admin': typeof AuthenticatedAdminRoute
   '/_authenticated/agency': typeof AuthenticatedAgencyRoute
+  '/_authenticated/agent-registration': typeof AuthenticatedAgentRegistrationRoute
   '/_authenticated/collection': typeof AuthenticatedCollectionRoute
   '/_authenticated/competition': typeof AuthenticatedCompetitionRoute
   '/_authenticated/dashboard': typeof AuthenticatedDashboardRoute
@@ -570,6 +589,7 @@ export interface FileRoutesById {
   '/api/public/temp-meta/$id': typeof ApiPublicTempMetaIdRoute
   '/api/public/tradingview/$key': typeof ApiPublicTradingviewKeyRoute
   '/_authenticated/strategy/$venue/': typeof AuthenticatedStrategyVenueIndexRoute
+  '/api/public/agents/$tokenId/card': typeof ApiPublicAgentsTokenIdCardRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -586,6 +606,7 @@ export interface FileRouteTypes {
     | '/.well-known/oauth-protected-resource'
     | '/admin'
     | '/agency'
+    | '/agent-registration'
     | '/collection'
     | '/competition'
     | '/dashboard'
@@ -633,6 +654,7 @@ export interface FileRouteTypes {
     | '/api/public/temp-meta/$id'
     | '/api/public/tradingview/$key'
     | '/strategy/$venue/'
+    | '/api/public/agents/$tokenId/card'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -647,6 +669,7 @@ export interface FileRouteTypes {
     | '/.well-known/oauth-protected-resource'
     | '/admin'
     | '/agency'
+    | '/agent-registration'
     | '/collection'
     | '/competition'
     | '/dashboard'
@@ -694,6 +717,7 @@ export interface FileRouteTypes {
     | '/api/public/temp-meta/$id'
     | '/api/public/tradingview/$key'
     | '/strategy/$venue'
+    | '/api/public/agents/$tokenId/card'
   id:
     | '__root__'
     | '/'
@@ -709,6 +733,7 @@ export interface FileRouteTypes {
     | '/.well-known/oauth-protected-resource'
     | '/_authenticated/admin'
     | '/_authenticated/agency'
+    | '/_authenticated/agent-registration'
     | '/_authenticated/collection'
     | '/_authenticated/competition'
     | '/_authenticated/dashboard'
@@ -756,6 +781,7 @@ export interface FileRouteTypes {
     | '/api/public/temp-meta/$id'
     | '/api/public/tradingview/$key'
     | '/_authenticated/strategy/$venue/'
+    | '/api/public/agents/$tokenId/card'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -787,6 +813,7 @@ export interface RootRouteChildren {
   ApiPublicTempImageIdRoute: typeof ApiPublicTempImageIdRoute
   ApiPublicTempMetaIdRoute: typeof ApiPublicTempMetaIdRoute
   ApiPublicTradingviewKeyRoute: typeof ApiPublicTradingviewKeyRoute
+  ApiPublicAgentsTokenIdCardRoute: typeof ApiPublicAgentsTokenIdCardRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -880,6 +907,13 @@ declare module '@tanstack/react-router' {
       path: '/agency'
       fullPath: '/agency'
       preLoaderRoute: typeof AuthenticatedAgencyRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/agent-registration': {
+      id: '/_authenticated/agent-registration'
+      path: '/agent-registration'
+      fullPath: '/agent-registration'
+      preLoaderRoute: typeof AuthenticatedAgentRegistrationRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/collection': {
@@ -1211,12 +1245,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicTradingviewKeyRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/agents/$tokenId/card': {
+      id: '/api/public/agents/$tokenId/card'
+      path: '/api/public/agents/$tokenId/card'
+      fullPath: '/api/public/agents/$tokenId/card'
+      preLoaderRoute: typeof ApiPublicAgentsTokenIdCardRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
 interface AuthenticatedRouteRouteChildren {
   AuthenticatedAdminRoute: typeof AuthenticatedAdminRoute
   AuthenticatedAgencyRoute: typeof AuthenticatedAgencyRoute
+  AuthenticatedAgentRegistrationRoute: typeof AuthenticatedAgentRegistrationRoute
   AuthenticatedCollectionRoute: typeof AuthenticatedCollectionRoute
   AuthenticatedCompetitionRoute: typeof AuthenticatedCompetitionRoute
   AuthenticatedDashboardRoute: typeof AuthenticatedDashboardRoute
@@ -1251,6 +1293,7 @@ interface AuthenticatedRouteRouteChildren {
 const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedAdminRoute: AuthenticatedAdminRoute,
   AuthenticatedAgencyRoute: AuthenticatedAgencyRoute,
+  AuthenticatedAgentRegistrationRoute: AuthenticatedAgentRegistrationRoute,
   AuthenticatedCollectionRoute: AuthenticatedCollectionRoute,
   AuthenticatedCompetitionRoute: AuthenticatedCompetitionRoute,
   AuthenticatedDashboardRoute: AuthenticatedDashboardRoute,
@@ -1326,6 +1369,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPublicTempImageIdRoute: ApiPublicTempImageIdRoute,
   ApiPublicTempMetaIdRoute: ApiPublicTempMetaIdRoute,
   ApiPublicTradingviewKeyRoute: ApiPublicTradingviewKeyRoute,
+  ApiPublicAgentsTokenIdCardRoute: ApiPublicAgentsTokenIdCardRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
