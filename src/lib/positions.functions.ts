@@ -1,5 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { fetchAllPages } from "@/lib/paged";
 
 export interface OpenPositionView {
   readonly id: string;
@@ -40,13 +41,13 @@ export interface OpenPositionView {
 export const listOpenPositions = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }): Promise<OpenPositionView[]> => {
-    const { data, error } = await context.supabase
+    const data = await fetchAllPages((from, to) => context.supabase
       .from("positions")
       .select("*")
       .in("status", ["pending_entry", "open"])
       .order("created_at", { ascending: false })
-      .limit(100);
-    if (error) throw new Error(error.message);
+      .order("id", { ascending: false })
+      .range(from, to));
     const { spotMarkCents } = await import("@/lib/kraken-board.server");
     const { unrealisedUsd, shortUnrealisedUsd } = await import("@/domain/exits");
     const { DEFAULT_TAKER_RATE } = await import("@/domain/fees");
