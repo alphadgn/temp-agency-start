@@ -273,6 +273,7 @@ export type Database = {
           agent_name: string
           agent_role: string
           binding_id: string
+          commissioned_at: string | null
           created_at: string
           holder_address: string
           id: string
@@ -283,6 +284,7 @@ export type Database = {
           suspended_at: string | null
           suspended_reason: string | null
           token_id: number
+          trading_commissioned: boolean
           updated_at: string
           user_id: string
         }
@@ -292,6 +294,7 @@ export type Database = {
           agent_name: string
           agent_role: string
           binding_id: string
+          commissioned_at?: string | null
           created_at?: string
           holder_address: string
           id?: string
@@ -302,6 +305,7 @@ export type Database = {
           suspended_at?: string | null
           suspended_reason?: string | null
           token_id: number
+          trading_commissioned?: boolean
           updated_at?: string
           user_id: string
         }
@@ -310,6 +314,7 @@ export type Database = {
           agent_name?: string
           agent_role?: string
           binding_id?: string
+          commissioned_at?: string | null
           created_at?: string
           holder_address?: string
           id?: string
@@ -320,6 +325,7 @@ export type Database = {
           suspended_at?: string | null
           suspended_reason?: string | null
           token_id?: number
+          trading_commissioned?: boolean
           updated_at?: string
           user_id?: string
         }

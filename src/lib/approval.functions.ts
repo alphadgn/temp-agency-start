@@ -848,6 +848,7 @@ async function confirmLeased(
         dryRun: false,
         preflightOk: true,
         preflightDetail: `Re-price and venue funding cleared at ${liveCents.toFixed(1)}c`,
+        decidedBy: via === "auto" ? "auto" : "holder",
         authoritySatisfied: true,
         authorityDetail:
           via === "auto"
@@ -944,7 +945,7 @@ async function confirmLeased(
         userId: proposal.user_id, proposalId: proposal.id, tempId: proposal.temp_id, environment: "live",
         provider: venueOf(proposal), symbol: proposal.symbol ?? proposal.pair ?? proposal.question,
         side: "buy", qty: proposal.size, priceUsd: proposal.limit_cents / 100, stakeUsd: costCents / 100,
-        dryRun: false, authoritySatisfied: via !== "auto" || (await (await import("@/lib/trading-state.server")).readTradingControl(proposal.user_id)).automatic,
+        dryRun: false, decidedBy: via === "auto" ? "auto" : "holder", authoritySatisfied: via !== "auto" || (await (await import("@/lib/trading-state.server")).readTradingControl(proposal.user_id)).automatic,
         preflightOk: true, preflightDetail: "Final quote, account risk and funds rechecked before send",
       });
       if (!verdict.passed) throw new EntryCheckRefused(verdict.rejectionReason ?? "Final safety check refused the order");

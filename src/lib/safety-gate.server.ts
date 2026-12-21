@@ -59,6 +59,8 @@ export interface EvaluateOrderGateParams {
   readonly preflightDetail?: string;
   readonly authoritySatisfied?: boolean;
   readonly authorityDetail?: string;
+  /** Who made the decision. Unstated means the server did whenever Automatic is on. */
+  readonly decidedBy?: "auto" | "holder";
   readonly orderRef?: string | null;
 }
 
@@ -253,6 +255,21 @@ export async function runSafetyGateForOrder(
       ? effectiveRole(plan, params.tempId)
       : { trades: true, reason: "account check" };
 
+  // A registered agent has zero trading authority unless the owner commissioned it.
+  const decidedBy = params.decidedBy ?? (control.automatic ? "auto" : "holder");
+  let agentProblem: string | null = null;
+  if (params.environment === "live" && params.side === "buy" && decidedBy === "auto" && params.tempId !== null) {
+    const { agentOrderProblem } = await import("@/domain/agent-registry");
+    const { agentGateFacts } = await import("@/lib/agent-registry.server");
+    agentProblem = agentOrderProblem({
+      environment: params.environment,
+      side: params.side,
+      decidedBy,
+      tempId: params.tempId,
+      agent: await agentGateFacts(params.userId, params.tempId),
+    });
+  }
+
   const verdict = evaluateSafetyGate({
     environment: params.environment,
     provider: params.provider,
@@ -274,6 +291,7 @@ export async function runSafetyGateForOrder(
     tradingState: control.state,
     roleMayTrade: role.trades,
     roleReason: role.trades ? null : role.reason,
+    agentProblem,
     authoritySatisfied: params.authoritySatisfied ?? (params.environment === "paper" || control.automatic),
     authorityDetail:
       params.authorityDetail ??

@@ -5,10 +5,13 @@ import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import {
   confirmRegistration,
   readAgentAudit,
+  readAgentCommissions,
   readAgents,
   saveAgentConfig,
   setAgentActive,
+  setAgentCommission,
   type AgentAuditRow,
+  type AgentCommissionRow,
   type AgentRow,
   type ConfirmResult,
 } from "@/lib/agent-registry.server";
@@ -41,5 +44,17 @@ export const setMyAgentActive = createServerFn({ method: "POST" })
   .inputValidator((d: unknown) => z.object({ tokenId, active: z.boolean() }).parse(d))
   .handler(async ({ context, data }): Promise<{ ok: true }> => {
     await setAgentActive(context.userId, data.tokenId, data.active);
+    return { ok: true };
+  });
+
+export const readMyAgentCommissions = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }): Promise<{ agents: AgentCommissionRow[] }> => ({ agents: await readAgentCommissions(context.userId) }));
+
+export const setMyAgentCommission = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) => z.object({ tokenId, commissioned: z.boolean() }).parse(d))
+  .handler(async ({ context, data }): Promise<{ ok: true }> => {
+    await setAgentCommission(context.userId, data.tokenId, data.commissioned);
     return { ok: true };
   });

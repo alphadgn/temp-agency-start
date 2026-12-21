@@ -5,6 +5,9 @@ import {
   IDENTITY_REGISTRY,
   REGISTRY_ABI,
   agentAccess,
+  agentOrderProblem,
+  agentTradingAuthority,
+  commissionProblem,
   agentCard,
   agentCardUri,
   agentStates,
@@ -112,5 +115,50 @@ describe("chain reads that a holder is waiting on", () => {
     const pauses: number[] = [];
     expect(await firstReadable([fail, fail], 3, async (round) => void pauses.push(round))).toBeNull();
     expect(pauses).toEqual([1, 2]);
+  });
+});
+
+describe("agent trading authority: zero unless commissioned by the owner", () => {
+  const active = { registered: true, status: "active", commissioned: false };
+  const order = { environment: "live", side: "buy", decidedBy: "auto", tempId: 25 } as const;
+
+  it("gives a registered, active agent zero authority until the owner commissions it", () => {
+    expect(agentTradingAuthority(active).level).toBe("none");
+    expect(agentTradingAuthority({ ...active, commissioned: true }).level).toBe("commissioned");
+  });
+
+  it("gives no authority to an agent that is not active, even with a commission recorded", () => {
+    expect(agentTradingAuthority({ registered: true, status: "suspended", commissioned: true }).level).toBe("none");
+    expect(agentTradingAuthority({ registered: true, status: "configured", commissioned: true }).level).toBe("none");
+    expect(agentTradingAuthority({ registered: true, status: null, commissioned: true }).level).toBe("none");
+    expect(agentTradingAuthority(null).level).toBe("none");
+  });
+
+  it("only lets an active agent be commissioned", () => {
+    expect(commissionProblem(active)).toBeNull();
+    expect(commissionProblem({ ...active, status: "suspended" })).toMatch(/suspended/);
+    expect(commissionProblem({ ...active, status: "configured" })).toMatch(/activate/);
+    expect(commissionProblem(null)).toMatch(/Register/);
+  });
+
+  it("refuses an automatic live buy for a registered agent that is not commissioned", () => {
+    expect(agentOrderProblem({ ...order, agent: active })).toMatch(/zero trading authority/);
+    expect(agentOrderProblem({ ...order, agent: { registered: true, status: "suspended", commissioned: false } })).toMatch(/zero trading authority/);
+  });
+
+  it("allows it once the owner has commissioned the agent", () => {
+    expect(agentOrderProblem({ ...order, agent: { ...active, commissioned: true } })).toBeNull();
+  });
+
+  it("refuses when the agent record could not be read", () => {
+    expect(agentOrderProblem({ ...order, agent: "unreadable" })).toMatch(/could not be read/);
+  });
+
+  it("leaves hand-approved orders, paper orders, sells and TEMPs with no agent alone", () => {
+    expect(agentOrderProblem({ ...order, decidedBy: "holder", agent: active })).toBeNull();
+    expect(agentOrderProblem({ ...order, environment: "paper", agent: active })).toBeNull();
+    expect(agentOrderProblem({ ...order, side: "sell", agent: active })).toBeNull();
+    expect(agentOrderProblem({ ...order, agent: null })).toBeNull();
+    expect(agentOrderProblem({ ...order, tempId: null, agent: active })).toBeNull();
   });
 });

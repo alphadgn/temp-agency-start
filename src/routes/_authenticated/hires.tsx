@@ -4,6 +4,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 
 import { SectionTabs } from "@/components/SectionTabs";
+import { AgentWindow } from "@/components/AgentWindow";
 import { TempPortrait } from "@/components/TempPortrait";
 import { buildHireProgress, type HireStage } from "@/domain/hire-progress";
 import { DESK_TITLE, RANK_TITLE } from "@/domain/events";
@@ -217,10 +218,13 @@ function HiresDashboardPage() {
           </p>
         </section>
       ) : (
-        <section aria-label="Hired TEMPs" className="mt-6 grid gap-4 md:grid-cols-2">
+        <AgentWindow ids={visible.map((item) => item.tempId)} label="Hired TEMPs" className="mt-6">
+        <section aria-label="Hired TEMPs" className="grid gap-4 md:grid-cols-2">
           {visible.map((item) => (
             <article
               key={item.tempId}
+              data-agent-id={item.tempId}
+              tabIndex={-1}
               className={cn(
                 "panel flex flex-col gap-3 p-4",
                 item.stage === "stalled" && "border-tie",
@@ -322,6 +326,7 @@ function HiresDashboardPage() {
             </article>
           ))}
         </section>
+        </AgentWindow>
       )}
     </main>
   );

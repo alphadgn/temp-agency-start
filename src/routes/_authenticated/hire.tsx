@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 
+import { AgentWindow } from "@/components/AgentWindow";
 import { TempPortrait } from "@/components/TempPortrait";
 import { padTokenId } from "@/domain/token";
 import { DESK_TITLE, RANK_TITLE } from "@/domain/events";
@@ -334,7 +335,8 @@ function HirePage() {
             ) : available.length === 0 ? (
               <p className="mt-2 font-mono text-xs text-ink-muted">All held TEMPs are currently employed.</p>
             ) : null}
-            <div className="mt-3 grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-6">
+            <AgentWindow ids={held} label="Your held TEMPs" className="mt-3">
+            <div className="grid grid-cols-2 gap-4 sm:grid-cols-5">
               {held.map((id) => {
                 const career = careers.get(id);
                 const posting = postedDesk.get(id);
@@ -344,6 +346,7 @@ function HirePage() {
                   <Button
                     key={id}
                     type="button"
+                    data-agent-id={id}
                     onClick={() => toggle(id)}
                     variant="outline"
                     disabled={busy || !employmentKnown || employed}
@@ -375,6 +378,7 @@ function HirePage() {
                 );
               })}
             </div>
+            </AgentWindow>
           </>
         )}
       </section>
@@ -392,12 +396,13 @@ function HirePage() {
               Tap one or more TEMPs below to select them for hiring.
             </p>
           ) : (
-            <ul className="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+            <AgentWindow ids={selectedIds} label="TEMPs picked to hire" className="mt-3">
+            <ul className="grid gap-2 sm:grid-cols-2">
               {selectedIds.map((id) => {
                 const rank = careers.get(id)?.rank ?? "intern";
                 const targetDesk = defaultHireDesk(rank);
                 return (
-                  <li key={id} className="flex items-center gap-3 border-2 border-line bg-paper p-2.5 hard-sm">
+                  <li key={id} data-agent-id={id} className="flex items-center gap-3 border-2 border-line bg-paper p-2.5 hard-sm">
                     <div className="w-12 shrink-0">
                       <TempPortrait tokenId={id} src={heldQuery.data?.images?.[id]} />
                     </div>
@@ -413,6 +418,7 @@ function HirePage() {
                 );
               })}
             </ul>
+            </AgentWindow>
           )}
 
           <div className="mt-4 flex flex-wrap items-center gap-4 border-y-2 border-line-soft py-3">

@@ -568,6 +568,13 @@
       "when": 1797809250127,
       "tag": "0080_agent_registration",
       "breakpoints": true
+    },
+    {
+      "idx": 81,
+      "version": "7",
+      "when": 1797814238649,
+      "tag": "0081_agent_trading_commission",
+      "breakpoints": true
     }
   ]
 }

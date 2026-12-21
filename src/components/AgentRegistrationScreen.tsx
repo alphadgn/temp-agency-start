@@ -2,9 +2,13 @@ import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 
+import { Link } from "@tanstack/react-router";
+
+import { AgentWindow } from "@/components/AgentWindow";
 import { TempPortrait } from "@/components/TempPortrait";
 import {
   ACTIVATION_LABEL,
+  AGENT_AUTHORITY_RULE,
   AGENT_MODELS,
   AGENT_NAME_MAX,
   AGENT_PERMISSIONS,
@@ -14,6 +18,7 @@ import {
   REGISTRATION_LABEL,
   agentCardUri,
   agentStates,
+  agentTradingAuthority,
   defaultAgentConfig,
   type AgentConfig,
 } from "@/domain/agent-registry";
@@ -38,6 +43,8 @@ const EVENT_LABEL: Record<string, string> = {
   suspended: "Suspended",
   recovered: "Reactivated",
   ownership_changed: "TEMP moved to another holder",
+  commissioned: "Commissioned to trade by you",
+  decommissioned: "Trading commission removed",
 };
 
 const button = "stencil min-h-11 border-2 border-line px-3 py-2 text-[11px] disabled:cursor-not-allowed disabled:opacity-50";
@@ -79,7 +86,7 @@ export function AgentRegistrationScreen() {
         <h1 className="font-display text-2xl uppercase">Agent Registration</h1>
         <p className="mt-2 text-sm text-ink-muted">
           Register an on-chain agent identity for a TEMP you hold, set it up, then activate it. Your TEMP is never moved,
-          locked or changed. Registering an agent grants no trading authority: trading stays under Trading Configuration.
+          locked or changed. Registering an agent grants no trading authority. {AGENT_AUTHORITY_RULE}
         </p>
         <p className="mt-2 font-mono text-[11px] text-ink-muted">
           {wallets.data && wallets.data.length > 0
@@ -102,13 +109,15 @@ export function AgentRegistrationScreen() {
         ) : ids.length === 0 ? (
           <p className="mt-3 text-sm">None of your signed-in wallets holds a TEMP, so there is no agent to register.</p>
         ) : (
-          <ul className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-6">
+          <AgentWindow ids={ids} label="Your TEMPs" className="mt-3" onJump={setSelected}>
+          <ul className="grid grid-cols-2 gap-3 sm:grid-cols-5">
             {ids.map((id) => {
               const s = agentStates(rowOf(id));
               return (
                 <li key={id}>
                   <button
                     type="button"
+                    data-agent-id={id}
                     aria-pressed={selected === id}
                     onClick={() => setSelected(id)}
                     className={cn("block w-full border-2 border-line bg-paper p-2 text-left hard-sm", selected === id && "outline outline-2 outline-lime")}
@@ -122,6 +131,7 @@ export function AgentRegistrationScreen() {
               );
             })}
           </ul>
+          </AgentWindow>
         )}
       </section>
 
@@ -162,6 +172,7 @@ function AgentPanel({ row, wallets, onChanged }: { row: AgentRow; wallets: reado
       {registered && (
         <ActivateStep tokenId={id} status={row.session?.status ?? null} reason={row.session?.suspendedReason ?? null} onChanged={onChanged} />
       )}
+      {registered && <AuthorityStep row={row} />}
     </div>
   );
 }
@@ -333,7 +344,9 @@ function SetupStep({ row, onChanged }: { row: AgentRow; onChanged: () => void })
       </div>
       <fieldset className="mt-4">
         <legend className="stencil text-[10px]">Permissions</legend>
-        <p className="mt-1 text-xs text-ink-muted">None of these lets the agent place, approve or cancel a trade.</p>
+        <p className="mt-1 text-xs text-ink-muted">
+          None of these lets the agent place, approve, modify or cancel a trade. {AGENT_AUTHORITY_RULE}
+        </p>
         <ul className="mt-2 space-y-2">
           {AGENT_PERMISSIONS.map((p) => (
             <li key={p.key}>
@@ -382,9 +395,36 @@ function ActivateStep({ tokenId, status, reason, onChanged }: { tokenId: number;
       )}
       <p className="mt-2 text-xs text-ink-muted">
         Ownership of the TEMP is read from the chain again each time. If the TEMP leaves your wallets the agent is suspended,
-        and the next holder starts with a blank setup.
+        and the next holder starts with a blank setup. Suspending an agent removes its trading commission; reactivating does
+        not give it back.
       </p>
       {change.error && <p role="alert" className="mt-2 text-sm text-tie">{message(change.error)}</p>}
+    </section>
+  );
+}
+
+function AuthorityStep({ row }: { row: AgentRow }) {
+  const authority = agentTradingAuthority({
+    registered: true,
+    status: row.session?.status ?? null,
+    commissioned: row.session?.commissioned === true,
+  });
+  const since = row.session?.commissionedAt;
+  return (
+    <section className="panel" aria-labelledby="agent-authority">
+      <h2 id="agent-authority" className="stencil text-xs">5. Trading authority</h2>
+      <p className="mt-2 font-mono text-xs">
+        Trading authority: <strong>{authority.label}</strong>
+        {authority.level === "commissioned" && since ? ` · since ${since.slice(0, 16).replace("T", " · ")} UTC` : ""}
+      </p>
+      <p className="mt-2 text-sm">{authority.detail}</p>
+      <p className="mt-2 text-xs text-ink-muted">
+        {AGENT_AUTHORITY_RULE} Until then an order for this TEMP that you did not approve yourself is refused. Orders you
+        approve by hand, paper trades, and closing or protective sells are not affected.
+      </p>
+      <Link to="/live-trading" className={cn(button, "mt-3 inline-flex items-center")}>
+        {authority.level === "commissioned" ? "Change in Trading Configuration" : "Commission in Trading Configuration"}
+      </Link>
     </section>
   );
 }

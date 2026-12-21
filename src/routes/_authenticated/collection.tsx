@@ -1,6 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
+import { AgentWindow } from "@/components/AgentWindow";
 import { TempPortrait } from "@/components/TempPortrait";
 import { COLLECTION_SIZE, fetchMetadata } from "@/domain/collection";
 import { padTokenId } from "@/domain/token";
@@ -30,7 +31,7 @@ export const Route = createFileRoute("/_authenticated/collection")({
   component: CollectionPage,
 });
 
-const PAGE_SIZE = 48;
+const PAGE_SIZE = 50;
 const PAGES = Math.ceil(COLLECTION_SIZE / PAGE_SIZE);
 
 function TraitPanel({ tokenId, onClose }: { tokenId: number; onClose: () => void }) {
@@ -162,14 +163,16 @@ function CollectionPage() {
 
       {selected !== null && <TraitPanel tokenId={selected} onClose={() => setSelected(null)} />}
 
-      <section className="mt-5 border-2 border-line bg-line">
-        <div className="grid grid-cols-2 gap-[2px] sm:grid-cols-4 lg:grid-cols-6">
+      <AgentWindow ids={ids} label="Collection page" className="mt-5" jump={false}>
+      <section className="border-2 border-line bg-line">
+        <div className="grid grid-cols-2 gap-[2px] sm:grid-cols-5">
           {ids.map((id) => {
             const hired = rosterIds.has(id);
             return (
               <button
                 key={id}
                 type="button"
+                data-agent-id={id}
                 onClick={() => setSelected(id)}
                 aria-pressed={selected === id}
                 className={cn("bg-paper p-2 text-left", selected === id && "bg-lime")}
@@ -186,6 +189,7 @@ function CollectionPage() {
           })}
         </div>
       </section>
+      </AgentWindow>
     </main>
   );
 }
