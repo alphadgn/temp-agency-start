@@ -1,6 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useMemo } from "react";
 import { WorkLogTerminal } from "@/components/WorkLogTerminal";
+import { AgentWindow } from "@/components/AgentWindow";
 import { TempPortrait } from "@/components/TempPortrait";
 import { DESK_TITLE, RANK_TITLE } from "@/domain/events";
 import { evaluatePromotion, foldCareer, type CareerRecord } from "@/domain/career";
@@ -209,11 +210,15 @@ function TheFloor() {
         {onFloor.length === 0 ? (
           <p className="mt-2 text-sm">No TEMP on your roster has reached The Floor yet.</p>
         ) : (
-          <div className="mt-3 grid grid-cols-1 gap-4 lg:grid-cols-2">
+          <AgentWindow ids={onFloor.map((r) => r.temp.tempId)} label="TEMPs on The Floor" className="mt-3">
+          <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
             {onFloor.map((r) => (
-              <FloorCard key={r.temp.tempId} career={r.career} name={r.temp.name} />
+              <div key={r.temp.tempId} data-agent-id={r.temp.tempId} tabIndex={-1}>
+                <FloorCard career={r.career} name={r.temp.name} />
+              </div>
             ))}
           </div>
+          </AgentWindow>
         )}
       </section>
 
@@ -224,13 +229,14 @@ function TheFloor() {
             These TEMPs are absent from the desk because their rank has not reached it. The floor is{" "}
             {RANK_TITLE[DESK_RANK_FLOOR.floor]}.
           </p>
-          <div className="mt-3 border-2 border-line bg-line">
+          <AgentWindow ids={short.map(({ temp }) => temp.tempId)} label="TEMPs not yet on The Floor" className="mt-3">
+          <div className="border-2 border-line bg-line">
             <div className="grid grid-cols-1 gap-[2px] md:grid-cols-2">
               {short.map(({ temp, career }) => {
                 const verdict = evaluatePromotion(career);
                 const gap = rungGap(career.rank, "floor");
                 return (
-                  <div key={temp.tempId} className="bg-paper p-4">
+                  <div key={temp.tempId} data-agent-id={temp.tempId} tabIndex={-1} className="bg-paper p-4">
                     <div className="flex items-baseline justify-between">
                       <Link
                         to="/temps/$id"
@@ -264,6 +270,7 @@ function TheFloor() {
               )}
             </div>
           </div>
+          </AgentWindow>
         </section>
       )}
 

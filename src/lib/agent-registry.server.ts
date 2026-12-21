@@ -3,19 +3,23 @@ import type { Address } from "viem";
 import {
   agentAccess,
   agentCardUri,
+  commissionProblem,
   checkRegistration,
   IDENTITY_REGISTRY,
   normalizeAgentConfig,
   REGISTRY_ABI,
   validTokenId,
   validTxHash,
+  type AgentCommissionFacts,
   type AgentConfig,
 } from "@/domain/agent-registry";
 
 /**
  * Server side of Agent Registration. Every write re-reads who owns the TEMP on
  * the collection contract first; an owner that cannot be read refuses. Nothing
- * here sends a transaction, holds a key or touches a trading setting.
+ * here sends a transaction, holds a key or places an order. The only trading
+ * fact it owns is the owner's commission: off by default, on only for an active
+ * agent, and removed by the database the moment the agent stops being active.
  */
 
 export interface AgentRow {
@@ -29,6 +33,8 @@ export interface AgentRow {
   readonly session: {
     readonly status: string;
     readonly suspendedReason: string | null;
+    readonly commissioned: boolean;
+    readonly commissionedAt: string | null;
     readonly config: AgentConfig;
   } | null;
 }
@@ -52,8 +58,8 @@ async function walletsOf(userId: string): Promise<string[]> {
 }
 
 async function liveOwner(tokenId: number): Promise<string | null> {
-  const { ownersOf } = await import("@/lib/chain.server");
-  return (await ownersOf([tokenId])).get(tokenId) ?? null;
+  const { ownerOfTemp } = await import("@/lib/chain.server");
+  return ownerOfTemp(tokenId);
 }
 
 /** The ownership gate for every agent management action. */
@@ -97,7 +103,7 @@ export async function readAgents(userId: string, tokenIds: readonly number[]): P
     db.from("nft_agent_bindings").select("id,token_id").eq("user_id", userId).is("superseded_at", null),
     db
       .from("agent_holder_sessions")
-      .select("binding_id,token_id,status,suspended_reason,agent_name,agent_role,personality,model_id,permissions")
+      .select("binding_id,token_id,status,suspended_reason,trading_commissioned,commissioned_at,agent_name,agent_role,personality,model_id,permissions")
       .eq("user_id", userId),
   ]);
   if (mineError || sessionError) throw new Error("Your agents could not be read.");
@@ -119,6 +125,8 @@ export async function readAgents(userId: string, tokenIds: readonly number[]): P
       await db.from("agent_audit_log").insert({ token_id: s.token_id, user_id: userId, event: "suspended", detail: { reason: "ownership_changed" } });
       s.status = "suspended";
       s.suspended_reason = "ownership_changed";
+      s.trading_commissioned = false;
+      s.commissioned_at = null;
     }
   }
 
@@ -140,7 +148,9 @@ export async function readAgents(userId: string, tokenIds: readonly number[]): P
       binding: b
         ? { agentId: Number(b.agent_id), mine: isMine, txHash: isMine ? b.tx_hash : null, registeredAt: b.registered_at }
         : null,
-      session: s && config ? { status: s.status, suspendedReason: s.suspended_reason, config } : null,
+      session: s && config
+        ? { status: s.status, suspendedReason: s.suspended_reason, commissioned: s.trading_commissioned === true, commissionedAt: s.commissioned_at, config }
+        : null,
     };
   });
 }
@@ -166,28 +176,29 @@ export type ConfirmResult =
 export async function confirmRegistration(userId: string, tokenId: number, txHash: string): Promise<ConfirmResult> {
   const hash = txHash.trim().toLowerCase();
   if (!validTxHash(hash)) return { status: "refused", message: "That is not a transaction hash. It starts with 0x and has 64 more characters." };
-  const { owner, wallets } = await requireHolder(userId, tokenId);
-  const { chainClient } = await import("@/lib/chain.server");
+  if (!validTokenId(tokenId)) return { status: "refused", message: "That TEMP number does not exist." };
+  const wallets = await walletsOf(userId);
+  const owner = await liveOwner(tokenId);
+  const access = agentAccess(owner, wallets);
+  // An unreadable chain is not a failed registration: the transaction stands and the check is simply asked again.
+  if (access === "unknown" || owner === null)
+    return { status: "pending", message: "Robinhood Chain could not be read just now. Your transaction is not lost and nothing was recorded yet. Checking again." };
+  if (access === "not_owner") return { status: "refused", message: `None of your signed-in wallets holds TEMP #${tokenId} right now.` };
+  const { receiptOf, resilientRead } = await import("@/lib/chain.server");
 
-  let receipt;
-  try {
-    receipt = await chainClient.getTransactionReceipt({ hash: hash as `0x${string}` });
-  } catch {
-    return { status: "pending", message: "Robinhood Chain has not confirmed that transaction yet. Nothing was recorded." };
-  }
+  const receipt = await receiptOf(hash as `0x${string}`);
+  if (!receipt) return { status: "pending", message: "Robinhood Chain has not confirmed that transaction yet. Nothing was recorded." };
   const checked = checkRegistration({ receipt, tokenId, wallets });
   if (!checked.ok) return { status: "refused", message: checked.reason };
   if (checked.owner !== owner)
     return { status: "refused", message: `TEMP #${tokenId} is held by a different one of your wallets than the one that registered. Register from the wallet that holds it.` };
 
-  let agentOwner: string;
-  try {
-    agentOwner = (
-      await chainClient.readContract({ address: IDENTITY_REGISTRY as Address, abi: REGISTRY_ABI, functionName: "ownerOf", args: [checked.agentId] })
-    ).toLowerCase();
-  } catch {
-    return { status: "pending", message: "The identity registry could not be read to confirm the agent. Nothing was recorded. Try again shortly." };
-  }
+  const agentOwnerRead = await resilientRead((client) =>
+    client.readContract({ address: IDENTITY_REGISTRY as Address, abi: REGISTRY_ABI, functionName: "ownerOf", args: [checked.agentId] }),
+  );
+  if (!agentOwnerRead)
+    return { status: "pending", message: "The identity registry could not be read to confirm the agent. Nothing was recorded yet. Checking again." };
+  const agentOwner = agentOwnerRead.toLowerCase();
   if (agentOwner !== owner)
     return { status: "refused", message: "That agent identity is no longer held by the wallet that holds this TEMP." };
 
@@ -269,6 +280,105 @@ export async function setAgentActive(userId: string, tokenId: number, active: bo
     event: active ? (session.status === "suspended" ? "recovered" : "activated") : "suspended",
     actor_address: owner,
     detail: active ? {} : { reason: "holder" },
+  });
+}
+
+/**
+ * What the safety gate needs about one TEMP's agent. A registration by someone
+ * else is not this holder's agent. A failed read is "unreadable", never null.
+ */
+export async function agentGateFacts(userId: string, tokenId: number): Promise<AgentCommissionFacts | null | "unreadable"> {
+  try {
+    const db = await admin();
+    const { data: binding, error } = await db
+      .from("nft_agent_bindings")
+      .select("id,user_id")
+      .eq("token_id", tokenId)
+      .is("superseded_at", null)
+      .maybeSingle();
+    if (error) return "unreadable";
+    if (!binding || binding.user_id !== userId) return null;
+    const { data: session, error: sessionError } = await db
+      .from("agent_holder_sessions")
+      .select("status,trading_commissioned")
+      .eq("binding_id", binding.id)
+      .maybeSingle();
+    if (sessionError) return "unreadable";
+    return { registered: true, status: session?.status ?? null, commissioned: session?.trading_commissioned === true };
+  } catch {
+    return "unreadable";
+  }
+}
+
+export interface AgentCommissionRow {
+  readonly tokenId: number;
+  readonly agentId: number;
+  readonly name: string | null;
+  readonly status: string | null;
+  readonly commissioned: boolean;
+  readonly commissionedAt: string | null;
+}
+
+/** Every agent this holder registered, for the commissioning list in Trading Configuration. */
+export async function readAgentCommissions(userId: string): Promise<AgentCommissionRow[]> {
+  const db = await admin();
+  const [{ data: bindings, error }, { data: sessions, error: sessionError }] = await Promise.all([
+    db.from("nft_agent_bindings").select("id,token_id,agent_id").eq("user_id", userId).is("superseded_at", null).order("token_id"),
+    db.from("agent_holder_sessions").select("binding_id,agent_name,status,trading_commissioned,commissioned_at").eq("user_id", userId),
+  ]);
+  if (error || sessionError) throw new Error("Your registered agents could not be read.");
+  return (bindings ?? []).map((b) => {
+    const s = (sessions ?? []).find((row) => row.binding_id === b.id) ?? null;
+    return {
+      tokenId: b.token_id,
+      agentId: Number(b.agent_id),
+      name: s?.agent_name ?? null,
+      status: s?.status ?? null,
+      commissioned: s?.trading_commissioned === true,
+      commissionedAt: s?.commissioned_at ?? null,
+    };
+  });
+}
+
+/**
+ * The owner gives or removes one agent's trading commission. Giving it re-reads
+ * who holds the TEMP and needs an active agent. Removing it always works, even
+ * when the chain cannot be read: taking authority away never waits on a read.
+ */
+export async function setAgentCommission(userId: string, tokenId: number, on: boolean): Promise<void> {
+  if (!validTokenId(tokenId)) throw new Error("That TEMP number does not exist.");
+  const actor = on ? (await requireHolder(userId, tokenId)).owner : null;
+  const binding = await myBinding(userId, tokenId);
+  const db = await admin();
+  const { data: session, error: readError } = await db
+    .from("agent_holder_sessions")
+    .select("id,status,trading_commissioned")
+    .eq("binding_id", binding.id)
+    .maybeSingle();
+  if (readError) throw new Error("The agent setup could not be read.");
+  if (on) {
+    const problem = commissionProblem({ registered: true, status: session?.status ?? null, commissioned: false });
+    if (problem) throw new Error(problem);
+  }
+  if (!session) return;
+  if (session.trading_commissioned === on) return;
+  const now = new Date().toISOString();
+  let write = db
+    .from("agent_holder_sessions")
+    .update({ trading_commissioned: on, commissioned_at: on ? now : null, updated_at: now })
+    .eq("id", session.id);
+  // Only an agent that is still active at the moment of the write can receive it.
+  if (on) write = write.eq("status", "active");
+  const { data: changed, error } = await write.select("id,trading_commissioned");
+  if (error) throw new Error("The commission could not be saved. Nothing was changed.");
+  if (on && !(changed ?? []).some((row) => row.trading_commissioned === true))
+    throw new Error("The agent stopped being active, so it was not commissioned.");
+  await db.from("agent_audit_log").insert({
+    token_id: tokenId,
+    user_id: userId,
+    event: on ? "commissioned" : "decommissioned",
+    ...(actor ? { actor_address: actor } : {}),
+    detail: { by: "owner", where: "trading_configuration" },
   });
 }
 

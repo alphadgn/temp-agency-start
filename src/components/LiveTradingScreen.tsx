@@ -1,3 +1,4 @@
+import { AgentCommissionList } from "@/components/AgentCommissionList";
 import { useEffect, useState, type ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -560,6 +561,7 @@ function Configurator({
           ))}
           <li className="flex items-center justify-between gap-3 text-ink-muted"><span>Withdrawals, external transfers, and funding</span><span className="stencil text-[11px]">Locked off</span></li>
         </ul>
+        <AgentCommissionList />
         <button type="button" className={continueClass} onClick={() => advance(STEP_AUTHORIZATION)}>Continue</button>
       </Step>
 

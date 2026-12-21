@@ -298,3 +298,18 @@ describe("pipeline roles and runtime data", () => {
     expect(cycle).not.toContain("dueBellScan");
   });
 });
+
+describe("reports shown per session", () => {
+  it("shows only the two most recent reports of a session, newest first", async () => {
+    const { latestBellReports } = await import("@/domain/bell-scans");
+    const cycles = [
+      { slotKey: "london@2026-12-18", scheduledFor: "2026-12-18T07:50:00Z" },
+      { slotKey: "new_york@2026-12-20", scheduledFor: "2026-12-20T14:20:00Z" },
+      { slotKey: "london@2026-12-20", scheduledFor: "2026-12-20T07:50:00Z" },
+      { slotKey: "4h@2026-12-20", scheduledFor: "2026-12-20T08:10:00Z" },
+      { slotKey: "london@2026-12-19", scheduledFor: "2026-12-19T07:50:00Z" },
+    ];
+    expect(latestBellReports(cycles, "london").map((c) => c.slotKey)).toEqual(["london@2026-12-20", "london@2026-12-19"]);
+    expect(latestBellReports(cycles, "new_york").map((c) => c.slotKey)).toEqual(["new_york@2026-12-20"]);
+  });
+});

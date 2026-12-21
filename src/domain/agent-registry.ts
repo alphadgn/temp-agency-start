@@ -7,7 +7,9 @@ import { TEMP_CHAIN_ID, TEMP_CONTRACT, TEMP_TOTAL_SUPPLY } from "@/domain/chain"
  * they own. Pure rules only. The registry does not know about TEMPs, so the
  * link is proven by the registration itself: the agent card address the holder
  * registers names the TEMP, the event names the wallet, and the collection is
- * read for who owns that TEMP now. Registering never grants trading authority.
+ * read for who owns that TEMP now. Registering never grants trading authority:
+ * an agent has zero trading authority unless the owner commissions it in
+ * Trading Configuration (`agentTradingAuthority`, enforced by `agentOrderProblem`).
  */
 
 /** Read from Robinhood Chain on 2026-12-20: ERC-8004 Identity Registry v2.0.0. */
@@ -114,7 +116,7 @@ export const AGENT_ROLES = [
 ] as const;
 export type AgentRole = (typeof AGENT_ROLES)[number]["key"];
 
-/** What an agent may be allowed to read or send. None of these can place, approve or cancel a trade. */
+/** What an agent may be allowed to read or send. None of these can place, approve or cancel a trade: trading authority is only the owner's commission. */
 export const AGENT_PERMISSIONS = [
   { key: "market_reviews", label: "Read Think Tank market reviews" },
   { key: "signal_data", label: "Read NFA trade signal data" },
@@ -214,4 +216,94 @@ export function agentCard(tokenId: number, agentId: number | null, image: string
     sourceToken: `eip155:${TEMP_CHAIN_ID}/erc721:${TEMP_CONTRACT}/${tokenId}`,
     supportedTrust: [],
   };
+}
+
+/**
+ * Asks each reader in turn, for a few rounds, and returns the first answer.
+ * Null only when every reader failed every round: one provider's hiccup is
+ * never reported as an unreadable chain.
+ */
+export async function firstReadable<T>(
+  readers: readonly (() => Promise<T>)[],
+  rounds: number,
+  pause: (round: number) => Promise<void>,
+): Promise<T | null> {
+  for (let round = 0; round < rounds; round++) {
+    for (const read of readers) {
+      try {
+        return await read();
+      } catch {
+        // next reader
+      }
+    }
+    if (round < rounds - 1) await pause(round + 1);
+  }
+  return null;
+}
+
+/** What the server knows about one TEMP's registered agent when authority is asked. */
+export interface AgentCommissionFacts {
+  /** A current registration made by this holder. */
+  readonly registered: boolean;
+  readonly status: string | null;
+  /** The owner switched this agent's trading commission on in Trading Configuration. */
+  readonly commissioned: boolean;
+}
+
+export interface AgentAuthority {
+  readonly level: "none" | "commissioned";
+  readonly label: string;
+  readonly detail: string;
+}
+
+export const AGENT_AUTHORITY_RULE =
+  "An agent has zero trading authority unless you commission it in Trading Configuration.";
+
+/** Why an agent cannot be commissioned right now, or null when it can. Only an active agent can hold a commission. */
+export function commissionProblem(agent: AgentCommissionFacts | null): string | null {
+  if (!agent || !agent.registered) return "Register this TEMP's agent first.";
+  if (agent.status === "suspended") return "This agent is suspended. Reactivate it on Agent Registration first.";
+  if (agent.status !== "active") return "Set up and activate this agent on Agent Registration first.";
+  return null;
+}
+
+/**
+ * The one answer to "may this agent trade". Zero by default: only an active
+ * agent registered by this holder, with the owner's commission on, has any.
+ */
+export function agentTradingAuthority(agent: AgentCommissionFacts | null): AgentAuthority {
+  const none = (detail: string): AgentAuthority => ({ level: "none", label: "Zero trading authority", detail });
+  if (!agent || !agent.registered) return none("No agent is registered for this TEMP.");
+  if (agent.status === "suspended") return none("The agent is suspended, so any commission was removed.");
+  if (agent.status !== "active") return none("The agent is not active yet.");
+  if (!agent.commissioned) return none("You have not commissioned this agent in Trading Configuration.");
+  return {
+    level: "commissioned",
+    label: "Commissioned by you",
+    detail:
+      "May place orders for this TEMP without your click while Automatic is on, inside your caps, the Risk Supervisor and the 15-Step Safety Gate.",
+  };
+}
+
+/**
+ * The execution-time check. A live buy that no person clicked, for a TEMP whose
+ * agent this holder registered, is refused unless that agent is commissioned.
+ * A record that could not be read is unknown, never permission. Paper orders,
+ * orders the holder approved by hand, TEMPs with no registered agent, and
+ * closing or protective sells are not touched.
+ */
+export function agentOrderProblem(input: {
+  readonly environment: "paper" | "live";
+  readonly side: "buy" | "sell";
+  readonly decidedBy: "auto" | "holder";
+  readonly tempId: number | null;
+  readonly agent: AgentCommissionFacts | null | "unreadable";
+}): string | null {
+  if (input.environment !== "live" || input.side !== "buy" || input.decidedBy !== "auto" || input.tempId === null) return null;
+  if (input.agent === "unreadable")
+    return `The agent record for TEMP #${input.tempId} could not be read, so its trading authority is unknown. No order was sent.`;
+  if (!input.agent || !input.agent.registered) return null;
+  const authority = agentTradingAuthority(input.agent);
+  if (authority.level === "commissioned") return null;
+  return `TEMP #${input.tempId}'s registered agent has zero trading authority: ${authority.detail} No order was sent.`;
 }

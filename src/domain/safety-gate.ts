@@ -65,6 +65,8 @@ export interface SafetyGateInput {
   readonly roleReason: string | null;
   readonly authoritySatisfied: boolean;
   readonly authorityDetail: string;
+  /** Set when the TEMP's registered agent lacks the owner's trading commission (`agentOrderProblem`). */
+  readonly agentProblem?: string | null;
   /** Provider & wallet facts. */
   readonly providerConnected: boolean;
   readonly providerCanTrade: boolean;
@@ -450,6 +452,7 @@ export function evaluateSafetyGate(input: SafetyGateInput): SafetyGateVerdict {
   if (!input.authoritySatisfied) {
     authProblems.push(input.authorityDetail);
   }
+  if (input.agentProblem) authProblems.push(input.agentProblem);
   if (sectionFail.authority) authProblems.push(sectionFail.authority);
   check(
     12,

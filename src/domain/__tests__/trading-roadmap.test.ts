@@ -70,6 +70,7 @@ describe("Trading Roadmap structure", () => {
       "Strategy",
       "The Floor",
       "Trading Roadmap",
+      "Agent Registration",
       "Agency Settings",
     ]);
     expect(SECTIONS.agency.tabs.find((t) => t.label === "Trading Roadmap")?.to).toBe(

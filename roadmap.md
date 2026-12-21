@@ -145,3 +145,17 @@ Decisions recorded: bell times stay (London 07:50, New York 09:20 local); paper 
 - [x] Audience: admins plus holders with 10+ TEMPs (owner answer)
 - [x] Category health strategy alerts discontinued and old entries hidden; health panels remain, and London/New York bell-cycle reports are the replacement notices
 - [x] 2026-12-17: four-hour market scan removed from the desk schedule; market update and bell retry notices discontinued and hidden; cycle report notices only for passing setups
+
+## Agent Registration (ERC-8004 on Robinhood Chain)
+- [x] Records for bindings, holder setups and append-only history (migration 0080); one current agent per TEMP
+- [x] Agency tab `/agent-registration`: choose a TEMP, register (browser wallet or pasted transaction hash), set up, activate or suspend
+- [x] Server check of the real transaction, live ownership before every change, suspension when a TEMP leaves the holder, public agent card
+- [ ] First real registration by the owner (needs the owner's wallet and network fee; nothing was sent from here)
+- [ ] Registering through WalletConnect from iPhone Safari (today: a browser wallet, or send it elsewhere and paste the hash)
+- [ ] Agent runtime: conversations and private memory per holder (not built; identity, setup and status only)
+- [x] 2026-12-20: trading commission per agent (migration 0081), off by default, switched in Trading Configuration > Agent Authorization; automatic live buys for a registered, uncommissioned agent refused at the safety gate; suspension removes it (database check run and undone)
+- [ ] Owner check on the signed-in screens: commission switch, Agent Registration step 5, and a refused automatic order for an uncommissioned agent (needs the owner's wallet session; no order was sent from here)
+
+## 10 agents per window (2026-12-20)
+- [x] Shared scroll box with Jump to TEMP # on Agent Registration, Your TEMPs, Hires, Collection, Record roster, The Floor and Registered agents
+- [ ] Owner check on a phone with a large wallet (signed-in pages)

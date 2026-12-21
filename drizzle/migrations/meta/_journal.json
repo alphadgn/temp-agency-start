@@ -572,8 +572,15 @@
     {
       "idx": 81,
       "version": "7",
+      "when": 1797814238649,
+      "tag": "0081_agent_trading_commission",
+      "breakpoints": true
+    },
+    {
+      "idx": 82,
+      "version": "7",
       "when": 1797900000000,
-      "tag": "0081_bell_lead_minute_wakes",
+      "tag": "0082_bell_lead_minute_wakes",
       "breakpoints": true
     }
   ]

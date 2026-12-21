@@ -4,6 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { Button } from "@/components/ui/button";
 import { getMyNotificationEmail, sendMyTestEmail } from "@/lib/mail.functions";
+import { AgentWindow } from "@/components/AgentWindow";
 import { TempPortrait } from "@/components/TempPortrait";
 import { DESK_TITLE, RANK_TITLE } from "@/domain/events";
 import { foldCareer } from "@/domain/career";
@@ -134,9 +135,10 @@ function ProfilePage() {
 
       <section className="mt-8">
         <h2 className="text-xl">Who you employ</h2>
-        <div className="mt-3 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        <AgentWindow ids={roster.map(({ entry }) => entry.tempId)} label="Who you employ" className="mt-3">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           {roster.map(({ entry, career }) => (
-            <div key={entry.tempId} className="panel p-3">
+            <div key={entry.tempId} data-agent-id={entry.tempId} tabIndex={-1} className="panel p-3">
               <Link to="/temps/$id" params={{ id: String(entry.tempId) }} className="block">
                 <TempPortrait tokenId={entry.tempId} />
                 <div className="mt-3 flex items-baseline justify-between">
@@ -173,6 +175,7 @@ function ProfilePage() {
             + Hire a TEMP
           </Link>
         </div>
+        </AgentWindow>
       </section>
 
       <section className="mt-8">

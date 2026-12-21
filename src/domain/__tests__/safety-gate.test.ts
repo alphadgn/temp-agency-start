@@ -89,6 +89,15 @@ describe("15-step centralized safety gate", () => {
     expect(verdict.steps.every((s) => s.status === "pass")).toBe(true);
   });
 
+  it("refuses at Trade Authority when the TEMP's registered agent is not commissioned by the owner", () => {
+    const verdict = evaluateSafetyGate(
+      makeValidLiveInput({ agentProblem: "TEMP #67's registered agent has zero trading authority. No order was sent." }),
+    );
+    expect(verdict.passed).toBe(false);
+    expect(verdict.failedStep).toBe(12);
+    expect(verdict.rejectionReason).toMatch(/zero trading authority/);
+  });
+
   it("blocks live execution when live trading is not explicitly enabled", () => {
     const verdict = evaluateSafetyGate(makeValidLiveInput({ liveEnabled: false }));
     expect(verdict.passed).toBe(false);
