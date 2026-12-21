@@ -159,3 +159,8 @@ Decisions recorded: bell times stay (London 07:50, New York 09:20 local); paper 
 ## 10 agents per window (2026-12-20)
 - [x] Shared scroll box with Jump to TEMP # on Agent Registration, Your TEMPs, Hires, Collection, Record roster, The Floor and Registered agents
 - [ ] Owner check on a phone with a large wallet (signed-in pages)
+
+## Live autonomous trading walkthrough
+- [x] Shared six-step live instructions, owner commissioning and explicit fail-state guidance
+- [x] Notification-style Back/Next cards on Tutorial live and a How it works entry
+- [x] Desktop/mobile overview link, six steps, Back, Finish and restart checked at 1280px and 440px; build OK
