@@ -579,8 +579,15 @@
     {
       "idx": 82,
       "version": "7",
+      "when": 1797835608396,
+      "tag": "0082_employee_card_live_updates",
+      "breakpoints": true
+    },
+    {
+      "idx": 83,
+      "version": "7",
       "when": 1797900000000,
-      "tag": "0082_bell_lead_minute_wakes",
+      "tag": "0083_bell_lead_minute_wakes",
       "breakpoints": true
     }
   ]

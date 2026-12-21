@@ -18,6 +18,13 @@ import { useLedger } from "@/lib/ledger";
 import { useMountedNow } from "@/lib/now";
 import { SectionTabs } from "@/components/SectionTabs";
 import { AgentCard } from "@/components/AgentCard";
+import { AgentWindow } from "@/components/AgentWindow";
+import { EmployeeDetails } from "@/components/EmployeeDetails";
+import { employeeTrades } from "@/domain/employee-trades";
+import { readEmployeePositions } from "@/lib/employee-positions.functions";
+import { readMyAgentCommissions } from "@/lib/agent-registry.functions";
+import { useEmployeeLive } from "@/lib/employee-live";
+import { useEmployeePrices } from "@/lib/employee-prices";
 import { agentCard, capsFrom, money, signedMoney } from "@/domain/agent-card";
 import { startOfUtcDay } from "@/domain/desk-run";
 import { listProposals } from "@/lib/desk-run.functions";
@@ -37,7 +44,6 @@ import { useAuth } from "@/lib/auth";
 /** How often the desk re-reads everything on it. */
 const LIVE_MS = 15_000;
 /** Wallet TEMPs shown as preview cards before any is hired. */
-const PREVIEW_MAX = 12;
 
 export const Route = createFileRoute("/_authenticated/dashboard")({
   head: () => ({
@@ -46,12 +52,12 @@ export const Route = createFileRoute("/_authenticated/dashboard")({
       {
         name: "description",
         content:
-          "Your roster, your open books and the proposals waiting on your signature, every figure folded from the employment record in one read.",
+          "Your employee cards, asset and exchange labels, expandable live trade printouts, roster and proposals, with private live record updates.",
       },
       { property: "og:title", content: "My desk: TEMP Agency" },
       {
         property: "og:description",
-        content: "One read, one source: roster, valuation and proposals folded from the record.",
+        content: "Employee cards and full trade printouts, with asset and exchange labels and private live updates.",
       },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
@@ -87,6 +93,13 @@ function IncompleteNotice({ excluded }: { excluded: readonly ExcludedPosition[] 
 }
 
 function Dashboard() {
+  const [selectedId, setSelectedId] = useState<number | null>(null);
+  const toggle = (id: number) => setSelectedId((previous) => previous === id ? null : id);
+  useEffect(() => {
+    if (selectedId === null) return;
+    const frame = requestAnimationFrame(() => document.getElementById("employee-details")?.scrollIntoView({ block: "start", behavior: "auto" }));
+    return () => cancelAnimationFrame(frame);
+  }, [selectedId]);
   const [nowMs, setNowMs] = useState(() => Date.now());
   useEffect(() => {
     const t = setInterval(() => setNowMs(Date.now()), LIVE_MS);
@@ -124,6 +137,11 @@ function Dashboard() {
   const holdingsFn = useServerFn(myTemps);
   const staffFn = useServerFn(getStaffStatus);
   const { user } = useAuth();
+  const liveStatus = useEmployeeLive(user?.id ?? null, reload);
+  const employeePositionsFn = useServerFn(readEmployeePositions);
+  const commissionsFn = useServerFn(readMyAgentCommissions);
+  const employeePositions = useQuery({ queryKey: ["employee-positions", user?.id], queryFn: () => employeePositionsFn(), enabled: !!user, refetchInterval: LIVE_MS });
+  const commissions = useQuery({ queryKey: ["agent-commissions", user?.id], queryFn: () => commissionsFn(), enabled: !!user, refetchInterval: LIVE_MS });
   const { data: staff } = useQuery({
     queryKey: ["staff-status", user?.id ?? null],
     queryFn: () => staffFn(),
@@ -131,37 +149,38 @@ function Dashboard() {
     staleTime: 60_000,
   });
   const proposals = useQuery({
-    queryKey: ["proposals"],
+    queryKey: ["proposals", user?.id],
     queryFn: () => proposalsFn(),
     refetchInterval: LIVE_MS,
   });
   const postings = useQuery({
-    queryKey: ["assignments"],
+    queryKey: ["assignments", user?.id],
     queryFn: () => postingsFn(),
     refetchInterval: LIVE_MS,
   });
   const strategies = useQuery({
-    queryKey: ["strategies"],
+    queryKey: ["strategies", user?.id],
     queryFn: () => strategiesFn(),
     refetchInterval: LIVE_MS,
   });
   const funds = useQuery({
-    queryKey: ["funds"],
+    queryKey: ["funds", user?.id],
     queryFn: () => fundsFn({ data: undefined }),
     refetchInterval: 30_000,
   });
-  // The same live marks as Open Positions (shared query), refreshed every minute.
+  // The same owner-scoped live mark reader as Open Positions, plus the public bid overlay.
   const positionsFn = useServerFn(listOpenPositions);
   const positions = useQuery({
-    queryKey: ["open-positions"],
+    queryKey: ["open-positions", user?.id],
     queryFn: () => positionsFn(),
-    refetchInterval: 60_000,
+    refetchInterval: LIVE_MS,
   });
   const held = useQuery({
-    queryKey: ["held-temps"],
+    queryKey: ["held-temps", user?.id],
     queryFn: () => holdingsFn({ data: { refresh: false } }),
     staleTime: 60_000,
   });
+  const streamed = useEmployeePrices(positions.data ?? []);
 
   const cards = useMemo(() => {
     const desks = new Map(
@@ -179,22 +198,25 @@ function Dashboard() {
         proposals: rows,
         caps,
         dayStartMs: startOfUtcDay(nowMs),
-        liveMarks: positions.data ?? [],
+        liveMarks: streamed.rows,
       });
-    return foldRoster(events).map((r) => make(r.tempId));
-  }, [events, postings.data, strategies.data, proposals.data, nowMs, positions.data]);
+    const rosterIds = foldRoster(events).map((r) => r.tempId);
+    const registeredIds = (commissions.data?.agents ?? []).filter((a) => a.status === "active").map((a) => a.tokenId);
+    const tradeIds = (employeePositions.data ?? []).map((p) => p.tempId);
+    return [...new Set([...rosterIds, ...registeredIds, ...tradeIds])].map((id) => employeeTrades(make(id), employeePositions.data ?? [], streamed.rows, events));
+  }, [events, postings.data, strategies.data, proposals.data, nowMs, streamed.rows, employeePositions.data, commissions.data]);
 
   // Nothing hired yet: the wallet's TEMPs, at zero, so the desk shows how
   // each card will look.
   const previews = useMemo(() => {
     if (cards.length > 0) return [];
     return (held.data?.tokenIds ?? [])
-      .slice(0, PREVIEW_MAX)
       .map((tempId) =>
-        agentCard({ tempId, events: [], desk: null, proposals: [], caps: null, dayStartMs: 0 }),
+        employeeTrades(agentCard({ tempId, events: [], desk: null, proposals: [], caps: null, dayStartMs: 0 }), [], [], []),
       );
   }, [cards.length, held.data]);
   const heldCount = held.data?.tokenIds.length ?? 0;
+  const selectedCard = [...cards, ...previews].find((c) => c.tempId === selectedId);
   const alerts = useMemo(() => positionAlerts(positions.data ?? []), [positions.data]);
   const book = useMemo(
     () =>
@@ -263,6 +285,9 @@ function Dashboard() {
           </dl>
         </div>
 
+        <p role="status" className="mt-3 font-mono text-[10px] text-white/60">{liveStatus}. {streamed.status}. {positions.dataUpdatedAt > 0 ? `Last full mark read: ${new Date(positions.dataUpdatedAt).toISOString().slice(11, 19)} UTC.` : "Reading price marks."}</p>
+        {(employeePositions.isError || positions.isError || commissions.isError) && <p role="alert" className="mt-2 text-xs text-white">Some trade details or commissions could not be refreshed. Last readable values remain on screen; retrying.</p>}
+
         {cards.length === 0 && previews.length > 0 ? (
           <>
             <p className="mt-6 font-mono text-xs text-white/60">
@@ -273,18 +298,22 @@ function Dashboard() {
               </Link>
               .
             </p>
-            <div className="-mx-4 mt-3 flex snap-x snap-mandatory gap-3 overflow-x-auto px-4 pb-2 sm:mx-0 sm:px-0">
+            <AgentWindow ids={previews.map((c) => c.tempId)} label="Employee cards" className="mt-3" onJump={setSelectedId}>
+            <div className="grid gap-3 sm:grid-cols-2">
               {previews.map((card, i) => (
                 <AgentCard
                   key={card.tempId}
                   card={card}
                   featured={i === 0}
                   preview
+                  selected={selectedId === card.tempId}
+                  onToggle={() => toggle(card.tempId)}
                   rarity={held.data?.rarity?.[card.tempId]}
                   imageUrl={held.data?.images?.[card.tempId]}
                 />
               ))}
             </div>
+            </AgentWindow>
             {heldCount > previews.length && (
               <p className="mt-2 font-mono text-[10px] text-white/50">
                 Showing {previews.length} of {heldCount}.{" "}
@@ -309,24 +338,24 @@ function Dashboard() {
             )}
           </div>
         ) : (
-          <div className="-mx-4 mt-6 flex snap-x snap-mandatory gap-3 overflow-x-auto px-4 pb-2 sm:mx-0 sm:px-0">
+          <AgentWindow ids={cards.map((c) => c.tempId)} label="Employee cards" className="mt-6" onJump={setSelectedId}>
+          <div className="grid gap-3 sm:grid-cols-2">
             {cards.map((card, i) => (
               <AgentCard
                 key={card.tempId}
                 card={card}
                 featured={i === 0}
+                selected={selectedId === card.tempId}
+                onToggle={() => toggle(card.tempId)}
                 rarity={held.data?.rarity?.[card.tempId]}
                 imageUrl={held.data?.images?.[card.tempId]}
                 alerts={alerts.filter((a) => a.tempId === card.tempId)}
               />
             ))}
           </div>
+          </AgentWindow>
         )}
-        {cards.length + previews.length > 1 && (
-          <p className="mt-2 font-mono text-[10px] text-white/50 sm:hidden">
-            Swipe for the next agent →
-          </p>
-        )}
+        {selectedCard && <EmployeeDetails card={selectedCard} agent={commissions.data?.agents.find((a) => a.tokenId === selectedCard.tempId)} authorityError={commissions.isError} onClose={() => setSelectedId(null)} />}
       </section>
 
       <section className="-mx-4 mt-4 bg-[#0b0f14] px-4 py-4 font-mono text-white sm:mx-0 sm:border-2 sm:border-line sm:px-6">

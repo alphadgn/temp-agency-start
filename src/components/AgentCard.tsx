@@ -15,6 +15,8 @@ import { padTokenId } from "@/domain/token";
 import { cn } from "@/lib/utils";
 import { ExitAlertBanner } from "@/components/ExitAlertBanner";
 import type { PositionAlert } from "@/domain/exit-guard";
+import { VenueChip } from "@/components/VenueSurface";
+import { tradeIdentity } from "@/domain/employee-trades";
 
 /** One TEMP on the home desk, in the dark employee-record style. Live money only. */
 
@@ -50,17 +52,24 @@ function Trades({
         <div className="mt-1 text-[10px] text-white/35">{empty}</div>
       ) : (
         <ul className="mt-1 space-y-[3px]">
-          {rows.slice(0, 4).map((t) => (
-            <li key={t.id} className="grid grid-cols-[1fr_auto_auto] items-baseline gap-2">
-              <span className="truncate text-white" title={t.market}>
-                {t.market}
+          {rows.slice(0, 4).map((t) => {
+            const identity = tradeIdentity(t.market, "venue" in t && typeof t.venue === "string" ? t.venue : null);
+            return (
+            <li key={t.id} className="border-b border-white/15 py-1">
+              <span className="flex flex-wrap items-center gap-1 text-white" title={t.market}>
+                <VenueChip venue={identity.venue} />
+                {!identity.venue && <span className="text-white/60">Exchange not recorded</span>}
+                <span className="break-all font-bold">{"side" in t && typeof t.side === "string" ? (t.side === "long" ? "Buy" : t.side) : ""} {identity.pair}</span>
               </span>
+              <span className="mt-1 flex justify-between gap-2">
               <span className="tabular-nums text-white/60">{formatQty(t.size, t.lotDecimals)}</span>
               <span className={cn("tabular-nums", pnlClass(t.pnlUsd))}>
                 {signedMoney(t.pnlUsd)}
               </span>
+              </span>
             </li>
-          ))}
+          );})}
+          {rows.length > 4 && <li className="text-white/60">+{rows.length - 4} more in full details</li>}
         </ul>
       )}
     </div>
@@ -74,6 +83,8 @@ export function AgentCard({
   rarity,
   imageUrl,
   alerts = [],
+  selected = false,
+  onToggle,
 }: {
   card: Card;
   /** Failing exits and unprotected live positions of this TEMP: shown in red. */
@@ -85,12 +96,17 @@ export function AgentCard({
   rarity?: number | undefined;
   /** Portrait already known (Alchemy's CDN), tried first. */
   imageUrl?: string | undefined;
+  selected?: boolean;
+  onToggle?: () => void;
 }) {
   return (
     <article
+      data-agent-id={card.tempId}
+      onClick={(e) => { if (!(e.target as HTMLElement).closest("a,button")) onToggle?.(); }}
       className={cn(
-        "flex w-[17.5rem] shrink-0 snap-start flex-col border-2 bg-[#0f141b] font-mono text-[11px] sm:w-[18.5rem]",
-        featured ? "border-lime" : "border-white/15",
+        "flex min-w-0 flex-col border-2 bg-[#0f141b] font-mono text-[11px]",
+        selected || featured ? "border-lime" : "border-white/15",
+        onToggle && "cursor-pointer",
       )}
     >
       {/* Employee record header */}
@@ -156,6 +172,9 @@ export function AgentCard({
       </header>
 
       <ExitAlertBanner alerts={alerts} compact />
+      {onToggle && <button type="button" aria-expanded={selected} aria-controls="employee-details" onClick={onToggle} className="m-2 border-2 border-lime p-2 text-lime">
+        {selected ? "Hide" : "Show"} details for TEMP #{card.tempId}
+      </button>}
 
       {/* Allowable limit */}
       <section className="m-2 border border-white/15 p-2.5">

@@ -125,7 +125,6 @@ export function agentCard(input: {
     openPnlUsd: marked ? sumPnl(active) : book.unrealisedUsd,
     active,
     history: closed
-      .slice(-3)
       .reverse()
       .map((p) => ({
         id: p.positionId,

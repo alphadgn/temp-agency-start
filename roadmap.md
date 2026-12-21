@@ -159,3 +159,15 @@ Decisions recorded: bell times stay (London 07:50, New York 09:20 local); paper 
 ## 10 agents per window (2026-12-20)
 - [x] Shared scroll box with Jump to TEMP # on Agent Registration, Your TEMPs, Hires, Collection, Record roster, The Floor and Registered agents
 - [ ] Owner check on a phone with a large wallet (signed-in pages)
+
+## Live autonomous trading walkthrough
+- [x] Shared six-step live instructions, owner commissioning and explicit fail-state guidance
+- [x] Notification-style Back/Next cards on Tutorial live and a How it works entry
+- [x] Desktop/mobile overview link, six steps, Back, Finish and restart checked at 1280px and 440px; build OK
+
+## Live employee card printouts
+- [x] Per-trade asset/exchange labels and complete live trade history
+- [x] Clickable cards and synchronized expanded printout for every qualifying holder agent
+- [x] Private event-driven updates, reconnect/freshness status, public Kraken bid stream and 15-second fallback mark refresh
+- [x] 22 regression tests passed; isolated phone/desktop opening, switching, collapsing, keyboard and no-overflow checks passed; a real public Kraken bid received
+- [ ] Real holder dashboard and a private live change end to end: restored session returns to the wallet-only gate; needs the owner's wallet session

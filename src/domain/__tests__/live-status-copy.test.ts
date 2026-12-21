@@ -37,10 +37,10 @@ describe("live status copy", () => {
   it("states live trading is active on the live tutorial", () => {
     const meta = read("../../routes/tutorial.live.tsx");
     expect(meta).toContain('liveTradingStatusCopy("Live trading remains inactive.")');
-    expect(TUTORIAL_FRAMES.live[3]?.text).toContain(LIVE_TRADING_ACTIVE_COPY);
-    expect(TUTORIAL_FRAMES.live[3]?.text).not.toContain("Live trading remains inactive in this preview.");
-    const frames = read("../holder-tutorial.ts");
-    expect(frames).toContain('liveTradingStatusCopy("Live trading remains inactive in this preview.")');
+    expect(TUTORIAL_FRAMES.live[4]?.text).toContain(LIVE_TRADING_ACTIVE_COPY);
+    expect(TUTORIAL_FRAMES.live[4]?.text).not.toContain("Live trading remains inactive in this preview.");
+    const frames = read("../live-walkthrough.ts");
+    expect(frames).toContain('liveTradingStatusCopy("Live trading remains inactive.")');
   });
 
   it("keeps the live XP panel and does not call wallet margin or perps available", () => {

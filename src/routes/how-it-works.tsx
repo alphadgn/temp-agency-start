@@ -57,6 +57,7 @@ function HowItWorksPage() {
       <nav aria-label="On this page" className="mt-5 max-w-3xl border-2 border-line bg-paper p-3">
         <ul className="grid grid-cols-1 gap-1 font-mono text-xs sm:grid-cols-2">
           {[
+            ["autonomous-trading", "Paths to live autonomous trading"],
             ["what-a-temp-is", "What is a TEMP?"],
             ["the-ladder", "The ladder and the desks"],
             ["xp", "Account points and work-quality ranks"],
@@ -73,6 +74,12 @@ function HowItWorksPage() {
           ))}
         </ul>
       </nav>
+
+      <Section id="autonomous-trading" title="Paths to live autonomous trading">
+        <p>Follow six instructional cards: hire an eligible TEMP, register and activate its agent, commission it, set strategy and risk limits, complete live activation, then confirm Running and Automatic.</p>
+        <p>An agent has zero trading authority unless commissioned by the owner in Trading Configuration. Registration, activation and reading the tutorial do not grant it. Every live entry still passes the Risk Supervisor and execution checks; a qualifying setup is required.</p>
+        <Link to="/tutorial/live" className="inline-flex min-h-11 items-center border-2 border-line bg-lime px-3 font-mono text-xs text-ink">Start live trading walkthrough</Link>
+      </Section>
 
       <Section id="what-a-temp-is" title="What is a TEMP?">
         <p>
