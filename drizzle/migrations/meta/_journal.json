@@ -586,8 +586,15 @@
     {
       "idx": 83,
       "version": "7",
+      "when": 1797854432296,
+      "tag": "0083_agent_adapter_registration",
+      "breakpoints": true
+    },
+    {
+      "idx": 84,
+      "version": "7",
       "when": 1797900000000,
-      "tag": "0083_bell_lead_minute_wakes",
+      "tag": "0084_bell_lead_minute_wakes",
       "breakpoints": true
     }
   ]

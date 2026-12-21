@@ -2164,6 +2164,7 @@ export type Database = {
           id: string
           owner_address: string
           registered_at: string
+          registered_via: string
           superseded_at: string | null
           superseded_reason: string | null
           token_id: number
@@ -2177,6 +2178,7 @@ export type Database = {
           id?: string
           owner_address: string
           registered_at?: string
+          registered_via?: string
           superseded_at?: string | null
           superseded_reason?: string | null
           token_id: number
@@ -2189,6 +2191,7 @@ export type Database = {
           id?: string
           owner_address?: string
           registered_at?: string
+          registered_via?: string
           superseded_at?: string | null
           superseded_reason?: string | null
           token_id?: number
@@ -5197,6 +5200,18 @@ export type Database = {
           p_tx: string
           p_uri: string
           p_user: string
+        }
+        Returns: string
+      }
+      bind_agent_via: {
+        Args: {
+          p_address: string
+          p_agent: number
+          p_token: number
+          p_tx: string
+          p_uri: string
+          p_user: string
+          p_via: string
         }
         Returns: string
       }

@@ -118,7 +118,7 @@ describe("twice-daily bounded bell work", () => {
   });
 
   it("keeps the lead-minute schedule on the shared wake and off the desk cron", () => {
-    const sql = readFileSync(new URL("../../../drizzle/migrations/0083_bell_lead_minute_wakes.sql", import.meta.url), "utf8");
+    const sql = readFileSync(new URL("../../../drizzle/migrations/0084_bell_lead_minute_wakes.sql", import.meta.url), "utf8");
     expect(sql).toContain("'50-59 6,7 * * *'");
     expect(sql).toContain("'20-29 13,14 * * *'");
     expect(sql).toContain("/api/public/cron/bell-scans");
@@ -128,8 +128,9 @@ describe("twice-daily bounded bell work", () => {
     expect(journal).toContain("0080_agent_registration");
     expect(journal).toContain("0081_agent_trading_commission");
     expect(journal).toContain("0082_employee_card_live_updates");
-    expect(journal).toContain("0083_bell_lead_minute_wakes");
-    expect(journal).not.toContain("0082_bell_lead_minute_wakes");
+    expect(journal).toContain("0083_agent_adapter_registration");
+    expect(journal).toContain("0084_bell_lead_minute_wakes");
+    expect(journal).not.toContain("0083_bell_lead_minute_wakes");
     const server = readFileSync(new URL("../../lib/bell-run.server.ts", import.meta.url), "utf8");
     expect(server).toContain("continueBellBatch");
     expect(server).toContain("forceStalledStageVerdicts");
