@@ -1,7 +1,8 @@
 import { createHmac } from "node:crypto";
 import { describe, expect, it, vi } from "vitest";
 
-import { emptyScanFacts } from "@/domain/bell-pipeline";
+import { cycleHasUndecidedStage, emptyScanFacts } from "@/domain/bell-pipeline";
+import type { StageMap } from "@/domain/muse-qc";
 import { dueBell } from "@/domain/bell-run";
 import { thinkTankCycleSlot } from "@/domain/muse-qc";
 import { dispatchMuseCycleWebhook, runThinkTankCycleIfDue, type ThinkTankCycleIO } from "@/lib/think-tank-cycle.server";
@@ -104,6 +105,32 @@ describe("think tank cycle", () => {
     expect(dueBell(catchUp)?.session).toBe("london");
     expect(result).toMatchObject({ ran: true, slot: dueBell(catchUp)?.slotKey, status: "awaiting_muse" });
     expect(port.calls).toContain("market");
+  });
+
+  it("leaves an incomplete scan running and forces a verdict when the scan fails", async () => {
+    let running: Record<string, unknown> | null = null;
+    const partial = await runThinkTankCycleIfDue(now, io({
+      async runMarket() {
+        return { ran: true, errors: [], complete: false, facts: emptyScanFacts() };
+      },
+      async updateCycle(_id, patch) {
+        running = patch;
+      },
+    }));
+    expect(partial.status).toBe("running");
+    expect(running?.["stages"]).toBeUndefined();
+
+    let failed: Record<string, unknown> | null = null;
+    const result = await runThinkTankCycleIfDue(now, io({
+      async runMarket() {
+        return { ran: false, errors: ["down"], complete: false, facts: emptyScanFacts() };
+      },
+      async updateCycle(_id, patch) {
+        failed = patch;
+      },
+    }));
+    expect(result.status).toBe("failed");
+    expect(cycleHasUndecidedStage(failed?.["stages"] as unknown as StageMap)).toBe(false);
   });
 });
 
