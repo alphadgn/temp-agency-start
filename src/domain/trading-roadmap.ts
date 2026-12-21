@@ -5,6 +5,8 @@
  * a permission, and a tick never changes a readiness label.
  */
 
+import { BELL_SCAN_CADENCE_LABEL } from "@/domain/bell-scans";
+
 /** The architecture and implementation audit the readiness labels come from. Not a live system test. */
 export const ROADMAP_AUDIT_DATE = "2026-12-13";
 export const ROADMAP_AUDIT_LABEL = "13 December 2026";
@@ -229,7 +231,7 @@ export const STAGES: readonly Stage[] = [
     steps: [
       "Review the Researcher workflow.",
       "Review the market data feeds that are available.",
-      "Review market scan scheduling.",
+      BELL_SCAN_CADENCE_LABEL,
       "Review the Fact Checker and QC steps.",
       "Review the Chief of Staff and Senior Technical Analysis Advisor responsibilities.",
       "Review signal sources and where each value comes from.",

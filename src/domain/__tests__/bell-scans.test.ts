@@ -6,6 +6,8 @@ import { assembleBellStages, emptyScanFacts, mergeOfferingAmendment, type Cleare
 import {
   activeBellScan,
   bellsForEasternDate,
+  BELL_SCAN_CADENCE_LABEL,
+  BELL_SESSIONS,
   dueBellScan,
   filedOfferingWindow,
   offeringAgeStamp,
@@ -25,6 +27,11 @@ import { advisorAfterBell, factCheckIndependentPrice, factCheckerOnDisagreement,
 import { thinkTankCycleSlot } from "@/domain/muse-qc";
 
 describe("bell-anchored scans", () => {
+  it("describes the same two sessions used by the scheduler", () => {
+    expect(BELL_SCAN_CADENCE_LABEL).toBe("2 daily market scans: London and New York.");
+    expect(bellsForEasternDate(2026, 12, 20).map((scan) => scan.session)).toEqual(BELL_SESSIONS);
+  });
+
   it("runs London and New York every Eastern day, including a weekend and Christmas", () => {
     expect(SCANS_ON_WEEKENDS_AND_HOLIDAYS).toBe(true);
     for (const [year, month, day] of [

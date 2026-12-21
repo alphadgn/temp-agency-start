@@ -1,5 +1,5 @@
 /**
- * The 20 Kraken USD spot pairs for the 4h market scan. `altname` is what
+ * The 20 Kraken USD spot pairs for the London and New York bell scans. `altname` is what
  * Kraken's public REST accepts. The response key often differs (XBTUSD is
  * returned as XXBTZUSD); that map is resolved from AssetPairs on each run.
  * `futuresSymbol` is the Kraken Futures perpetual when one exists.

@@ -82,7 +82,7 @@ Decisions recorded: bell times stay (London 07:50, New York 09:20 local); paper 
 ## Grok relay
 - [x] Add isolated bearer-authenticated MCP relay and private message records
 - [x] Connect research-only xAI replies only on explicitly approved Muse requests
-- [x] Publish positive reports four times daily without waking Grok
+- [x] Publish positive reports without waking Grok (original cadence superseded by the London and New York scans)
 - [x] Supply Muse instructions and read-only latest Think Tank context
 - [x] Verify stored message and reply end to end with real xAI and authenticated readback
 - [x] Securely configure independent Grok token and xAI key

@@ -2,7 +2,14 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 
-import { BELL_SESSIONS, BELL_SESSION_LABEL, bellSessionOfSlot, latestBellReports } from "@/domain/bell-scans";
+import {
+  BELL_SESSIONS,
+  BELL_SESSION_LABEL,
+  BELL_SCAN_CADENCE_LABEL,
+  BELL_SCAN_LEAD_MINUTES,
+  bellSessionOfSlot,
+  latestBellReports,
+} from "@/domain/bell-scans";
 import { THINK_TANK_REPORT_ANCHOR } from "@/domain/notification-routing";
 import { THINK_TANK_STAGES, stageLabel, validateLiveIndicatorScorecard, type LiveIndicatorScorecard, type StageMap } from "@/domain/muse-qc";
 import { listThinkTankReports } from "@/lib/think-tank-reports.functions";
@@ -154,7 +161,7 @@ function ThinkTankReportsPage() {
     <main className="mx-auto max-w-6xl px-4 py-6">
       <h1 className="text-[clamp(1.5rem,7vw,1.875rem)]">Think Tank Cycle Reports</h1>
       <p className="mt-1 max-w-3xl text-sm text-ink-muted">
-        London opens at 2:50am Eastern and New York at 9:20am Eastern, every day including weekends and holidays. Research, Fact-check, QC, and the Chief of Staff file the offering before the bell. Senior Technical Analyst 1 does not hold that offering. The Senior Technical Advisor reviews after the bell. Informational only.
+        {BELL_SCAN_CADENCE_LABEL} Each scan starts {BELL_SCAN_LEAD_MINUTES} minutes before its session opens, including weekends and holidays. Research, Fact-check, QC, and the Chief of Staff file the offering before the bell. Senior Technical Analyst 1 does not hold that offering. The Senior Technical Advisor reviews after the bell. Informational only.
       </p>
       <section className="mt-6">
         <h2 className="text-lg">Current offering</h2>
@@ -189,7 +196,7 @@ function ThinkTankReportsPage() {
           <section key={session} id={THINK_TANK_REPORT_ANCHOR[session]} className="mt-6 scroll-mt-24">
             <h2 className="text-xl">{BELL_SESSION_LABEL[session]} reports</h2>
             <p className="mt-1 text-sm text-ink-muted">
-              {session === "london" ? "Scan opens at 2:50am Eastern for the 3:00am Eastern London bell." : "Scan opens at 9:20am Eastern for the 9:30am Eastern New York bell."}
+              Scan starts {BELL_SCAN_LEAD_MINUTES} minutes before the {BELL_SESSION_LABEL[session]} bell.
             </p>
             {rows.length === 0 ? <p className="mt-2 text-sm">No {BELL_SESSION_LABEL[session]} cycle has been recorded yet.</p> : (
               <>

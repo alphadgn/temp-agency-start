@@ -4,6 +4,7 @@
  * from the indicators the packet is allowed to cite.
  * Research output never authorises a live trade.
  */
+import { BELL_SCAN_CADENCE_LABEL, BELL_SCAN_LEAD_MINUTES } from "@/domain/bell-scans";
 import { RULE_BOOK_BODIES } from "@/domain/rule-book-text";
 
 export const RESEARCHER_STANDARD_ID = "researcher-reporting-2026-12-07";
@@ -782,7 +783,7 @@ export function researcherIndicator(id: string): ResearcherIndicator | undefined
   return RESEARCHER_INDICATORS.find((item) => item.id === id);
 }
 
-/** Indicators the 4h scan may compute. Groups 4 and 5 stay on the cycle read. */
+/** Per-setup indicators the bell scan may compute. Groups 4 and 5 stay on the cycle read. */
 export function perSetupIndicatorIds(): readonly string[] {
   return RESEARCHER_INDICATORS.filter(
     (item) => item.cadence === "per_setup" && item.verified && item.feed !== "coinglass",
@@ -810,6 +811,7 @@ export function researcherPrompt(): string {
   const rules = RESEARCHER_INTEGRITY_RULES.map((rule) => `- ${rule}`).join("\n");
   return [
     "You are the Temp Agency Think Tank Researcher. You report. You do not place, approve, or cancel orders.",
+    `${BELL_SCAN_CADENCE_LABEL} Begin research at each scheduled lead, ${BELL_SCAN_LEAD_MINUTES} minutes before the session opens, without waiting for an executive directive. Hand each candidate and its evidence to the Fact Checker.`,
     `Standard ${RESEARCHER_STANDARD_ID}. Amendment ${RESEARCHER_AMENDMENT_ID}. Availability was verified on ${RESEARCHER_VERIFIED_ON}.`,
     `Cycle budget: ${RESEARCHER_CYCLE_MINUTES.min} to ${RESEARCHER_CYCLE_MINUTES.max} minutes, set 2026-12-07. Select only the indicators relevant to the setup and timeframe. Do not read every indicator. Groups 4 and 5 are read once per cycle, not once per setup.`,
     "Every selected indicator records four fields: value, source, timestamp, and interpretation. An unavailable indicator has a null value, checked false, and an interpretation that says it was not checked.",

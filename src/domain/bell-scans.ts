@@ -5,7 +5,8 @@
  * weeks keep that 10-minute lead on the session open. Nothing here places an order.
  */
 
-export const BELL_LEAD_MS = 10 * 60 * 1000;
+export const BELL_SCAN_LEAD_MINUTES = 10;
+export const BELL_LEAD_MS = BELL_SCAN_LEAD_MINUTES * 60 * 1000;
 export const BELL_REVIEW_MIN_MS = 3 * 60 * 1000;
 export const BELL_REVIEW_MAX_MS = 4 * 60 * 1000;
 export const SCANS_ON_WEEKENDS_AND_HOLIDAYS = true;
@@ -13,6 +14,13 @@ export const SCANS_ON_WEEKENDS_AND_HOLIDAYS = true;
 export type BellSession = "london" | "new_york";
 export const BELL_SESSIONS: readonly BellSession[] = ["london", "new_york"];
 export const BELL_SESSION_LABEL: Record<BellSession, string> = { london: "London", new_york: "New York" };
+export const BELL_SCAN_CADENCE_LABEL =
+  `${BELL_SESSIONS.length} daily market scans: ${BELL_SESSIONS.map((session) => BELL_SESSION_LABEL[session]).join(" and ")}.`;
+
+const BELL_OPENS: Record<BellSession, { hour: number; minute: number; timeZone: string }> = {
+  london: { hour: 8, minute: 0, timeZone: "Europe/London" },
+  new_york: { hour: 9, minute: 30, timeZone: "America/New_York" },
+};
 
 /** The session a slot key belongs to, or null for a slot that is not a bell scan. */
 export function bellSessionOfSlot(slotKey: string): BellSession | null {
@@ -41,7 +49,7 @@ export interface BellScan {
   readonly slotKey: string;
   readonly bellAt: string;
   readonly triggerAt: string;
-  readonly leadMinutes: 10;
+  readonly leadMinutes: typeof BELL_SCAN_LEAD_MINUTES;
   readonly includesWeekendsAndHolidays: true;
 }
 
@@ -103,7 +111,7 @@ function scan(session: BellSession, bellMs: number): BellScan {
     slotKey: `${session}@${bellAt}`,
     bellAt,
     triggerAt: new Date(triggerMs).toISOString(),
-    leadMinutes: 10,
+    leadMinutes: BELL_SCAN_LEAD_MINUTES,
     includesWeekendsAndHolidays: true,
   };
 }
@@ -111,9 +119,10 @@ function scan(session: BellSession, bellMs: number): BellScan {
 /** Both bells for one Eastern calendar date. Weekday is not consulted. */
 export function bellsForEasternDate(year: number, month: number, day: number): readonly BellScan[] {
   const date = { year, month, day };
-  const london = scan("london", wallTimeUtc(date, 8, 0, "Europe/London"));
-  const newYork = scan("new_york", wallTimeUtc(date, 9, 30, "America/New_York"));
-  return [london, newYork].sort((a, b) => Date.parse(a.bellAt) - Date.parse(b.bellAt));
+  return BELL_SESSIONS.map((session) => {
+    const { hour, minute, timeZone } = BELL_OPENS[session];
+    return scan(session, wallTimeUtc(date, hour, minute, timeZone));
+  }).sort((a, b) => Date.parse(a.bellAt) - Date.parse(b.bellAt));
 }
 
 function candidates(now: number): BellScan[] {
