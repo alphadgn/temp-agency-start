@@ -1,6 +1,7 @@
-import { createPublicClient, http, type Address } from "viem";
+import { createPublicClient, http, type Address, type TransactionReceipt } from "viem";
 import { robinhood } from "viem/chains";
 
+import { firstReadable } from "@/domain/agent-registry";
 import { MULTICALL3, TEMP_CONTRACT, TEMP_TOTAL_SUPPLY } from "@/domain/chain";
 
 /**
@@ -201,4 +202,46 @@ export async function ownersOf(ids: readonly number[]): Promise<Map<number, stri
     pending = await readOwners(pending, 25, owners);
   }
   return owners;
+}
+
+/**
+ * Single reads that a holder is waiting on (who holds one TEMP, one receipt)
+ * go to the keyed Alchemy RPC first and the public RPC second, each asked
+ * directly without Multicall3 and retried: the public RPC alone drops reads
+ * under load, and one dropped read must not look like an unreadable chain.
+ * Clients are built per call because the key is only readable inside a request.
+ */
+function resilientClients() {
+  const key = process.env["ALCHEMY_API_KEY"];
+  const urls = [
+    ...(key ? [`https://robinhood-mainnet.g.alchemy.com/v2/${key}`] : []),
+    robinhood.rpcUrls.default.http[0],
+  ];
+  return urls.map((url) => createPublicClient({ chain: robinhood, transport: http(url, { timeout: 10_000, retryCount: 1 }) }));
+}
+
+type ResilientClient = ReturnType<typeof resilientClients>[number];
+
+export async function resilientRead<T>(read: (client: ResilientClient) => Promise<T>): Promise<T | null> {
+  const clients = resilientClients();
+  return firstReadable(
+    clients.map((client) => () => read(client)),
+    3,
+    async (round) => {
+      await sleep(300 * round);
+    },
+  );
+}
+
+/** Who holds this one TEMP right now, lowercase; null only when no provider could be read. */
+export async function ownerOfTemp(tokenId: number): Promise<string | null> {
+  const owner = await resilientRead((client) =>
+    client.readContract({ address: TEMP_CONTRACT as Address, abi: ERC721_ABI, functionName: "ownerOf", args: [BigInt(tokenId)] }),
+  );
+  return owner ? owner.toLowerCase() : null;
+}
+
+/** A transaction's receipt; null when it is not confirmed yet or no provider could be read. */
+export async function receiptOf(hash: `0x${string}`): Promise<TransactionReceipt | null> {
+  return resilientRead((client) => client.getTransactionReceipt({ hash }));
 }

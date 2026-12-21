@@ -21,6 +21,21 @@ export function bellSessionOfSlot(slotKey: string): BellSession | null {
   return null;
 }
 
+/** How many reports each session shows on the Think Tank Cycle Reports page. */
+export const BELL_REPORTS_SHOWN = 2;
+
+/** One session's most recent reports, newest first; cycles outside the two bell sessions are never included. */
+export function latestBellReports<T extends { readonly slotKey: string; readonly scheduledFor: string }>(
+  cycles: readonly T[],
+  session: BellSession,
+  shown: number = BELL_REPORTS_SHOWN,
+): T[] {
+  return cycles
+    .filter((cycle) => bellSessionOfSlot(cycle.slotKey) === session)
+    .sort((a, b) => Date.parse(b.scheduledFor) - Date.parse(a.scheduledFor))
+    .slice(0, shown);
+}
+
 export interface BellScan {
   readonly session: BellSession;
   readonly slotKey: string;

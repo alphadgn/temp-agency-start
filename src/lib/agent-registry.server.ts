@@ -52,8 +52,8 @@ async function walletsOf(userId: string): Promise<string[]> {
 }
 
 async function liveOwner(tokenId: number): Promise<string | null> {
-  const { ownersOf } = await import("@/lib/chain.server");
-  return (await ownersOf([tokenId])).get(tokenId) ?? null;
+  const { ownerOfTemp } = await import("@/lib/chain.server");
+  return ownerOfTemp(tokenId);
 }
 
 /** The ownership gate for every agent management action. */
@@ -166,28 +166,29 @@ export type ConfirmResult =
 export async function confirmRegistration(userId: string, tokenId: number, txHash: string): Promise<ConfirmResult> {
   const hash = txHash.trim().toLowerCase();
   if (!validTxHash(hash)) return { status: "refused", message: "That is not a transaction hash. It starts with 0x and has 64 more characters." };
-  const { owner, wallets } = await requireHolder(userId, tokenId);
-  const { chainClient } = await import("@/lib/chain.server");
+  if (!validTokenId(tokenId)) return { status: "refused", message: "That TEMP number does not exist." };
+  const wallets = await walletsOf(userId);
+  const owner = await liveOwner(tokenId);
+  const access = agentAccess(owner, wallets);
+  // An unreadable chain is not a failed registration: the transaction stands and the check is simply asked again.
+  if (access === "unknown" || owner === null)
+    return { status: "pending", message: "Robinhood Chain could not be read just now. Your transaction is not lost and nothing was recorded yet. Checking again." };
+  if (access === "not_owner") return { status: "refused", message: `None of your signed-in wallets holds TEMP #${tokenId} right now.` };
+  const { receiptOf, resilientRead } = await import("@/lib/chain.server");
 
-  let receipt;
-  try {
-    receipt = await chainClient.getTransactionReceipt({ hash: hash as `0x${string}` });
-  } catch {
-    return { status: "pending", message: "Robinhood Chain has not confirmed that transaction yet. Nothing was recorded." };
-  }
+  const receipt = await receiptOf(hash as `0x${string}`);
+  if (!receipt) return { status: "pending", message: "Robinhood Chain has not confirmed that transaction yet. Nothing was recorded." };
   const checked = checkRegistration({ receipt, tokenId, wallets });
   if (!checked.ok) return { status: "refused", message: checked.reason };
   if (checked.owner !== owner)
     return { status: "refused", message: `TEMP #${tokenId} is held by a different one of your wallets than the one that registered. Register from the wallet that holds it.` };
 
-  let agentOwner: string;
-  try {
-    agentOwner = (
-      await chainClient.readContract({ address: IDENTITY_REGISTRY as Address, abi: REGISTRY_ABI, functionName: "ownerOf", args: [checked.agentId] })
-    ).toLowerCase();
-  } catch {
-    return { status: "pending", message: "The identity registry could not be read to confirm the agent. Nothing was recorded. Try again shortly." };
-  }
+  const agentOwnerRead = await resilientRead((client) =>
+    client.readContract({ address: IDENTITY_REGISTRY as Address, abi: REGISTRY_ABI, functionName: "ownerOf", args: [checked.agentId] }),
+  );
+  if (!agentOwnerRead)
+    return { status: "pending", message: "The identity registry could not be read to confirm the agent. Nothing was recorded yet. Checking again." };
+  const agentOwner = agentOwnerRead.toLowerCase();
   if (agentOwner !== owner)
     return { status: "refused", message: "That agent identity is no longer held by the wallet that holds this TEMP." };
 

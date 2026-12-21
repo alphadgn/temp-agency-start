@@ -2,7 +2,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 
-import { BELL_SESSIONS, BELL_SESSION_LABEL, bellSessionOfSlot } from "@/domain/bell-scans";
+import { BELL_SESSIONS, BELL_SESSION_LABEL, bellSessionOfSlot, latestBellReports } from "@/domain/bell-scans";
 import { THINK_TANK_REPORT_ANCHOR } from "@/domain/notification-routing";
 import { THINK_TANK_STAGES, stageLabel, validateLiveIndicatorScorecard, type LiveIndicatorScorecard, type StageMap } from "@/domain/muse-qc";
 import { listThinkTankReports } from "@/lib/think-tank-reports.functions";
@@ -83,11 +83,15 @@ function Scorecard({ value }: { value: unknown }) {
   );
 }
 
-function CycleCard({ cycle, verdicts }: { cycle: CycleView; verdicts: RecommendationView[] }) {
+function CycleCard({ cycle, verdicts, position, total }: { cycle: CycleView; verdicts: RecommendationView[]; position: number; total: number }) {
   const session = bellSessionOfSlot(cycle.slotKey);
   const heading = session ? `${BELL_SESSION_LABEL[session]} report · ${cycle.scheduledFor.slice(0, 10)}` : cycle.slotKey;
   return (
-    <li className="border-2 border-line bg-bg-raised p-3">
+    <li className="min-h-full snap-start bg-bg-raised p-3">
+      <p className="stencil sticky top-0 z-10 -mx-3 -mt-3 mb-3 border-b-2 border-line bg-bg-sunk px-3 py-2 text-xs">
+        Report {position} of {total} · {position === 1 ? "Latest" : "Previous"}
+        {position < total ? <span className="text-ink-muted"> · scroll for the previous report</span> : null}
+      </p>
       <p className="font-mono text-xs text-ink-muted">{cycle.scheduledFor} · {cycle.status}</p>
       <h3 className="mt-1 text-lg">{heading}</h3>
       {cycle.reportSummary ? <p className="mt-1 text-sm">{cycle.reportSummary}</p> : null}
@@ -146,7 +150,6 @@ function ThinkTankReportsPage() {
   }[];
   const current = offerings.filter((row) => row.presentation === "current");
   const archived = offerings.filter((row) => row.presentation === "archive");
-  const other = cycles.filter((cycle) => bellSessionOfSlot(cycle.slotKey) === null);
   return (
     <main className="mx-auto max-w-6xl px-4 py-6">
       <h1 className="text-[clamp(1.5rem,7vw,1.875rem)]">Think Tank Cycle Reports</h1>
@@ -176,12 +179,12 @@ function ThinkTankReportsPage() {
       <nav aria-label="Reports by session" className="mt-6 flex flex-wrap gap-2">
         {BELL_SESSIONS.map((session) => (
           <a key={session} href={`#${THINK_TANK_REPORT_ANCHOR[session]}`} className="stencil inline-flex min-h-11 items-center border-2 border-line bg-bg-raised px-3 py-2 text-xs">
-            {BELL_SESSION_LABEL[session]} reports ({cycles.filter((cycle) => bellSessionOfSlot(cycle.slotKey) === session).length})
+            {BELL_SESSION_LABEL[session]} reports
           </a>
         ))}
       </nav>
       {BELL_SESSIONS.map((session) => {
-        const rows = cycles.filter((cycle) => bellSessionOfSlot(cycle.slotKey) === session);
+        const rows = latestBellReports(cycles, session);
         return (
           <section key={session} id={THINK_TANK_REPORT_ANCHOR[session]} className="mt-6 scroll-mt-24">
             <h2 className="text-xl">{BELL_SESSION_LABEL[session]} reports</h2>
@@ -189,21 +192,25 @@ function ThinkTankReportsPage() {
               {session === "london" ? "Scan opens at 2:50am Eastern for the 3:00am Eastern London bell." : "Scan opens at 9:20am Eastern for the 9:30am Eastern New York bell."}
             </p>
             {rows.length === 0 ? <p className="mt-2 text-sm">No {BELL_SESSION_LABEL[session]} cycle has been recorded yet.</p> : (
-              <ul className="mt-3 space-y-4">
-                {rows.map((cycle) => <CycleCard key={cycle.id} cycle={cycle} verdicts={recommendations.filter((row) => row.cycleId === cycle.id)} />)}
-              </ul>
+              <>
+                <p className="mt-1 font-mono text-xs text-ink-muted">
+                  {rows.length === 1 ? "Showing the most recent report." : "Showing the two most recent reports, one at a time. Scroll inside the box for the previous one."}
+                </p>
+                <ul
+                  tabIndex={0}
+                  role="region"
+                  aria-label={`${BELL_SESSION_LABEL[session]} reports, newest first`}
+                  className="mt-3 h-[70vh] snap-y snap-proximity divide-y-2 divide-line overflow-y-auto overscroll-contain border-2 border-line bg-bg-raised"
+                >
+                  {rows.map((cycle, index) => (
+                    <CycleCard key={cycle.id} cycle={cycle} position={index + 1} total={rows.length} verdicts={recommendations.filter((row) => row.cycleId === cycle.id)} />
+                  ))}
+                </ul>
+              </>
             )}
           </section>
         );
       })}
-      {other.length > 0 ? (
-        <section className="mt-6">
-          <h2 className="text-xl">Other cycles</h2>
-          <ul className="mt-3 space-y-4">
-            {other.map((cycle) => <CycleCard key={cycle.id} cycle={cycle} verdicts={recommendations.filter((row) => row.cycleId === cycle.id)} />)}
-          </ul>
-        </section>
-      ) : null}
     </main>
   );
 }

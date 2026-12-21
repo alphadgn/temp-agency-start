@@ -179,7 +179,13 @@ function RegisterStep({ row, wallets, onChanged }: { row: AgentRow; wallets: rea
   /** Asks the server to check the transaction; a transaction not yet confirmed is asked again for about a minute. */
   async function confirm(txHash: string, tries: number) {
     for (let i = 0; i < tries; i++) {
-      const result = await confirmFn({ data: { tokenId: id, txHash } });
+      let result: Awaited<ReturnType<typeof confirmFn>>;
+      try {
+        result = await confirmFn({ data: { tokenId: id, txHash } });
+      } catch {
+        // A dropped connection is asked again: the transaction is already on the chain and is never sent twice.
+        result = { status: "pending", message: "The check could not be reached just now. Your transaction is not lost. Checking again." };
+      }
       if (result.status === "registered") {
         setNote(`Registered. This TEMP's agent is number ${result.agentId} on the identity registry.`);
         setProblem(null);
@@ -194,7 +200,7 @@ function RegisterStep({ row, wallets, onChanged }: { row: AgentRow; wallets: rea
       setNote(result.message);
       if (i < tries - 1) await new Promise((r) => setTimeout(r, 4000));
     }
-    setProblem("The transaction is still not confirmed. Keep the hash and press Check transaction again in a minute.");
+    setProblem("The transaction could not be confirmed yet. Do not register again: keep the hash and press Check transaction again in a minute.");
   }
 
   async function run(work: () => Promise<void>) {

@@ -215,3 +215,26 @@ export function agentCard(tokenId: number, agentId: number | null, image: string
     supportedTrust: [],
   };
 }
+
+/**
+ * Asks each reader in turn, for a few rounds, and returns the first answer.
+ * Null only when every reader failed every round: one provider's hiccup is
+ * never reported as an unreadable chain.
+ */
+export async function firstReadable<T>(
+  readers: readonly (() => Promise<T>)[],
+  rounds: number,
+  pause: (round: number) => Promise<void>,
+): Promise<T | null> {
+  for (let round = 0; round < rounds; round++) {
+    for (const read of readers) {
+      try {
+        return await read();
+      } catch {
+        // next reader
+      }
+    }
+    if (round < rounds - 1) await pause(round + 1);
+  }
+  return null;
+}

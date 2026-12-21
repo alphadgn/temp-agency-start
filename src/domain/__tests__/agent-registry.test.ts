@@ -8,6 +8,7 @@ import {
   agentCard,
   agentCardUri,
   agentStates,
+  firstReadable,
   checkRegistration,
   normalizeAgentConfig,
   validTokenId,
@@ -94,5 +95,22 @@ describe("public agent card", () => {
     expect(card.registrations).toEqual([{ agentId: 28432, agentRegistry: `eip155:4663:${IDENTITY_REGISTRY}` }]);
     expect(JSON.stringify(card)).not.toContain(HOLDER);
     expect(agentCard(42, null, null).registrations).toEqual([]);
+  });
+});
+
+describe("chain reads that a holder is waiting on", () => {
+  const fail = () => Promise.reject(new Error("rpc dropped"));
+  it("uses the second provider when the first drops the read", async () => {
+    expect(await firstReadable([fail, () => Promise.resolve(HOLDER)], 3, async () => {})).toBe(HOLDER);
+  });
+  it("asks again after a round where every provider failed", async () => {
+    let calls = 0;
+    const flaky = () => (++calls < 3 ? fail() : Promise.resolve(HOLDER));
+    expect(await firstReadable([flaky], 3, async () => {})).toBe(HOLDER);
+  });
+  it("is unreadable only when every provider failed every round", async () => {
+    const pauses: number[] = [];
+    expect(await firstReadable([fail, fail], 3, async (round) => void pauses.push(round))).toBeNull();
+    expect(pauses).toEqual([1, 2]);
   });
 });
