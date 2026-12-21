@@ -582,6 +582,13 @@
       "when": 1797835608396,
       "tag": "0082_employee_card_live_updates",
       "breakpoints": true
+    },
+    {
+      "idx": 83,
+      "version": "7",
+      "when": 1797854432296,
+      "tag": "0083_agent_adapter_registration",
+      "breakpoints": true
     }
   ]
 }

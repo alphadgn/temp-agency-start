@@ -9,17 +9,18 @@ import { TempPortrait } from "@/components/TempPortrait";
 import {
   ACTIVATION_LABEL,
   AGENT_AUTHORITY_RULE,
+  AGENT_DIRECTORY_URL,
   AGENT_MODELS,
   AGENT_NAME_MAX,
   AGENT_PERMISSIONS,
   AGENT_PERSONALITY_MAX,
   AGENT_ROLES,
-  IDENTITY_REGISTRY,
   REGISTRATION_LABEL,
-  agentCardUri,
   agentStates,
   agentTradingAuthority,
   defaultAgentConfig,
+  directoryListing,
+  registrationCall,
   type AgentConfig,
 } from "@/domain/agent-registry";
 import { TEMP_CHAIN_ID, TEMP_CHAIN_NAME, TEMP_EXPLORER, shortAddress } from "@/domain/chain";
@@ -43,6 +44,7 @@ const EVENT_LABEL: Record<string, string> = {
   suspended: "Suspended",
   recovered: "Reactivated",
   ownership_changed: "TEMP moved to another holder",
+  listed: "Registered again through the agent adapter",
   commissioned: "Commissioned to trade by you",
   decommissioned: "Trading commission removed",
 };
@@ -198,7 +200,11 @@ function RegisterStep({ row, wallets, onChanged }: { row: AgentRow; wallets: rea
         result = { status: "pending", message: "The check could not be reached just now. Your transaction is not lost. Checking again." };
       }
       if (result.status === "registered") {
-        setNote(`Registered. This TEMP's agent is number ${result.agentId} on the identity registry.`);
+        setNote(
+          result.via === "adapter"
+            ? `Registered through the agent adapter. This TEMP's agent is number ${result.agentId}. Agent directories read the adapter; this app cannot confirm when one shows it.`
+            : `Recorded. This TEMP's agent is number ${result.agentId} on the identity registry. That transaction did not go through the agent adapter, so agent directories do not list it yet.`,
+        );
         setProblem(null);
         onChanged();
         return;
@@ -236,6 +242,48 @@ function RegisterStep({ row, wallets, onChanged }: { row: AgentRow; wallets: rea
       await confirm(txHash, 15);
     });
 
+  const call = registrationCall(id);
+  const listing = row.binding?.mine ? directoryListing(row.binding.via) : null;
+  const controls = (
+    <>
+      <div className="mt-3 flex flex-wrap gap-2">
+        <button type="button" className={cn(button, "accent-fill")} disabled={busy} onClick={() => void registerInWallet()}>
+          {busy ? "Working" : "Register in my wallet"}
+        </button>
+        <button type="button" className={button} aria-expanded={manual} onClick={() => setManual((v) => !v)}>
+          Register another way
+        </button>
+      </div>
+      {manual && (
+        <div className="mt-3 border-2 border-line-soft bg-paper p-3 text-sm">
+          <p>
+            If this browser has no wallet (for example Safari on an iPhone), send the transaction from the wallet that holds
+            this TEMP, then paste its hash here. Send it once: the chain accepts a repeat and you would pay for it again.
+          </p>
+          <dl className="mt-2 space-y-1 break-all font-mono text-[11px]">
+            <div><dt className="inline text-ink-muted">Network: </dt><dd className="inline">{TEMP_CHAIN_NAME} ({TEMP_CHAIN_ID})</dd></div>
+            <div><dt className="inline text-ink-muted">Contract ({call.targetLabel}): </dt><dd className="inline">{call.target}</dd></div>
+            <div><dt className="inline text-ink-muted">Function: </dt><dd className="inline">{call.signature}</dd></div>
+            {call.args.map((arg) => (
+              <div key={arg.name}>
+                <dt className="inline text-ink-muted">{arg.name} ({arg.note}): </dt>
+                <dd className="inline">{arg.value}</dd>
+              </div>
+            ))}
+          </dl>
+          <a className="mt-2 inline-block underline" href={`${TEMP_EXPLORER}/address/${call.target}?tab=write_proxy`} target="_blank" rel="noreferrer">
+            Open the adapter on the block explorer
+          </a>
+          <label className="stencil mt-3 block text-[10px]" htmlFor={`agent-hash-${id}`}>Transaction hash</label>
+          <input id={`agent-hash-${id}`} className={cn(field, "mt-1")} value={hash} onChange={(e) => setHash(e.target.value)} placeholder="0x" autoComplete="off" />
+          <button type="button" className={cn(button, "mt-2")} disabled={busy || hash.trim() === ""} onClick={() => void run(() => confirm(hash, 1))}>
+            Check transaction
+          </button>
+        </div>
+      )}
+    </>
+  );
+
   return (
     <section className="panel" aria-labelledby="agent-register">
       <h2 id="agent-register" className="stencil text-xs">2. Register TEMP {padTokenId(id)}</h2>
@@ -243,16 +291,36 @@ function RegisterStep({ row, wallets, onChanged }: { row: AgentRow; wallets: rea
         Registration: <strong>{REGISTRATION_LABEL[states.registration]}</strong>
         {row.binding ? ` · agent number ${row.binding.agentId}` : ""}
       </p>
-      {states.registration === "registered" ? (
-        <p className="mt-2 text-sm">
-          This TEMP has its agent identity.{" "}
-          {row.binding?.txHash && (
-            <a className="underline" href={`${TEMP_EXPLORER}/tx/${row.binding.txHash}`} target="_blank" rel="noreferrer">
-              View the registration transaction
+      {states.registration === "registered" && listing ? (
+        <>
+          <p className="mt-2 font-mono text-xs">
+            Agent directories: <strong>{listing.label}</strong>
+          </p>
+          <p className="mt-2 text-sm">
+            {listing.detail}{" "}
+            {row.binding?.txHash && (
+              <a className="underline" href={`${TEMP_EXPLORER}/tx/${row.binding.txHash}`} target="_blank" rel="noreferrer">
+                View the registration transaction
+              </a>
+            )}
+          </p>
+          {listing.listed ? (
+            <a className={cn(button, "mt-3 inline-flex items-center")} href={AGENT_DIRECTORY_URL} target="_blank" rel="noreferrer">
+              Open agentnfts.io
             </a>
+          ) : (
+            <div className="mt-3 border-2 border-line-soft bg-sunk p-3">
+              <h3 className="stencil text-[11px]">Register through the agent adapter</h3>
+              <p className="mt-2 text-sm">
+                This sends one more transaction from your wallet and you pay its network fee. The agent gets a new number.
+                Your setup, activation and trading commission stay exactly as they are. Agent number {row.binding?.agentId}{" "}
+                stays on the identity registry, unused by this app.
+              </p>
+              {controls}
+            </div>
           )}
-        </p>
-      ) : (
+        </>
+      ) : states.registration === "registered" ? null : (
         <>
           {states.registration === "previous_holder" && (
             <p className="mt-2 text-sm">
@@ -261,40 +329,11 @@ function RegisterStep({ row, wallets, onChanged }: { row: AgentRow; wallets: rea
             </p>
           )}
           <p className="mt-2 text-sm text-ink-muted">
-            Your wallet sends one transaction to the identity registry on {TEMP_CHAIN_NAME}. The registry charges no fee; you
-            pay the network fee your wallet shows. Ownership of the TEMP is read from the collection contract before anything
-            is recorded.
+            Your wallet sends one transaction to the agent adapter on {TEMP_CHAIN_NAME}, which creates the agent identity and
+            binds it to this TEMP so agent directories can list it. Neither contract charges a fee; you pay the network fee
+            your wallet shows. Ownership of the TEMP is read from the collection contract before anything is recorded.
           </p>
-          <div className="mt-3 flex flex-wrap gap-2">
-            <button type="button" className={cn(button, "accent-fill")} disabled={busy} onClick={() => void registerInWallet()}>
-              {busy ? "Working" : "Register in my wallet"}
-            </button>
-            <button type="button" className={button} aria-expanded={manual} onClick={() => setManual((v) => !v)}>
-              Register another way
-            </button>
-          </div>
-          {manual && (
-            <div className="mt-3 border-2 border-line-soft bg-sunk p-3 text-sm">
-              <p>
-                If this browser has no wallet (for example Safari on an iPhone), send the transaction from any wallet that
-                holds this TEMP, then paste its hash here.
-              </p>
-              <dl className="mt-2 space-y-1 break-all font-mono text-[11px]">
-                <div><dt className="inline text-ink-muted">Network: </dt><dd className="inline">{TEMP_CHAIN_NAME} ({TEMP_CHAIN_ID})</dd></div>
-                <div><dt className="inline text-ink-muted">Contract: </dt><dd className="inline">{IDENTITY_REGISTRY}</dd></div>
-                <div><dt className="inline text-ink-muted">Function: </dt><dd className="inline">register(string agentURI)</dd></div>
-                <div><dt className="inline text-ink-muted">agentURI: </dt><dd className="inline">{agentCardUri(id)}</dd></div>
-              </dl>
-              <a className="mt-2 inline-block underline" href={`${TEMP_EXPLORER}/address/${IDENTITY_REGISTRY}?tab=write_proxy`} target="_blank" rel="noreferrer">
-                Open the registry on the block explorer
-              </a>
-              <label className="stencil mt-3 block text-[10px]" htmlFor={`agent-hash-${id}`}>Transaction hash</label>
-              <input id={`agent-hash-${id}`} className={cn(field, "mt-1")} value={hash} onChange={(e) => setHash(e.target.value)} placeholder="0x" autoComplete="off" />
-              <button type="button" className={cn(button, "mt-2")} disabled={busy || hash.trim() === ""} onClick={() => void run(() => confirm(hash, 1))}>
-                Check transaction
-              </button>
-            </div>
-          )}
+          {controls}
         </>
       )}
       {note && <p role="status" className="mt-3 font-mono text-xs">{note}</p>}

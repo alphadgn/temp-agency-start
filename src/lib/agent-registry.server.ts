@@ -1,6 +1,9 @@
 import type { Address } from "viem";
 
 import {
+  ADAPTER_ABI,
+  adapterBindingProblem,
+  AGENT_ADAPTER,
   agentAccess,
   agentCardUri,
   commissionProblem,
@@ -12,11 +15,15 @@ import {
   validTxHash,
   type AgentCommissionFacts,
   type AgentConfig,
+  type RegistrationVia,
 } from "@/domain/agent-registry";
 
 /**
  * Server side of Agent Registration. Every write re-reads who owns the TEMP on
- * the collection contract first; an owner that cannot be read refuses. Nothing
+ * the collection contract first; an owner that cannot be read refuses. Bindings
+ * are written only by `bind_agent_via`, which also turns a holder's own earlier
+ * identity-only registration into an adapter one in place, so the setup and the
+ * commission attached to that binding are never stranded. Nothing
  * here sends a transaction, holds a key or places an order. The only trading
  * fact it owns is the owner's commission: off by default, on only for an active
  * agent, and removed by the database the moment the agent stops being active.
@@ -29,6 +36,8 @@ export interface AgentRow {
     readonly mine: boolean;
     readonly txHash: string | null;
     readonly registeredAt: string;
+    /** "adapter" is bound to the TEMP on the chain and read by agent directories; "identity" is not. */
+    readonly via: RegistrationVia;
   } | null;
   readonly session: {
     readonly status: string;
@@ -133,7 +142,7 @@ export async function readAgents(userId: string, tokenIds: readonly number[]): P
   if (ids.length === 0) return [];
   const { data: bindings, error } = await db
     .from("nft_agent_bindings")
-    .select("id,token_id,agent_id,user_id,tx_hash,registered_at")
+    .select("id,token_id,agent_id,user_id,tx_hash,registered_at,registered_via")
     .in("token_id", ids)
     .is("superseded_at", null);
   if (error) throw new Error("Agent registrations could not be read.");
@@ -146,7 +155,13 @@ export async function readAgents(userId: string, tokenIds: readonly number[]): P
     return {
       tokenId,
       binding: b
-        ? { agentId: Number(b.agent_id), mine: isMine, txHash: isMine ? b.tx_hash : null, registeredAt: b.registered_at }
+        ? {
+            agentId: Number(b.agent_id),
+            mine: isMine,
+            txHash: isMine ? b.tx_hash : null,
+            registeredAt: b.registered_at,
+            via: b.registered_via === "adapter" ? "adapter" : "identity",
+          }
         : null,
       session: s && config
         ? { status: s.status, suspendedReason: s.suspended_reason, commissioned: s.trading_commissioned === true, commissionedAt: s.commissioned_at, config }
@@ -168,7 +183,7 @@ export async function readAgentAudit(userId: string): Promise<AgentAuditRow[]> {
 }
 
 export type ConfirmResult =
-  | { readonly status: "registered"; readonly agentId: number }
+  | { readonly status: "registered"; readonly agentId: number; readonly via: RegistrationVia }
   | { readonly status: "pending"; readonly message: string }
   | { readonly status: "refused"; readonly message: string };
 
@@ -198,25 +213,45 @@ export async function confirmRegistration(userId: string, tokenId: number, txHas
   );
   if (!agentOwnerRead)
     return { status: "pending", message: "The identity registry could not be read to confirm the agent. Nothing was recorded yet. Checking again." };
-  const agentOwner = agentOwnerRead.toLowerCase();
-  if (agentOwner !== owner)
+  if (checked.via === "adapter") {
+    // The identity is held by the adapter; the adapter itself must say it is bound to this TEMP.
+    const binding = await resilientRead((client) =>
+      client.readContract({ address: AGENT_ADAPTER as Address, abi: ADAPTER_ABI, functionName: "bindingOf", args: [checked.agentId] }),
+    );
+    if (!binding)
+      return { status: "pending", message: "The agent adapter could not be read to confirm the agent. Nothing was recorded yet. Checking again." };
+    const problem = adapterBindingProblem({
+      tokenId,
+      identityOwner: agentOwnerRead,
+      binding: { standard: binding[0], nft: binding[1], tokenId: binding[2] },
+    });
+    if (problem) return { status: "refused", message: problem };
+  } else if (agentOwnerRead.toLowerCase() !== owner) {
     return { status: "refused", message: "That agent identity is no longer held by the wallet that holds this TEMP." };
+  }
 
   const db = await admin();
-  const { error } = await db.rpc("bind_agent", {
+  const { error } = await db.rpc("bind_agent_via", {
     p_user: userId,
     p_token: tokenId,
     p_agent: Number(checked.agentId),
     p_uri: agentCardUri(tokenId),
     p_address: owner,
     p_tx: hash,
+    p_via: checked.via,
   });
   if (error) {
     if (error.message.includes("already_registered") || error.code === "23505")
-      return { status: "refused", message: `TEMP #${tokenId} already has a registered agent, or that transaction was already used. Nothing was recorded twice.` };
+      return {
+        status: "refused",
+        message:
+          checked.via === "adapter"
+            ? `TEMP #${tokenId} is already registered through the agent adapter, or that transaction was already used. Nothing was recorded twice.`
+            : `TEMP #${tokenId} already has a registered agent, or that transaction was already used. Nothing was recorded twice.`,
+      };
     throw new Error("The registration could not be recorded.");
   }
-  return { status: "registered", agentId: Number(checked.agentId) };
+  return { status: "registered", agentId: Number(checked.agentId), via: checked.via };
 }
 
 async function myBinding(userId: string, tokenId: number) {

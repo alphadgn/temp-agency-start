@@ -1,7 +1,8 @@
 import { createFileRoute } from "@tanstack/react-router";
 
 /**
- * The public agent card a holder registers on the ERC-8004 identity registry.
+ * The public agent card a holder registers through the ERC-8217 adapter (its
+ * address is stored as the agent URI on the ERC-8004 identity registry).
  * Public facts only: the TEMP, its picture and its current agent id. Nothing a
  * holder typed and nothing about a holder is ever served here.
  */

@@ -43,7 +43,7 @@ async function accountsOf(provider: Eip1193, method: "eth_accounts" | "eth_reque
   }
 }
 
-/** Sends register(agent card) from the wallet that holds the TEMP and returns the transaction hash. */
+/** Sends the adapter registration (see `registrationCall`) from the wallet that holds the TEMP and returns the transaction hash. */
 export async function sendAgentRegistration(tokenId: number, linkedWallets: readonly string[]): Promise<string> {
   const providers = await discover();
   if (providers.length === 0)

@@ -3,11 +3,15 @@ import { decodeEventLog, encodeFunctionData, parseAbi } from "viem";
 import { TEMP_CHAIN_ID, TEMP_CONTRACT, TEMP_TOTAL_SUPPLY } from "@/domain/chain";
 
 /**
- * Agent Registration: a holder registers an ERC-8004 agent identity for a TEMP
- * they own. Pure rules only. The registry does not know about TEMPs, so the
- * link is proven by the registration itself: the agent card address the holder
- * registers names the TEMP, the event names the wallet, and the collection is
- * read for who owns that TEMP now. Registering never grants trading authority:
+ * Agent Registration: a holder registers an agent identity for a TEMP they own.
+ * Pure rules only. The transaction goes to the ERC-8217 adapter, which mints
+ * the ERC-8004 identity and binds it to the TEMP on the chain, so public agent
+ * directories that read the adapter list it. The adapter is the transaction
+ * target; the identity registry is where the agent number lives. They are two
+ * different contracts and are never used interchangeably here.
+ * Earlier registrations went straight to the identity registry ("identity"):
+ * they stay valid in this app but no directory lists them until the holder
+ * registers through the adapter. Registering never grants trading authority:
  * an agent has zero trading authority unless the owner commissions it in
  * Trading Configuration (`agentTradingAuthority`, enforced by `agentOrderProblem`).
  */
@@ -23,6 +27,25 @@ export const REGISTRY_ABI = parseAbi([
   "event Registered(uint256 indexed agentId, string agentURI, address indexed owner)",
 ]);
 
+/**
+ * The ERC-8217 adapter on Robinhood Chain. Read from the chain on 2026-12-21:
+ * its identityRegistry() is IDENTITY_REGISTRY, and the function and event below
+ * match real registrations sent to it (see the test fixtures).
+ */
+export const AGENT_ADAPTER = "0x000000009d62675362a58911e3f32FEcf46F5E18" as const;
+/** The adapter's code for an ERC-721 token. */
+export const ADAPTER_STANDARD_ERC721 = 0;
+export const ADAPTER_ABI = parseAbi([
+  "function register(uint8 standard, address nft, uint256 tokenId, string agentURI) returns (uint256 agentId)",
+  "function bindingOf(uint256 agentId) view returns (uint8 standard, address nft, uint256 tokenId)",
+  "event AgentBound(uint256 indexed agentId, uint8 indexed standard, address indexed nft, uint256 tokenId, address registrant)",
+]);
+
+/** How a registration reached the chain. Only "adapter" is read by public agent directories. */
+export type RegistrationVia = "identity" | "adapter";
+/** A public directory that lists agents registered through the adapter. */
+export const AGENT_DIRECTORY_URL = "https://agentnfts.io/me";
+
 export function validTokenId(value: unknown): value is number {
   return typeof value === "number" && Number.isInteger(value) && value >= 1 && value <= TEMP_TOTAL_SUPPLY;
 }
@@ -36,13 +59,35 @@ export function validTxHash(value: string): boolean {
   return /^0x[0-9a-fA-F]{64}$/.test(value.trim());
 }
 
-/** The transaction the holder's wallet is asked to send. No value is attached: the registry charges no fee. */
-export function registerTransaction(tokenId: number, from: string) {
+/**
+ * The one description of the registration call. The wallet transaction and the
+ * manual instructions are both built from it, so they can never name different
+ * contracts or arguments.
+ */
+export function registrationCall(tokenId: number) {
+  const uri = agentCardUri(tokenId);
   return {
-    from,
-    to: IDENTITY_REGISTRY,
-    data: encodeFunctionData({ abi: REGISTRY_ABI, functionName: "register", args: [agentCardUri(tokenId)] }),
-  };
+    target: AGENT_ADAPTER,
+    targetLabel: "ERC-8217 agent adapter",
+    signature: "register(uint8 standard, address nft, uint256 tokenId, string agentURI)",
+    args: [
+      { name: "standard", value: String(ADAPTER_STANDARD_ERC721), note: "ERC-721" },
+      { name: "nft", value: TEMP_CONTRACT, note: "the Temp Agency collection" },
+      { name: "tokenId", value: String(tokenId), note: "this TEMP" },
+      { name: "agentURI", value: uri, note: "this TEMP's public agent card" },
+    ],
+    data: encodeFunctionData({
+      abi: ADAPTER_ABI,
+      functionName: "register",
+      args: [ADAPTER_STANDARD_ERC721, TEMP_CONTRACT, BigInt(tokenId), uri],
+    }),
+  } as const;
+}
+
+/** The transaction the holder's wallet is asked to send. No value is attached: neither contract charges a fee. */
+export function registerTransaction(tokenId: number, from: string) {
+  const call = registrationCall(tokenId);
+  return { from, to: call.target, data: call.data };
 }
 
 export interface ReceiptLike {
@@ -55,12 +100,64 @@ export interface ReceiptLike {
 }
 
 export type RegistrationCheck =
-  | { readonly ok: true; readonly agentId: bigint; readonly owner: string }
+  | { readonly ok: true; readonly agentId: bigint; readonly owner: string; readonly via: RegistrationVia }
   | { readonly ok: false; readonly reason: string };
+
+type RegisteredLog = { readonly agentId: bigint; readonly agentURI: string; readonly owner: string };
+
+function registeredLogs(receipt: ReceiptLike): RegisteredLog[] {
+  const found: RegisteredLog[] = [];
+  for (const log of receipt.logs) {
+    if (log.address.toLowerCase() !== IDENTITY_REGISTRY.toLowerCase()) continue;
+    try {
+      const decoded = decodeEventLog({
+        abi: REGISTRY_ABI,
+        eventName: "Registered",
+        data: log.data as `0x${string}`,
+        topics: log.topics as [`0x${string}`, ...`0x${string}`[]],
+      });
+      found.push({ agentId: decoded.args.agentId, agentURI: decoded.args.agentURI, owner: decoded.args.owner.toLowerCase() });
+    } catch {
+      // not a Registered event
+    }
+  }
+  return found;
+}
+
+type BoundLog = { readonly agentId: bigint; readonly standard: number; readonly nft: string; readonly tokenId: bigint; readonly registrant: string };
+
+function boundLogs(receipt: ReceiptLike): BoundLog[] {
+  const found: BoundLog[] = [];
+  for (const log of receipt.logs) {
+    if (log.address.toLowerCase() !== AGENT_ADAPTER.toLowerCase()) continue;
+    try {
+      const decoded = decodeEventLog({
+        abi: ADAPTER_ABI,
+        eventName: "AgentBound",
+        data: log.data as `0x${string}`,
+        topics: log.topics as [`0x${string}`, ...`0x${string}`[]],
+      });
+      found.push({
+        agentId: decoded.args.agentId,
+        standard: decoded.args.standard,
+        nft: decoded.args.nft.toLowerCase(),
+        tokenId: decoded.args.tokenId,
+        registrant: decoded.args.registrant.toLowerCase(),
+      });
+    } catch {
+      // not an AgentBound event
+    }
+  }
+  return found;
+}
 
 /**
  * Is this confirmed transaction a registration of this TEMP's agent card by
  * one of the holder's own wallets? Every answer other than yes is a refusal.
+ * A registration through the adapter must bind this exact TEMP, be sent by the
+ * holder, and mint an identity held by the adapter with this TEMP's card. A
+ * transaction sent straight to the identity registry is still recognised, as
+ * "identity", so a holder who paid for one is never refused.
  */
 export function checkRegistration(input: {
   readonly receipt: ReceiptLike;
@@ -72,35 +169,75 @@ export function checkRegistration(input: {
     return { ok: false, reason: "That transaction failed on the chain, so no agent was registered." };
   const wallets = new Set(input.wallets.map((w) => w.toLowerCase()));
   const wanted = agentCardUri(input.tokenId);
-  let sawRegistration = false;
-  let sawOtherWallet = false;
-  for (const log of input.receipt.logs) {
-    if (log.address.toLowerCase() !== IDENTITY_REGISTRY.toLowerCase()) continue;
-    let decoded;
-    try {
-      decoded = decodeEventLog({
-        abi: REGISTRY_ABI,
-        eventName: "Registered",
-        data: log.data as `0x${string}`,
-        topics: log.topics as [`0x${string}`, ...`0x${string}`[]],
-      });
-    } catch {
-      continue;
+  const registered = registeredLogs(input.receipt);
+  const adapter = AGENT_ADAPTER.toLowerCase();
+
+  const bound = boundLogs(input.receipt);
+  if (bound.length > 0) {
+    const forTemp = bound.filter(
+      (b) => b.standard === ADAPTER_STANDARD_ERC721 && b.nft === TEMP_CONTRACT.toLowerCase() && b.tokenId === BigInt(input.tokenId),
+    );
+    if (forTemp.length === 0)
+      return { ok: false, reason: `That transaction registered a different token, not TEMP #${input.tokenId}.` };
+    const mine = forTemp.filter((b) => wallets.has(b.registrant));
+    if (mine.length === 0)
+      return { ok: false, reason: "That registration was made by a wallet that is not signed in on this account." };
+    for (const b of mine) {
+      const identity = registered.find((r) => r.agentId === b.agentId && r.owner === adapter);
+      if (!identity) continue;
+      if (identity.agentURI !== wanted) continue;
+      return { ok: true, agentId: b.agentId, owner: b.registrant, via: "adapter" };
     }
-    sawRegistration = true;
-    if (decoded.args.agentURI !== wanted) continue;
-    const owner = decoded.args.owner.toLowerCase();
-    if (!wallets.has(owner)) {
+    return { ok: false, reason: `That transaction registered a different agent card, not the one for TEMP #${input.tokenId}.` };
+  }
+
+  let sawOtherWallet = false;
+  for (const r of registered) {
+    if (r.agentURI !== wanted) continue;
+    if (!wallets.has(r.owner)) {
       sawOtherWallet = true;
       continue;
     }
-    return { ok: true, agentId: decoded.args.agentId, owner };
+    return { ok: true, agentId: r.agentId, owner: r.owner, via: "identity" };
   }
   if (sawOtherWallet)
     return { ok: false, reason: "That registration was made by a wallet that is not signed in on this account." };
-  if (sawRegistration)
+  if (registered.length > 0)
     return { ok: false, reason: `That transaction registered a different agent card, not the one for TEMP #${input.tokenId}.` };
-  return { ok: false, reason: "That transaction did not register an agent on the identity registry." };
+  return { ok: false, reason: "That transaction did not register an agent on Robinhood Chain." };
+}
+
+/**
+ * The live reads that must agree before an adapter registration is recorded:
+ * the identity is held by the adapter, and the adapter says it is bound to
+ * this exact TEMP.
+ */
+export function adapterBindingProblem(input: {
+  readonly tokenId: number;
+  readonly identityOwner: string;
+  readonly binding: { readonly standard: number; readonly nft: string; readonly tokenId: bigint };
+}): string | null {
+  if (input.identityOwner.toLowerCase() !== AGENT_ADAPTER.toLowerCase())
+    return "That agent identity is no longer held by the agent adapter, so it is not bound to this TEMP.";
+  const b = input.binding;
+  if (b.standard !== ADAPTER_STANDARD_ERC721 || b.nft.toLowerCase() !== TEMP_CONTRACT.toLowerCase() || b.tokenId !== BigInt(input.tokenId))
+    return `The agent adapter does not show that agent bound to TEMP #${input.tokenId}.`;
+  return null;
+}
+
+/** Whether public agent directories can see this registration, and what to say about it. */
+export function directoryListing(via: RegistrationVia): { readonly listed: boolean; readonly label: string; readonly detail: string } {
+  return via === "adapter"
+    ? {
+        listed: true,
+        label: "Registered through the agent adapter",
+        detail: "The agent is bound to this TEMP on the chain. Public agent directories read the adapter; this app cannot confirm when a directory shows it.",
+      }
+    : {
+        listed: false,
+        label: "Not listed in agent directories",
+        detail: "This agent was registered straight on the identity registry, which is not bound to the TEMP on the chain. Public agent directories such as agentnfts.io only list agents registered through the agent adapter.",
+      };
 }
 
 /** Who may manage the agent for a TEMP right now. An owner that could not be read is never treated as the holder. */
